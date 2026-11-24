@@ -1,3 +1,4 @@
+using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.AvaloniaUI.Views;
 using ADB_Explorer.Platform;
@@ -16,6 +17,8 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        PlatformServices.Dispatcher = new AvaloniaUiDispatcher();
+
         if (OperatingSystem.IsLinux())
             PlatformServices.Shell = new LinuxPlatformShell();
 
