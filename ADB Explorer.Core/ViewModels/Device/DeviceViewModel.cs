@@ -50,18 +50,8 @@ public abstract class DeviceViewModel : ObservableObject
         _ => throw new NotImplementedException(),
     };
 
-    public object TypeIconContent => Type switch
-    {
-        DeviceType.Local => new BaseIcon(FluentPathGeometries.UsbDevice, 28).IconContent,
-        DeviceType.Remote => new BaseIcon(FluentPathGeometries.Wifi, 28).IconContent,
-        DeviceType.Emulator => new BaseIcon(FluentPathGeometries.Bot, 28).IconContent,
-        DeviceType.EmulatorPackage => new BaseIcon(FluentPathGeometries.BotFilled, 28).IconContent,
-        DeviceType.Service when Device is not ServiceDevice { MdnsType: ServiceDevice.PairingMode.QrCode }
-            => new BaseIcon(() => new WifiSearchIcon(), 28).IconContent,
-        DeviceType.New => new BaseIcon(() => new PhoneAddIcon(), 28).IconContent,
-        DeviceType.History => new BaseIcon(new PhoneSaveIcon(), 28).IconContent,
-        _ => new BaseIcon(TypeIcon, 28).IconContent,
-    };
+    /// <summary>A pairing service that pairs by QR code; its type icon differs from code pairing.</summary>
+    public bool IsQrCodeService => Device is ServiceDevice { MdnsType: ServiceDevice.PairingMode.QrCode };
 
     /// <summary>
     /// Specifies whether the <see cref="Device"/> is (still) a real device - not offline, and not New or History
@@ -74,7 +64,7 @@ public abstract class DeviceViewModel : ObservableObject
                                     && IpAddress.Count(c => c == '.') == 3
                                     && IpAddress.Split('.').Count(i => byte.TryParse(i, out _)) == 4;
 
-    public bool IsDeviceConnectionInProgress => Data.DevicesObject?.DeviceToConnect?.Equals(this) is true;
+    public bool IsDeviceConnectionInProgress => CoreData.Devices?.DeviceToConnect?.Equals(this) is true;
 
     #endregion
 
@@ -82,7 +72,7 @@ public abstract class DeviceViewModel : ObservableObject
 
     private DeviceViewModel(Devices? devicesObject = null)
     {
-        devicesObject ??= Data.DevicesObject;
+        devicesObject ??= CoreData.Devices;
         if (devicesObject is null)
             return;
 
@@ -138,7 +128,7 @@ public abstract class DeviceViewModel : ObservableObject
             if (previous is DeviceStatus.Ok
                 && logical.IsOpen
                 && logical.Root is RootStatus.Enabled
-                && Data.Settings.UnrootOnDisconnect is true)
+                && CoreData.Settings.UnrootOnDisconnect is true)
                 AdbService.Unroot(ID);
 
             logical.InvalidateRootStatus();
@@ -146,7 +136,7 @@ public abstract class DeviceViewModel : ObservableObject
         }
 
         if (status is DeviceStatus.Offline)
-            Data.FileOpQ?.MoveOperationsToPast(true, this);
+            CoreData.DeviceActions.OnDeviceOffline(this);
 
         return true;
     }

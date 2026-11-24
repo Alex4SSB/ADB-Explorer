@@ -68,7 +68,7 @@ public class ServiceDeviceViewModel : PairingDeviceViewModel
         UpdateServiceStatus();
 
         PairCommand = new(() => !IsPairingInProgress && IsPairingCodeValid && _device.Status is DeviceStatus.Unauthorized,
-                          () => _ = DeviceHelper.PairService(this, CancellationToken.None));
+                          () => _ = CoreData.DeviceActions.PairService(this, CancellationToken.None));
     }
 
     private void UpdateServiceStatus()
@@ -101,7 +101,6 @@ public class ServiceDeviceViewModel : PairingDeviceViewModel
         PairingError = "";
         IsPairingInProgress = true;
         PairCommand.NotifyIsEnabledChanged();
-        CommandManager.InvalidateRequerySuggested();
     }
 
     public void EndPairing(bool success, string? error = null)
@@ -112,6 +111,5 @@ public class ServiceDeviceViewModel : PairingDeviceViewModel
             PairingError = error;
 
         PairCommand.NotifyIsEnabledChanged();
-        CommandManager.InvalidateRequerySuggested();
     }
 }

@@ -24,3 +24,4 @@ global using ADB_Explorer.Helpers;
 global using ADB_Explorer.Models;
 global using ADB_Explorer.Platform;
 global using ADB_Explorer.Services;
+global using ADB_Explorer.ViewModels;

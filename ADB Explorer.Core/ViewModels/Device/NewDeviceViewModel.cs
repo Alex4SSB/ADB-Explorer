@@ -69,7 +69,7 @@ public class NewDeviceViewModel : PairingDeviceViewModel
     {
         Device = device;
         
-        ConnectCommand = DeviceHelper.ConnectDeviceCommand(this);
+        ConnectCommand = CoreData.DeviceActions.ConnectDeviceCommand(this);
 
         ClearCommand = new(() =>
         {

@@ -22,7 +22,7 @@ public class EmulatorPackageDeviceViewModel : DeviceViewModel
     public EmulatorPackageDeviceViewModel(EmulatorPackageDevice device, Devices? devicesObject = null) : base(device, devicesObject)
     {
         Device = device;
-        LaunchCommand = DeviceHelper.LaunchEmulator(this);
+        LaunchCommand = CoreData.DeviceActions.LaunchEmulatorCommand(this);
     }
 
     public void SetLastLaunch(DateTime? newDate = null)

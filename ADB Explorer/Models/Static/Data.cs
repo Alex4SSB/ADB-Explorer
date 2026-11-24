@@ -164,7 +164,9 @@ public static partial class Data
     /// <summary>Gives Core code what it reads from the app: the active device and app reactions to Core events.</summary>
     private static bool HookCore()
     {
-        CoreData.GetActiveDeviceId = () => ActiveDevice?.ID;
+        CoreData.GetActiveDevice = () => ActiveDevice;
+        CoreData.IsRightToLeft = () => RuntimeSettings.IsRTL;
+        CoreData.DeviceActions = new WpfDeviceUiActions();
         CoreData.LoadStepMarker = step => ApkIconService.MarkLoadStep(step);
         AdbService.DeviceRootChanged += (id, isRoot) => DevicesObject?.UpdateDeviceRoot(id, isRoot);
         AdbService.AdbSetupRequired += AdbHelper.EnterAdbSetupMode;
@@ -222,7 +224,12 @@ public static partial class Data
     public static string AppDataPath { get; set; } = "";
 
     // Created in MainWindow.Initialize after CheckAdbVersion succeeds; not available before then.
-    public static Devices DevicesObject { get; set; } = null!;
+    /// <summary>Also shared with Core code as <see cref="CoreData.Devices"/>.</summary>
+    public static Devices DevicesObject
+    {
+        get => CoreData.Devices!;
+        set => CoreData.Devices = value;
+    }
 
     public static event EventHandler? DevicesObjectCreated;
 

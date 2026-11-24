@@ -62,7 +62,7 @@ public class DeviceConnection
     private static string ResolveSerial(DeviceSnapshot snapshot) => snapshot.Type switch
     {
         DeviceType.Local or DeviceType.Recovery or DeviceType.Sideload => snapshot.ID,
-        DeviceType.Service => DeviceHelper.ParseMdnsSerial(snapshot.ID),
+        DeviceType.Service => DeviceParsing.ParseMdnsSerial(snapshot.ID),
         DeviceType.Remote => AdbService.GetCachedRemoteSerial(snapshot.ID),
         _ => "",
     };

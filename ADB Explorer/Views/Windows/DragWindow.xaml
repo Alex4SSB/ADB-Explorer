@@ -1,6 +1,7 @@
 ﻿<Popup
     x:Class="ADB_Explorer.Views.Windows.DragWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:coreViewModels="clr-namespace:ADB_Explorer.ViewModels;assembly=ADB_Explorer.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
@@ -96,7 +97,7 @@
                     </ContentPresenter.Style>
                     <ContentPresenter.Resources>
                         <!--  A dragged device shows its navigation tree row, whether it's dragged by that or by its card  -->
-                        <DataTemplate DataType="{x:Type viewModels:LogicalDeviceViewModel}">
+                        <DataTemplate DataType="{x:Type coreViewModels:LogicalDeviceViewModel}">
                             <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource DeviceDragRowTemplate}" />
                         </DataTemplate>
                         <!--  A dragged page shows its icon and name  -->

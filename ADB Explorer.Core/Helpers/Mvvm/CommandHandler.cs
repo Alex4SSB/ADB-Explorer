@@ -1,4 +1,6 @@
-﻿namespace ADB_Explorer.Helpers;
+﻿using System.Windows.Input;
+
+namespace ADB_Explorer.Helpers;
 
 public class CommandHandler : ICommand
 {
@@ -28,18 +30,27 @@ public class CommandHandler : ICommand
         _canExecute = canExecute;
     }
 
+    /// <summary>Subscribes to the UI framework's app-wide command requery, if it has one (WPF's CommandManager).</summary>
+    public static Action<EventHandler>? SubscribeRequery { get; set; }
+
+    public static Action<EventHandler>? UnsubscribeRequery { get; set; }
+
     private EventHandler? _ownCanExecuteChanged;
 
     public event EventHandler? CanExecuteChanged
     {
         add
         {
-            CommandManager.RequerySuggested += value;
+            if (value is not null)
+                SubscribeRequery?.Invoke(value);
+
             _ownCanExecuteChanged += value;
         }
         remove
         {
-            CommandManager.RequerySuggested -= value;
+            if (value is not null)
+                UnsubscribeRequery?.Invoke(value);
+
             _ownCanExecuteChanged -= value;
         }
     }
@@ -48,7 +59,7 @@ public class CommandHandler : ICommand
     public void RaiseCanExecuteChanged()
     {
         if (_ownCanExecuteChanged is not null)
-            App.SafeInvoke(() => _ownCanExecuteChanged?.Invoke(this, EventArgs.Empty));
+            PlatformServices.Dispatcher.Invoke(() => _ownCanExecuteChanged?.Invoke(this, EventArgs.Empty));
     }
 
 }

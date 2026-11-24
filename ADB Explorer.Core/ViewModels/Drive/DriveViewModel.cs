@@ -64,7 +64,7 @@ public partial class DriveViewModel : AbstractDrive, IBrowserItem
     {
         Drive = drive;
 
-        BrowseCommand = new(() => true, () => Data.RequestBrowseDrive(this));
+        BrowseCommand = new(() => true, () => CoreData.DeviceActions.BrowseDrive(this));
     }
 
     public void SetType(DriveType type)

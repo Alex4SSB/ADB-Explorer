@@ -21,7 +21,7 @@ public class WsaPkgDeviceViewModel : DeviceViewModel
     {
         Device = device;
 
-        LaunchWsaCommand = DeviceHelper.LaunchWsa(this);
+        LaunchWsaCommand = CoreData.DeviceActions.LaunchWsaCommand(this);
     }
 
     public void SetLastLaunch(DateTime? newDate = null)

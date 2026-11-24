@@ -42,4 +42,16 @@ public static class DeviceParsing
 
         return name.Replace('_', ' ');
     }
+
+    /// <summary>Extracts the serial from an mDNS name like <c>adb-SERIAL-xYz123._adb-tls-connect._tcp</c>.</summary>
+    public static string ParseMdnsSerial(string id)
+    {
+        var baseId = id.Split('.')[0];
+        if (!baseId.StartsWith("adb-", StringComparison.Ordinal))
+            return baseId;
+
+        var withoutPrefix = baseId["adb-".Length..];
+        var lastDash = withoutPrefix.LastIndexOf('-');
+        return lastDash > 0 ? withoutPrefix[..lastDash] : withoutPrefix;
+    }
 }

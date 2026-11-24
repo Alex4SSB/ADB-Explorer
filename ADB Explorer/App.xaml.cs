@@ -112,6 +112,8 @@ public partial class App
         AppDispatcher = Current.Dispatcher;
         PlatformServices.Shell = new WindowsPlatformShell();
         PlatformServices.Dispatcher = new WpfUiDispatcher();
+        CommandHandler.SubscribeRequery = handler => CommandManager.RequerySuggested += handler;
+        CommandHandler.UnsubscribeRequery = handler => CommandManager.RequerySuggested -= handler;
 
         // A shader the GPU/driver rejects would otherwise crash the app; WPF just skips the effect when handled.
         System.Windows.Media.Effects.PixelShader.InvalidPixelShaderEncountered += (_, _) => { };

@@ -8,8 +8,20 @@ public static class CoreData
 {
     public static IAppSettings Settings { get; set; } = new DefaultAppSettings();
 
-    /// <summary>The ID of the device the UI is showing, or <see langword="null"/>; set by the app.</summary>
-    public static Func<string?> GetActiveDeviceId { get; set; } = () => null;
+    /// <summary>The device list, once the app has created it.</summary>
+    public static Devices? Devices { get; set; }
+
+    /// <summary>What device view-models ask the UI to do; set by the app.</summary>
+    public static DeviceUiActions DeviceActions { get; set; } = new();
+
+    /// <summary>The device the UI is showing, or <see langword="null"/>; set by the app.</summary>
+    public static Func<LogicalDeviceViewModel?> GetActiveDevice { get; set; } = () => null;
+
+    /// <summary>The ID of the device the UI is showing, or <see langword="null"/>.</summary>
+    public static Func<string?> GetActiveDeviceId { get; set; } = () => GetActiveDevice()?.ID;
+
+    /// <summary>Whether the UI is laid out right to left; set by the app.</summary>
+    public static Func<bool> IsRightToLeft { get; set; } = () => false;
 
     /// <summary>adb commands run, when <see cref="IAppSettings.EnableLog"/> is on.</summary>
     public static ObservableCollection<Log> CommandLog { get; } = [];

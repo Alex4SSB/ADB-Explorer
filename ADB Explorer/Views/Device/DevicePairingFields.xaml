@@ -1,6 +1,7 @@
 <UserControl
     x:Class="ADB_Explorer.Views.DevicePairingFields"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:coreViewModels="clr-namespace:ADB_Explorer.ViewModels;assembly=ADB_Explorer.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:ADB_Explorer.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -8,7 +9,7 @@
     xmlns:strings="clr-namespace:ADB_Explorer.Strings;assembly=ADB_Explorer.Core"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:viewmodels="clr-namespace:ADB_Explorer.ViewModels"
-    d:DataContext="{d:DesignInstance Type=viewmodels:NewDeviceViewModel}"
+    d:DataContext="{d:DesignInstance Type=coreViewModels:NewDeviceViewModel}"
     mc:Ignorable="d">
     <!--  Port, connect button and pairing fields shared by the new and history device cards.  -->
     <controls:SimpleStackPanel Style="{StaticResource NewDeviceStackPanelStyle}">

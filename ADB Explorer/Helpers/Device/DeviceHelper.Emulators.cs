@@ -209,30 +209,7 @@ public static partial class DeviceHelper
 
         TryAssignAvdNamesFromRecentLaunches();
     }
-
-    private static bool EmulatorMatchesPackage(LogicalDeviceViewModel logical, EmulatorPackageDeviceViewModel emuPkg)
-    {
-        if (string.Equals(logical.AvdName, emuPkg.AvdName, StringComparison.Ordinal))
-            return true;
-
-        return IsRecentSingleEmulatorLaunch(logical, emuPkg);
-    }
-
-    private static bool IsRecentSingleEmulatorLaunch(LogicalDeviceViewModel logical, EmulatorPackageDeviceViewModel emuPkg)
-    {
-        if (emuPkg.LastLaunch == DateTime.MinValue || emuPkg.LastLaunch == DateTime.MaxValue)
-            return false;
-
-        if (DateTime.Now - emuPkg.LastLaunch > AdbExplorerConst.EMULATOR_BOOT_TIMEOUT)
-            return false;
-
-        var onlineEmulators = Data.DevicesObject.LogicalDeviceViewModels
-            .Where(d => d.Type is DeviceType.Emulator && d.Status is not DeviceStatus.Offline)
-            .ToList();
-
-        return onlineEmulators.Count == 1 && onlineEmulators[0].ID == logical.ID;
-    }
-
+    private static bool EmulatorMatchesPackage(LogicalDeviceViewModel logical, EmulatorPackageDeviceViewModel emuPkg) => Devices.EmulatorMatchesPackage(logical, emuPkg);
     private static void TryAssignAvdNamesFromRecentLaunches()
     {
         var onlineEmulators = Data.DevicesObject.LogicalDeviceViewModels

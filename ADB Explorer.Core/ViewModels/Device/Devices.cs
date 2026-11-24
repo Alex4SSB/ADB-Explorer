@@ -12,7 +12,7 @@ public partial class Devices : ObservableObject
     partial void OnDeviceToOpenChanged(LogicalDeviceViewModel? value)
     {
         if (value is not null)
-            DeviceHelper.OpenDevice(value);
+            CoreData.DeviceActions.OpenDevice(value);
 
         OnPropertyChanged(nameof(Current));
     }
@@ -22,7 +22,7 @@ public partial class Devices : ObservableObject
     partial void OnDeviceToConnectChanged(NewDeviceViewModel? value)
     {
         if (value is not null)
-            DeviceHelper.ConnectDevice(value);
+            CoreData.DeviceActions.ConnectDevice(value);
     }
 
     [ObservableProperty]
@@ -87,7 +87,7 @@ public partial class Devices : ObservableObject
 
     public LogicalDeviceViewModel Current => DeviceToOpen ?? LogicalDeviceViewModels?.FirstOrDefault(device => device.IsOpen);
 
-    public int Count => UIList.Count(d => DeviceHelper.DevicePredicate(d) && d is not HistoryDeviceViewModel and not NewDeviceViewModel);
+    public int Count => UIList.Count(d => IsShown(d, this) && d is not HistoryDeviceViewModel and not NewDeviceViewModel);
 
     #endregion
 
@@ -97,7 +97,7 @@ public partial class Devices : ObservableObject
         UIList.Add(new NewDeviceViewModel(new(), this));
         UIList.Add(new WsaPkgDeviceViewModel(new(), this));
 
-        if (Data.Settings.SaveDevices)
+        if (CoreData.Settings.SaveDevices)
             UIList.AddRange(RetrieveHistoryDevices());
 
         UIList.CollectionChanged += UIList_CollectionChanged;
@@ -112,14 +112,14 @@ public partial class Devices : ObservableObject
 
     public IEnumerable<HistoryDeviceViewModel> RetrieveHistoryDevices()
     {
-        return Data.Settings.StorageDevices?.Select(d => HistoryDeviceViewModel.FromStorage(d, this)) ?? [];
+        return CoreData.Settings.StorageDevices?.Select(d => HistoryDeviceViewModel.FromStorage(d, this)) ?? [];
     }
 
     public void StoreHistoryDevices() => StoreHistoryDevices(UIList.OfType<HistoryDeviceViewModel>());
 
     public static void StoreHistoryDevices(IEnumerable<HistoryDeviceViewModel> devices)
     {
-        Data.Settings.StorageDevices = [.. devices.Select(h => h.GetStorage())];
+        CoreData.Settings.StorageDevices = [.. devices.Select(h => h.GetStorage())];
     }
 
     public void AddHistoryDevice(HistoryDeviceViewModel device)
@@ -145,9 +145,9 @@ public partial class Devices : ObservableObject
 
     public void UpdateServices(IEnumerable<ServiceDeviceViewModel> other)
     {
-        if (App.AppDispatcher is { } dispatcher && !dispatcher.CheckAccess())
+        if (!PlatformServices.Dispatcher.CheckAccess())
         {
-            dispatcher.Invoke(() => UpdateServices(other));
+            PlatformServices.Dispatcher.Invoke(() => UpdateServices(other));
             return;
         }
 
@@ -218,9 +218,9 @@ public partial class Devices : ObservableObject
     /// <param name="revivable">Devices no longer listed (e.g. held by past file ops) that may take their transports back.</param>
     public bool UpdateDevices(IEnumerable<LogicalDeviceViewModel> other, IEnumerable<LogicalDeviceViewModel>? revivable = null)
     {
-        var result = App.AppDispatcher is not null
-            ? App.AppDispatcher.Invoke(() => UpdateDevices(UIList, other, revivable ?? []))
-            : UpdateDevices(UIList, other, revivable ?? []);
+        var result = false;
+        PlatformServices.Dispatcher.Invoke(() => result = UpdateDevices(UIList, other, revivable ?? []));
+
         ClaimUnclaimedSavedLocations();
         MigrateSavedLocations();
         AssignServices();
@@ -250,14 +250,14 @@ public partial class Devices : ObservableObject
             return;
 
         _unclaimedSavedLocationsClaimed = true;
-        foreach (var entry in Data.Settings.SavedLocations.Where(e => string.IsNullOrEmpty(e.DeviceId)))
+        foreach (var entry in CoreData.Settings.SavedLocations.Where(e => string.IsNullOrEmpty(e.DeviceId)))
             entry.DeviceId = device.SavedLocationsKey;
     }
 
     /// <summary>Re-keys saved locations stored under a transport serial to their device's <see cref="LogicalDeviceViewModel.SavedLocationsKey"/>.</summary>
     private void MigrateSavedLocations()
     {
-        var saved = Data.Settings.SavedLocations;
+        var saved = CoreData.Settings.SavedLocations;
         foreach (var device in LogicalDeviceViewModels.ToList())
         {
             var key = device.SavedLocationsKey;
@@ -313,7 +313,7 @@ public partial class Devices : ObservableObject
                     gone.ClearTransportRoutes();
 
                     var goneId = gone.ID;
-                    Task.Run(() => DeviceMount.Unmount(goneId));
+                    Task.Run(() => CoreData.DeviceActions.UnmountDevice(goneId));
 
                     self.Remove(gone);
                 }
@@ -467,7 +467,7 @@ public partial class Devices : ObservableObject
 
         await Task.Run(() => devices.ForEach(d => d.LoadProps()));
 
-        App.SafeInvoke(() => devices.ForEach(d => d.UpdateName()));
+        PlatformServices.Dispatcher.Invoke(() => devices.ForEach(d => d.UpdateName()));
     }
 
     public async void UpdateLogicalIp()
@@ -514,18 +514,18 @@ public partial class Devices : ObservableObject
 
     public static bool SetOpenDevice(LogicalDeviceViewModel? device)
     {
-        if (Data.DevicesObject is null)
+        if (CoreData.Devices is null)
             return false;
 
-        if (Data.DevicesObject.DeviceToOpen is null && device is null)
+        if (CoreData.Devices.DeviceToOpen is null && device is null)
             return false;
 
-        if (Data.DevicesObject.DeviceToOpen?.Equals(device) is not true)
-            Data.DevicesObject.DeviceToOpen = device;
+        if (CoreData.Devices.DeviceToOpen?.Equals(device) is not true)
+            CoreData.Devices.DeviceToOpen = device;
 
         if (device is not null)
         {
-            Data.Settings.LastDevice = device.Name;
+            CoreData.Settings.LastDevice = device.Name;
             return true;
         }
 
@@ -533,4 +533,109 @@ public partial class Devices : ObservableObject
     }
 
     #endregion
+
+    /// <summary>Whether the device list shows <paramref name="device"/>; also decides when a model name needs the ID.</summary>
+public static bool IsShown(DeviceViewModel device, Devices? devicesObject)
+    {
+        if (devicesObject is null)
+            return false;
+        // The mDNS device cannot hide itself when in a listview
+        if (device is MdnsDeviceViewModel)
+            return !AdbService.IsMdnsDisabledByUser;
+
+        // current device cannot be hidden
+        if (device is LogicalDeviceViewModel { IsOpen: true })
+            return true;
+
+        // if a logical service is offline, and we have one of its services - hide the logical service
+        if (device is LogicalDeviceViewModel && device.Type is DeviceType.Service && device.Status is DeviceStatus.Offline)
+            return devicesObject.ServiceDeviceViewModels.All(s => s.IpAddress != device.IpAddress);
+
+        if (device is HistoryDeviceViewModel hist)
+        {
+            // if there's any device with the IP of a history device - hide the history device
+            return CoreData.Settings.SaveDevices && !devicesObject.LogicalDeviceViewModels.Any(logical => logical.IpAddress == hist.IpAddress || logical.IpAddress == hist.HostName)
+                    && !devicesObject.ServiceDeviceViewModels.Any(service => service.IpAddress == hist.IpAddress || service.IpAddress == hist.HostName);
+        }
+
+        if (device is ServiceDeviceViewModel service)
+        {
+            // connect services are always hidden
+            if (service.ConnectionKind is ServiceConnectionKind.Connect)
+                return false;
+
+            // if there's any online logical device with the IP of a pairing service - hide the pairing service
+            if (devicesObject.LogicalDeviceViewModels.Any(logical => logical.Status is not DeviceStatus.Offline && logical.IpAddress == service.IpAddress))
+                return false;
+
+            // if there's any QR service with the IP of a code pairing service - hide the code pairing service
+            if (service.MdnsType is ServiceDevice.PairingMode.PairingCode
+                && devicesObject.ServiceDeviceViewModels.Any(qr => qr.MdnsType is ServiceDevice.PairingMode.QrCode
+                                                          && qr.IpAddress == service.IpAddress))
+                return false;
+        }
+
+        if (device is WsaPkgDeviceViewModel wsaPkg)
+        {
+            // if WSA is not installed - hide it
+            if (wsaPkg.Status is DeviceStatus.Offline)
+                return false;
+
+            // if an online logical WSA device exists, the WSA package is hidden
+            if (devicesObject.LogicalDeviceViewModels.Any(logical => logical.Type is DeviceType.WSA && logical.Status is not DeviceStatus.Offline))
+                return false;
+        }
+
+        if (device is EmulatorPackageDeviceViewModel emuPkg)
+        {
+            if (!CoreData.Settings.EnableEmulatorDiscovery)
+                return false;
+
+            if (emuPkg.Status is DeviceStatus.Offline)
+                return false;
+
+            if (devicesObject.LogicalDeviceViewModels.Any(logical =>
+                    logical.Type is DeviceType.Emulator
+                    && logical.Status is not DeviceStatus.Offline
+                    && EmulatorMatchesPackage(logical, emuPkg)))
+                return false;
+        }
+
+        // if there's an offline WSA device - hide it
+        if (device is LogicalDeviceViewModel { Type: DeviceType.WSA, Status: DeviceStatus.Offline })
+            return false;
+
+        if (device is LogicalDeviceViewModel logicalDev && logicalDev.Type is not DeviceType.Emulator)
+        {
+            // if there are multiple logical devices of the same model, display their ID instead
+            logicalDev.UseIdForName = devicesObject.LogicalDeviceViewModels.Count(dev => dev.Device.Name.Equals(logicalDev.Device.Name) && dev.IpAddress != logicalDev.IpAddress) > 1;
+        }
+
+        return true;
+    }
+
+
+    public static bool EmulatorMatchesPackage(LogicalDeviceViewModel logical, EmulatorPackageDeviceViewModel emuPkg)
+    {
+        if (string.Equals(logical.AvdName, emuPkg.AvdName, StringComparison.Ordinal))
+            return true;
+
+        return IsRecentSingleEmulatorLaunch(logical, emuPkg);
+    }
+
+
+    private static bool IsRecentSingleEmulatorLaunch(LogicalDeviceViewModel logical, EmulatorPackageDeviceViewModel emuPkg)
+    {
+        if (emuPkg.LastLaunch == DateTime.MinValue || emuPkg.LastLaunch == DateTime.MaxValue)
+            return false;
+
+        if (DateTime.Now - emuPkg.LastLaunch > AdbExplorerConst.EMULATOR_BOOT_TIMEOUT)
+            return false;
+
+        var onlineEmulators = CoreData.Devices.LogicalDeviceViewModels
+            .Where(d => d.Type is DeviceType.Emulator && d.Status is not DeviceStatus.Offline)
+            .ToList();
+
+        return onlineEmulators.Count == 1 && onlineEmulators[0].ID == logical.ID;
+    }
 }

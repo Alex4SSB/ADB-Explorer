@@ -175,7 +175,7 @@ public class Battery : ObservableObject
         }
     }
 
-    public string LevelString => Data.RuntimeSettings.IsRTL
+    public string LevelString => CoreData.IsRightToLeft()
         ? $"%{Level}"
         : $"{Level}%";
 

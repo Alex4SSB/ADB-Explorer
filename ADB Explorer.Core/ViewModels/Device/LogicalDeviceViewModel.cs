@@ -21,7 +21,7 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         {
             if (SetProperty(ref _isOpen, value) && Root is RootStatus.Enabled)
             {
-                if (!value && Data.Settings.UnrootOnDisconnect is true)
+                if (!value && CoreData.Settings.UnrootOnDisconnect is true)
                     AdbService.Unroot(Device.ID);
             }
         }
@@ -54,7 +54,7 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
     {
         get
         {
-            if (Data.Settings?.CustomDeviceNames is { } names && names.TryGetValue(SavedLocationsKey, out var name) && !string.IsNullOrWhiteSpace(name))
+            if (CoreData.Settings?.CustomDeviceNames is { } names && names.TryGetValue(SavedLocationsKey, out var name) && !string.IsNullOrWhiteSpace(name))
                 return name;
 
             return null;
@@ -145,7 +145,7 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
                 continue;
 
             if (connection.Type is DeviceType.Local)
-                Task.Run(() => UsbVersion = NativeMethods.GetUsbLinkVersion(connection.ID));
+                Task.Run(() => UsbVersion = CoreData.DeviceActions.GetUsbLinkVersion(connection.ID));
             else if (connection.IsWifi)
                 Task.Run(RefreshWifiSpeeds);
         }
@@ -185,7 +185,7 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         if (Status is DeviceStatus.Offline || IsTestDevice != service.IsTestDevice)
             return false;
 
-        if (service.ID.StartsWith("adb-", StringComparison.Ordinal) && DeviceHelper.ParseMdnsSerial(service.ID) == SerialNumber)
+        if (service.ID.StartsWith("adb-", StringComparison.Ordinal) && DeviceParsing.ParseMdnsSerial(service.ID) == SerialNumber)
             return true;
 
         return IsIpAddressValid && IpAddress == service.IpAddress;
@@ -505,7 +505,7 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
 
         // Outside the lock: raising PropertyChanged may marshal to a UI thread that is itself waiting on it.
         RefreshSerialNumber();
-        App.SafeBeginInvoke(() =>
+        PlatformServices.Dispatcher.Post(() =>
         {
             OnPropertyChanged(nameof(BrandName));
             OnPropertyChanged(nameof(AndroidVersionString));
@@ -599,40 +599,40 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         // Not gated on !IsOpen - browsing an already-open device just points the active tab
         // at it again, so there's no reason to disable this then.
         BrowseCommand = new(() => device.Status is DeviceStatus.Ok && device.Type is not DeviceType.Sideload,
-                            () => DeviceHelper.BrowseDeviceAction(this));
+                            () => CoreData.DeviceActions.BrowseDevice(this));
 
         // The device's mount, at its root with a folder per drive
-        OpenInExplorerCommand = new(() => device.Status is DeviceStatus.Ok && device.Type is not (DeviceType.Sideload or DeviceType.Recovery),
-                                    () => DeviceMount.OpenInFileExplorer(this, ""),
+        OpenInExplorerCommand = new(() => CoreData.DeviceActions.CanOpenInFileManager && device.Status is DeviceStatus.Ok && device.Type is not (DeviceType.Sideload or DeviceType.Recovery),
+                                    () => CoreData.DeviceActions.OpenInFileManager(this),
                                     Strings.Formatted.S_MENU_OPEN_IN_WINDOWS_EXPLORER);
 
-        RemoveCommand = DeviceHelper.RemoveDeviceCommand(this);
+        RemoveCommand = CoreData.DeviceActions.RemoveDeviceCommand(this);
 
-        ToggleRootCommand = DeviceHelper.ToggleRootDeviceCommand(this);
+        ToggleRootCommand = CoreData.DeviceActions.ToggleRootDeviceCommand(this);
 
         EditNameCommand = new(() => device.Status is not DeviceStatus.Locked, ToggleNameEdit);
         ClearNameCommand = new(() => true, ClearCustomName);
 
-        App.SafeInvoke(() =>
+        PlatformServices.Dispatcher.Invoke(() =>
         {
-            Thread.CurrentThread.CurrentCulture = Data.Settings.ActualFormatCulture;
+            Thread.CurrentThread.CurrentCulture = CoreData.Settings.ActualFormatCulture;
 
             foreach (RebootCommand.RebootType type in Enum.GetValues<RebootCommand.RebootType>())
                 RebootCommands.Add(new RebootCommand(this, type));
         });
 
         SideloadCommand = new(() => Device.Type is DeviceType.Sideload or DeviceType.Recovery && device.Status is DeviceStatus.Ok,
-                              () => DeviceHelper.SideloadDeviceAction(this));
+                              () => CoreData.DeviceActions.SideloadDevice(this));
 
-        if (Data.DevicesObject is not null)
-            Data.DevicesObject.PropertyChanged += DevicesObject_PropertyChanged;
+        if (CoreData.Devices is not null)
+            CoreData.Devices.PropertyChanged += DevicesObject_PropertyChanged;
     }
 
     private void DevicesObject_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(Devices.DeviceToOpen))
         {
-            IsOpen = Data.DevicesObject?.DeviceToOpen?.ID == ID;
+            IsOpen = CoreData.Devices?.DeviceToOpen?.ID == ID;
 
             if (!IsOpen)
                 OnPropertyChanged(nameof(AndroidVersion));
@@ -708,7 +708,6 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
 
         OnPropertyChanged(nameof(Type));
         OnPropertyChanged(nameof(TypeIcon));
-        OnPropertyChanged(nameof(TypeIconContent));
         OnPropertyChanged(nameof(Tooltip));
     }
 
@@ -780,8 +779,8 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
 
         RefreshShellIdentity();
 
-        if (Data.ActiveDevice?.ID == ID)
-            AdbHelper.ApplyMountInfo(this, Data.DeviceCts.Token);
+        if (CoreData.GetActiveDevice()?.ID == ID)
+            CoreData.DeviceActions.ApplyMountInfo(this);
 
         OnPropertyChanged(nameof(Root));
     }
@@ -810,10 +809,10 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         OnPropertyChanged(nameof(Root));
         OnPropertyChanged(nameof(RootString));
 
-        if (Data.ActiveDevice?.ID == ID && Status is DeviceStatus.Ok)
+        if (CoreData.GetActiveDevice()?.ID == ID && Status is DeviceStatus.Ok)
         {
             RefreshShellIdentity();
-            AdbHelper.ApplyMountInfo(this, Data.DeviceCts.Token);
+            CoreData.DeviceActions.ApplyMountInfo(this);
         }
 
         return true;
@@ -842,9 +841,9 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
 
         var text = EditedName?.Trim() ?? "";
         if (text.Length == 0 || text == DefaultName)
-            Data.Settings.CustomDeviceNames.Remove(SavedLocationsKey);
+            CoreData.Settings.CustomDeviceNames.Remove(SavedLocationsKey);
         else
-            Data.Settings.CustomDeviceNames[SavedLocationsKey] = text;
+            CoreData.Settings.CustomDeviceNames[SavedLocationsKey] = text;
 
         IsEditingName = false;
         UpdateName();
@@ -852,7 +851,7 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
 
     private void ClearCustomName()
     {
-        Data.Settings.CustomDeviceNames.Remove(SavedLocationsKey);
+        CoreData.Settings.CustomDeviceNames.Remove(SavedLocationsKey);
 
         IsEditingName = false;
         UpdateName();
@@ -864,19 +863,19 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
 
     #region Drive handling
 
-    private void InitDeviceDrives() => App.SafeInvoke(InitDeviceDrivesCore);
+    private void InitDeviceDrives() => PlatformServices.Dispatcher.Invoke(InitDeviceDrivesCore);
 
     private void InitDeviceDrivesCore()
     {
         Drives.Add(new LogicalDriveViewModel(new(path: AdbExplorerConst.DRIVE_TYPES.First(d => d.Value is AbstractDrive.DriveType.Root).Key)));
         Drives.Add(new LogicalDriveViewModel(new(path: AdbExplorerConst.DRIVE_TYPES.First(d => d.Value is AbstractDrive.DriveType.Internal).Key)));
 
-        Drives.Add(new VirtualDriveViewModel(new(path: AdbLocation.StringFromLocation(Navigation.SpecialLocation.RecycleBin), itemsCount: null)));
+        Drives.Add(new VirtualDriveViewModel(new(path: Navigation.StringFromLocation(Navigation.SpecialLocation.RecycleBin), itemsCount: null)));
         Drives.Add(new VirtualDriveViewModel(new(path: AdbExplorerConst.TEMP_PATH)));
-        Drives.Add(new VirtualDriveViewModel(new(path: AdbLocation.StringFromLocation(Navigation.SpecialLocation.PackageDrive))));
+        Drives.Add(new VirtualDriveViewModel(new(path: Navigation.StringFromLocation(Navigation.SpecialLocation.PackageDrive))));
     }
 
-    internal void EnsureDefaultDrives() => App.SafeInvoke(EnsureDefaultDrivesCore);
+    internal void EnsureDefaultDrives() => PlatformServices.Dispatcher.Invoke(EnsureDefaultDrivesCore);
 
     private void EnsureDefaultDrivesCore()
     {
@@ -889,24 +888,24 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
             Drives.Add(new LogicalDriveViewModel(new(path: AdbExplorerConst.DRIVE_TYPES.First(d => d.Value is AbstractDrive.DriveType.Internal).Key)));
     }
 
-    public async Task<bool> UpdateDrives(IEnumerable<DriveSnapshot> snapshots, Dispatcher dispatcher, bool asyncClassify = false)
+    public async Task<bool> UpdateDrives(IEnumerable<DriveSnapshot> snapshots, bool asyncClassify = false)
     {
         bool collectionChanged;
 
         if (asyncClassify)
         {
-            collectionChanged = await UpdateExtensionDrivesAsync(snapshots, dispatcher);
+            collectionChanged = await UpdateExtensionDrivesAsync(snapshots);
         }
         else
         {
             collectionChanged = SetDrives(snapshots);
-            UpdateExtensionDrives(snapshots, dispatcher);
+            UpdateExtensionDrives(snapshots);
         }
 
         return collectionChanged;
     }
 
-    private void UpdateExtensionDrives(IEnumerable<DriveSnapshot> snapshots, Dispatcher dispatcher)
+    private void UpdateExtensionDrives(IEnumerable<DriveSnapshot> snapshots)
     {
         var mountTask = Task.Run(() => AdbService.GetRemovableDriveInfo(ID));
         mountTask.ContinueWith(t =>
@@ -914,7 +913,7 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
             if (t.IsCanceled)
                 return;
 
-            dispatcher.BeginInvoke(() => ApplyRemovableDriveInfo(t.Result));
+            PlatformServices.Dispatcher.Post(() => ApplyRemovableDriveInfo(t.Result));
         });
     }
 
@@ -934,7 +933,7 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         }
     }
 
-    private async Task<bool> UpdateExtensionDrivesAsync(IEnumerable<DriveSnapshot> snapshots, Dispatcher dispatcher)
+    private async Task<bool> UpdateExtensionDrivesAsync(IEnumerable<DriveSnapshot> snapshots)
     {
         var list = snapshots.ToList();
 
@@ -954,7 +953,7 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         });
 
         var result = false;
-        await dispatcher.BeginInvoke(() => result = SetDrives(list));
+        await PlatformServices.Dispatcher.InvokeAsync(() => result = SetDrives(list));
         return result;
     }
 

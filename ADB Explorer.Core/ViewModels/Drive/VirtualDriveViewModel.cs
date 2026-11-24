@@ -10,7 +10,7 @@ public partial class VirtualDriveViewModel : DriveViewModel
     /// <summary>The temp drive's installers are only counted with APK features on: without them, it has no count to show.</summary>
     public string ItemsCountText => Type switch
     {
-        AbstractDrive.DriveType.Temp when !Data.Settings.EnableApk => "",
+        AbstractDrive.DriveType.Temp when !CoreData.Settings.EnableApk => "",
         AbstractDrive.DriveType.Temp => Strings.Plurals.ApkInstallers(ItemsCount),
         AbstractDrive.DriveType.Package => Strings.Plurals.Packages(ItemsCount),
         _ => Strings.Plurals.ItemCount(ItemsCount),
@@ -39,11 +39,7 @@ public partial class VirtualDriveViewModel : DriveViewModel
             if (emptyChanged)
                 OnPropertyChanged(nameof(IsTrashEmpty));
 
-            if (Data.RuntimeSettings.SelectedDrive == this && Data.FileActions.IsDriveViewVisible)
-                FileActionLogic.UpdateFileActions();
-
-            if (emptyChanged && Type is AbstractDrive.DriveType.Trash)
-                NavHistory.RefreshMenuHistory();
+            CoreData.DeviceActions.OnDriveItemsCountChanged(this, emptyChanged);
         }
     }
 

@@ -27,7 +27,7 @@ public class HistoryDeviceViewModel : NewDeviceViewModel
     {
         Device = device;
 
-        RemoveCommand = DeviceHelper.RemoveDeviceCommand(this);
+        RemoveCommand = CoreData.DeviceActions.RemoveDeviceCommand(this);
     }
 
     public static HistoryDeviceViewModel FromNewDevice(NewDeviceViewModel device) => new(new()

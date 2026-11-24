@@ -10,17 +10,10 @@ public class ObservableList<T> : ObservableCollection<T> where T : INotifyProper
     public ObservableList(IEnumerable<T> items) : base(items) { }
 
     /// <summary>
-    /// WPF <see cref="System.Windows.Data.CollectionView"/> requires mutations on the UI dispatcher.
+    /// UI frameworks' collection views require mutations on the UI thread.
     /// Marshal all structural changes so background callers (device poll, drive refresh) cannot crash.
     /// </summary>
-    private static void InvokeOnUi(Action action)
-    {
-        var dispatcher = App.AppDispatcher;
-        if (dispatcher is null || dispatcher.CheckAccess())
-            action();
-        else
-            dispatcher.Invoke(action);
-    }
+    private static void InvokeOnUi(Action action) => PlatformServices.Dispatcher.Invoke(action);
 
     protected override void InsertItem(int index, T item) =>
         InvokeOnUi(() => base.InsertItem(index, item));

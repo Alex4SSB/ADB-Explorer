@@ -54,7 +54,7 @@ internal static partial class FileActionLogic
                 if (App.AppDispatcher is null)
                     return;
 
-                if (await device.UpdateDrives(result.Drives, App.AppDispatcher, asyncClassify))
+                if (await device.UpdateDrives(result.Drives, asyncClassify))
                 {
                     Data.RequestExplorer(ExplorerRequest.FilterDrives);
                     FolderHelper.CombineDisplayNames(device);
