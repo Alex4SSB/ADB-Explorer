@@ -54,7 +54,12 @@ public class HistoryDeviceViewModel : NewDeviceViewModel
         return historyDevice;
     }
 
-    public StorageDevice GetStorage() => StorageDevice.FromVM(this);
+    public StorageDevice GetStorage() => new()
+    {
+        DeviceName = DeviceName,
+        IpAddress = IsIpAddressValid ? IpAddress : HostName,
+        ConnectPort = ConnectPort
+    };
 
     public bool SetDeviceName(string name)
     {
@@ -67,14 +72,4 @@ public class HistoryDeviceViewModel : NewDeviceViewModel
 
         return false;
     }
-}
-
-public record struct StorageDevice(string DeviceName, string IpAddress, string ConnectPort)
-{
-    public static StorageDevice FromVM(HistoryDeviceViewModel device) => new()
-    {
-        DeviceName = device.DeviceName,
-        IpAddress = device.IsIpAddressValid ? device.IpAddress : device.HostName,
-        ConnectPort = device.ConnectPort
-    };
 }

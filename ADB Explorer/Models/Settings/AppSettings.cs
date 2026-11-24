@@ -2,7 +2,7 @@
 
 namespace ADB_Explorer.Models;
 
-public partial class AppSettings : ObservableObject, IJsonOnDeserialized, IJsonOnSerializing
+public partial class AppSettings : ObservableObject, IJsonOnDeserialized, IJsonOnSerializing, IAppSettings
 {
     public enum AppTheme
     {

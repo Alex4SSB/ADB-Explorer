@@ -157,7 +157,21 @@ public static partial class Data
     /// devices open in different tabs don't clobber each other's entries for the same path.</summary>
     public static Dictionary<(string? DeviceId, string Path), string> CurrentDisplayNames { get; set; } = [];
 
-    public static AppSettings Settings { get; set; } = new();
+    private static AppSettings _settings = Share(new());
+
+    /// <summary>Also shared with Core code as <see cref="CoreData.Settings"/>.</summary>
+    public static AppSettings Settings
+    {
+        get => _settings;
+        set => _settings = Share(value);
+    }
+
+    private static AppSettings Share(AppSettings settings)
+    {
+        CoreData.Settings = settings;
+
+        return settings;
+    }
 
     public static AppRuntimeSettings RuntimeSettings { get; set; } = new();
 
