@@ -73,7 +73,6 @@ public class Battery : ObservableObject
         {
             if (SetProperty(ref _chargeState, value))
             {
-                OnPropertyChanged(nameof(BatteryIcon));
                 OnPropertyChanged(nameof(CompactStateString));
                 OnPropertyChanged(nameof(BatteryLow));
                 OnPropertyChanged(nameof(FullyCharged));
@@ -89,7 +88,6 @@ public class Battery : ObservableObject
         {
             if (SetProperty(ref _level, value))
             {
-                OnPropertyChanged(nameof(BatteryIcon));
                 OnPropertyChanged(nameof(LevelString));
                 OnPropertyChanged(nameof(CompactStateString));
                 OnPropertyChanged(nameof(BatteryLow));
@@ -247,17 +245,6 @@ public class Battery : ObservableObject
             };
 
             return string.Format(Strings.Resources.S_BAT_HEALTH, healthString);
-        }
-    }
-
-    public Geometry BatteryIcon
-    {
-        get
-        {
-            if (ChargeState == ChargingState.Unknown || Level is null)
-                return FluentBatteryGeometries.Unknown;
-
-            return FluentBatteryGeometries.Get(Level.Value, ChargeState == ChargingState.Charging);
         }
     }
 

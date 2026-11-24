@@ -309,7 +309,7 @@ public partial class NavigationTreeNode : ObservableObject
         if (Drive is null)
             return;
 
-        if (e.PropertyName is nameof(DriveViewModel.Type) or nameof(DriveViewModel.DriveIcon))
+        if (e.PropertyName is nameof(DriveViewModel.Type) or nameof(DriveViewModel.IsTrashEmpty))
         {
             DisplayName = Drive.DisplayName;
             Icon = DriveIcon(Drive);

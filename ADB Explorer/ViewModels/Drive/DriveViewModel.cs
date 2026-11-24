@@ -49,29 +49,8 @@ public partial class DriveViewModel : AbstractDrive, IBrowserItem
     public string MountPoint => FSInfo?.MountPoint;
     public string[] MountOptions => FSInfo?.Options;
 
-    // Read at 2x the display size so the icon stays sharp under monitor scaling above 100%.
-    public BaseIcon? DriveIcon => GetIcon(48, pixelSize: 96);
-
-    /// <summary>
-    /// Same DLL-extracted icon shown in the details pane / navigation tree, displayed at <paramref name="size"/>
-    /// pixels but read from the icon source at <paramref name="pixelSize"/> (defaults to <paramref name="size"/>)
-    /// so it can be supersampled for crisp rendering under monitor DPI scaling.
-    /// </summary>
-    public BaseIcon? GetIcon(double size = 32, int? pixelSize = null)
-        => GetDriveIcon(Type, size, IsTrashEmpty, pixelSize);
-
-    /// <summary>The drive's icon at the size a dragged file's image is.</summary>
-    public BitmapSource DragImage => FileIconProvider.GetDriveIcon(Type, 120, IsTrashEmpty);
-
-    private bool IsTrashEmpty => this is VirtualDriveViewModel { ItemsCount: null or <= 0 };
-
-    public static BaseIcon? GetDriveIcon(DriveType type, double size = 32, bool trashEmpty = false, int? pixelSize = null)
-    {
-        if (type is DriveType.Unknown)
-            return null;
-
-        return new(FileIconProvider.GetDriveIcon(type, pixelSize ?? (int)size, trashEmpty), size);
-    }
+    /// <summary>Whether this is a trash drive with nothing in it; drive icons show an empty bin.</summary>
+    public bool IsTrashEmpty => this is VirtualDriveViewModel { ItemsCount: null or <= 0 };
 
     #endregion
 
@@ -94,7 +73,6 @@ public partial class DriveViewModel : AbstractDrive, IBrowserItem
         {
             Drive.Type = type;
             OnPropertyChanged(nameof(Type));
-            OnPropertyChanged(nameof(DriveIcon));
             OnPropertyChanged(nameof(DisplayName));
         }
     }

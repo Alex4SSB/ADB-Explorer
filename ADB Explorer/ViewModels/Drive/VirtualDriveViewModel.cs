@@ -37,7 +37,7 @@ public partial class VirtualDriveViewModel : DriveViewModel
             OnPropertyChanged(nameof(ItemsCountText));
 
             if (emptyChanged)
-                OnPropertyChanged(nameof(DriveIcon));
+                OnPropertyChanged(nameof(IsTrashEmpty));
 
             if (Data.RuntimeSettings.SelectedDrive == this && Data.FileActions.IsDriveViewVisible)
                 FileActionLogic.UpdateFileActions();

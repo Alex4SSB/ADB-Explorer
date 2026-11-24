@@ -245,7 +245,7 @@ public class AdbLocation : Navigation
             var trashEmpty = driveType is AbstractDrive.DriveType.Trash
                 && TrashHelper.GetTrashDrive(device)?.ItemsCount is null or <= 0;
 
-            return DriveViewModel.GetDriveIcon(driveType, size, trashEmpty);
+            return DriveVisuals.GetDriveIcon(driveType, size, trashEmpty);
         }
 
         var drive = device?.Drives.FirstOrDefault(d => d.Path == Path);
