@@ -12,6 +12,9 @@ public sealed class LinuxPlatformShell : IPlatformShell
 
     public string? GetFileManagerName(CultureInfo culture) => _fileManagerName.GetName(culture);
 
+    /// <summary>Linux builds of adb aren't signed, and their hashes aren't tracked.</summary>
+    public bool VerifyAdbExecutable(string adbPath) => true;
+
     public void OpenFolder(string folderPath) => Run("xdg-open", folderPath);
 
     public void RevealFile(string filePath)

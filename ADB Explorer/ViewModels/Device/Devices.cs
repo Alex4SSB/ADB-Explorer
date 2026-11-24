@@ -489,7 +489,12 @@ public partial class Devices : ObservableObject
                 continue;
             }
 
-            await Task.Run(() => result |= AdbService.GetDeviceIp(item));
+            var ip = await Task.Run(() => AdbService.GetDeviceIp(item.ID));
+            if (ip is not null)
+            {
+                item.SetIpAddress(ip);
+                result = true;
+            }
         }
 
         return result;

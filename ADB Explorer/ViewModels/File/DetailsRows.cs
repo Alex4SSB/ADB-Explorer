@@ -55,7 +55,7 @@ public static class DetailsRows
         if (Data.FileActions.IsRecycleBin)
             yield return new ItemDetailsViewModel<FileClass>(file, Strings.Resources.S_COLUMN_ORIGINAL_LOCATION, f => f.TrashIndex!.OriginalPath, valueIsLtr: true);
         else
-            yield return new ItemDetailsViewModel<FileClass>(file, Strings.Resources.S_ITEM_LOCATION, ArchivePath.FormatParentLocation, valueIsLtr: true);
+            yield return new ItemDetailsViewModel<FileClass>(file, Strings.Resources.S_ITEM_LOCATION, ArchiveHelper.FormatParentLocation, valueIsLtr: true);
 
         var archiveSummaryPath = ArchiveHelper.GetSummaryPath(file);
 

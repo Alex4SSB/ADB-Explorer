@@ -171,7 +171,7 @@ public partial class App
         AppCulture.ApplyThreadCultures();
 
 #if !DEPLOY
-        DebugLog.Init();
+        DebugLogSetup.Init();
 #endif
 
         ClearFoldersInAppData();

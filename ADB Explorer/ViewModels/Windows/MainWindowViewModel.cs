@@ -70,7 +70,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial ObservableList<Controls.TitleBarMenu.Notification> Notifications { get; set; } = [];
 
-    public bool IsNavigationEnabled => AdbHelper.CurrentAdbState.Status is AdbHelper.AdbStatus.Valid;
+    public bool IsNavigationEnabled => AdbHelper.CurrentAdbState.Status is AdbStatus.Valid;
 
     [ObservableProperty]
     public partial TaskbarItemProgressState TaskbarItemProgress { get; set; }

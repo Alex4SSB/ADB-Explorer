@@ -68,10 +68,10 @@ public static class ArchivePath
     public static string GetParent(string compositePath, string? deviceId = null)
     {
         if (!TryParse(compositePath, out var archivePath, out var internalPath, deviceId))
-            return FileHelper.GetParentPath(compositePath, deviceId);
+            return PathHelper.GetParentPath(compositePath, deviceId);
 
         if (string.IsNullOrEmpty(internalPath))
-            return FileHelper.GetParentPath(archivePath, deviceId);
+            return PathHelper.GetParentPath(archivePath, deviceId);
 
         var lastSep = internalPath.LastIndexOf('/');
         return lastSep < 0
@@ -82,11 +82,11 @@ public static class ArchivePath
     public static string GetBreadcrumbLabel(string compositePath, string? deviceId = null)
     {
         if (!TryParse(compositePath, out var archivePath, out var internalPath, deviceId))
-            return FileHelper.GetFullName(compositePath);
+            return PathHelper.GetFullName(compositePath);
 
         return string.IsNullOrEmpty(internalPath)
-            ? FileHelper.GetFullName(archivePath)
-            : FileHelper.GetFullName(internalPath);
+            ? PathHelper.GetFullName(archivePath)
+            : PathHelper.GetFullName(internalPath);
     }
 
     public static string FormatDetailsLocation(string path, string? deviceId = null)
@@ -100,10 +100,10 @@ public static class ArchivePath
     }
 
     private static string? ResolveDeviceId(string? deviceId)
-        => deviceId ?? Data.ActiveDevice?.ID;
+        => deviceId ?? CoreData.GetActiveDeviceId();
 
     public static bool IsBrowsableArchiveFile(string path, string? deviceId = null)
-        => ArchiveHelper.GetFamily(FileHelper.GetFullName(path)) is not ArchiveFamily.None
+        => ArchiveFormats.GetFamily(PathHelper.GetFullName(path)) is not ArchiveFamily.None
         && GetPathKind(deviceId, path) is DevicePathKind.RegularFile;
 
     private static DevicePathKind GetPathKind(string? deviceId, string candidatePath)
@@ -158,7 +158,7 @@ public static class ArchivePath
             var segment = path[i..segmentEnd];
 
             if (!string.IsNullOrEmpty(segment)
-                && ArchiveHelper.GetFamily(segment) is not ArchiveFamily.None)
+                && ArchiveFormats.GetFamily(segment) is not ArchiveFamily.None)
             {
                 var candidatePath = path[..segmentEnd];
                 if (GetPathKind(deviceId, candidatePath) is DevicePathKind.RegularFile)
@@ -176,10 +176,4 @@ public static class ArchivePath
 
         return false;
     }
-
-    /// <summary>The folder a file sits in, shown with archive separators as arrows when it's inside an archive.</summary>
-    public static string FormatParentLocation(FileClass file)
-        => IsArchivePath(file.ParentPath, Data.ActiveDevice?.ID)
-            ? FormatDetailsLocation(file.ParentPath, Data.ActiveDevice?.ID)
-            : file.ParentPath;
 }

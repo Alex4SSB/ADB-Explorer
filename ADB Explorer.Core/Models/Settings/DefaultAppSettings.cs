@@ -61,5 +61,16 @@ public partial class DefaultAppSettings : ObservableObject, IAppSettings
     [ObservableProperty]
     public partial bool SearchArchives { get; set; }
 
+    [ObservableProperty]
+    public partial FileSizeDisplay FileSizeMode { get; set; } = FileSizeDisplay.KMG;
+
+    [ObservableProperty]
+    public partial int FileSizeDecimal { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial bool EnableLog { get; set; }
+
+    public bool DisableAdbRestrictionsActive { get; set; }
+
     public CultureInfo ActualFormatCulture { get; set; } = CultureInfo.CurrentCulture;
 }

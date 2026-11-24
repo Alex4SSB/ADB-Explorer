@@ -152,21 +152,7 @@ public static class FileHelper
         return false;
     }
 
-    private static readonly char[] WildcardChars = ['*', '?', '['];
-
-    /// <summary>Whether <paramref name="query"/> contains an unescaped wildcard char (<c>* ? [</c>).</summary>
-    public static bool ContainsWildcard(string query)
-    {
-        for (int i = 0; i < query.Length; i++)
-        {
-            if (query[i] == '\\')
-                i++;
-            else if (WildcardChars.Contains(query[i]))
-                return true;
-        }
-
-        return false;
-    }
+    public static bool ContainsWildcard(string query) => PathHelper.ContainsWildcard(query);
 
     /// <summary>Matches a search query: plain substring, or (if it has an unescaped <c>* ? [...]</c>)
     /// the same glob dialect as device-side <c>find</c>.</summary>
@@ -322,13 +308,7 @@ public static class FileHelper
 
     public static string ConcatPaths(ShellItem path1, string path2) =>
         ConcatPaths(path1.FileSystemPath, path2, '\\');
-
-    public static string ConcatPaths(string path1, string path2, char separator = '/')
-    {
-        string result = $"{path1.TrimEnd('/', '\\')}{separator}{path2.TrimStart('/', '\\')}";
-
-        return result.Replace(separator is '/' ? '\\' : '/', separator);
-    }
+    public static string ConcatPaths(string path1, string path2, char separator = '/') => PathHelper.ConcatPaths(path1, path2, separator);
 
     public static string ExtractRelativePath(string fullPath, string parent, bool includeSelf = true, bool isSearchMode = false)
     {
@@ -361,18 +341,7 @@ public static class FileHelper
             ? $"./{result.TrimEnd('/')}"
             : result;
     }
-
-    public static string GetParentPath(string fullPath, string? deviceId = null)
-    {
-        if (ArchivePath.IsArchivePath(fullPath, deviceId))
-            return ArchivePath.GetParent(fullPath, deviceId);
-
-        var index = LastSeparatorIndex(fullPath);
-        if (index.Value == 0)
-            index = 1;
-
-        return fullPath[..index];
-    }
+    public static string GetParentPath(string fullPath, string? deviceId = null) => PathHelper.GetParentPath(fullPath, deviceId);
 
     public static string GetShortFileName(string fullName, int length = -1)
     {
@@ -385,45 +354,15 @@ public static class FileHelper
 
         return name.Length > length ? name[..length] + "…" : name;
     }
+    public static string GetFullName(string fullPath) => PathHelper.GetFullName(fullPath);
 
-    public static string GetFullName(string fullPath)
-    {
-        if (string.IsNullOrEmpty(fullPath))
-            return fullPath;
+    public static char GetSeparator(string path) => PathHelper.GetSeparator(path);
 
-        var separator = GetSeparator(fullPath);
-        if (fullPath.IndexOf(separator) == fullPath.Length - 1)
-            return fullPath;
+    public static Index LastSeparatorIndex(string path) => PathHelper.LastSeparatorIndex(path);
 
-        fullPath = fullPath.TrimEnd(separator);
-        var index = LastSeparatorIndex(fullPath);
+    public static Index NextSeparatorIndex(string parentPath, string childPath) => PathHelper.NextSeparatorIndex(parentPath, childPath);
 
-        return index.IsFromEnd
-            ? fullPath
-            : fullPath[(index.Value + 1)..];
-    }
-
-    public static char GetSeparator(string path)
-    {
-        if (path.Contains('/'))
-            return '/';
-
-        return path.Contains('\\')
-            ? '\\'
-            : '\0';
-    }
-
-    public static Index LastSeparatorIndex(string path)
-        => IndexAdjust(path.LastIndexOf(GetSeparator(path)));
-
-    public static Index NextSeparatorIndex(string parentPath, string childPath)
-        => IndexAdjust(childPath.IndexOf(GetSeparator(childPath), parentPath.Length + 1));
-
-    public static Index IndexAdjust(int originalIndex) => originalIndex switch
-    {
-        < 0 => ^0,
-        _ => originalIndex,
-    };
+    public static Index IndexAdjust(int originalIndex) => PathHelper.IndexAdjust(originalIndex);
 
     public static string DirectChildPath(string parentPath, string childPath)
     {
@@ -442,26 +381,7 @@ public static class FileHelper
         return files.Select(f => f.Size.GetValueOrDefault(0)).Sum();
     }
 
-    /// <summary>
-    /// Returns the extension (including the period ".").<br />
-    /// Returns an empty string if file has no extension.
-    /// </summary>
-    public static string GetExtension(string fullName)
-    {
-        if (string.IsNullOrEmpty(fullName))
-            return "";
-
-        var lastDot = fullName.LastIndexOf('.');
-        if (lastDot < 1)
-            return "";
-
-        var secondLast = fullName[..lastDot].LastIndexOf('.');
-
-        if (secondLast > 0 && fullName[(secondLast + 1)..lastDot] == "tar")
-            return fullName[secondLast..];
-
-        return fullName[lastDot..];
-    }
+    public static string GetExtension(string fullName) => PathHelper.GetExtension(fullName);
 
     /// <summary>
     /// When the extension is a Unicode icon (emoji, symbol, private-use), returns the glyph
@@ -833,43 +753,7 @@ public static class FileHelper
         return photos / Data.DirList.FileList.Count > PHOTO_DIR_THRESHOLD;
     }
 
-    /// <summary>
-    /// Resolves an executable name (e.g. "adb") to its full path by searching the system PATH directories.
-    /// </summary>
-    /// <returns>The full path to the executable if found; otherwise, <see langword="null"/>.</returns>
-    public static string ResolveExecutableFromPath(string fileName)
-    {
-        var pathEnv = Environment.GetEnvironmentVariable("PATH");
-        if (string.IsNullOrEmpty(pathEnv))
-            return null;
-
-        // PATHEXT defines executable extensions to try (e.g. ".EXE;.CMD")
-        var extensions = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE")
-            .Split(';', StringSplitOptions.RemoveEmptyEntries);
-
-        bool hasExtension = Path.HasExtension(fileName);
-
-        foreach (var dir in pathEnv.Split(';', StringSplitOptions.RemoveEmptyEntries))
-        {
-            if (hasExtension)
-            {
-                var candidate = Path.Combine(dir, fileName);
-                if (File.Exists(candidate))
-                    return Path.GetFullPath(candidate);
-            }
-            else
-            {
-                foreach (var ext in extensions)
-                {
-                    var candidate = Path.Combine(dir, fileName + ext);
-                    if (File.Exists(candidate))
-                        return Path.GetFullPath(candidate);
-                }
-            }
-        }
-
-        return null;
-    }
+    public static string? ResolveExecutableFromPath(string fileName) => PathHelper.ResolveExecutableFromPath(fileName);
 
     /// <summary>Decodes text bytes, honoring a byte order mark when present.</summary>
     public static string DecodeText(byte[] bytes)

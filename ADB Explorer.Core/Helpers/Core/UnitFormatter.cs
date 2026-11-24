@@ -12,31 +12,31 @@ public static class UnitFormatter
 
     public static string BytesToSize(this long bytes,
                                      bool scaleSpace = false,
-                                     AppSettings.FileSizeDisplay? fileSizeMode = null,
+                                     FileSizeDisplay? fileSizeMode = null,
                                      int? fileSizeDecimal = null)
     {
         if (bytes < 0)
             return "";
 
-        var mode = fileSizeMode ?? Data.Settings.FileSizeMode;
+        var mode = fileSizeMode ?? CoreData.Settings.FileSizeMode;
         int scale = 0;
         int round = 0;
 
-        if (bytes == 0 || mode is AppSettings.FileSizeDisplay.B)
+        if (bytes == 0 || mode is FileSizeDisplay.B)
         {
 
         }
-        else if (mode is AppSettings.FileSizeDisplay.K)
+        else if (mode is FileSizeDisplay.K)
         {
             scale = 1;
         }
-        else if (mode > AppSettings.FileSizeDisplay.K)
+        else if (mode > FileSizeDisplay.K)
         {
             scale = Convert.ToInt32(Math.Floor(Math.Round(Math.Log(bytes, 1024), 2)));
             var max = Math.Min(_byteScaleTable.Keys.Last(), (int)mode);
 
             scale = Math.Clamp(scale, 0, max);
-            round = fileSizeDecimal ?? Data.Settings.FileSizeDecimal;
+            round = fileSizeDecimal ?? CoreData.Settings.FileSizeDecimal;
         }
 
         double value = bytes / Math.Pow(1024, scale);
@@ -48,7 +48,7 @@ public static class UnitFormatter
     }
 
     public static string BytesToDriveSize(this long bytes, bool scaleSpace = false) =>
-        bytes.BytesToSize(scaleSpace, AppSettings.FileSizeDisplay.KMG, 1);
+        bytes.BytesToSize(scaleSpace, FileSizeDisplay.KMG, 1);
 
     private static string FormatFileSizeNumber(double value, int decimalPlaces)
     {
@@ -56,7 +56,7 @@ public static class UnitFormatter
             ? "#,##0"
             : $"#,##0.{new string('#', decimalPlaces)}";
 
-        return value.ToString(pattern, Data.Settings.ActualFormatCulture);
+        return value.ToString(pattern, CoreData.Settings.ActualFormatCulture);
     }
 
     private static readonly Dictionary<int, string> _ampScaleTable = new()

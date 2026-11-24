@@ -8,6 +8,7 @@
     <AssemblyName>ADB_Explorer.Core</AssemblyName>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Platforms>x64;ARM64</Platforms>
     <Configurations>Debug;Release;Deploy</Configurations>
     <!-- Use Roslyn (csc) instead of legacy al.exe for satellite assemblies; al.exe rejects /platform:arm64 (AL1012) -->
@@ -21,6 +22,14 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ADB Explorer" />
     <InternalsVisibleTo Include="ADB_Test" />
+  </ItemGroup>
+
+  <!-- AdvancedSharpAdbClient fork (github.com/Alex4SSB/AdvancedSharpAdbClient, branch fix/stat-v2-offsets),
+       built for plain net10.0 so it runs on every OS. All projects reference this same build. -->
+  <ItemGroup>
+    <Reference Include="AdvancedSharpAdbClient">
+      <HintPath>..\ADB Explorer\Libs\AdvancedSharpAdbClient\net10.0\AdvancedSharpAdbClient.dll</HintPath>
+    </Reference>
   </ItemGroup>
 
   <ItemGroup>

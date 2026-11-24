@@ -82,7 +82,7 @@ public partial class AdbService
     }
 
     /// <summary>Finds files under <paramref name="path"/> whose contents match <paramref name="query"/> (literal).
-    /// Archive files (<see cref="ArchiveHelper.ArchiveExcludeGlobs"/>) are always excluded.</summary>
+    /// Archive files (<see cref="ArchiveFormats.ArchiveExcludeGlobs"/>) are always excluded.</summary>
     public static IEnumerable<FileStat> SearchContentsStreaming(string deviceID, string path, string query, bool recursive, CancellationToken cancellationToken, bool caseSensitive = false)
     {
         string[] matchArgs = PrepContentSearchArgs(path, query, recursive, caseSensitive);
@@ -176,7 +176,7 @@ public partial class AdbService
 
         var nameArg = caseSensitive ? "-name" : "-iname";
         var trimmedQuery = query.Trim();
-        var pattern = FileHelper.ContainsWildcard(trimmedQuery) ? trimmedQuery : $"*{EscapeFindPattern(trimmedQuery)}*";
+        var pattern = PathHelper.ContainsWildcard(trimmedQuery) ? trimmedQuery : $"*{EscapeFindPattern(trimmedQuery)}*";
         var lineEnd = $"\\n'";
 
         if (ShellCommands.FindPrintf(deviceID))
@@ -235,7 +235,7 @@ public partial class AdbService
         if (recursive)
         {
             // Short "-S PATTERN" does not take its value on-device (verified on-emulator); long form does.
-            var excludeArgs = ArchiveHelper.ArchiveExcludeGlobs.Select(glob => $"--exclude={EscapeAdbShellString(glob)}");
+            var excludeArgs = ArchiveFormats.ArchiveExcludeGlobs.Select(glob => $"--exclude={EscapeAdbShellString(glob)}");
 
             return
             [
@@ -249,7 +249,7 @@ public partial class AdbService
         }
 
         // grep has no shallow-recursion flag; enumerate depth-1 files via find and pipe them through xargs.
-        var excludeFind = ArchiveHelper.ArchiveExcludeGlobs.SelectMany(glob => new[] { "-not", "-iname", EscapeAdbShellString(glob) });
+        var excludeFind = ArchiveFormats.ArchiveExcludeGlobs.SelectMany(glob => new[] { "-not", "-iname", EscapeAdbShellString(glob) });
         var grep = ShellCommands.TranslateCommand("grep");
 
         return
@@ -294,7 +294,7 @@ public partial class AdbService
             return null;
 
         var fullPath = parts[0];
-        var name = FileHelper.GetFullName(fullPath);
+        var name = PathHelper.GetFullName(fullPath);
         var isDirectory = parts[1] == "d";
         var isLink = parts[1] == "l";
 

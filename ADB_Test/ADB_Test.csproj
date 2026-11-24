@@ -34,7 +34,7 @@
        the NuGet package, doesn't flow to this project through the ProjectReference. -->
   <ItemGroup>
     <Reference Include="AdvancedSharpAdbClient">
-      <HintPath>..\ADB Explorer\Libs\AdvancedSharpAdbClient\AdvancedSharpAdbClient.dll</HintPath>
+      <HintPath>..\ADB Explorer\Libs\AdvancedSharpAdbClient\net10.0\AdvancedSharpAdbClient.dll</HintPath>
     </Reference>
   </ItemGroup>
 

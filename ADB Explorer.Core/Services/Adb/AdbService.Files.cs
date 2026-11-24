@@ -55,8 +55,8 @@ public partial class AdbService
     /// <summary>A single path's entry, as its folder's listing would give it (links not followed), or null if it can't be stat'ed.</summary>
     public static FileStat? TryGetFileStat(string deviceId, string path)
     {
-        var parent = FileHelper.GetParentPath(path);
-        var name = FileHelper.GetFullName(path);
+        var parent = PathHelper.GetParentPath(path);
+        var name = PathHelper.GetFullName(path);
 
         if (TrySync(() => SyncLstat(deviceId, path), out var stat))
         {
@@ -204,7 +204,7 @@ public partial class AdbService
 
         return new(
             FullName: name,
-            FullPath: FileHelper.ConcatPaths(path, name),
+            FullPath: PathHelper.ConcatPaths(path, name),
             Type: type,
             IsLink: mode.HasFlag(UnixFileMode.S_IFLNK),
             Size: size,
@@ -414,7 +414,7 @@ public partial class AdbService
         }
     }
 
-    public static void ListDirectory(string deviceId, string path, ref ConcurrentQueue<FileStat> output, Dispatcher dispatcher, CancellationToken cancellationToken)
+    public static void ListDirectory(string deviceId, string path, ref ConcurrentQueue<FileStat> output, Action<Exception> onError, CancellationToken cancellationToken)
     {
         try
         {
@@ -433,16 +433,7 @@ public partial class AdbService
         { }
         catch (Exception e)
         {
-            var message = e.Message;
-            if (!string.IsNullOrEmpty(message))
-                message += "\n\n";
-
-            dispatcher.Invoke(() => DialogService.ShowMessage(message + Strings.Resources.S_LS_ERROR,
-                                                              Strings.Resources.S_LS_ERROR_TITLE,
-                                                              DialogService.DialogIcon.Critical,
-                                                              true,
-                                                              copyToClipboard: true,
-                                                              error: DialogError.ListDirectoryFailed));
+            onError(e);
         }
     }
 

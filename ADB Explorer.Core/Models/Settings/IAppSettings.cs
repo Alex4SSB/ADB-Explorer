@@ -48,6 +48,16 @@ public interface IAppSettings : INotifyPropertyChanged
 
     bool SearchArchives { get; }
 
+    FileSizeDisplay FileSizeMode { get; }
+
+    int FileSizeDecimal { get; }
+
+    /// <summary>Whether adb commands are added to the command log.</summary>
+    bool EnableLog { get; }
+
+    /// <summary>Whether the checks on the adb executable's path and signature are off for this session.</summary>
+    bool DisableAdbRestrictionsActive { get; }
+
     /// <summary>Culture for numbers, dates and times.</summary>
     CultureInfo ActualFormatCulture { get; }
 }

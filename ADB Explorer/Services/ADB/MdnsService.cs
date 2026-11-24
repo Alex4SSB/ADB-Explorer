@@ -84,7 +84,7 @@ public class MdnsService : ObservableObject
     public void Restart()
     {
         AdbService.KillAdbServer();
-        if (AdbHelper.CurrentAdbState.Status is not AdbHelper.AdbStatus.Valid)
+        if (AdbHelper.CurrentAdbState.Status is not AdbStatus.Valid)
             return;
 
         State = MdnsState.Disabled;

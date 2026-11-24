@@ -13,6 +13,46 @@ public static class AdbExplorerConst
     public const string RECYCLE_PATH = $"/sdcard/{RECYCLE_FOLDER}";
     public const string RECYCLE_INDEX_SUFFIX = ".index";
 
+    public static readonly Dictionary<string, AbstractDrive.DriveType> DRIVE_TYPES = new()
+    {
+        { "/sdcard", AbstractDrive.DriveType.Internal },
+        { "/storage/emulated/0", AbstractDrive.DriveType.Internal },
+        { "/storage/self/primary", AbstractDrive.DriveType.Internal },
+        { "/mnt/sdcard", AbstractDrive.DriveType.Internal },
+        { "/storage/emulated", AbstractDrive.DriveType.Internal },
+        { "/mnt/runtime/write/emulated/0", AbstractDrive.DriveType.Internal }, // for emulators
+        { RECYCLE_PATH, AbstractDrive.DriveType.Trash },
+        { $"/storage/emulated/0/{RECYCLE_FOLDER}", AbstractDrive.DriveType.Trash },
+        { $"/storage/self/primary/{RECYCLE_FOLDER}", AbstractDrive.DriveType.Trash },
+        { $"/mnt/sdcard/{RECYCLE_FOLDER}", AbstractDrive.DriveType.Trash },
+        { $"/mnt/runtime/write/emulated/0/{RECYCLE_FOLDER}", AbstractDrive.DriveType.Trash },
+        { Navigation.StringFromLocation(Navigation.SpecialLocation.RecycleBin), AbstractDrive.DriveType.Trash },
+        { TEMP_PATH, AbstractDrive.DriveType.Temp },
+        { Navigation.StringFromLocation(Navigation.SpecialLocation.PackageDrive), AbstractDrive.DriveType.Package },
+        { "/", AbstractDrive.DriveType.Root },
+    };
+
+    private static readonly Dictionary<string, AbstractDrive.DriveType> _inetrnalDrivePaths
+        = DRIVE_TYPES.Where(kv => kv.Value is AbstractDrive.DriveType.Internal).ToDictionary();
+
+    public static bool IsInternalStoragePath(string path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return false;
+
+        return _inetrnalDrivePaths.Any(kv => path == kv.Key || path.StartsWith($"{kv.Key}/", StringComparison.Ordinal));
+    }
+
+    public static List<string> POSSIBLE_RECYCLE_PATHS =>
+        [.. _inetrnalDrivePaths.Select(kv => $"{kv.Key}/{RECYCLE_FOLDER}")];
+
+    /// <summary>
+    /// Per-device <c>{internal storage}/Android</c> paths whose directory entry FUSE forbids renaming or deleting.
+    /// Contents under these paths remain writable.
+    /// </summary>
+    public static readonly string[] FUSE_PROTECTED_ANDROID_ROOT_PATHS =
+        [.. _inetrnalDrivePaths.Select(kv => $"{kv.Key.TrimEnd('/')}/Android")];
+
     public const int DIR_LIST_START_COUNT = 100;
     public const int DIR_LIST_UPDATE_THRESHOLD_MIN = 100;
     public const int DIR_LIST_UPDATE_START_THRESHOLD_MIN = 10;

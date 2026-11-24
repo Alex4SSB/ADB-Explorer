@@ -54,7 +54,7 @@ public static class ArchiveListing
 
     public static ArchiveToc FetchTableOfContents(string deviceId, string archivePath, CancellationToken cancellationToken)
     {
-        var family = ArchiveHelper.GetFamily(archivePath);
+        var family = ArchiveFormats.GetFamily(archivePath);
         if (family is ArchiveFamily.None)
             return new([], null);
 
@@ -168,11 +168,11 @@ public static class ArchiveListing
         if (members is null || members.Count == 0)
             return [];
 
-        if (ArchiveHelper.GetFamily(archivePath) is not ArchiveFamily.Zip)
+        if (ArchiveFormats.GetFamily(archivePath) is not ArchiveFamily.Zip)
             return [];
 
 #if DEBUG
-        ApkIconService.MarkLoadStep(
+        CoreData.MarkLoadStep(
             $"FetchZipMemberListing start ({members.Count}): {string.Join(',', members)}");
         var sw = Stopwatch.StartNew();
 #endif
@@ -199,7 +199,7 @@ public static class ArchiveListing
 
         var entries = ParseZip(stdout).Entries;
 #if DEBUG
-        ApkIconService.MarkLoadStep(
+        CoreData.MarkLoadStep(
             $"FetchZipMemberListing parse done ({entries.Count} hits, stdout={stdout.Length}B, {sw.ElapsedMilliseconds}ms)");
 #endif
         return entries;

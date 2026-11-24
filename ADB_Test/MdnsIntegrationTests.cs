@@ -347,7 +347,7 @@ public class MdnsIntegrationTests
         Data.DevicesObject.UIList.Clear();
 
         AdbService.VerifyAdbVersion(adb);
-        Assert.AreEqual(AdbHelper.AdbStatus.Valid, AdbHelper.CurrentAdbState.Status, $"{version} was rejected");
+        Assert.AreEqual(AdbStatus.Valid, AdbHelper.CurrentAdbState.Status, $"{version} was rejected");
 
         // A fresh server per test, so no services are cached from a previous one
         AdbService.KillAdbServer(restart: true);

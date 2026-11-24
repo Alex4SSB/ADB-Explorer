@@ -49,7 +49,7 @@
        branch fix/stat-v2-offsets) until the stat v2 time offsets fix (upstream PR #141) is released. -->
   <ItemGroup>
     <Reference Include="AdvancedSharpAdbClient">
-      <HintPath>Libs\AdvancedSharpAdbClient\AdvancedSharpAdbClient.dll</HintPath>
+      <HintPath>Libs\AdvancedSharpAdbClient\net10.0\AdvancedSharpAdbClient.dll</HintPath>
     </Reference>
   </ItemGroup>
 

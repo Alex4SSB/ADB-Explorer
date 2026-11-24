@@ -200,13 +200,27 @@ public partial class DirectoryLister(Dispatcher dispatcher, LogicalDeviceViewMod
         _currentFileQueue = new ConcurrentQueue<FileStat>();
 
         ReadTask = Task.Run(() =>
-            AdbService.ListDirectory(Device.ID, path, ref _currentFileQueue, Dispatcher, CurrentCancellationToken.Token),
+            AdbService.ListDirectory(Device.ID, path, ref _currentFileQueue, ShowListingError, CurrentCancellationToken.Token),
             CurrentCancellationToken.Token);
         ReadTask.ContinueWith((t) => Dispatcher.BeginInvoke(() => OnReadComplete(t)), CurrentCancellationToken.Token);
 
         Task.Delay(DIR_LIST_VISIBLE_PROGRESS_DELAY).ContinueWith((t) => Dispatcher.BeginInvoke(() => IsProgressVisible = InProgress), CurrentCancellationToken.Token);
 
         ScheduleUpdate();
+    }
+
+    private void ShowListingError(Exception e)
+    {
+        var message = e.Message;
+        if (!string.IsNullOrEmpty(message))
+            message += "\n\n";
+
+        Dispatcher.Invoke(() => DialogService.ShowMessage(message + Strings.Resources.S_LS_ERROR,
+                                                          Strings.Resources.S_LS_ERROR_TITLE,
+                                                          DialogService.DialogIcon.Critical,
+                                                          true,
+                                                          copyToClipboard: true,
+                                                          error: DialogError.ListDirectoryFailed));
     }
 
     /// <summary>

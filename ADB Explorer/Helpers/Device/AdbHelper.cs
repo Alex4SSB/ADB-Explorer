@@ -2,42 +2,9 @@ using AdvancedSharpAdbClient;
 
 namespace ADB_Explorer.Helpers;
 
-public partial class AdbState : ObservableObject
-{
-    [ObservableProperty]
-    public partial string Path { get; set; }
-
-    [ObservableProperty]
-    public partial AdbHelper.AdbStatus Status { get; set; } = AdbHelper.AdbStatus.NotFound;
-
-    [ObservableProperty]
-    public partial Version Version { get; set; }
-
-    public string VersionString => $"v{Version}";
-
-    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
-    {
-        base.OnPropertyChanged(e);
-        if (e.PropertyName == nameof(Version))
-        {
-            OnPropertyChanged(nameof(VersionString));
-        }
-    }
-}
-
 public static class AdbHelper
 {
-    public enum AdbStatus
-    {
-        NotFound,       // we don't know where to look
-        PathInvalid,    // we know where to look but we'd rather not
-        Compromised,    // we found it but we'd rather not execute it
-        VersionUnknown, // it is safe but it doesn't report its version
-        Outdated,       // it is definitely ADB but it is too old
-        Valid           // all good
-    }
-
-    public static AdbState CurrentAdbState { get; } = new();
+    public static AdbState CurrentAdbState => AdbState.Current;
 
     public static Task<bool> CheckAdbVersion() => Task.Run(() =>
     {

@@ -3,12 +3,17 @@ using AdvancedSharpAdbClient.Models;
 using static ADB_Explorer.Models.AbstractFile;
 using static ADB_Explorer.Models.AdbExplorerConst;
 using static ADB_Explorer.Models.AdbRegEx;
-using static ADB_Explorer.Models.Data;
 
 namespace ADB_Explorer.Services;
 
 public partial class AdbService
 {
+    /// <summary>When an adb command last completed; a long gap while idle means the server stopped responding.</summary>
+    public static DateTime LastServerResponse { get; set; } = DateTime.Now;
+
+    /// <summary>Raised when adb can't be started, so the app can ask for its location.</summary>
+    public static event Action? AdbSetupRequired;
+
     private const string GET_DEVICES = "devices";
     private const string MDNS_OPENSCREEN = "ADB_MDNS_OPENSCREEN";
     private const string MDNS = "ADB_MDNS";
@@ -78,8 +83,8 @@ public partial class AdbService
 
         cmdProcess.Start();
 
-        if (Settings.EnableLog && !IsLogPaused)
-            CommandLog.Add(new($"{file} {arguments}"));
+        if (CoreData.Settings.EnableLog && !CoreData.IsLogPaused)
+            CoreData.CommandLog.Add(new($"{file} {arguments}"));
 
         return cmdProcess;
     }
@@ -89,7 +94,7 @@ public partial class AdbService
     {
 #if DEBUG
         var summary = FormatProcessSummary(file, cmd, args);
-        ApkIconService.MarkLoadStep($"ADB start: {summary}");
+        CoreData.MarkLoadStep($"ADB start: {summary}");
         var sw = Stopwatch.StartNew();
 #endif
 
@@ -110,7 +115,7 @@ public partial class AdbService
             stdout = stdoutTask.Result;
             stderr = stderrTask.Result;
 #if DEBUG
-            ApkIconService.MarkLoadStep(
+            CoreData.MarkLoadStep(
                 $"ADB done exit={cmdProcess.ExitCode} out={stdout.Length}B err={stderr.Length}B ({sw.ElapsedMilliseconds}ms): {summary}");
 #endif
             return cmdProcess.ExitCode;
@@ -127,7 +132,7 @@ public partial class AdbService
             stderr = "";
 
 #if DEBUG
-            ApkIconService.MarkLoadStep($"ADB cancelled ({sw.ElapsedMilliseconds}ms): {summary}");
+            CoreData.MarkLoadStep($"ADB cancelled ({sw.ElapsedMilliseconds}ms): {summary}");
 #endif
             return -1;
         }
@@ -165,7 +170,7 @@ public partial class AdbService
     public static int ExecuteAdbCommand(string cmd, out string stdout, out string stderr, CancellationToken cancellationToken, params string[] args)
     {
         // No adb resolved yet (startup, setup mode): fail like a missing adb.exe rather than throw.
-        if (string.IsNullOrEmpty(AdbHelper.CurrentAdbState.Path))
+        if (string.IsNullOrEmpty(AdbState.Current.Path))
         {
             stdout = "";
             stderr = "";
@@ -174,13 +179,13 @@ public partial class AdbService
 
         try
         {
-            var result = ExecuteCommand(AdbHelper.CurrentAdbState.Path, cmd, out stdout, out stderr, Encoding.UTF8, cancellationToken, args);
-            DiskUsagePollingService.LastServerResponse = DateTime.Now;
+            var result = ExecuteCommand(AdbState.Current.Path, cmd, out stdout, out stderr, Encoding.UTF8, cancellationToken, args);
+            AdbService.LastServerResponse = DateTime.Now;
             return result;
         }
         catch (Win32Exception)
         {
-            AdbHelper.EnterAdbSetupMode();
+            AdbSetupRequired?.Invoke();
             stdout = "";
             stderr = "";
             return -1;
@@ -226,7 +231,7 @@ public partial class AdbService
     {
 #if DEBUG
         var summary = FormatProcessSummary(file, cmd, args);
-        ApkIconService.MarkLoadStep($"ADB async start: {summary}");
+        CoreData.MarkLoadStep($"ADB async start: {summary}");
         var sw = Stopwatch.StartNew();
 #endif
 
@@ -258,7 +263,7 @@ public partial class AdbService
                     { }
                 }
 
-            DiskUsagePollingService.LastServerResponse = DateTime.Now;
+            AdbService.LastServerResponse = DateTime.Now;
         };
         cmdProcess.ErrorDataReceived += (sender, e) =>
         {
@@ -309,14 +314,14 @@ public partial class AdbService
                 ActiveCommandProcesses.TryRemove(processId, out _);
             UpdateCommandActive(-1);
 #if DEBUG
-            ApkIconService.MarkLoadStep($"ADB async done exit={exitCode} ({sw.ElapsedMilliseconds}ms): {summary}");
+            CoreData.MarkLoadStep($"ADB async done exit={exitCode} ({sw.ElapsedMilliseconds}ms): {summary}");
 #endif
         }
     }
 
     public static IEnumerable<string> ExecuteAdbCommandAsync(string cmd, CancellationToken cancellationToken, params string[] args)
     {
-        using var enumerator = ExecuteCommandAsync(AdbHelper.CurrentAdbState.Path, cmd, Encoding.UTF8, cancellationToken, args: args).GetEnumerator();
+        using var enumerator = ExecuteCommandAsync(AdbState.Current.Path, cmd, Encoding.UTF8, cancellationToken, args: args).GetEnumerator();
         while (true)
         {
             bool moved;
@@ -330,7 +335,7 @@ public partial class AdbService
             }
             catch (Win32Exception)
             {
-                AdbHelper.EnterAdbSetupMode();
+                AdbSetupRequired?.Invoke();
                 yield break;
             }
 
@@ -476,14 +481,14 @@ public partial class AdbService
     {
         if (string.IsNullOrEmpty(adbPath))
         {
-            AdbHelper.CurrentAdbState.Status = AdbHelper.AdbStatus.NotFound;
+            AdbState.Current.Status = AdbStatus.NotFound;
             return;
         }
 
         // Forbid UNC paths for security reasons
-        if (!Settings.DisableAdbRestrictionsActive && adbPath.StartsWith(@"\\"))
+        if (!CoreData.Settings.DisableAdbRestrictionsActive && adbPath.StartsWith(@"\\"))
         {
-            AdbHelper.CurrentAdbState.Status = AdbHelper.AdbStatus.PathInvalid;
+            AdbState.Current.Status = AdbStatus.PathInvalid;
             return;
         }
 
@@ -492,42 +497,28 @@ public partial class AdbService
         if (file.Exists)
         {
             // Forbid symlinks for security reasons
-            if (!Settings.DisableAdbRestrictionsActive && file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            if (!CoreData.Settings.DisableAdbRestrictionsActive && file.Attributes.HasFlag(FileAttributes.ReparsePoint))
             {
-                AdbHelper.CurrentAdbState.Status = AdbHelper.AdbStatus.PathInvalid;
+                AdbState.Current.Status = AdbStatus.PathInvalid;
                 return;
             }
         }
         else
         {
             // If the path is not a direct file reference, try to resolve it from the system PATH
-            adbPath = FileHelper.ResolveExecutableFromPath(adbPath);
+            adbPath = PathHelper.ResolveExecutableFromPath(adbPath);
             if (adbPath is null)
             {
-                AdbHelper.CurrentAdbState.Status = AdbHelper.AdbStatus.NotFound;
+                AdbState.Current.Status = AdbStatus.NotFound;
                 return;
             }
         }
 
-        if (!Settings.DisableAdbRestrictionsActive)
+        // The OS checks it's a genuine adb build (on Windows: a known hash or Google's signature)
+        if (!CoreData.Settings.DisableAdbRestrictionsActive && !(PlatformServices.Shell?.VerifyAdbExecutable(adbPath) ?? true))
         {
-            bool isHashValid = false;
-            var adbSHA = Security.CalculateWindowsFileHash(adbPath, true);
-            if (adbSHA is not null)
-            {
-                // First check against the hardcoded list of known ADB versions
-                isHashValid = AdbVersions.HashList.Contains(adbSHA);
-
-                // If not found, verify the certificate is valid and is from Google. ADB is signed since 34.0.5
-                if (!isHashValid)
-                    isHashValid = Security.VerifyAuthenticode(adbPath, "Google LLC");
-            }
-
-            if (!isHashValid)
-            {
-                AdbHelper.CurrentAdbState.Status = AdbHelper.AdbStatus.Compromised;
-                return;
-            }
+            AdbState.Current.Status = AdbStatus.Compromised;
+            return;
         }
         
         int exitCode = 1;
@@ -542,7 +533,7 @@ public partial class AdbService
 
         if (exitCode != 0)
         {
-            AdbHelper.CurrentAdbState.Status = AdbHelper.AdbStatus.VersionUnknown;
+            AdbState.Current.Status = AdbStatus.VersionUnknown;
             return;
         }
 
@@ -550,22 +541,22 @@ public partial class AdbService
         var match = RE_ADB_VERSION().Match(stdout);
         if (!match.Success)
         {
-            AdbHelper.CurrentAdbState.Status = AdbHelper.AdbStatus.VersionUnknown;
+            AdbState.Current.Status = AdbStatus.VersionUnknown;
             return;
         }
 
-        AdbHelper.CurrentAdbState.Path = match.Groups["Path"].Value.Trim();
+        AdbState.Current.Path = match.Groups["Path"].Value.Trim();
 
         string version = match.Groups["version"].Value;
         if (!string.IsNullOrEmpty(version) && Version.TryParse(version, out Version parsedVersion))
         {
-            AdbHelper.CurrentAdbState.Version = parsedVersion;
-            AdbHelper.CurrentAdbState.Status = AdbHelper.CurrentAdbState.Version < MIN_ADB_VERSION
-                ? AdbHelper.AdbStatus.Outdated
-                : AdbHelper.AdbStatus.Valid;
+            AdbState.Current.Version = parsedVersion;
+            AdbState.Current.Status = AdbState.Current.Version < MIN_ADB_VERSION
+                ? AdbStatus.Outdated
+                : AdbStatus.Valid;
         }
         else
-            AdbHelper.CurrentAdbState.Status = AdbHelper.AdbStatus.VersionUnknown;
+            AdbState.Current.Status = AdbStatus.VersionUnknown;
     }
 
     public static readonly char[] LINE_SEPARATORS = ['\n', '\r'];
@@ -587,11 +578,11 @@ public readonly record struct DeviceSnapshot(
 {
     public static DeviceSnapshot Parse(Match match)
     {
-        var name = DeviceHelper.ParseDeviceName(match.Groups["model"].Value, match.Groups["device"].Value);
+        var name = DeviceParsing.ParseDeviceName(match.Groups["model"].Value, match.Groups["device"].Value);
         var id = match.Groups["id"].Value;
         var status = match.Groups["status"].Value;
-        var type = DeviceHelper.GetType(id, status);
-        var deviceStatus = DeviceHelper.GetStatus(status);
+        var type = DeviceParsing.GetType(id, status);
+        var deviceStatus = DeviceParsing.GetStatus(status);
         var ip = type is DeviceType.Remote ? id.Split(':')[0] : "";
         var rootStatus = type is DeviceType.Recovery ? RootStatus.Enabled : RootStatus.Unchecked;
 

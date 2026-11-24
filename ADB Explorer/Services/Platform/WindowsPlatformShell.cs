@@ -25,6 +25,16 @@ public sealed partial class WindowsPlatformShell : IPlatformShell
         return _fileManagerName.Value;
     }
 
+    /// <summary>A known adb build's hash, or a valid Google signature (adb is signed since 34.0.5).</summary>
+    public bool VerifyAdbExecutable(string adbPath)
+    {
+        var adbSHA = Security.CalculateWindowsFileHash(adbPath, true);
+        if (adbSHA is null)
+            return false;
+
+        return AdbVersions.HashList.Contains(adbSHA) || Security.VerifyAuthenticode(adbPath, "Google LLC");
+    }
+
     public void OpenFolder(string folderPath) => Process.Start("explorer.exe", $"\"{folderPath}\"");
 
     public void RevealFile(string filePath) => Process.Start("explorer.exe", $"/select,\"{filePath}\"");

@@ -2,34 +2,15 @@ namespace ADB_Explorer.Helpers;
 
 public static class ArchiveHelper
 {
-    private static readonly HashSet<string> TarExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".TAR", ".TGZ", ".TPZ", ".TZST", ".TBZ", ".TBZ2", ".TXZ",
-    };
+    public static ArchiveFamily GetFamily(string fileName) => ArchiveFormats.GetFamily(fileName);
 
-    public static ArchiveFamily GetFamily(string fileName)
-    {
-        var ext = FileHelper.GetExtension(fileName);
-        if (string.IsNullOrEmpty(ext))
-            return ArchiveFamily.None;
+    public static IEnumerable<string> ArchiveExcludeGlobs => ArchiveFormats.ArchiveExcludeGlobs;
 
-        var extUpper = ext.ToUpperInvariant();
-
-        if (AdbExplorerConst.APK_NAMES.Contains(extUpper) || extUpper == ".ZIP")
-            return ArchiveFamily.Zip;
-
-        if (TarExtensions.Contains(extUpper) || extUpper.StartsWith(".TAR.", StringComparison.Ordinal))
-            return ArchiveFamily.Tar;
-
-        return ArchiveFamily.None;
-    }
-
-    /// <summary>Glob patterns (for <c>grep -S</c>/<c>--exclude</c>) covering every extension <see cref="GetFamily"/> recognizes.</summary>
-    public static IEnumerable<string> ArchiveExcludeGlobs =>
-        AdbExplorerConst.APK_NAMES.Select(ext => $"*{ext.ToLowerInvariant()}")
-            .Append("*.zip")
-            .Concat(TarExtensions.Select(ext => $"*{ext.ToLowerInvariant()}"))
-            .Append("*.tar.*");
+    /// <summary>The folder a file sits in, shown with archive separators as arrows when it's inside an archive.</summary>
+    public static string FormatParentLocation(FileClass file)
+        => ArchivePath.IsArchivePath(file.ParentPath, Data.ActiveDevice?.ID)
+            ? ArchivePath.FormatDetailsLocation(file.ParentPath, Data.ActiveDevice?.ID)
+            : file.ParentPath;
 
     /// <summary>Content-searches the files directly inside the archive folder at <paramref name="compositePath"/>
     /// (an <see cref="ArchivePath"/>); returns matched entries' composite full paths.</summary>

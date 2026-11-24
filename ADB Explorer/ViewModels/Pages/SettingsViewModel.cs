@@ -144,12 +144,12 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     {
         AdbStatus = AdbHelper.CurrentAdbState.Status switch
         {
-            AdbHelper.AdbStatus.NotFound => string.Format(Strings.Resources.S_ADB_NOT_FOUND, Strings.Resources.S_SETTINGS_OVERRIDE_ADB),
-            AdbHelper.AdbStatus.PathInvalid => string.Format(Strings.Resources.S_ADB_PATH_INVALID, "ADB"),
-            AdbHelper.AdbStatus.Compromised => Strings.Resources.S_ADB_COMPROMISED,
-            AdbHelper.AdbStatus.VersionUnknown => Strings.Resources.S_MISSING_ADB_OVERRIDE,
-            AdbHelper.AdbStatus.Outdated => Strings.Resources.S_ADB_VERSION_LOW_OVERRIDE,
-            AdbHelper.AdbStatus.Valid => null,
+            Helpers.AdbStatus.NotFound => string.Format(Strings.Resources.S_ADB_NOT_FOUND, Strings.Resources.S_SETTINGS_OVERRIDE_ADB),
+            Helpers.AdbStatus.PathInvalid => string.Format(Strings.Resources.S_ADB_PATH_INVALID, "ADB"),
+            Helpers.AdbStatus.Compromised => Strings.Resources.S_ADB_COMPROMISED,
+            Helpers.AdbStatus.VersionUnknown => Strings.Resources.S_MISSING_ADB_OVERRIDE,
+            Helpers.AdbStatus.Outdated => Strings.Resources.S_ADB_VERSION_LOW_OVERRIDE,
+            Helpers.AdbStatus.Valid => null,
             _ => throw new InvalidOperationException("Unknown ADB status")
         };
     }

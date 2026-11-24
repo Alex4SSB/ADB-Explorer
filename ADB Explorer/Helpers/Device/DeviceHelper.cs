@@ -2,42 +2,11 @@
 
 public static partial class DeviceHelper
 {
-    public static DeviceStatus GetStatus(string status) => status switch
-    {
-        "device" or "recovery" or "sideload" => DeviceStatus.Ok,
-        "offline" => DeviceStatus.Offline,
-        "unauthorized" or "authorizing" => DeviceStatus.Unauthorized,
-        _ => throw new NotImplementedException(),
-    };
+    public static DeviceStatus GetStatus(string status) => DeviceParsing.GetStatus(status);
 
-    public static DeviceType GetType(string id, string status)
-    {
-        if (status == "recovery")
-            return DeviceType.Recovery;
+    public static DeviceType GetType(string id, string status) => DeviceParsing.GetType(id, status);
 
-        if (status == "sideload")
-            return DeviceType.Sideload;
-
-        if (id.Contains("._adb-tls-"))
-            return DeviceType.Service;
-        if (id.Contains(':'))
-        {
-            return AdbExplorerConst.LOOPBACK_ADDRESSES.Contains(id.Split(':')[0])
-                ? DeviceType.WSA
-                : DeviceType.Remote;
-        }
-
-        return id.Contains("emulator")
-            ? DeviceType.Emulator
-            : DeviceType.Local;
-    }
-
-    public static string ParseDeviceName(string model, string device)
-    {
-        var name = string.IsNullOrEmpty(model) ? device : model;
-
-        return name.Replace('_', ' ');
-    }
+    public static string ParseDeviceName(string model, string device) => DeviceParsing.ParseDeviceName(model, device);
 
     /// <summary>Extracts the serial from an mDNS name like <c>adb-SERIAL-xYz123._adb-tls-connect._tcp</c>.</summary>
     public static string ParseMdnsSerial(string id)

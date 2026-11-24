@@ -181,10 +181,10 @@ public static class ShellCommands
 
     public static string TranslateCommand(string cmd)
     {
-        if (Data.Settings.EnableBusyBox
+        if (CoreData.Settings.EnableBusyBox
             && Enum.TryParse<ShellCmd>(cmd, out var enumCmd)
-            && Data.ActiveDevice is not null
-            && DeviceCommands.TryGetValue(Data.ActiveDevice.ID, out var device)
+            && CoreData.GetActiveDeviceId() is { } activeDeviceId
+            && DeviceCommands.TryGetValue(activeDeviceId, out var device)
             && device.Commands.TryGetValue(enumCmd, out var deviceCmd))
             return deviceCmd;
 
@@ -193,7 +193,7 @@ public static class ShellCommands
 
     public static void FindCommands(string deviceID)
     {
-        if (!Data.Settings.EnableBusyBox)
+        if (!CoreData.Settings.EnableBusyBox)
         {
             ProbeShellCommands(deviceID);
 
@@ -234,7 +234,7 @@ public static class ShellCommands
                                                              out string findResult,
                                                              out _,
                                                              CancellationToken.None,
-                                                             [.. Commands.Select(c => FileHelper.ConcatPaths(mainPath, c)), "2>/dev/null"]);
+                                                             [.. Commands.Select(c => PathHelper.ConcatPaths(mainPath, c)), "2>/dev/null"]);
         if (returnCode == 127)
         {
             if (!busyBoxExists)
@@ -246,12 +246,12 @@ public static class ShellCommands
                                                     out findResult,
                                                     out _,
                                                     CancellationToken.None,
-                                                    [.. Commands.Select(c => FileHelper.ConcatPaths(mainPath, c)), "2>/dev/null"]);
+                                                    [.. Commands.Select(c => PathHelper.ConcatPaths(mainPath, c)), "2>/dev/null"]);
         }
 
         var findPrintf = ProbeFind(deviceID, busyBoxExists).FindPrintf;
 
-        var sysBinCmds = findResult.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries).Select(FileHelper.GetFullName).ToList();
+        var sysBinCmds = findResult.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries).Select(PathHelper.GetFullName).ToList();
         var missingCmds = Commands.Except(sysBinCmds).ToList();
 
         if (!cmdPaths.Remove(SYS_BIN))
@@ -267,10 +267,10 @@ public static class ShellCommands
                                                     out findResult,
                                                     out _,
                                                     CancellationToken.None,
-                                                    [.. missingCmds.Select(c => FileHelper.ConcatPaths(cmdPath, c)), "2>/dev/null"]);
+                                                    [.. missingCmds.Select(c => PathHelper.ConcatPaths(cmdPath, c)), "2>/dev/null"]);
 
             var newCmds = findResult.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries)
-                                    .Select(FileHelper.GetFullName);
+                                    .Select(PathHelper.GetFullName);
 
             foreach (var item in newCmds)
             {
@@ -331,7 +331,7 @@ public static class ShellCommands
             Md5SumCommand = hashProbe.Md5SumCommand,
         };
 
-        NotifyAppDriveThumbsLockIfCurrent(deviceID);
+        CommandsFound?.Invoke(deviceID);
     }
 
     private static void ProbeShellCommands(string deviceID)
@@ -372,16 +372,11 @@ public static class ShellCommands
             Md5SumCommand = hashProbe.Md5SumCommand,
         };
 
-        NotifyAppDriveThumbsLockIfCurrent(deviceID);
+        CommandsFound?.Invoke(deviceID);
     }
 
-    private static void NotifyAppDriveThumbsLockIfCurrent(string deviceID)
-    {
-        if (Data.ActiveDevice?.ID != deviceID)
-            return;
-
-        App.SafeBeginInvoke(() => Data.FileActions.NotifyAppDriveThumbsLocked());
-    }
+    /// <summary>Raised with the device ID once its shell commands are known.</summary>
+    public static event Action<string>? CommandsFound;
 
     private static HashProbeResult ProbeHashCommands(string deviceID, bool busyBoxExists)
     {
@@ -527,7 +522,7 @@ public static class ShellCommands
     {
         var available = compressors
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-            .Select(FileHelper.GetFullName)
+            .Select(PathHelper.GetFullName)
             .ToHashSet(StringComparer.Ordinal);
 
         foreach (var (compression, compressor, decompressor) in TarCompressionTools)

@@ -2,12 +2,14 @@
 using AdvancedSharpAdbClient.Models;
 
 using static ADB_Explorer.Models.AdbRegEx;
-using static ADB_Explorer.Models.Data;
 
 namespace ADB_Explorer.Services;
 
 public partial class AdbService
 {
+    /// <summary>Raised after root or unroot, with the device ID and whether adbd now runs as root.</summary>
+    public static event Action<string, bool>? DeviceRootChanged;
+
     public static IEnumerable<DeviceSnapshot> GetDevices(CancellationToken cancellationToken)
     {
         ExecuteAdbCommand(GET_DEVICES, out string stdout, out string stderr, cancellationToken, "-l");
@@ -187,7 +189,7 @@ public partial class AdbService
 
         var success = !stdout.Contains("cannot run as root");
         if (success)
-            DevicesObject.UpdateDeviceRoot(deviceId, false);
+            DeviceRootChanged?.Invoke(deviceId, false);
 
         return success;
     }
@@ -201,7 +203,7 @@ public partial class AdbService
             ExecuteDeviceAdbCommand(deviceId, "", out stdout, out _, CancellationToken.None, "unroot");
 
         var result = stdout.Contains("restarting adbd as non root");
-        DevicesObject.UpdateDeviceRoot(deviceId, result);
+        DeviceRootChanged?.Invoke(deviceId, result);
 
         return result;
     }
@@ -323,18 +325,15 @@ public partial class AdbService
             throw new Exception(string.IsNullOrEmpty(stderr) ? stdout : stderr);
     }
 
-    public static bool GetDeviceIp(DeviceViewModel device)
+    /// <summary>The device's Wi-Fi IP address, or <see langword="null"/> if it has none.</summary>
+    public static string? GetDeviceIp(string deviceId)
     {
-        if (ExecuteDeviceAdbShellCommand(device.ID, "ip", out string stdout, out _, CancellationToken.None, INET_ARGS) != 0)
-            return false;
+        if (ExecuteDeviceAdbShellCommand(deviceId, "ip", out string stdout, out _, CancellationToken.None, INET_ARGS) != 0)
+            return null;
 
         var match = RE_DEVICE_WLAN_INET().Match(stdout);
-        if (!match.Success)
-            return false;
 
-        device.SetIpAddress(match.Groups["IP"].Value);
-
-        return true;
+        return match.Success ? match.Groups["IP"].Value : null;
     }
 
     public static bool ForceMediaScan(string deviceId)

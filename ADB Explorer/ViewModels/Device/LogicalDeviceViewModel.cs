@@ -868,8 +868,8 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
 
     private void InitDeviceDrivesCore()
     {
-        Drives.Add(new LogicalDriveViewModel(new(path: AppConst.DRIVE_TYPES.First(d => d.Value is AbstractDrive.DriveType.Root).Key)));
-        Drives.Add(new LogicalDriveViewModel(new(path: AppConst.DRIVE_TYPES.First(d => d.Value is AbstractDrive.DriveType.Internal).Key)));
+        Drives.Add(new LogicalDriveViewModel(new(path: AdbExplorerConst.DRIVE_TYPES.First(d => d.Value is AbstractDrive.DriveType.Root).Key)));
+        Drives.Add(new LogicalDriveViewModel(new(path: AdbExplorerConst.DRIVE_TYPES.First(d => d.Value is AbstractDrive.DriveType.Internal).Key)));
 
         Drives.Add(new VirtualDriveViewModel(new(path: AdbLocation.StringFromLocation(Navigation.SpecialLocation.RecycleBin), itemsCount: null)));
         Drives.Add(new VirtualDriveViewModel(new(path: AdbExplorerConst.TEMP_PATH)));
@@ -886,7 +886,7 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         if (Drives.Count == 0)
             InitDeviceDrivesCore();
         else
-            Drives.Add(new LogicalDriveViewModel(new(path: AppConst.DRIVE_TYPES.First(d => d.Value is AbstractDrive.DriveType.Internal).Key)));
+            Drives.Add(new LogicalDriveViewModel(new(path: AdbExplorerConst.DRIVE_TYPES.First(d => d.Value is AbstractDrive.DriveType.Internal).Key)));
     }
 
     public async Task<bool> UpdateDrives(IEnumerable<DriveSnapshot> snapshots, Dispatcher dispatcher, bool asyncClassify = false)

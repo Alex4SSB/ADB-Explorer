@@ -530,7 +530,7 @@ public static class AppActions
             FileActionLogic.OpenInWindowsExplorer,
             Strings.Formatted.S_MENU_OPEN_IN_WINDOWS_EXPLORER),
         new(FileActionType.NewTab,
-            () => Tabs is not null && AdbHelper.CurrentAdbState.Status is AdbHelper.AdbStatus.Valid,
+            () => Tabs is not null && AdbHelper.CurrentAdbState.Status is AdbStatus.Valid,
             () => Tabs?.AddTab(),
             Strings.Resources.S_NEW_TAB,
             new(Key.T, ModifierKeys.Control),

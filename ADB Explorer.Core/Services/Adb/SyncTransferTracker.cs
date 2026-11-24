@@ -27,7 +27,7 @@ internal static class SyncTransferTracker
     private static void NoteTransfer()
     {
         _lastTransferUtc = DateTime.UtcNow;
-        DiskUsagePollingService.LastServerResponse = DateTime.Now;
+        AdbService.LastServerResponse = DateTime.Now;
     }
 
     /// <summary>

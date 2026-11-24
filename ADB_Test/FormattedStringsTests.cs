@@ -103,6 +103,8 @@ public class FormattedStringsTests
 
         public string AdbExecutableName => "adb";
 
+        public bool VerifyAdbExecutable(string adbPath) => true;
+
         public void OpenFolder(string folderPath) { }
 
         public void RevealFile(string filePath) { }

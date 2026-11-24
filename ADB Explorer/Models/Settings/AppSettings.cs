@@ -36,14 +36,6 @@ public partial class AppSettings : ObservableObject, IJsonOnDeserialized, IJsonO
         OneHour,
     }
 
-    public enum FileSizeDisplay
-    {
-        B,
-        K,
-        KM,
-        KMG,
-    }
-
     /// <summary>
     /// Portable-build update policy. Legacy JSON bool values map via
     /// <see cref="CheckForUpdatesJsonConverter"/> (<c>false</c>→<see cref="Off"/>, <c>true</c>→<see cref="Check"/>).
@@ -352,7 +344,7 @@ public partial class AppSettings : ObservableObject, IJsonOnDeserialized, IJsonO
         // The initial verification may have run under the default restricted state and flagged a
         // user-approved ADB as invalid. Now that the setting is known, re-evaluate.
         if (_disableAdbRestrictionsActive
-            && AdbHelper.CurrentAdbState.Status is not AdbHelper.AdbStatus.Valid)
+            && AdbHelper.CurrentAdbState.Status is not AdbStatus.Valid)
         {
             _ = AdbHelper.CheckAdbVersion();
         }

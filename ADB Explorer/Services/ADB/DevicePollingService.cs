@@ -23,7 +23,7 @@ public class DevicePollingService : BackgroundService
             try
             {
                 if (!Data.RuntimeSettings.IsPollingStopped
-                    && AdbHelper.CurrentAdbState.Status is AdbHelper.AdbStatus.Valid
+                    && AdbHelper.CurrentAdbState.Status is AdbStatus.Valid
                     && Data.DevicesObject is not null)
                 {
                     await PollAsync(stoppingToken);

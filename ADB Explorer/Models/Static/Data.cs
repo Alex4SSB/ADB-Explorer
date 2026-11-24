@@ -159,6 +159,24 @@ public static partial class Data
 
     private static AppSettings _settings = Share(new());
 
+    private static readonly bool _coreHooked = HookCore();
+
+    /// <summary>Gives Core code what it reads from the app: the active device and app reactions to Core events.</summary>
+    private static bool HookCore()
+    {
+        CoreData.GetActiveDeviceId = () => ActiveDevice?.ID;
+        CoreData.LoadStepMarker = step => ApkIconService.MarkLoadStep(step);
+        AdbService.DeviceRootChanged += (id, isRoot) => DevicesObject?.UpdateDeviceRoot(id, isRoot);
+        AdbService.AdbSetupRequired += AdbHelper.EnterAdbSetupMode;
+        ShellCommands.CommandsFound += id =>
+        {
+            if (ActiveDevice?.ID == id)
+                App.SafeBeginInvoke(() => FileActions.NotifyAppDriveThumbsLocked());
+        };
+
+        return true;
+    }
+
     /// <summary>Also shared with Core code as <see cref="CoreData.Settings"/>.</summary>
     public static AppSettings Settings
     {
@@ -177,7 +195,7 @@ public static partial class Data
 
     public static CopyPasteService CopyPaste { get; } = new();
 
-    public static ObservableCollection<Log> CommandLog { get; set; } = [];
+    public static ObservableCollection<Log> CommandLog => CoreData.CommandLog;
 
     public static ObservableList<TrashIndexer> RecycleIndex { get; set; } = [];
 
@@ -226,7 +244,7 @@ public static partial class Data
 
     public static ObservableProperty<Type> CurrentPage { get; set; } = new();
 
-    public static ObservableProperty<bool> IsLogPaused { get; set; } = new();
+    public static ObservableProperty<bool> IsLogPaused => CoreData.IsLogPaused;
 
     public static ObservableProperty<IBrowserItem?> ItemToSelect { get; set; } = new();
 

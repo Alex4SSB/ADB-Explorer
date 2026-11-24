@@ -61,7 +61,7 @@ public class MdnsEmulatorTests
             UseOwnServer();
 
             AdbService.VerifyAdbVersion(adb);
-            Assert.AreEqual(AdbHelper.AdbStatus.Valid, AdbHelper.CurrentAdbState.Status, $"{InitialVersion} was rejected");
+            Assert.AreEqual(AdbStatus.Valid, AdbHelper.CurrentAdbState.Status, $"{InitialVersion} was rejected");
 
             AdbService.KillAdbServer(restart: true);
             _serverVersion = InitialVersion;
@@ -254,7 +254,7 @@ public class MdnsEmulatorTests
         Data.DevicesObject.UIList.Clear();
 
         AdbService.VerifyAdbVersion(adb);
-        Assert.AreEqual(AdbHelper.AdbStatus.Valid, AdbHelper.CurrentAdbState.Status, $"{version} was rejected");
+        Assert.AreEqual(AdbStatus.Valid, AdbHelper.CurrentAdbState.Status, $"{version} was rejected");
 
         // A client of another version would restart the server anyway; doing it here waits for the emulator to return
         if (_serverVersion != version)
