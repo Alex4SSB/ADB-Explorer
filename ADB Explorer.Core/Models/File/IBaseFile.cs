@@ -27,7 +27,7 @@ public interface IBaseFile
 }
 
 /// <summary>
-/// Represents the items that can be displayed in the browser - <see cref="FileClass"/> and <see cref="Package"/>.
+/// Represents the items that can be displayed in the browser - <c>FileClass</c> and <c>Package</c>.
 /// </summary>
 public interface IBrowserItem
 {

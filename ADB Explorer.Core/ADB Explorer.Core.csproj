@@ -23,6 +23,10 @@
     <InternalsVisibleTo Include="ADB_Test" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
   <!-- Count-dependent strings (Strings.Plurals), translated in Weblate as i18next v4 JSON.
        Embedded in this assembly - no satellite assemblies, so the culture isn't inferred from the name. -->
   <ItemGroup>
