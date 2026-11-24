@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Cross-platform UI (Linux first, then macOS). Proof of concept: browses device folders. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Not ADB_Explorer.Avalonia: that namespace would hide Avalonia's own inside the app -->
+    <RootNamespace>ADB_Explorer.AvaloniaUI</RootNamespace>
+    <AssemblyName>adb-explorer</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Platforms>x64;ARM64</Platforms>
+    <Configurations>Debug;Release;Deploy</Configurations>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Deploy'">
+    <DefineConstants>$(DefineConstants);DEPLOY</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ADB Explorer.Core\ADB Explorer.Core.csproj" />
+  </ItemGroup>
+
+  <!-- The same AdvancedSharpAdbClient fork as the Windows app (stat v2 time offsets fix, upstream PR #141),
+       built for plain net10.0: the Windows app's copy targets net10.0-windows and won't run elsewhere. -->
+  <ItemGroup>
+    <Reference Include="AdvancedSharpAdbClient">
+      <HintPath>..\ADB Explorer\Libs\AdvancedSharpAdbClient\net10.0\AdvancedSharpAdbClient.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageReference Include="FluentAvaloniaUI" Version="3.1.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+</Project>

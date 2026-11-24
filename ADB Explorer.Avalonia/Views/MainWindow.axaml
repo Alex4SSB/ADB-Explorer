@@ -1,0 +1,122 @@
+<Window
+    x:Class="ADB_Explorer.AvaloniaUI.Views.MainWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:FluentAvalonia.UI.Controls"
+    xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
+    xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    x:DataType="vm:MainViewModel"
+    Title="ADB Explorer"
+    Width="1000"
+    Height="640"
+    MinWidth="560"
+    MinHeight="360">
+
+    <DockPanel>
+        <Grid
+            Margin="8"
+            ColumnDefinitions="220,Auto,*,Auto,Auto"
+            ColumnSpacing="6"
+            DockPanel.Dock="Top">
+            <ComboBox
+                HorizontalAlignment="Stretch"
+                ItemsSource="{Binding Devices}"
+                PlaceholderText="No device"
+                SelectedItem="{Binding SelectedDevice}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="m:DeviceItem">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button
+                Grid.Column="1"
+                Command="{Binding GoUpCommand}"
+                ToolTip.Tip="Up">
+                <ui:FASymbolIcon Symbol="Up" />
+            </Button>
+            <TextBox
+                Grid.Column="2"
+                VerticalContentAlignment="Center"
+                Text="{Binding PathText}">
+                <TextBox.KeyBindings>
+                    <KeyBinding Command="{Binding NavigateToPathTextCommand}" Gesture="Enter" />
+                </TextBox.KeyBindings>
+            </TextBox>
+            <Button
+                Grid.Column="3"
+                Command="{Binding ReloadCommand}"
+                ToolTip.Tip="Reload folder">
+                <ui:FASymbolIcon Symbol="Refresh" />
+            </Button>
+            <Button
+                Grid.Column="4"
+                Command="{Binding RefreshDevicesCommand}"
+                Content="Refresh devices" />
+        </Grid>
+
+        <Grid
+            Margin="8,4"
+            ColumnDefinitions="*,Auto"
+            DockPanel.Dock="Bottom">
+            <TextBlock
+                VerticalAlignment="Center"
+                Text="{Binding Status}"
+                TextTrimming="CharacterEllipsis" />
+            <ProgressBar
+                Grid.Column="1"
+                Width="120"
+                IsIndeterminate="True"
+                IsVisible="{Binding IsBusy}" />
+        </Grid>
+
+        <Grid RowDefinitions="Auto,*">
+            <Grid
+                Margin="12,0,12,4"
+                ColumnDefinitions="28,*,100,170"
+                Opacity="0.7">
+                <TextBlock Grid.Column="1" Text="Name" />
+                <TextBlock
+                    Grid.Column="2"
+                    Margin="0,0,12,0"
+                    HorizontalAlignment="Right"
+                    Text="Size" />
+                <TextBlock Grid.Column="3" Text="Modified" />
+            </Grid>
+
+            <ListBox
+                x:Name="FileList"
+                Grid.Row="1"
+                DoubleTapped="OnFileListDoubleTapped"
+                ItemsSource="{Binding Items}"
+                KeyDown="OnFileListKeyDown"
+                SelectedItem="{Binding SelectedItem}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="m:FileItem">
+                        <Grid ColumnDefinitions="28,*,100,170">
+                            <ui:FASymbolIcon
+                                HorizontalAlignment="Left"
+                                FontSize="18"
+                                Symbol="{Binding Icon}" />
+                            <TextBlock
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Text="{Binding Name}"
+                                TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                Grid.Column="2"
+                                Margin="0,0,12,0"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Text="{Binding SizeText}" />
+                            <TextBlock
+                                Grid.Column="3"
+                                VerticalAlignment="Center"
+                                Text="{Binding ModifiedText}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </DockPanel>
+</Window>
