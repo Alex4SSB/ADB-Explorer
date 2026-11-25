@@ -1,16 +1,103 @@
+using ADB_Explorer.AvaloniaUI.Models;
+using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
+using ADB_Explorer.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using FluentAvalonia.UI.Controls;
 
 namespace ADB_Explorer.AvaloniaUI.Views;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IUserPrompts
 {
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        // List items mark the right-button release handled while selecting, so the menu never opens on its own
+        FileList.AddHandler(PointerReleasedEvent, OnFileListPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    private void OnFileListPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton is not MouseButton.Right || FileList.ContextMenu is not { IsOpen: false } menu)
+            return;
+
+        menu.Open(FileList);
+    }
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
-    private void OnFileListDoubleTapped(object? sender, TappedEventArgs e) => _ = ViewModel?.OpenAsync(ViewModel.SelectedItem);
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+
+        if (ViewModel is { } viewModel)
+            viewModel.Prompts = this;
+    }
+
+    public async Task<string?> AskTextAsync(string title, string initialText, string confirmText)
+    {
+        var box = new TextBox { Text = initialText, MinWidth = 320 };
+        var dialog = new FAContentDialog
+        {
+            Title = title,
+            Content = box,
+            PrimaryButtonText = confirmText,
+            CloseButtonText = "Cancel",
+            DefaultButton = FAContentDialogButton.Primary,
+        };
+
+        // Select the name without a file's extension, as file managers do
+        dialog.Opened += (_, _) =>
+        {
+            box.Focus();
+            var dot = initialText.LastIndexOf('.');
+            box.SelectionStart = 0;
+            box.SelectionEnd = dot > 0 ? dot : initialText.Length;
+        };
+
+        var result = await dialog.ShowAsync(this);
+        if (result is not FAContentDialogResult.Primary)
+            return null;
+
+        return box.Text;
+    }
+
+    public async Task<bool> ConfirmAsync(string title, string message, string confirmText)
+    {
+        var dialog = new FAContentDialog
+        {
+            Title = title,
+            Content = new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 400 },
+            PrimaryButtonText = confirmText,
+            CloseButtonText = "Cancel",
+            DefaultButton = FAContentDialogButton.Close,
+        };
+
+        return await dialog.ShowAsync(this) is FAContentDialogResult.Primary;
+    }
+
+    private void OnFileListDoubleTapped(object? sender, TappedEventArgs e) => ViewModel?.Open(FileList.SelectedItem as FileItem);
+
+    private void OnDriveListDoubleTapped(object? sender, TappedEventArgs e) => ViewModel?.OpenDrive(DriveList.SelectedItem as DriveViewModel);
+
+    private void OnFileListSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+            return;
+
+        foreach (var item in e.RemovedItems.OfType<FileItem>())
+        {
+            viewModel.SelectedItems.Remove(item);
+        }
+
+        foreach (var item in e.AddedItems.OfType<FileItem>())
+        {
+            viewModel.SelectedItems.Add(item);
+        }
+    }
 
     private void OnFileListKeyDown(object? sender, KeyEventArgs e)
     {
@@ -19,13 +106,29 @@ public partial class MainWindow : Window
 
         if (e.Key == Key.Enter)
         {
-            _ = viewModel.OpenAsync(viewModel.SelectedItem);
+            viewModel.Open(FileList.SelectedItem as FileItem);
             e.Handled = true;
         }
-        else if (e.Key == Key.Back && viewModel.GoUpCommand.CanExecute(null))
-        {
-            viewModel.GoUpCommand.Execute(null);
-            e.Handled = true;
-        }
+        else
+            e.Handled = TryGoUp(e, viewModel);
+    }
+
+    private void OnDriveListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel is not { } viewModel || e.Key != Key.Enter)
+            return;
+
+        viewModel.OpenDrive(DriveList.SelectedItem as DriveViewModel);
+        e.Handled = true;
+    }
+
+    private static bool TryGoUp(KeyEventArgs e, MainViewModel viewModel)
+    {
+        if (e.Key != Key.Back || !viewModel.GoUpCommand.CanExecute(null))
+            return false;
+
+        viewModel.GoUpCommand.Execute(null);
+
+        return true;
     }
 }

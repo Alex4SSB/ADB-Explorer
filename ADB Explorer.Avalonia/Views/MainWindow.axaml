@@ -5,56 +5,121 @@
     xmlns:ui="using:FluentAvalonia.UI.Controls"
     xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
     xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    xmlns:core="using:ADB_Explorer.ViewModels"
     x:DataType="vm:MainViewModel"
     Title="ADB Explorer"
-    Width="1000"
-    Height="640"
-    MinWidth="560"
+    Width="1100"
+    Height="680"
+    MinWidth="640"
     MinHeight="360">
 
+    <Window.KeyBindings>
+        <KeyBinding Command="{Binding GoBackCommand}" Gesture="Alt+Left" />
+        <KeyBinding Command="{Binding GoForwardCommand}" Gesture="Alt+Right" />
+        <KeyBinding Command="{Binding GoUpCommand}" Gesture="Alt+Up" />
+        <KeyBinding Command="{Binding RefreshCommand}" Gesture="F5" />
+        <KeyBinding Command="{Binding NewFolderCommand}" Gesture="Ctrl+Shift+N" />
+    </Window.KeyBindings>
+
     <DockPanel>
+        <!--  Devices  -->
+        <Border
+            Width="230"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,0,1,0"
+            DockPanel.Dock="Left">
+            <ListBox ItemsSource="{Binding DeviceList}" SelectedItem="{Binding SelectedDevice}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="core:LogicalDeviceViewModel">
+                        <StackPanel Margin="0,4">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Opacity="0.7" Orientation="Horizontal" Spacing="8">
+                                <TextBlock FontSize="12" Text="{Binding Status}" />
+                                <TextBlock FontSize="12" Text="{Binding Battery.LevelString}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <!--  Navigation bar  -->
         <Grid
             Margin="8"
-            ColumnDefinitions="220,Auto,*,Auto,Auto"
-            ColumnSpacing="6"
+            ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto"
+            ColumnSpacing="4"
             DockPanel.Dock="Top">
-            <ComboBox
-                HorizontalAlignment="Stretch"
-                ItemsSource="{Binding Devices}"
-                PlaceholderText="No device"
-                SelectedItem="{Binding SelectedDevice}">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="m:DeviceItem">
-                        <TextBlock Text="{Binding Name}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
+            <Button Command="{Binding GoBackCommand}" ToolTip.Tip="Back (Alt+Left)">
+                <ui:FASymbolIcon Symbol="Back" />
+            </Button>
             <Button
                 Grid.Column="1"
+                Command="{Binding GoForwardCommand}"
+                ToolTip.Tip="Forward (Alt+Right)">
+                <ui:FASymbolIcon Symbol="Forward" />
+            </Button>
+            <Button
+                Grid.Column="2"
                 Command="{Binding GoUpCommand}"
-                ToolTip.Tip="Up">
+                ToolTip.Tip="Up (Backspace)">
                 <ui:FASymbolIcon Symbol="Up" />
             </Button>
-            <TextBox
-                Grid.Column="2"
-                VerticalContentAlignment="Center"
-                Text="{Binding PathText}">
-                <TextBox.KeyBindings>
-                    <KeyBinding Command="{Binding NavigateToPathTextCommand}" Gesture="Enter" />
-                </TextBox.KeyBindings>
-            </TextBox>
+            <Grid Grid.Column="3" Margin="4,0">
+                <ItemsControl VerticalAlignment="Center" ItemsSource="{Binding Crumbs}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="m:Crumb">
+                            <StackPanel Orientation="Horizontal">
+                                <Button
+                                    Padding="6,2"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).NavigateToCrumbCommand}"
+                                    CommandParameter="{Binding}"
+                                    Content="{Binding Name}" />
+                                <TextBlock VerticalAlignment="Center" Opacity="0.5" Text="›" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+            <StackPanel
+                Grid.Column="4"
+                Orientation="Horizontal"
+                Spacing="4">
+                <Button Command="{Binding NewFolderCommand}" ToolTip.Tip="New folder (Ctrl+Shift+N)">
+                    <ui:FASymbolIcon Symbol="NewFolder" />
+                </Button>
+                <Button Command="{Binding CutCommand}" ToolTip.Tip="Cut (Ctrl+X)">
+                    <ui:FASymbolIcon Symbol="Cut" />
+                </Button>
+                <Button Command="{Binding CopyCommand}" ToolTip.Tip="Copy (Ctrl+C)">
+                    <ui:FASymbolIcon Symbol="Copy" />
+                </Button>
+                <Button Command="{Binding PasteCommand}" ToolTip.Tip="Paste (Ctrl+V)">
+                    <ui:FASymbolIcon Symbol="Paste" />
+                </Button>
+                <Button Command="{Binding RenameCommand}" ToolTip.Tip="Rename (F2)">
+                    <ui:FASymbolIcon Symbol="Rename" />
+                </Button>
+                <Button Command="{Binding DeleteCommand}" ToolTip.Tip="Delete (Del)">
+                    <ui:FASymbolIcon Symbol="Delete" />
+                </Button>
+            </StackPanel>
             <Button
-                Grid.Column="3"
-                Command="{Binding ReloadCommand}"
-                ToolTip.Tip="Reload folder">
+                Grid.Column="5"
+                Margin="8,0,0,0"
+                Command="{Binding RefreshCommand}"
+                ToolTip.Tip="Refresh (F5)">
                 <ui:FASymbolIcon Symbol="Refresh" />
             </Button>
-            <Button
-                Grid.Column="4"
-                Command="{Binding RefreshDevicesCommand}"
-                Content="Refresh devices" />
         </Grid>
 
+        <!--  Status bar  -->
         <Grid
             Margin="8,4"
             ColumnDefinitions="*,Auto"
@@ -70,53 +135,129 @@
                 IsVisible="{Binding IsBusy}" />
         </Grid>
 
-        <Grid RowDefinitions="Auto,*">
-            <Grid
-                Margin="12,0,12,4"
-                ColumnDefinitions="28,*,100,170"
-                Opacity="0.7">
-                <TextBlock Grid.Column="1" Text="Name" />
-                <TextBlock
-                    Grid.Column="2"
-                    Margin="0,0,12,0"
-                    HorizontalAlignment="Right"
-                    Text="Size" />
-                <TextBlock Grid.Column="3" Text="Modified" />
-            </Grid>
-
+        <Grid>
+            <!--  Drives  -->
             <ListBox
-                x:Name="FileList"
-                Grid.Row="1"
-                DoubleTapped="OnFileListDoubleTapped"
-                ItemsSource="{Binding Items}"
-                KeyDown="OnFileListKeyDown"
-                SelectedItem="{Binding SelectedItem}">
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="m:FileItem">
-                        <Grid ColumnDefinitions="28,*,100,170">
-                            <ui:FASymbolIcon
-                                HorizontalAlignment="Left"
-                                FontSize="18"
-                                Symbol="{Binding Icon}" />
+                x:Name="DriveList"
+                DoubleTapped="OnDriveListDoubleTapped"
+                IsVisible="{Binding IsDrivesView}"
+                ItemsSource="{Binding Drives}"
+                KeyDown="OnDriveListKeyDown">
+                <ListBox.DataTemplates>
+                    <DataTemplate x:DataType="core:LogicalDriveViewModel">
+                        <Grid Margin="0,4" ColumnDefinitions="36,*,220">
+                            <ui:FASymbolIcon FontSize="24" Symbol="{Binding Type, Converter={x:Static m:DriveIcons.Converter}}" />
                             <TextBlock
                                 Grid.Column="1"
                                 VerticalAlignment="Center"
-                                Text="{Binding Name}"
-                                TextTrimming="CharacterEllipsis" />
-                            <TextBlock
-                                Grid.Column="2"
-                                Margin="0,0,12,0"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                Text="{Binding SizeText}" />
-                            <TextBlock
-                                Grid.Column="3"
-                                VerticalAlignment="Center"
-                                Text="{Binding ModifiedText}" />
+                                Text="{Binding DisplayName}" />
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                <ProgressBar Maximum="100" Value="{Binding UsageP}" />
+                                <TextBlock FontSize="12" Opacity="0.7">
+                                    <Run Text="{Binding Used}" />
+                                    <Run Text="/" />
+                                    <Run Text="{Binding Size}" />
+                                </TextBlock>
+                            </StackPanel>
                         </Grid>
                     </DataTemplate>
-                </ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="core:DriveViewModel">
+                        <Grid Margin="0,4" ColumnDefinitions="36,*">
+                            <ui:FASymbolIcon FontSize="24" Symbol="{Binding Type, Converter={x:Static m:DriveIcons.Converter}}" />
+                            <TextBlock
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Text="{Binding DisplayName}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.DataTemplates>
             </ListBox>
+
+            <!--  Files  -->
+            <Grid IsVisible="{Binding !IsDrivesView}" RowDefinitions="Auto,*">
+                <Grid Margin="12,0,12,4" ColumnDefinitions="28,*,100,170">
+                    <Button
+                        Grid.Column="1"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Command="{Binding SortByCommand}"
+                        CommandParameter="{x:Static m:SortColumn.Name}"
+                        Content="Name" />
+                    <Button
+                        Grid.Column="2"
+                        Margin="0,0,12,0"
+                        Padding="0"
+                        HorizontalAlignment="Right"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Command="{Binding SortByCommand}"
+                        CommandParameter="{x:Static m:SortColumn.Size}"
+                        Content="Size" />
+                    <Button
+                        Grid.Column="3"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Command="{Binding SortByCommand}"
+                        CommandParameter="{x:Static m:SortColumn.Modified}"
+                        Content="Modified" />
+                </Grid>
+
+                <ListBox
+                    x:Name="FileList"
+                    Grid.Row="1"
+                    DoubleTapped="OnFileListDoubleTapped"
+                    ItemsSource="{Binding Items}"
+                    KeyDown="OnFileListKeyDown"
+                    SelectionChanged="OnFileListSelectionChanged"
+                    SelectionMode="Multiple">
+                    <ListBox.KeyBindings>
+                        <KeyBinding Command="{Binding RenameCommand}" Gesture="F2" />
+                        <KeyBinding Command="{Binding DeleteCommand}" Gesture="Delete" />
+                        <KeyBinding Command="{Binding CopyCommand}" Gesture="Ctrl+C" />
+                        <KeyBinding Command="{Binding CutCommand}" Gesture="Ctrl+X" />
+                        <KeyBinding Command="{Binding PasteCommand}" Gesture="Ctrl+V" />
+                    </ListBox.KeyBindings>
+                    <ListBox.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Command="{Binding CutCommand}" Header="Cut" InputGesture="Ctrl+X" />
+                            <MenuItem Command="{Binding CopyCommand}" Header="Copy" InputGesture="Ctrl+C" />
+                            <MenuItem Command="{Binding PasteCommand}" Header="Paste" InputGesture="Ctrl+V" />
+                            <Separator />
+                            <MenuItem Command="{Binding RenameCommand}" Header="Rename" InputGesture="F2" />
+                            <MenuItem Command="{Binding DeleteCommand}" Header="Delete" InputGesture="Delete" />
+                            <Separator />
+                            <MenuItem Command="{Binding NewFolderCommand}" Header="New folder" InputGesture="Ctrl+Shift+N" />
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="m:FileItem">
+                            <Grid ColumnDefinitions="28,*,100,170">
+                                <ui:FASymbolIcon
+                                    HorizontalAlignment="Left"
+                                    FontSize="18"
+                                    Symbol="{Binding Icon}" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Text="{Binding Name}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    Grid.Column="2"
+                                    Margin="0,0,12,0"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Text="{Binding SizeText}" />
+                                <TextBlock
+                                    Grid.Column="3"
+                                    VerticalAlignment="Center"
+                                    Text="{Binding ModifiedText}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
         </Grid>
     </DockPanel>
 </Window>

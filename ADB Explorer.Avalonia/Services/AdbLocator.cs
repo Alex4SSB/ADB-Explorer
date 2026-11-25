@@ -36,5 +36,17 @@ public static class AdbLocator
             yield return Path.Combine(home, "Library", "Android", "sdk", "platform-tools", ExecutableName);
         else
             yield return Path.Combine(home, "Android", "Sdk", "platform-tools", ExecutableName);
+
+        // Where the standalone platform-tools zip is commonly extracted, and distro packages
+        foreach (var dir in new[] { "", "android", "Android", "android-sdk" })
+        {
+            yield return Path.Combine(home, dir, "platform-tools", ExecutableName);
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            yield return "/opt/android-sdk/platform-tools/adb";
+            yield return "/usr/lib/android-sdk/platform-tools/adb";
+        }
     }
 }

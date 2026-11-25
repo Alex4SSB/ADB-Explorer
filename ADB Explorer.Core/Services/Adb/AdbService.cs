@@ -526,7 +526,7 @@ public partial class AdbService
         try
         {
             using var cts = new CancellationTokenSource(AdbVersionCheckTimeout);
-            exitCode = ExecuteCommand($"\"{adbPath}\"", "version", out stdout, out _, Encoding.UTF8, cts.Token);
+            exitCode = ExecuteCommand(adbPath, "version", out stdout, out _, Encoding.UTF8, cts.Token);
         }
         catch (OperationCanceledException) { }
         catch { }

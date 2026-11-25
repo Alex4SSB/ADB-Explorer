@@ -1,6 +1,9 @@
 using System.Globalization;
-using AdvancedSharpAdbClient.Models;
+using ADB_Explorer.Helpers;
+using ADB_Explorer.Models;
+using Avalonia.Data.Converters;
 using FluentAvalonia.UI.Controls;
+using DriveType = ADB_Explorer.Models.AbstractDrive.DriveType;
 
 namespace ADB_Explorer.AvaloniaUI.Models;
 
@@ -11,15 +14,31 @@ public enum FileKind
     File,
 }
 
-public sealed record DeviceItem(DeviceData Data)
+public enum SortColumn
 {
-    public string Name => string.IsNullOrEmpty(Data.Model) ? Data.Serial : Data.Model.Replace('_', ' ');
-
-    public override string ToString() => Name;
+    Name,
+    Size,
+    Modified,
 }
 
-public sealed record FileItem(string Name, string FullPath, FileKind Kind, long Size, DateTimeOffset Modified)
+/// <summary>One segment of the breadcrumb bar; an empty path is the drives view.</summary>
+public sealed record Crumb(string Name, string Path);
+
+public sealed record FileItem(string Name, string FullPath, FileKind Kind, long? Size, DateTime? Modified)
 {
+    public static FileItem From(FileStat stat)
+    {
+        FileKind kind;
+        if (stat.IsLink)
+            kind = FileKind.Link;
+        else if (stat.Type is AbstractFile.FileType.Folder)
+            kind = FileKind.Folder;
+        else
+            kind = FileKind.File;
+
+        return new(stat.FullName, stat.FullPath, kind, stat.Size, stat.ModifiedTime);
+    }
+
     /// <summary>Folders, and links that may point at one (/sdcard is a link); opening them lists them.</summary>
     public bool IsFolderLike => Kind is FileKind.Folder or FileKind.Link;
 
@@ -30,23 +49,23 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, long 
         _ => FASymbol.Document,
     };
 
-    public string SizeText => Kind is FileKind.File ? FormatSize(Size) : "";
+    public string SizeText => Kind is FileKind.File && Size is long size ? UnitFormatter.BytesToSize(size) : "";
 
-    public string ModifiedText => Modified.ToUnixTimeSeconds() <= 0 ? "" : Modified.LocalDateTime.ToString("g", CultureInfo.CurrentCulture);
+    public string ModifiedText => Modified is DateTime time && time.Year > 1970 ? time.ToString("g", CultureInfo.CurrentCulture) : "";
+}
 
-    private static string FormatSize(long bytes)
+public static class DriveIcons
+{
+    public static readonly FuncValueConverter<DriveType, FASymbol> Converter = new(For);
+
+    public static FASymbol For(DriveType type) => type switch
     {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        double value = bytes;
-        var unit = 0;
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        var format = unit == 0 ? "0" : "0.#";
-
-        return $"{value.ToString(format, CultureInfo.CurrentCulture)} {units[unit]}";
-    }
+        DriveType.Root => FASymbol.Code,
+        DriveType.Internal or DriveType.Emulated => FASymbol.CellPhone,
+        DriveType.Expansion => FASymbol.SaveLocal,
+        DriveType.External => FASymbol.Link,
+        DriveType.Trash => FASymbol.Delete,
+        DriveType.Temp or DriveType.Package => FASymbol.AllApps,
+        _ => FASymbol.Folder,
+    };
 }

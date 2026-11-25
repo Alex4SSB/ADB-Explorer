@@ -1,7 +1,11 @@
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.AvaloniaUI.Views;
+using ADB_Explorer.Helpers;
+using ADB_Explorer.Models;
 using ADB_Explorer.Platform;
+using ADB_Explorer.Services;
+using ADB_Explorer.ViewModels;
 using ADB_Explorer.Platform.Linux;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -25,14 +29,39 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var args = desktop.Args ?? [];
-            var window = new MainWindow { DataContext = new MainViewModel(Argument(args, "--open")) };
+            var actions = new AppDeviceActions();
+            CoreData.DeviceActions = actions;
+
+            var devices = new Devices();
+            CoreData.Devices = devices;
+
+            var polling = new DevicePolling(devices);
+            var window = new MainWindow { DataContext = new MainViewModel(devices, polling, actions, Argument(args, "--open")) };
             desktop.MainWindow = window;
+
+            var shutdown = new CancellationTokenSource();
+            desktop.ShutdownRequested += (_, _) => shutdown.Cancel();
+            _ = Task.Run(() => StartAdb(polling, shutdown.Token));
 
             if (Argument(args, "--snapshot") is { } snapshot)
                 window.Opened += (_, _) => SaveSnapshotThenExit(window, desktop, snapshot);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>Checks adb and starts its server off the UI thread, then begins polling devices.</summary>
+    private static void StartAdb(DevicePolling polling, CancellationToken cancellationToken)
+    {
+        AdbService.VerifyAdbVersion(AdbLocator.Find() ?? "");
+        if (AdbState.Current.Status is not AdbStatus.Valid)
+        {
+            Console.Error.WriteLine($"adb unavailable: {AdbState.Current.Status}");
+            return;
+        }
+
+        AdbService.ExecuteAdbCommand("start-server", out _, out _, cancellationToken);
+        polling.Start(cancellationToken);
     }
 
     private static string? Argument(string[] args, string name)

@@ -10,26 +10,15 @@ public static partial class ShellFileOperation
         => SilentDelete(device, items.Select(item => item.FullPath).ToArray());
 
     public static void SilentDelete(LogicalDeviceViewModel device, params string[] items)
-    {
-        string[] args = ["-rf", .. items.Select(item => AdbService.EscapeAdbShellString(item))];
-        AdbService.ExecuteDeviceAdbShellCommand(device.ID, "rm", out _, out _, CancellationToken.None, args);
-    }
+        => DeviceFileCommands.Delete(device.ID, items, out _);
 
     public static bool SilentCopy(LogicalDeviceViewModel device, string fullPath, string targetPath, out string stderr, bool throwOnError = false)
     {
-        var exitCode = AdbService.ExecuteDeviceAdbShellCommand(device.ID,
-                                                               "cp",
-                                                               out _,
-                                                               out stderr,
-                                                               CancellationToken.None,
-                                                               "-p",
-                                                               AdbService.EscapeAdbShellString(fullPath),
-                                                               AdbService.EscapeAdbShellString(targetPath));
-
-        if (exitCode != 0 && throwOnError)
+        var copied = DeviceFileCommands.Copy(device.ID, fullPath, targetPath, recursive: false, out stderr);
+        if (!copied && throwOnError)
             throw new Exception(stderr);
 
-        return exitCode == 0;
+        return copied;
     }
 
     public static bool SilentCopy(LogicalDeviceViewModel device, string fullPath, string targetPath, bool throwOnError = false)
@@ -39,20 +28,11 @@ public static partial class ShellFileOperation
 
     public static bool SilentMove(LogicalDeviceViewModel device, string fullPath, string targetPath, bool throwOnError = true)
     {
-        var exitCode = AdbService.ExecuteDeviceAdbShellCommand(device.ID,
-                                                               "mv",
-                                                               out _,
-                                                               out var stderr,
-                                                               CancellationToken.None,
-                                                               AdbService.EscapeAdbShellString(fullPath),
-                                                               AdbService.EscapeAdbShellString(targetPath));
-
-        if (exitCode != 0 && throwOnError)
-        {
+        var moved = DeviceFileCommands.Move(device.ID, fullPath, targetPath, out var stderr);
+        if (!moved && throwOnError)
             throw new Exception(stderr);
-        }
 
-        return exitCode == 0;
+        return moved;
     }
 
     /// <summary>
@@ -129,27 +109,11 @@ public static partial class ShellFileOperation
     public static async Task MakeDirs(LogicalDeviceViewModel device, IEnumerable<string> paths)
         => await MakeDirs(device.ID, paths);
 
-    public static async Task MakeDirs(string deviceId, IEnumerable<string> paths)
-    {
-        var result = await AdbService.ExecuteVoidShellCommand(deviceId,
-                                                              CancellationToken.None,
-                                                              "mkdir",
-                                                              ["-p", .. paths.Select(path => AdbService.EscapeAdbShellString(path))]);
+    public static Task MakeDirs(string deviceId, IEnumerable<string> paths)
+        => DeviceFileCommands.MakeDirs(deviceId, paths);
 
-        if (!string.IsNullOrEmpty(result))
-            throw new Exception(result);
-    }
-
-    public static async Task MakeFile(LogicalDeviceViewModel device, string fullPath)
-    {
-        var result = await AdbService.ExecuteVoidShellCommand(device.ID,
-                                                              CancellationToken.None,
-                                                              "touch",
-                                                              AdbService.EscapeAdbShellString(fullPath));
-
-        if (!string.IsNullOrEmpty(result))
-            throw new Exception(result);
-    }
+    public static Task MakeFile(LogicalDeviceViewModel device, string fullPath)
+        => DeviceFileCommands.MakeFile(device.ID, fullPath);
 
     public static async void WriteLine(LogicalDeviceViewModel device, string fullPath, string newLine)
     {
