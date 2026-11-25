@@ -11,7 +11,7 @@ public readonly record struct DriveRestrictions(
 
     public bool SupportsAccessTime => !NoAccessTime;
 
-    public string IconGlyph => ReadOnly ? "\uE72E" : "\uE7BA";
+    public Icons.AppIcon Icon => ReadOnly ? Icons.AppIcon.Lock : Icons.AppIcon.Warning;
 
     public bool NoSymbolicLinks => NoExec;
     public bool RestrictedNaming => NoExec;

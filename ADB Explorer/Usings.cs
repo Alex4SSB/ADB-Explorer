@@ -38,6 +38,7 @@ global using ADB_Explorer.Controls;
 global using ADB_Explorer.Converters;
 global using ADB_Explorer.Helpers;
 global using ADB_Explorer.Models;
+global using ADB_Explorer.Models.Icons;
 global using static ADB_Explorer.Models.AppConst;
 global using ADB_Explorer.Platform;
 global using ADB_Explorer.Services;

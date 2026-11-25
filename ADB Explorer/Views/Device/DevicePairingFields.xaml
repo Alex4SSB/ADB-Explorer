@@ -18,7 +18,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />
             </Grid.ColumnDefinitions>
-            <ui:FontIcon Glyph="&#xE177;" ToolTip="{Binding Source={x:Static Member=strings:Resources.S_PLACEHOLDER_PORT}}" />
+            <controls:FluentIcon Icon="Port" ToolTip="{Binding Source={x:Static Member=strings:Resources.S_PLACEHOLDER_PORT}}" />
             <controls:MaskedTextBox Grid.Column="1" Style="{StaticResource NewDevicePortBoxStyle}" />
         </Grid>
         <Grid>
@@ -48,7 +48,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />
             </Grid.ColumnDefinitions>
-            <ui:FontIcon Glyph="&#xE8F9;" ToolTip="{Binding Source={x:Static Member=strings:Resources.S_PLACEHOLDER_PAIRING_CODE}}" />
+            <controls:FluentIcon Icon="Apps" ToolTip="{Binding Source={x:Static Member=strings:Resources.S_PLACEHOLDER_PAIRING_CODE}}" />
             <controls:MaskedTextBox Grid.Column="1" Style="{StaticResource NewDevicePairingCodeBoxStyle}" />
         </Grid>
         <Grid Style="{StaticResource NewDevicePairingGrid}">
@@ -57,13 +57,13 @@
                 <ColumnDefinition />
             </Grid.ColumnDefinitions>
             <Grid Margin="-1,0,4,0">
-                <ui:FontIcon
+                <controls:FluentIcon
                     Margin="0"
-                    Glyph="&#xE177;"
+                    Icon="Port"
                     ToolTip="{Binding Source={x:Static Member=strings:Resources.S_PLACEHOLDER_PAIRING_PORT}}" />
-                <ui:FontIcon
+                <controls:FluentIcon
                     Margin="0,4,-6,0"
-                    Glyph="&#xEA21;"
+                    Icon="AsteriskBadge"
                     Style="{StaticResource GlyphFont}"
                     ToolTip="{Binding Source={x:Static Member=strings:Resources.S_PLACEHOLDER_PAIRING_PORT}}" />
             </Grid>

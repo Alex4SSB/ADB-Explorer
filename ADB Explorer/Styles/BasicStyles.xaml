@@ -62,6 +62,7 @@
         </Style.Triggers>
     </Style>
     <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon" />
+    <Style BasedOn="{StaticResource GlyphFont}" TargetType="controls:FluentIcon" />
     <Style BasedOn="{StaticResource {x:Type ui:TitleBar}}" TargetType="ui:TitleBar">
         <Setter Property="Background" Value="{DynamicResource TitleBarBackgroundBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TitleBarForegroundBrush}" />
@@ -399,14 +400,14 @@
         x:Key="WarningIcon"
         Margin="0,-4,4,0"
         x:Shared="False">
-        <ui:FontIcon
+        <controls:FluentIcon
             FontWeight="Bold"
             Foreground="{StaticResource EditorTextChangedBrush}"
-            Glyph="&#xF13A;" />
-        <ui:FontIcon
+            Icon="StatusTriangle" />
+        <controls:FluentIcon
             FontWeight="Bold"
             Foreground="Black"
-            Glyph="&#xF13B;" />
+            Icon="StatusExclamation" />
     </Grid>
     <Style
         x:Key="AdbMenuStyle"
@@ -1010,7 +1011,7 @@
                                         Foreground="{TemplateBinding Foreground}"
                                         ToolTip="{Binding Source={x:Static Member=strings:Resources.S_ACTION_HIDE}}">
                                         <ui:Button.Icon>
-                                            <ui:SymbolIcon Symbol="Dismiss48" />
+                                            <controls:FluentIcon Icon="Dismiss" />
                                         </ui:Button.Icon>
                                     </ui:Button>
                                 </Grid>

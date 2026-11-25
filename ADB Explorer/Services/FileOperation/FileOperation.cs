@@ -276,11 +276,11 @@ public abstract class FileOperation : ObservableObject
         OperationType.Pull => CreateOpIcon(new PullIcon()),
         OperationType.Push => CreateOpIcon(new PushIcon()),
         OperationType.Recycle => new RecycleIcon(),
-        OperationType.Move => new FontIcon() { Glyph = "\uE8DE" },
+        OperationType.Move => new FluentIcon() { Icon = AppIcon.FolderMove },
         OperationType.Delete => CreateOpIcon(new DeleteIcon()),
         OperationType.Copy => new CopyIcon(),
         OperationType.Restore => CreateOpIcon(new RestoreIcon()),
-        OperationType.Update => new FontIcon() { Glyph = AppActions.Icons[FileActionType.UpdateModified] },
+        OperationType.Update => new FluentIcon() { Icon = AppActions.Icons[FileActionType.UpdateModified] },
         OperationType.Install => null, // gets overridden
         OperationType.Rename => new RenameAIcon(),
         OperationType.Compress => CreateOpIcon(new ZipIcon()),

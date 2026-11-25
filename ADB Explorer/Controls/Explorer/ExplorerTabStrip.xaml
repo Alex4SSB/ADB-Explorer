@@ -35,7 +35,7 @@
                     </Style.Triggers>
                 </Style>
             </ui:Button.Style>
-            <ui:SymbolIcon FontSize="14" Symbol="Add16" />
+            <local:FluentIcon FontSize="14" Icon="Add" />
         </ui:Button>
 
         <Grid>
@@ -222,7 +222,7 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ui:Button.Style>
-                                <ui:SymbolIcon FontSize="12" Symbol="Dismiss16" />
+                                <local:FluentIcon FontSize="12" Icon="Dismiss" />
                             </ui:Button>
                         </Grid>
                     </DataTemplate>

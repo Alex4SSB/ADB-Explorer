@@ -60,28 +60,28 @@
                     Height="20"
                     CornerRadius="30">
                     <ui:InfoBadge.Icon>
-                        <ui:FontIcon x:Name="MdnsStateIcon" Margin="-10">
-                            <ui:FontIcon.Style>
-                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                        <controls:FluentIcon x:Name="MdnsStateIcon" Margin="-10">
+                            <controls:FluentIcon.Style>
+                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="controls:FluentIcon">
                                     <Setter Property="FontWeight" Value="Bold" />
                                     <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=State}" Value="InProgress">
-                                            <Setter Property="Glyph" Value="&#xE897;" />
+                                            <Setter Property="Icon" Value="Question" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=State}" Value="NotRunning">
-                                            <Setter Property="Glyph" Value="&#xE711;" />
+                                            <Setter Property="Icon" Value="Dismiss" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=State}" Value="Running">
-                                            <Setter Property="Glyph" Value="&#xE73E;" />
+                                            <Setter Property="Icon" Value="Checkmark" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.RuntimeSettings}, Path=IsHighContrast}" Value="True">
                                             <Setter Property="Foreground" Value="{DynamicResource SelectedForeground}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </ui:FontIcon.Style>
-                        </ui:FontIcon>
+                            </controls:FluentIcon.Style>
+                        </controls:FluentIcon>
                     </ui:InfoBadge.Icon>
                     <ui:InfoBadge.Style>
                         <Style BasedOn="{StaticResource IconInfoBadgeStyle}" TargetType="ui:InfoBadge">
@@ -152,7 +152,7 @@
                         </Style.Triggers>
                     </Style>
                 </controls:SimpleStackPanel.Style>
-                <ui:FontIcon Glyph="&#xE823;" />
+                <controls:FluentIcon Icon="Clock" />
                 <TextBlock>
                     <TextBlock.Text>
                         <MultiBinding Converter="{StaticResource StringFormatConverter}" ConverterParameter="{x:Static strings:Resources.S_AWAITING_RESPONSE}">

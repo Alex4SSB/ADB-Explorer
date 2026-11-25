@@ -644,12 +644,12 @@ internal static partial class FileActionLogic
             Data.FileActions.NavRefreshDescription.Value = string.Format(
                 Strings.Resources.S_MENU_STOP_LOADING,
                 SearchStopPathLabel());
-            Data.FileActions.NavRefreshIcon.Value = new BaseIcon("\uE711", 16);
+            Data.FileActions.NavRefreshIcon.Value = new BaseIcon(AppIcon.Dismiss, 16);
         }
         else
         {
             Data.FileActions.NavRefreshDescription.Value = Strings.Resources.S_MENU_REFRESH;
-            Data.FileActions.NavRefreshIcon.Value = new BaseIcon("\uE72C", 16);
+            Data.FileActions.NavRefreshIcon.Value = new BaseIcon(AppIcon.Refresh, 16);
         }
     }
 

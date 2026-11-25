@@ -13,11 +13,11 @@ public class SettingsAction : BaseAction
 
     public ActionType Name { get; }
 
-    public string Icon { get; }
+    public AppIcon Icon { get; }
 
     public string Tooltip { get; }
 
-    public SettingsAction(ActionType name, Func<bool> canExecute, Action action, string icon, string tooltip)
+    public SettingsAction(ActionType name, Func<bool> canExecute, Action action, AppIcon icon, string tooltip)
         : base(canExecute, action)
     {
         Name = name;

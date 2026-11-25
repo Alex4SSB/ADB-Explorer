@@ -13,14 +13,14 @@
     <Style
         x:Key="MenuIconStyle"
         BasedOn="{StaticResource DisabledGlyphStyle}"
-        TargetType="ui:FontIcon">
+        TargetType="controls:FluentIcon">
         <Setter Property="FontSize" Value="{Binding IconSize}" />
     </Style>
     <Style
         x:Key="MenuSelectionBarStyle"
         BasedOn="{StaticResource MenuIconStyle}"
-        TargetType="ui:FontIcon">
-        <Setter Property="Glyph" Value="&#xE73C;" />
+        TargetType="controls:FluentIcon">
+        <Setter Property="Icon" Value="Subtract" />
         <Setter Property="Margin" Value="0,0,0,-16" />
         <Setter Property="VerticalAlignment" Value="Bottom" />
         <Style.Triggers>
@@ -42,7 +42,7 @@
     <DataTemplate x:Key="IconMenuTemplate">
         <Grid>
             <ContentPresenter Content="{Binding IconContent}" />
-            <ui:FontIcon Style="{StaticResource MenuSelectionBarStyle}" />
+            <controls:FluentIcon Style="{StaticResource MenuSelectionBarStyle}" />
         </Grid>
     </DataTemplate>
     <DataTemplate x:Key="DynamicAltTextTemplate">
@@ -86,10 +86,10 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
-            <ui:FontIcon
+            <controls:FluentIcon
                 Margin="0,2,0,0"
                 FontSize="8"
-                Glyph="&#xE70D;"
+                Icon="ChevronDown"
                 Visibility="{Binding IsChevronVisible, Converter={StaticResource BoolToVisibility}}" />
         </controls:SimpleStackPanel>
     </DataTemplate>
@@ -211,10 +211,10 @@
         <TextBlock Text="{Binding Info}" TextWrapping="Wrap" />
     </ToolTip>
     <!--  Check mark of a selector menu's items: a dot for radio items, a tick for toggles.  -->
-    <ui:FontIcon x:Key="MenuCheckIcon" x:Shared="False">
-        <ui:FontIcon.Style>
-            <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
-                <Setter Property="Glyph" Value="&#xF137;" />
+    <controls:FluentIcon x:Key="MenuCheckIcon" x:Shared="False">
+        <controls:FluentIcon.Style>
+            <Style BasedOn="{StaticResource GlyphFont}" TargetType="controls:FluentIcon">
+                <Setter Property="Icon" Value="Dot" />
                 <Setter Property="FontSize" Value="6" />
                 <Setter Property="Margin" Value="14,0" />
                 <Style.Triggers>
@@ -222,14 +222,14 @@
                         <Setter Property="Visibility" Value="Hidden" />
                     </DataTrigger>
                     <DataTrigger Binding="{Binding IsRadioButton}" Value="False">
-                        <Setter Property="Glyph" Value="&#xE73E;" />
+                        <Setter Property="Icon" Value="Checkmark" />
                         <Setter Property="FontSize" Value="12" />
                         <Setter Property="Margin" Value="11,0" />
                     </DataTrigger>
                 </Style.Triggers>
             </Style>
-        </ui:FontIcon.Style>
-    </ui:FontIcon>
+        </controls:FluentIcon.Style>
+    </controls:FluentIcon>
     <!--  Items of a selector menu (search options, view options): BasedOn AdbMenuItemStyle for the hover-aware SubmenuItem template.  -->
     <Style
         x:Key="SelectorMenuItemStyle"

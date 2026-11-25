@@ -16,13 +16,13 @@
     mc:Ignorable="d">
     <UserControl.Resources>
         <helpers:BindingProxy x:Key="ActionsProxy" />
-        <ui:FontIcon
+        <local:FluentIcon
             x:Key="ErrorIcon"
             x:Shared="False"
             FontSize="20"
             FontWeight="Bold"
             Foreground="{DynamicResource TrashDriveAltBorder}"
-            Glyph="&#xF13D;"
+            Icon="StatusDismiss"
             Style="{StaticResource GlyphFont}" />
         <ToolTip x:Key="PasteTooltip" MaxWidth="800">
             <local:SimpleStackPanel Spacing="4">

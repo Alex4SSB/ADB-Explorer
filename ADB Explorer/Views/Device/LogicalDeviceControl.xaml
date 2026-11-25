@@ -87,19 +87,19 @@
                                     </Style.Triggers>
                                 </Style>
                             </ui:Button.Style>
-                            <ui:FontIcon FontSize="14" Glyph="&#xE711;" />
+                            <controls:FluentIcon FontSize="14" Icon="Dismiss" />
                         </ui:Button>
                         <ui:Button
                             Appearance="Primary"
                             Command="{Binding EditNameCommand.Command}"
                             Style="{StaticResource RestartAppButtonStyle}">
                             <ui:Button.Resources>
-                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="controls:FluentIcon">
                                     <Setter Property="FontSize" Value="14" />
-                                    <Setter Property="Glyph" Value="&#xE70F;" />
+                                    <Setter Property="Icon" Value="Edit" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsEditingName}" Value="True">
-                                            <Setter Property="Glyph" Value="&#xE73E;" />
+                                            <Setter Property="Icon" Value="Checkmark" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -118,7 +118,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </ui:Button.ToolTip>
-                            <ui:FontIcon />
+                            <controls:FluentIcon />
                         </ui:Button>
                     </controls:SimpleStackPanel>
                     <TextBlock Grid.Column="1" FlowDirection="LeftToRight">
@@ -226,10 +226,10 @@
                             </StackPanel>
                         </controls:SimpleStackPanel>
                     </Grid>
-                    <ui:FontIcon
+                    <controls:FluentIcon
                         Height="24"
                         VerticalAlignment="Top"
-                        Glyph="&#xE7EF;"
+                        Icon="Admin"
                         Style="{StaticResource RootIconStyle}" />
                     <Grid VerticalAlignment="Top">
                         <Grid.Style>
@@ -299,7 +299,7 @@
                     </Border.Style>
                     <controls:AdbMenu>
                         <controls:AdbMenu.Resources>
-                            <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="ui:FontIcon">
+                            <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="controls:FluentIcon">
                                 <Setter Property="FontSize" Value="18" />
                                 <Setter Property="Margin" Value="-5,2" />
                             </Style>
@@ -363,10 +363,10 @@
                                 </Style>
                             </controls:AdbMenuItem.Style>
                             <controls:AdbMenuItem.Header>
-                                <ui:FontIcon
+                                <controls:FluentIcon
                                     Margin="-4,-8"
                                     FontSize="18"
-                                    Glyph="&#xE7EF;"
+                                    Icon="Admin"
                                     Style="{StaticResource GlyphFont}" />
                             </controls:AdbMenuItem.Header>
                             <controls:AdbMenuItem IsEnabled="False">
@@ -456,10 +456,10 @@
                                 </Style>
                             </controls:AdbMenuItem.ItemContainerStyle>
                             <controls:AdbMenuItem.Header>
-                                <ui:FontIcon
+                                <controls:FluentIcon
                                     Margin="-4,-8"
                                     FontSize="18"
-                                    Glyph="&#xE777;"
+                                    Icon="ArrowCounterclockwise"
                                     Style="{StaticResource GlyphFont}" />
                             </controls:AdbMenuItem.Header>
                         </controls:AdbMenuItem>
@@ -477,10 +477,10 @@
                                 </Style>
                             </controls:AdbMenuItem.Style>
                             <controls:AdbMenuItem.Header>
-                                <ui:FontIcon
+                                <controls:FluentIcon
                                     Margin="-4,-8,-6,-8"
                                     FontSize="18"
-                                    Glyph="&#xE711;"
+                                    Icon="Dismiss"
                                     Style="{StaticResource GlyphFont}" />
                             </controls:AdbMenuItem.Header>
                         </controls:AdbMenuItem>
@@ -498,10 +498,10 @@
                                 </Style>
                             </controls:AdbMenuItem.Style>
                             <controls:AdbMenuItem.Header>
-                                <ui:FontIcon
+                                <controls:FluentIcon
                                     Margin="-4,-8"
                                     FontSize="18"
-                                    Glyph="&#xE67A;"
+                                    Icon="Firmware"
                                     Style="{StaticResource GlyphFont}" />
                             </controls:AdbMenuItem.Header>
                         </controls:AdbMenuItem>

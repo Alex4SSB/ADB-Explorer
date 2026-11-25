@@ -41,7 +41,7 @@
                     </Style.Triggers>
                 </Style>
             </StackPanel.Style>
-            <ui:FontIcon Style="{DynamicResource UnsupportedIconStyle}" />
+            <local:FluentIcon Style="{DynamicResource UnsupportedIconStyle}" />
             <TextBlock Text="Android " />
             <TextBlock Text="{Binding AndroidVersion}" />
             <TextBlock Style="{StaticResource AndroidVersionRecoveryTextblockStyle}">

@@ -91,7 +91,7 @@
                         Command="{Binding RemoveCommand.Command}"
                         Style="{StaticResource DeviceIconActionButtonStyle}"
                         ToolTip="{Binding Source={x:Static Member=strings:Resources.S_REM_HIST_DEV}}">
-                        <ui:FontIcon Glyph="&#xE74D;" />
+                        <controls:FluentIcon Icon="Delete" />
                     </ui:Button>
                 </Grid>
             </Border>
@@ -103,7 +103,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition />
                     </Grid.ColumnDefinitions>
-                    <ui:FontIcon Glyph="&#xE774;" ToolTip="{Binding Source={x:Static Member=strings:Resources.S_PLACEHOLDER_HOST}}" />
+                    <controls:FluentIcon Icon="Globe" ToolTip="{Binding Source={x:Static Member=strings:Resources.S_PLACEHOLDER_HOST}}" />
                     <ui:TextBox
                         Grid.Column="1"
                         Padding="4,5,0,6"

@@ -23,10 +23,10 @@ public partial class ThumbsSizeSelector : UserControl
             new Separator(),
             new SelectorItem() {
                 Name = Strings.Resources.S_MENU_SHOW,
-                Icon = new FontIcon() { Glyph = "\uE138", FontSize = 16, Visibility = Visibility.Hidden },
+                Icon = new FluentIcon() { Icon = AppIcon.Grid, FontSize = 16, Visibility = Visibility.Hidden },
                 Children = [
-                    new SettingToggleItem(Strings.Resources.S_SETTINGS_SHOW_EXTENSIONS, () => Data.Settings.ShowExtensions, new FontIcon() { Glyph = "\uE8AC", FontSize = 16 }),
-                    new SettingToggleItem(Strings.Resources.S_SETTINGS_HIDDEN_ITEMS, () => Data.Settings.ShowHiddenItems, new FontIcon() { Glyph = "\uE8FF", FontSize = 16 })
+                    new SettingToggleItem(Strings.Resources.S_SETTINGS_SHOW_EXTENSIONS, () => Data.Settings.ShowExtensions, new FluentIcon() { Icon = AppIcon.Rename, FontSize = 16 }),
+                    new SettingToggleItem(Strings.Resources.S_SETTINGS_HIDDEN_ITEMS, () => Data.Settings.ShowHiddenItems, new FluentIcon() { Icon = AppIcon.Preview, FontSize = 16 })
                     ]
             },
         ];
@@ -37,12 +37,12 @@ public partial class ThumbsSizeSelector : UserControl
     /// <summary>A new icon element for the size - one element can't have two parents.</summary>
     internal static UIElement CreateIcon(ThumbnailService.ThumbnailSize size) => size switch
     {
-        ThumbnailService.ThumbnailSize.Content => (UIElement)new BaseIcon("\uE71D", 16, rtlBehavior: RtlBehavior.FlipInRtl).IconContent,
+        ThumbnailService.ThumbnailSize.Content => (UIElement)new BaseIcon(AppIcon.AppsList, 16, rtlBehavior: RtlBehavior.FlipInRtl).IconContent,
         ThumbnailService.ThumbnailSize.Tiles => new FluentPathIcon() { Data = FluentPathGeometries.AppsListDetail, Height = 16 },
         ThumbnailService.ThumbnailSize.Disabled => new TextJustify() { Size = 16 },
-        ThumbnailService.ThumbnailSize.Medium => (UIElement)new BaseIcon("\uE138", 16).IconContent,
+        ThumbnailService.ThumbnailSize.Medium => (UIElement)new BaseIcon(AppIcon.Grid, 16).IconContent,
         ThumbnailService.ThumbnailSize.Large => new LargeThumbsIcon() { SubFontSize = 8 },
-        ThumbnailService.ThumbnailSize.ExtraLarge => (UIElement)new BaseIcon("\uE15A", 16, rtlBehavior: RtlBehavior.FlipInRtl).IconContent,
+        ThumbnailService.ThumbnailSize.ExtraLarge => (UIElement)new BaseIcon(AppIcon.ImageLine, 16, rtlBehavior: RtlBehavior.FlipInRtl).IconContent,
         _ => throw new ArgumentOutOfRangeException(nameof(size)),
     };
 

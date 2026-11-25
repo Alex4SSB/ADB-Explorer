@@ -45,23 +45,23 @@ public static class AppActions
         { FileActionType.Paste, new(Key.V, ModifierKeys.Control) },
     };
 
-    public static readonly Dictionary<FileActionType, string> Icons = new()
+    public static readonly Dictionary<FileActionType, AppIcon> Icons = new()
     {
-        { FileActionType.PushFolders, "\uE8B7" },
-        { FileActionType.NewFile, "\uE8A5" },
-        { FileActionType.Copy, "\uE8C8" },
-        { FileActionType.Restore, "\uE845" },
-        { FileActionType.Delete, "\uE74D" },
-        { FileActionType.More, "\uE712" },
-        { FileActionType.UpdateModified, "\uE787" },
-        { FileActionType.EditCurrentPath, "\uE70F" },
-        { FileActionType.FileOpRemove, "\uE711" },
-        { FileActionType.PauseLogs, "\uE769" },
-        { FileActionType.FollowLink, "\uE838" },
-        { FileActionType.Refresh, "\uE72C" },
-        { FileActionType.FileOpStop, "\uE768" },
-        { FileActionType.ContextAddSavedLocation, "\uE734" },
-        { FileActionType.ContextRemoveSavedLocation, "\uE8D9" },
+        { FileActionType.PushFolders, AppIcon.Folder },
+        { FileActionType.NewFile, AppIcon.Document },
+        { FileActionType.Copy, AppIcon.Copy },
+        { FileActionType.Restore, AppIcon.ArrowHookUpLeft },
+        { FileActionType.Delete, AppIcon.Delete },
+        { FileActionType.More, AppIcon.More },
+        { FileActionType.UpdateModified, AppIcon.Calendar },
+        { FileActionType.EditCurrentPath, AppIcon.Edit },
+        { FileActionType.FileOpRemove, AppIcon.Dismiss },
+        { FileActionType.PauseLogs, AppIcon.Pause },
+        { FileActionType.FollowLink, AppIcon.FolderOpen },
+        { FileActionType.Refresh, AppIcon.Refresh },
+        { FileActionType.FileOpStop, AppIcon.Play },
+        { FileActionType.ContextAddSavedLocation, AppIcon.Star },
+        { FileActionType.ContextRemoveSavedLocation, AppIcon.StarOffFilled },
     };
 
     public static BaseIcon Icon(FileActionType type, double size = 18) => type switch

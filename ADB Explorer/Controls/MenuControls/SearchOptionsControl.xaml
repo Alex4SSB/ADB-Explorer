@@ -46,10 +46,10 @@
                         Margin="0,0,0,2"
                         Style="{StaticResource ToolbarLabelStyle}"
                         Text="{Binding Source={x:Static Member=strings:Resources.S_SEARCH_OPTIONS}}" />
-                    <ui:FontIcon
+                    <local:FluentIcon
                         Margin="0,2,0,0"
                         FontSize="8"
-                        Glyph="&#xE70D;" />
+                        Icon="ChevronDown" />
                 </local:SimpleStackPanel>
             </local:AdbMenuItem.Header>
             <local:AdbMenuItem.ItemTemplate>
@@ -68,9 +68,9 @@
             Visibility="{Binding IsCloseSearchVisible, Converter={StaticResource BoolToVisibility}}">
             <local:AdbMenuItem.Header>
                 <local:SimpleStackPanel Orientation="Horizontal" Spacing="6">
-                    <ui:FontIcon
+                    <local:FluentIcon
                         FontSize="22"
-                        Glyph="&#xE947;"
+                        Icon="Dismiss"
                         Style="{StaticResource IconAccentGlyphStyle}" />
                     <TextBlock Style="{StaticResource ToolbarLabelStyle}" Text="{Binding Source={x:Static Member=strings:Resources.S_EXIT_SEARCH}}" />
                 </local:SimpleStackPanel>

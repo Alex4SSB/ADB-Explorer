@@ -391,7 +391,7 @@ public partial class FileActionsEnable : ObservableObject
 
     public ObservableProperty<string> NavRefreshDescription = new() { Value = Strings.Resources.S_MENU_REFRESH };
 
-    public ObservableProperty<BaseIcon> NavRefreshIcon = new() { Value = new BaseIcon("\uE72C", 16) };
+    public ObservableProperty<BaseIcon> NavRefreshIcon = new() { Value = new BaseIcon(AppIcon.Refresh, 16) };
 
     public ObservableProperty<BaseIcon> PasteIcon = new() { Value = new BaseIcon(() => new PasteIcon(), 18) };
 

@@ -23,10 +23,10 @@
                         Margin="0,0,0,2"
                         Style="{StaticResource ToolbarLabelStyle}"
                         Text="{Binding Source={x:Static Member=strings:Resources.S_THUMBSIZE_TITLE}}" />
-                    <ui:FontIcon
+                    <local:FluentIcon
                         Margin="0,2,0,0"
                         FontSize="8"
-                        Glyph="&#xE70D;" />
+                        Icon="ChevronDown" />
                 </local:SimpleStackPanel>
             </local:AdbMenuItem.Header>
             <local:AdbMenuItem.ItemContainerStyle>

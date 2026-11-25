@@ -172,15 +172,15 @@ public partial class NavigationBox : UserControl
         DependencyProperty.Register(nameof(RestrictionsTooltip), typeof(string),
           typeof(NavigationBox), new PropertyMetadata(""));
 
-    public string RestrictionsIconGlyph
+    public AppIcon RestrictionsAppIcon
     {
-        get => (string)GetValue(RestrictionsIconGlyphProperty);
-        set => SetValue(RestrictionsIconGlyphProperty, value);
+        get => (AppIcon)GetValue(RestrictionsAppIconProperty);
+        set => SetValue(RestrictionsAppIconProperty, value);
     }
 
-    public static readonly DependencyProperty RestrictionsIconGlyphProperty =
-        DependencyProperty.Register(nameof(RestrictionsIconGlyph), typeof(string),
-          typeof(NavigationBox), new PropertyMetadata("\uE7BA"));
+    public static readonly DependencyProperty RestrictionsAppIconProperty =
+        DependencyProperty.Register(nameof(RestrictionsAppIcon), typeof(AppIcon),
+          typeof(NavigationBox), new PropertyMetadata(AppIcon.Warning));
 
     public bool IsLoadingProgressVisible
     {
@@ -408,7 +408,7 @@ public partial class NavigationBox : UserControl
 
     private void TryCaptureExcessButtonWidth()
     {
-        var excess = new TextMenu(new FileAction(FileAction.FileActionType.None, () => true, () => { }, "\uE712"))
+        var excess = new TextMenu(new FileAction(FileAction.FileActionType.None, () => true, () => { }, ""))
         {
             Children = [],
         };
@@ -460,7 +460,7 @@ public partial class NavigationBox : UserControl
         else
         {
             var excessButton = new TextMenu(
-                new FileAction(FileAction.FileActionType.None, () => true, () => { }, "\uE712"))
+                new FileAction(FileAction.FileActionType.None, () => true, () => { }, ""))
             {
                 Children = _locations[1..(lastHiddenIndex + 1)].Select(item => item.GetExcessSubMenu(OwnerDevice))
             };
@@ -816,7 +816,7 @@ public partial class NavigationBox : UserControl
         var restrictions = DriveHelper.GetRestrictions(path ?? "", device);
 
         string tooltipText;
-        string iconGlyph;
+        AppIcon icon;
 
         if (isArchive)
         {
@@ -825,18 +825,18 @@ public partial class NavigationBox : UserControl
                 FileHelper.GetFullName(archiveDevicePath),
                 deviceId ?? "");
 
-            iconGlyph = "\uF012";
+            icon = AppIcon.FolderZip;
             HasDriveRestrictions = true;
         }
         else
         {
             tooltipText = restrictions.GetTooltipText();
-            iconGlyph = restrictions.IconGlyph;
+            icon = restrictions.Icon;
             HasDriveRestrictions = restrictions.HasAny;
         }
 
         RestrictionsTooltip = tooltipText;
-        RestrictionsIconGlyph = string.IsNullOrEmpty(iconGlyph) ? "\uE7BA" : iconGlyph;
+        RestrictionsAppIcon = icon;
 
         RestrictionsToolTip.Content = string.IsNullOrEmpty(tooltipText)
             ? null

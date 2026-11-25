@@ -12,11 +12,11 @@ public static class UISettings
         .Where(set => set.Visibility is Visibility.Visible && set.Description != Data.AppDisplayName)
         .OrderBy(sett => sett.Description).Prepend(SettingsList.SelectMany(group => group.Children).First(s => s.Description == Data.AppDisplayName));
 
-    private static readonly Dictionary<ActionType, string> Icons = new()
+    private static readonly Dictionary<ActionType, AppIcon> Icons = new()
     {
-        { ActionType.ChangeDefaultPath, "\uE70F" },
-        { ActionType.ClearDefaultPath, "\uE711" },
-        { ActionType.ResetApp, "\uE72C" },
+        { ActionType.ChangeDefaultPath, AppIcon.Edit },
+        { ActionType.ClearDefaultPath, AppIcon.Dismiss },
+        { ActionType.ResetApp, AppIcon.Refresh },
     };
 
     private static readonly List<SettingsAction> SettingsActions =
@@ -103,11 +103,11 @@ public static class UISettings
         var settings = new List<AbstractSetting>
         {
             new InfoSetting(Data.AppDisplayName, null, (FontFamily)App.Current.Resources["Nunito"], 18, $"v{Data.AppVersion}", TextAlignment.Center),
-            new LinkSetting(Strings.Resources.S_DONATE, Resources.Links.SPONSOR, new("\uEB51", brush: "SponsorIconBrush")),
+            new LinkSetting(Strings.Resources.S_DONATE, Resources.Links.SPONSOR, new(AppIcon.Heart, brush: "SponsorIconBrush")),
             new LinkSetting(Strings.Resources.S_APP_DATA_FOLDER, new(AppDataPath), new(FluentPathGeometries.ItemPath), resolveFilePath: () => AppDataPath),
             new LinkSetting(Strings.Resources.S_GITHUB_REPO, Resources.Links.ADB_EXPLORER_GITHUB, new(GitHubGeometry)),
             new LinkSetting(Strings.Resources.S_GOTO_WEBLATE, Resources.Links.WEBLATE, new(WeblateLogo)),
-            new LinkSetting(Strings.Resources.S_PRIVACY_POLICY, Resources.Links.ADB_EXPLORER_PRIVACY, new("\uE72E")),
+            new LinkSetting(Strings.Resources.S_PRIVACY_POLICY, Resources.Links.ADB_EXPLORER_PRIVACY, new(AppIcon.Lock)),
             new LinkSetting(RuntimeSettings.IsAppPackaged ? Strings.Resources.S_ADB_LEARN_MORE : Strings.Resources.S_ADB_DOWNLOAD, Resources.Links.L_ADB_PAGE, new(AndroidRobotHeadIcon.Render(64), 16, Stretch.Uniform)),
         };
 
@@ -117,13 +117,13 @@ public static class UISettings
                 new(AppSettings.UpdatesMode.Off, Strings.Resources.S_SETTINGS_INACTIVE),
                 new(AppSettings.UpdatesMode.Check, Strings.Resources.S_SETTINGS_UPDATES_CHECK),
                 new(AppSettings.UpdatesMode.Update, Strings.Resources.S_SETTINGS_UPDATES_UPDATE),
-            ], icon: new("\uE895")));
+            ], icon: new(AppIcon.Sync)));
         }
 
         if (CrashReportService.IsConfigured)
         {
-            settings.Add(new BoolSetting(() => Settings.ShowMessageOnCrash, Strings.Resources.S_SETTINGS_CRASH_DIALOG, icon: new("\uE783")));
-            settings.Add(new LongDescriptionSetting(Strings.Resources.S_CRASH_REPORTING_TITLE, Strings.Resources.S_CRASH_REPORTING_NOTICE, new("\uE783")));
+            settings.Add(new BoolSetting(() => Settings.ShowMessageOnCrash, Strings.Resources.S_SETTINGS_CRASH_DIALOG, icon: new(AppIcon.ErrorCircle)));
+            settings.Add(new LongDescriptionSetting(Strings.Resources.S_CRASH_REPORTING_TITLE, Strings.Resources.S_CRASH_REPORTING_NOTICE, new(AppIcon.ErrorCircle)));
         }
 
         settings.Add(new MultiLinkSetting(Strings.Resources.S_ATTRIBUTIONS, [
@@ -143,8 +143,8 @@ public static class UISettings
             new("LGPL v3", Resources.Links.LGPL3),
             new("Apache", Resources.Links.L_APACHE_LIC),
             new(Strings.Resources.S_CC_NAME, Resources.Links.L_CC_LIC),
-        ], new("\uE90F")));
-        settings.Add(new LongDescriptionSetting(Strings.Resources.S_ANDROID_ICONS_TITLE, $"{Strings.Resources.S_ANDROID_ROBOT_LIC}\n\n{Strings.Resources.S_APK_ICON_LIC}", new("\uE946")));
+        ], new(AppIcon.Wrench)));
+        settings.Add(new LongDescriptionSetting(Strings.Resources.S_ANDROID_ICONS_TITLE, $"{Strings.Resources.S_ANDROID_ROBOT_LIC}\n\n{Strings.Resources.S_APK_ICON_LIC}", new(AppIcon.Info)));
 
         return settings;
     }
@@ -162,47 +162,47 @@ public static class UISettings
         [
             new SettingsGroup("ADB",
             [
-                new BoolSetting(() => Settings.PollDevices, Strings.Resources.S_SETTINGS_POLL_DEVICES, icon: new("\uEBDE")),
-                new BoolSetting(() => Settings.PollBattery, Strings.Resources.S_SETTINGS_POLL_BATTERY, icon: new("\uEE63")),
-                new BoolSetting(() => Settings.KillAdbOnExit, Strings.Resources.S_SETTINGS_KILL_ADB_ON_EXIT, icon: new("\uF71D")),
+                new BoolSetting(() => Settings.PollDevices, Strings.Resources.S_SETTINGS_POLL_DEVICES, icon: new(AppIcon.PhoneDesktop)),
+                new BoolSetting(() => Settings.PollBattery, Strings.Resources.S_SETTINGS_POLL_BATTERY, icon: new(AppIcon.Battery)),
+                new BoolSetting(() => Settings.KillAdbOnExit, Strings.Resources.S_SETTINGS_KILL_ADB_ON_EXIT, icon: new(AppIcon.DesktopOff)),
                 new BoolSetting(() => Settings.EnableLog, Strings.Resources.S_BUTTON_LOG, icon: new(FluentPathGeometries.TextBulletListSquare))
                     { CardAppearance = ControlAppearance.Caution },
-            ], new("\uE8CC")),
+            ], new(AppIcon.PhoneTablet)),
             new SettingsGroup(Strings.Resources.S_SETTINGS_GROUP_DEVICE,
             [
-                new BoolSetting(() => Settings.AutoRoot, Strings.Resources.S_SETTINGS_AUTO_ROOT, icon: new("\uE7EF")),
-                new BoolSetting(() => Settings.SaveDevices, Strings.Resources.S_SETTINGS_SAVE_DEVICES, icon: new("\uE78C")),
-                new BoolSetting(() => Settings.AutoOpen, Strings.Resources.S_SETTINGS_AUTO_OPEN, icon: new("\uE838")),
-            ], new("\uE8EA")),
+                new BoolSetting(() => Settings.AutoRoot, Strings.Resources.S_SETTINGS_AUTO_ROOT, icon: new(AppIcon.Admin)),
+                new BoolSetting(() => Settings.SaveDevices, Strings.Resources.S_SETTINGS_SAVE_DEVICES, icon: new(AppIcon.SaveDown)),
+                new BoolSetting(() => Settings.AutoOpen, Strings.Resources.S_SETTINGS_AUTO_OPEN, icon: new(AppIcon.FolderOpen)),
+            ], new(AppIcon.Phone)),
             new SettingsGroup(Strings.Resources.S_FILE_OP_TOOLTIP,
             [
-                new BoolSetting(() => Settings.StopPollingOnSync, Strings.Resources.S_SETTINGS_STOP_ON_SYNC, icon: new("\uE8D8")),
+                new BoolSetting(() => Settings.StopPollingOnSync, Strings.Resources.S_SETTINGS_STOP_ON_SYNC, icon: new(AppIcon.DisableUpdates)),
                 new NumericSetting(() => Settings.MaxSimultaneousOps,
                                    Strings.Resources.S_SETTINGS_PARALLEL_OPERATIONS,
                                    AppSettings.MaxSimultaneousOpsMin,
                                    AppSettings.MaxSimultaneousOpsMax,
-                                   icon: new("\uE762")),
+                                   icon: new(AppIcon.MultiSelect)),
                 new NumericSetting(() => Settings.AutoRetryFailedItems,
                                    Strings.Resources.S_SETTINGS_AUTO_RETRY,
                                    0,
                                    AppSettings.AutoRetryFailedItemsMax,
                                    Strings.Resources.S_SETTINGS_UNIT_TIMES,
-                                   icon: new("\uE72C")),
-                new BoolSetting(() => Settings.RescanOnPush, Strings.Resources.S_SETTINGS_MEDIA_RESCAN, icon: new("\uE7C5")),
-                new BoolSetting(() => Settings.KeepDateModified, Strings.Resources.S_SETTINGS_KEEP_MODIFIED_DATE, icon: new("\uEC92")),
-                new BoolSetting(() => Settings.SubstituteIllegalNames, Strings.Resources.S_SETTINGS_SUBSTITUTE_NAMES, icon: new("\uE8AC"))
+                                   icon: new(AppIcon.Refresh)),
+                new BoolSetting(() => Settings.RescanOnPush, Strings.Resources.S_SETTINGS_MEDIA_RESCAN, icon: new(AppIcon.ImageSearch)),
+                new BoolSetting(() => Settings.KeepDateModified, Strings.Resources.S_SETTINGS_KEEP_MODIFIED_DATE, icon: new(AppIcon.CalendarClock)),
+                new BoolSetting(() => Settings.SubstituteIllegalNames, Strings.Resources.S_SETTINGS_SUBSTITUTE_NAMES, icon: new(AppIcon.Rename))
                 {
                     Info = Strings.Resources.S_SETTINGS_SUBSTITUTE_NAMES_INFO,
                 },
-            ], new("\uEADF")),
+            ], new(AppIcon.ClipboardTasks)),
             new SettingsGroup(Strings.Resources.S_SETTINGS_GROUP_DRIVES,
             [
-                new BoolSetting(() => Settings.PollDrives, Strings.Resources.S_SETTINGS_POLL_DRIVES, icon: new("\uEBC4")),
-                new BoolSetting(() => Settings.EnableRecycle, Strings.Resources.S_DRIVE_TRASH, icon: new("\uE74D")),
-                new BoolSetting(() => Settings.EnableBusyBox, Strings.Resources.S_SETTINGS_BUSYBOX, icon: new("\uF133")),
+                new BoolSetting(() => Settings.PollDrives, Strings.Resources.S_SETTINGS_POLL_DRIVES, icon: new(AppIcon.ResetDrive)),
+                new BoolSetting(() => Settings.EnableRecycle, Strings.Resources.S_DRIVE_TRASH, icon: new(AppIcon.Delete)),
+                new BoolSetting(() => Settings.EnableBusyBox, Strings.Resources.S_SETTINGS_BUSYBOX, icon: new(AppIcon.Gift)),
                 new BoolSetting(() => Settings.EnableWsa, Strings.Resources.S_SETTINGS_WSA, icon: new("\uE78A")),
-                new BoolSetting(() => Settings.EnableEmulatorDiscovery, Strings.Resources.S_SETTINGS_EMULATOR_DISCOVERY, icon: new("\uE99A")),
-            ], new("\uE8CE")),
+                new BoolSetting(() => Settings.EnableEmulatorDiscovery, Strings.Resources.S_SETTINGS_EMULATOR_DISCOVERY, icon: new(AppIcon.Robot)),
+            ], new(AppIcon.HardDrive)),
             new SettingsGroup("APK",
             [
                 new BoolSetting(() => Settings.EnableApk, Strings.Resources.S_SETTINGS_APK, icon: new(FluentPathGeometries.BoxCheckmark)),
@@ -210,9 +210,9 @@ public static class UISettings
             ], new(FluentPathGeometries.Box)),
             new SettingsGroup(Strings.Resources.S_SETTINGS_GROUP_EXPLORER,
             [
-                new BoolSetting(() => Settings.ShowExtensions, Strings.Resources.S_SETTINGS_SHOW_EXTENSIONS, icon: new("\uE8AC")),
-                new BoolSetting(() => Settings.ShowHiddenItems, Strings.Resources.S_SETTINGS_HIDDEN_ITEMS, icon: new("\uE8FF")),
-                new BoolSetting(() => Settings.SortingPerLocation, Strings.Resources.S_SETTINGS_SORTING_PER_LOCATION, icon: new("\uE8CB")),
+                new BoolSetting(() => Settings.ShowExtensions, Strings.Resources.S_SETTINGS_SHOW_EXTENSIONS, icon: new(AppIcon.Rename)),
+                new BoolSetting(() => Settings.ShowHiddenItems, Strings.Resources.S_SETTINGS_HIDDEN_ITEMS, icon: new(AppIcon.Preview)),
+                new BoolSetting(() => Settings.SortingPerLocation, Strings.Resources.S_SETTINGS_SORTING_PER_LOCATION, icon: new(AppIcon.Sort)),
                 new SimpleComboSetting<AppSettings.NewTabLocationMode>(() => Settings.NewTabLocation, Strings.Resources.S_SETTINGS_NEW_TAB_LOCATION,
                 [
                     new(AppSettings.NewTabLocationMode.DuplicateCurrentTab, Strings.Resources.S_NEW_TAB_DUPLICATE),
@@ -224,7 +224,7 @@ public static class UISettings
                                    0,
                                    100000,
                                    sizes[1],
-                                   icon: new("\uE1A5")),
+                                   icon: new(AppIcon.ResizeImage)),
                 new SimpleComboSetting<FileSizeDisplay>(() => Settings.FileSizeMode, Strings.Resources.S_SETTINGS_FILE_SIZE_MODE,
                 [
                     new(FileSizeDisplay.B, sizes[0]),
@@ -237,8 +237,8 @@ public static class UISettings
                                    0,
                                    9,
                                    icon: new(FluentPathGeometries.IncreaseDecimalPlaces)),
-                new BoolSetting(() => Settings.DoubleClickToPull, Strings.Resources.S_SETTINGS_PULL_ON_DOUBLE_CLICK, AbstractSetting.ExtractPropertyInfo(() => Settings.DefaultFolder), new("\uE7C9")),
-            ], new("\uEC50")),
+                new BoolSetting(() => Settings.DoubleClickToPull, Strings.Resources.S_SETTINGS_PULL_ON_DOUBLE_CLICK, AbstractSetting.ExtractPropertyInfo(() => Settings.DefaultFolder), new(AppIcon.Touch)),
+            ], new(AppIcon.FolderOpen)),
             new SettingsGroup(Strings.Resources.S_SETTINGS_GROUP_ICONS,
             [
                 new SimpleComboSetting<AppSettings.ThumbnailMode>(() => Settings.ThumbsMode, Strings.Resources.S_SETTINGS_THUMBNAIL_MODE, [
@@ -246,10 +246,10 @@ public static class UISettings
                     new(AppSettings.ThumbnailMode.IconViewOnly, Strings.Resources.S_SETTINGS_THUMBS_ICON_VIEW),
                     new(AppSettings.ThumbnailMode.OnPhotoDir, Strings.Resources.S_SETTINGS_THUMBS_PHOTO_DIR),
                     new(AppSettings.ThumbnailMode.OnConnect, Strings.Resources.S_SETTINGS_THUMBS_CONNECT) ],
-                    icon: new("\uE15A")),
-                new BoolSetting(() => Settings.MovieThumbsEnabled, Strings.Resources.S_SETTINGS_VIDEO_THUMBNAILS, AbstractSetting.ExtractPropertyInfo(() => Settings.ThumbsMode), new("\uE8B2")),
+                    icon: new(AppIcon.ImageLine)),
+                new BoolSetting(() => Settings.MovieThumbsEnabled, Strings.Resources.S_SETTINGS_VIDEO_THUMBNAILS, AbstractSetting.ExtractPropertyInfo(() => Settings.ThumbsMode), new(AppIcon.Video)),
                 new BoolSetting(() => Settings.ThumbSizePerLocation, Strings.Resources.S_SETTINGS_THUMB_SIZE_PER_LOCATION, AbstractSetting.ExtractPropertyInfo(() => Settings.ThumbsMode), new(FluentPathGeometries.ResizeImage)),
-                new BoolSetting(() => Settings.PersistThumbs, Strings.Resources.S_SETTINGS_PERSIST_THUMBS, AbstractSetting.ExtractPropertyInfo(() => Settings.ThumbsMode), new("\uE78C")),
+                new BoolSetting(() => Settings.PersistThumbs, Strings.Resources.S_SETTINGS_PERSIST_THUMBS, AbstractSetting.ExtractPropertyInfo(() => Settings.ThumbsMode), new(AppIcon.SaveDown)),
                 new SimpleComboSetting<AppSettings.ThumbnailAge>(() => Settings.ThumbsAge, Strings.Resources.S_SETTINGS_THUMBS_AGE, [
                     new(AppSettings.ThumbnailAge.Disabled, Strings.Resources.S_SETTINGS_INACTIVE),
                     new(AppSettings.ThumbnailAge.OneMonth, Strings.Resources.S_ONE_MONTH),
@@ -257,16 +257,16 @@ public static class UISettings
                     new(AppSettings.ThumbnailAge.OneDay, Strings.Resources.S_ONE_DAY),
                     new(AppSettings.ThumbnailAge.OneHour, Strings.Resources.S_ONE_HOUR)],
                     visibleProp: AbstractSetting.ExtractPropertyInfo(() => Settings.ThumbsMode),
-                    icon: new("\uE823")),
+                    icon: new(AppIcon.Clock)),
                 new NumericSetting(() => Settings.MaxCustomThumbWeight,
                                    Strings.Resources.S_SETTINGS_MAX_CUSTOM_THUMB_WEIGHT,
                                    0,
                                    1000,
                                    sizes[1],
                                    AbstractSetting.ExtractPropertyInfo(() => Settings.ThumbsMode),
-                                   new("\uEE71")),
-                new BoolSetting(() => Settings.SpecialFolderIcons, Strings.Resources.S_SETTINGS_SPECIAL_DIR_ICONS, icon: new("\uEC25")),
-            ], new("\uE8B9")),
+                                   new(AppIcon.ImageExport)),
+                new BoolSetting(() => Settings.SpecialFolderIcons, Strings.Resources.S_SETTINGS_SPECIAL_DIR_ICONS, icon: new(AppIcon.FolderPerson)),
+            ], new(AppIcon.ImageMultiple)),
             new SettingsGroup(Strings.Resources.S_SETTINGS_GROUP_WORK_DIRS,
             [
                 new TextboxSetting(() => Settings.ManualAdbPath,
@@ -278,7 +278,7 @@ public static class UISettings
                                   ]),
                 new BoolSetting(() => Settings.DisableAdbRestrictions,
                                 Strings.Resources.S_SETTINGS_DISABLE_ADB_LIMITATIONS,
-                                icon: new("\uE1DE"),
+                                icon: new(AppIcon.ShieldError),
                                 commands: [
                                     SettingsActions.Find(a => a.Name is ActionType.ResetApp),
                                 ])
@@ -300,23 +300,23 @@ public static class UISettings
                                  Strings.Resources.S_SETTINGS_LANGUAGE,
                                  SettingsHelper.GetAvailableLanguages(),
                                  Settings.CultureTranslationProgress,
-                                 new("\uF2B7"),
+                                 new(AppIcon.Language),
                                  SettingsActions.Find(a => a.Name is ActionType.ResetApp)),
                 new SimpleComboSetting<AppSettings.AppTheme>(() => Settings.Theme, Strings.Resources.S_SETTINGS_GROUP_THEME, [
                     new(AppSettings.AppTheme.Light, Strings.Resources.S_SETTINGS_THEME_LIGHT),
                     new(AppSettings.AppTheme.Dark, Strings.Resources.S_SETTINGS_THEME_DARK),
                     new(AppSettings.AppTheme.WindowsDefault, Strings.Resources.S_SETTINGS_THEME_DEFAULT)], 
-                    icon: new("\uE2B1")),
+                    icon: new(AppIcon.Color)),
                 new BoolSetting(() => Settings.UseCustomAccent,
                                 Strings.Resources.S_SETTINGS_CUSTOM_ACCENT,
-                                icon: new("\uE790")),
+                                icon: new(AppIcon.Color)),
                 new ColorSetting(() => Settings.AccentColor,
                                        Strings.Resources.S_SETTINGS_ACCENT_COLOR,
                                        visibleProp: AbstractSetting.ExtractPropertyInfo(() => Settings.UseCustomAccent),
-                                       icon: new("\uE771")),
-                new BoolSetting(() => Settings.SwRender, Strings.Resources.S_SETTINGS_DISABLE_HW, icon: new("\uF211")),
-            ], new("\uE2B1")),
-            new SettingsGroup(Strings.Resources.S_SETTINGS_GROUP_ABOUT, BuildAboutSettings(), new("\uE946")),
+                                       icon: new(AppIcon.PaintBrush)),
+                new BoolSetting(() => Settings.SwRender, Strings.Resources.S_SETTINGS_DISABLE_HW, icon: new(AppIcon.NetworkAdapter)),
+            ], new(AppIcon.Color)),
+            new SettingsGroup(Strings.Resources.S_SETTINGS_GROUP_ABOUT, BuildAboutSettings(), new(AppIcon.Info)),
         ];
     }
 }

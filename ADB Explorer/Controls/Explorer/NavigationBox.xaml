@@ -125,9 +125,9 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition />
                                 </Grid.ColumnDefinitions>
-                                <ui:FontIcon Margin="0,0,6,0" Glyph="&#xE7EF;">
-                                    <ui:FontIcon.Style>
-                                        <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                                <local:FluentIcon Margin="0,0,6,0" Icon="Admin">
+                                    <local:FluentIcon.Style>
+                                        <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
                                             <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Appearance}" Value="Secondary">
@@ -150,8 +150,8 @@
                                                 </MultiDataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </ui:FontIcon.Style>
-                                </ui:FontIcon>
+                                    </local:FluentIcon.Style>
+                                </local:FluentIcon>
                                 <emoji:TextBlock
                                     Grid.Column="1"
                                     Margin="0,0,0,1"
@@ -185,17 +185,17 @@
                                     </emoji:TextBlock.Style>
                                 </emoji:TextBlock>
                             </Grid>
-                            <ui:FontIcon FontSize="18" Glyph="{Binding Action.Description}">
-                                <ui:FontIcon.Style>
-                                    <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                            <local:FluentIcon FontSize="18" Icon="More">
+                                <local:FluentIcon.Style>
+                                    <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Children}" Value="{x:Null}">
                                                 <Setter Property="Visibility" Value="Collapsed" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </ui:FontIcon.Style>
-                            </ui:FontIcon>
+                                </local:FluentIcon.Style>
+                            </local:FluentIcon>
                         </Grid>
                     </ui:Button.Content>
                     <ui:Button.Style>
@@ -255,24 +255,24 @@
                     Appearance="Secondary"
                     Click="BreadcrumbChevron_Click"
                     CornerRadius="0,4,4,0">
-                    <ui:FontIcon
+                    <local:FluentIcon
                         Margin="0,1,0,0"
                         FontSize="12"
                         RenderTransformOrigin="0.5,0.5">
-                        <ui:FontIcon.RenderTransform>
+                        <local:FluentIcon.RenderTransform>
                             <RotateTransform x:Name="ChevronRotateTransform" />
-                        </ui:FontIcon.RenderTransform>
-                        <ui:FontIcon.Style>
-                            <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
-                                <Setter Property="Glyph" Value="&#xE76C;" />
+                        </local:FluentIcon.RenderTransform>
+                        <local:FluentIcon.Style>
+                            <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
+                                <Setter Property="Icon" Value="ChevronRight" />
                                 <Style.Triggers>
                                     <Trigger Property="FlowDirection" Value="RightToLeft">
-                                        <Setter Property="Glyph" Value="&#xE76B;" />
+                                        <Setter Property="Icon" Value="ChevronLeft" />
                                     </Trigger>
                                 </Style.Triggers>
                             </Style>
-                        </ui:FontIcon.Style>
-                    </ui:FontIcon>
+                        </local:FluentIcon.Style>
+                    </local:FluentIcon>
                     <ui:Button.Style>
                         <Style BasedOn="{StaticResource DefaultUiButtonStyle}" TargetType="ui:Button">
                             <Style.Triggers>
@@ -409,17 +409,17 @@
                 <ui:Button.ToolTip>
                     <ToolTip x:Name="RestrictionsToolTip" MaxWidth="300" />
                 </ui:Button.ToolTip>
-                <ui:FontIcon FontSize="16" Glyph="{Binding ElementName=NavBox, Path=RestrictionsIconGlyph}">
-                    <ui:FontIcon.Style>
-                        <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                <local:FluentIcon FontSize="16" Icon="{Binding ElementName=NavBox, Path=RestrictionsAppIcon}">
+                    <local:FluentIcon.Style>
+                        <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.RuntimeSettings}, Path=IsHighContrast}" Value="True">
                                     <Setter Property="Foreground" Value="{DynamicResource SelectedForeground}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </ui:FontIcon.Style>
-                </ui:FontIcon>
+                    </local:FluentIcon.Style>
+                </local:FluentIcon>
                 <ui:Button.Style>
                     <Style BasedOn="{StaticResource DefaultUiButtonStyle}" TargetType="ui:Button">
                         <Style.Triggers>
@@ -457,19 +457,19 @@
                 </local:AdbMenu.Style>
                 <local:AdbMenuItem ItemsSource="{Binding ElementName=NavBox, Path=AllSavedItems}" ToolTip="{Binding Source={x:Static Member=strings:Resources.S_SAVED_LOCATIONS}}">
                     <local:AdbMenuItem.Header>
-                        <ui:FontIcon Margin="-5">
-                            <ui:FontIcon.Style>
-                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
-                                    <Setter Property="Glyph" Value="&#xE734;" />
+                        <local:FluentIcon Margin="-5">
+                            <local:FluentIcon.Style>
+                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
+                                    <Setter Property="Icon" Value="Star" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding ElementName=NavBox, Path=IsCurrentSaved}" Value="True">
-                                            <Setter Property="Glyph" Value="&#xE735;" />
+                                            <Setter Property="Icon" Value="StarFilled" />
                                             <Setter Property="Foreground" Value="{DynamicResource AccentButtonBackground}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </ui:FontIcon.Style>
-                        </ui:FontIcon>
+                            </local:FluentIcon.Style>
+                        </local:FluentIcon>
                     </local:AdbMenuItem.Header>
                     <local:AdbMenuItem.ItemContainerStyle>
                         <Style BasedOn="{StaticResource AdbMenuItemHoverStyle}" TargetType="local:AdbMenuItem">
@@ -521,7 +521,7 @@
                                             </Style>
                                         </ui:Button.Style>
                                         <!--  Local Foreground, not the button's own — this icon should read as part of the row's idle text, not as a button's own accent/HC color.  -->
-                                        <ui:FontIcon Foreground="{DynamicResource TextFillColorPrimaryBrush}" Glyph="&#xE711;" />
+                                        <local:FluentIcon Foreground="{DynamicResource TextFillColorPrimaryBrush}" Icon="Dismiss" />
                                     </ui:Button>
                                 </Grid>
                                 <Grid>
@@ -538,7 +538,7 @@
                                         HorizontalAlignment="Center"
                                         Orientation="Horizontal"
                                         Spacing="4">
-                                        <ui:FontIcon Glyph="&#xE710;" />
+                                        <local:FluentIcon Icon="Add" />
                                         <TextBlock Text="{Binding Source={x:Static Member=strings:Resources.S_ADD_CURRENT_LOC}}" />
                                     </local:SimpleStackPanel>
                                 </Grid>

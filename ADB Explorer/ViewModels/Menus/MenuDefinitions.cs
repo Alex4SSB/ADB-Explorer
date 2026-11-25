@@ -8,22 +8,22 @@ internal static class NavigationToolBar
     internal static ObservableList<IMenuItem> Build(ExplorerInstance instance) => [
         new IconMenu(
             AppActions.List.Find(a => a.Name is FileAction.FileActionType.Back),
-            new BaseIcon("\uE72B", 16),
+            new BaseIcon(AppIcon.ArrowLeft, 16),
             StyleHelper.ContentAnimation.LeftMarquee,
             mirrorInRTL: true),
         new IconMenu(
             AppActions.List.Find(a => a.Name is FileAction.FileActionType.NavHistory),
-            new BaseIcon("\uE70D", 12),
+            new BaseIcon(AppIcon.ChevronDown, 12),
             children:
             instance.History.MenuHistory),
         new IconMenu(
             AppActions.List.Find(a => a.Name is FileAction.FileActionType.Forward),
-            new BaseIcon("\uE72A", 16),
+            new BaseIcon(AppIcon.ArrowRight, 16),
             StyleHelper.ContentAnimation.RightMarquee,
             mirrorInRTL: true),
         new IconMenu(
             AppActions.List.Find(a => a.Name is FileAction.FileActionType.Up),
-            new BaseIcon("\uE197", 16),
+            new BaseIcon(AppIcon.FolderUp, 16),
             StyleHelper.ContentAnimation.Bounce),
         new IconMenu(
             AppActions.List.Find(a => a.Name is FileAction.FileActionType.NavRefresh),
@@ -479,7 +479,7 @@ internal static class DeviceContextMenu
                 () => device.Status is DeviceStatus.Ok && device.Type is not DeviceType.Sideload,
                 () => { },
                 string.Format(Strings.Resources.S_ROOT_STATUS_TITLE, device.RootString)),
-            new BaseIcon("\uE7EF", 16),
+            new BaseIcon(AppIcon.Admin, 16),
             children:
             [
                 new SubMenu(
@@ -498,14 +498,14 @@ internal static class DeviceContextMenu
                 () => device.Status is DeviceStatus.Ok,
                 () => { },
                 Strings.Resources.S_DEVICE_REBOOT_TITLE),
-            new BaseIcon("\uE777", 16),
+            new BaseIcon(AppIcon.ArrowCounterclockwise, 16),
             children: [.. device.RebootCommands.Select(command =>
                 new SubMenu(new FileAction(FileAction.FileActionType.None, command, command.Description)))]);
 
     private static SubMenu RemoveItem(LogicalDeviceViewModel device) =>
         new(
             new FileAction(FileAction.FileActionType.None, device.RemoveCommand, device.RemoveCommand.Description),
-            new BaseIcon("\uE711", 16));
+            new BaseIcon(AppIcon.Dismiss, 16));
 
     private static SubMenu SideloadItem(LogicalDeviceViewModel device) =>
         new(
@@ -513,7 +513,7 @@ internal static class DeviceContextMenu
                 FileAction.FileActionType.None,
                 device.SideloadCommand,
                 Strings.Resources.S_REBOOT_SIDELOAD),
-            new BaseIcon("\uE67A", 16));
+            new BaseIcon(AppIcon.Firmware, 16));
 }
 
 internal static class TabContextMenu
@@ -619,7 +619,7 @@ internal static class TabContextMenu
             left = after;
         }
 
-        items.Add(Item(Strings.Resources.S_CLOSE_TAB, () => tabs.CloseTab(tab), new BaseIcon("\uE711", 16)));
+        items.Add(Item(Strings.Resources.S_CLOSE_TAB, () => tabs.CloseTab(tab), new BaseIcon(AppIcon.Dismiss, 16)));
         items.Add(Item(Strings.Resources.S_CLOSE_OTHER_TABS, () => tabs.CloseTabs(tabs.Tabs.ToList(), tab)));
 
         // From an edge tab, closing the tabs on its one side is closing all the others.

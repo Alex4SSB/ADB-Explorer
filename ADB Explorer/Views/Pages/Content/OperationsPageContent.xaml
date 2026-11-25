@@ -72,10 +72,10 @@
         <Style
             x:Key="FileOpFileNameFolderIconStyle"
             BasedOn="{StaticResource GlyphFont}"
-            TargetType="ui:FontIcon">
+            TargetType="local:FluentIcon">
             <Setter Property="Margin" Value="0,0,4,0" />
             <Setter Property="FontSize" Value="18" />
-            <Setter Property="Glyph" Value="&#xE8b7;" />
+            <Setter Property="Icon" Value="Folder" />
         </Style>
         <DataTemplate x:Key="UninstallOpFileNameTemplate">
             <TextBlock
@@ -88,7 +88,7 @@
                 Margin="4,0,0,0"
                 DataContext="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContentControl}, Path=DataContext}"
                 Orientation="Horizontal">
-                <ui:FontIcon Style="{StaticResource FileOpFileNameFolderIconStyle}" />
+                <local:FluentIcon Style="{StaticResource FileOpFileNameFolderIconStyle}" />
                 <emoji:TextBlock Style="{StaticResource FileOpFileNamesTextBlockStyle}" />
             </StackPanel>
         </DataTemplate>
@@ -170,13 +170,13 @@
         <Style
             x:Key="SyncProgressIconStyle"
             BasedOn="{StaticResource GlyphFont}"
-            TargetType="ui:FontIcon">
+            TargetType="local:FluentIcon">
             <Setter Property="Foreground" Value="{DynamicResource NewDeviceAltBorder}" />
-            <Setter Property="Glyph" Value="&#xF13E;" />
+            <Setter Property="Icon" Value="StatusCheckmark" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding FilesSkipped}" Value="0">
                     <Setter Property="Foreground" Value="{DynamicResource NewDeviceAltBorder}" />
-                    <Setter Property="Glyph" Value="&#xF13E;" />
+                    <Setter Property="Icon" Value="StatusCheckmark" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -195,7 +195,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition />
                     </Grid.ColumnDefinitions>
-                    <ui:FontIcon FontSize="18" Style="{StaticResource SyncProgressIconStyle}" />
+                    <local:FluentIcon FontSize="18" Style="{StaticResource SyncProgressIconStyle}" />
                     <TextBlock
                         Grid.Column="1"
                         Margin="4,0"
@@ -213,7 +213,7 @@
             <Setter Property="Margin" Value="4,0" />
             <Style.Resources>
                 <Style BasedOn="{StaticResource DisabledTooltipTextBlockStyle}" TargetType="TextBlock" />
-                <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
                     <Setter Property="FontWeight" Value="Bold" />
                     <Setter Property="Margin" Value="0,0,4,0" />
                 </Style>
@@ -225,20 +225,20 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition />
                 </Grid.ColumnDefinitions>
-                <ui:FontIcon FontSize="18">
-                    <ui:FontIcon.Style>
-                        <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                <local:FluentIcon FontSize="18">
+                    <local:FluentIcon.Style>
+                        <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
                             <Setter Property="Foreground" Value="{DynamicResource NewDeviceAltBorder}" />
-                            <Setter Property="Glyph" Value="&#xF13E;" />
+                            <Setter Property="Icon" Value="StatusCheckmark" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding NoConfirmation}" Value="True">
                                     <Setter Property="Foreground" Value="{StaticResource EditorTextChangedBrush}" />
-                                    <Setter Property="Glyph" Value="&#xF142;" />
+                                    <Setter Property="Icon" Value="Question" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </ui:FontIcon.Style>
-                </ui:FontIcon>
+                    </local:FluentIcon.Style>
+                </local:FluentIcon>
                 <TextBlock Grid.Column="1" Text="{Binding Message}" />
             </Grid>
         </DataTemplate>
@@ -289,10 +289,10 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition />
                 </Grid.ColumnDefinitions>
-                <ui:FontIcon
+                <local:FluentIcon
                     FontSize="18"
                     Foreground="{DynamicResource TrashDriveAltBorder}"
-                    Glyph="&#xF13D;" />
+                    Icon="StatusDismiss" />
                 <TextBlock Grid.Column="1" Text="{Binding Name}" />
             </Grid>
         </DataTemplate>
@@ -302,10 +302,10 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition />
                 </Grid.ColumnDefinitions>
-                <ui:FontIcon
+                <local:FluentIcon
                     FontSize="18"
                     Foreground="{DynamicResource TrashDriveAltBorder}"
-                    Glyph="&#xF13D;" />
+                    Icon="StatusDismiss" />
                 <TextBlock Grid.Column="1" Text="{Binding Error}" />
             </Grid>
         </DataTemplate>
@@ -319,7 +319,7 @@
         <Style
             x:Key="PrevOpIconStyle"
             BasedOn="{StaticResource GlyphFont}"
-            TargetType="ui:FontIcon">
+            TargetType="local:FluentIcon">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsPastOp}" Value="False">
                     <Setter Property="Visibility" Value="Collapsed" />
@@ -340,10 +340,10 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition />
                 </Grid.ColumnDefinitions>
-                <ui:FontIcon
+                <local:FluentIcon
                     Margin="4,0"
                     Foreground="{DynamicResource HistoryDeviceBottomBorderBrush}"
-                    Glyph="&#xE81C;"
+                    Icon="History"
                     Style="{StaticResource PrevOpIconStyle}"
                     ToolTip="{Binding Source={x:Static Member=strings:Resources.S_FILEOP_PREV}}" />
                 <ContentControl
@@ -380,7 +380,7 @@
                     <ColumnDefinition />
                 </Grid.ColumnDefinitions>
                 <StackPanel Margin="{Binding RelativeSource={RelativeSource AncestorType=TreeViewItem, Mode=FindAncestor}, Path=(helpers:TreeViewItemHelper.Indentation)}" Orientation="Horizontal">
-                    <ui:FontIcon Margin="-3,0,4,0" Style="{StaticResource FileOpFileNameFolderIconStyle}" />
+                    <local:FluentIcon Margin="-3,0,4,0" Style="{StaticResource FileOpFileNameFolderIconStyle}" />
                     <TextBlock Style="{StaticResource FileNameTextBlockStyle}" Text="{Binding FullName}" />
                 </StackPanel>
                 <TextBlock
@@ -408,25 +408,25 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition />
                     </Grid.ColumnDefinitions>
-                    <ui:FontIcon>
-                        <ui:FontIcon.Style>
-                            <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                    <local:FluentIcon>
+                        <local:FluentIcon.Style>
+                            <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
                                 <Setter Property="FontWeight" Value="Bold" />
-                                <Setter Property="Glyph" Value="&#xF13D;" />
+                                <Setter Property="Icon" Value="StatusDismiss" />
                                 <Setter Property="Foreground" Value="{DynamicResource TrashDriveAltBorder}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ProgressUpdates, Converter={StaticResource FileOpTreeStatusConverter}, ConverterParameter=Completed}" Value="True">
-                                        <Setter Property="Glyph" Value="&#xF13E;" />
+                                        <Setter Property="Icon" Value="StatusCheckmark" />
                                         <Setter Property="Foreground" Value="{DynamicResource NewDeviceAltBorder}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding ProgressUpdates, Converter={StaticResource FileOpTreeStatusConverter}, ConverterParameter=Validated}" Value="True">
-                                        <Setter Property="Glyph" Value="&#xF13E;" />
+                                        <Setter Property="Icon" Value="StatusCheckmark" />
                                         <Setter Property="Foreground" Value="{DynamicResource NewDeviceAltBorder}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </ui:FontIcon.Style>
-                    </ui:FontIcon>
+                        </local:FluentIcon.Style>
+                    </local:FluentIcon>
                     <TextBlock
                         x:Name="FileStatus"
                         Grid.Column="1"
@@ -543,23 +543,23 @@
                     ItemsSource="{Binding FilterList}"
                     ToolTip="{Binding Source={x:Static Member=strings:Resources.S_FILTER_FILE_OPS}}">
                     <local:AdbMenuItem.Header>
-                        <ui:FontIcon FontSize="20" Glyph="&#xE71C;" />
+                        <local:FluentIcon FontSize="20" Icon="Filter" />
                     </local:AdbMenuItem.Header>
                 </local:AdbMenuItem>
                 <local:AdbMenuItem IsCheckable="True" IsChecked="{Binding Mode=TwoWay, Source={x:Static Member=models:Data.FileOpQ}, Path=IsAutoPlayStopped}">
                     <local:AdbMenuItem.Header>
-                        <ui:FontIcon FontSize="20">
-                            <ui:FontIcon.Style>
-                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
-                                    <Setter Property="Glyph" Value="&#xE768;" />
+                        <local:FluentIcon FontSize="20">
+                            <local:FluentIcon.Style>
+                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
+                                    <Setter Property="Icon" Value="Play" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=local:AdbMenuItem}, Path=IsChecked}" Value="False">
-                                            <Setter Property="Glyph" Value="&#xE769;" />
+                                            <Setter Property="Icon" Value="Pause" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </ui:FontIcon.Style>
-                        </ui:FontIcon>
+                            </local:FluentIcon.Style>
+                        </local:FluentIcon>
                     </local:AdbMenuItem.Header>
                     <local:AdbMenuItem.ToolTip>
                         <ui:TextBlock>
@@ -581,7 +581,7 @@
                     IsEnabled="{Binding RemoveOpAction.IsEnabled}"
                     ToolTip="{Binding RemoveTooltip}">
                     <local:AdbMenuItem.Header>
-                        <ui:FontIcon FontSize="20" Glyph="&#xE711;" />
+                        <local:FluentIcon FontSize="20" Icon="Dismiss" />
                     </local:AdbMenuItem.Header>
                 </local:AdbMenuItem>
                 <local:AdbMenuItem
@@ -589,7 +589,7 @@
                     IsEnabled="{Binding ValidateOpAction.IsEnabled}"
                     ToolTip="{Binding ValidateTooltip}">
                     <local:AdbMenuItem.Header>
-                        <ui:FontIcon FontSize="20" Glyph="&#xE73E;" />
+                        <local:FluentIcon FontSize="20" Icon="Checkmark" />
                     </local:AdbMenuItem.Header>
                 </local:AdbMenuItem>
                 <local:AdbMenuItem
@@ -597,12 +597,12 @@
                     IsEnabled="{Binding RetryOpAction.IsEnabled}"
                     ToolTip="{Binding RetryTooltip}">
                     <local:AdbMenuItem.Header>
-                        <ui:FontIcon FontSize="20" Glyph="&#xE72C;" />
+                        <local:FluentIcon FontSize="20" Icon="Refresh" />
                     </local:AdbMenuItem.Header>
                 </local:AdbMenuItem>
                 <local:AdbMenuItem Command="{Binding AddTestOpAction.Command}">
                     <local:AdbMenuItem.Header>
-                        <ui:FontIcon FontSize="20" Glyph="&#xE710;" />
+                        <local:FluentIcon FontSize="20" Icon="Add" />
                     </local:AdbMenuItem.Header>
                     <local:AdbMenuItem.Style>
                         <Style BasedOn="{StaticResource AdbMenuItemStyle}" TargetType="local:AdbMenuItem">
@@ -639,9 +639,9 @@
                     CellTemplate="{StaticResource OperationIconTemplate}"
                     SortMemberPath="OperationName">
                     <DataGridTemplateColumn.Header>
-                        <ui:FontIcon
+                        <local:FluentIcon
                             Margin="-5,0"
-                            Glyph="&#xE8AF;"
+                            Icon="Remote"
                             ToolTip="{x:Static strings:Resources.S_COLUMN_OP_TYPE}" />
                     </DataGridTemplateColumn.Header>
                 </DataGridTemplateColumn>

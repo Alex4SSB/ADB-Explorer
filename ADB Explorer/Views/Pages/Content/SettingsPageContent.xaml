@@ -57,7 +57,7 @@
                 Command="{Binding Command}"
                 Style="{StaticResource RestartAppButtonStyle}"
                 ToolTip="{Binding Tooltip}">
-                <ui:FontIcon Glyph="{Binding Icon}" />
+                <local:FluentIcon Icon="{Binding Icon}" />
             </ui:Button>
         </DataTemplate>
         <Grid
@@ -216,12 +216,12 @@
                             Grid.Column="1"
                             Style="{StaticResource CollapsedTextBlock}"
                             Text="{Binding AltText}" />
-                        <ui:FontIcon
+                        <local:FluentIcon
                             Grid.Column="2"
                             HorizontalAlignment="Right"
-                            Glyph="&#xE8A7;">
-                            <ui:FontIcon.Style>
-                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                            Icon="OpenInNewWindow">
+                            <local:FluentIcon.Style>
+                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.RuntimeSettings}, Path=IsRTL}" Value="True">
                                             <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
@@ -233,8 +233,8 @@
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </ui:FontIcon.Style>
-                        </ui:FontIcon>
+                            </local:FluentIcon.Style>
+                        </local:FluentIcon>
                     </Grid>
                 </ui:CardAction.Content>
             </ui:CardAction>
@@ -550,18 +550,18 @@
                                 </Style.Triggers>
                             </Style>
                         </ui:Button.Style>
-                        <ui:FontIcon FontSize="20">
-                            <ui:FontIcon.Style>
-                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
-                                    <Setter Property="Glyph" Value="&#xE721;" />
+                        <local:FluentIcon FontSize="20">
+                            <local:FluentIcon.Style>
+                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
+                                    <Setter Property="Icon" Value="Search" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding SortedView}" Value="True">
-                                            <Setter Property="Glyph" Value="&#xF78A;" />
+                                            <Setter Property="Icon" Value="Dismiss" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </ui:FontIcon.Style>
-                        </ui:FontIcon>
+                            </local:FluentIcon.Style>
+                        </local:FluentIcon>
                     </ui:Button>
                     <TextBlock
                         Grid.Column="1"
@@ -598,10 +598,10 @@
                             PlaceholderText="{x:Static strings:Resources.S_SEARCH_SETTINGS}"
                             Style="{StaticResource AdbTextBoxStyle}"
                             Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <ui:FontIcon
+                        <local:FluentIcon
                             Margin="6,0,0,0"
                             HorizontalAlignment="Left"
-                            Glyph="&#xE721;"
+                            Icon="Search"
                             IsHitTestVisible="False"
                             Opacity="0.7" />
                     </Grid>
@@ -765,10 +765,10 @@
                                 <RowDefinition Height="10" />
                                 <RowDefinition />
                             </Grid.RowDefinitions>
-                            <ui:FontIcon
+                            <local:FluentIcon
                                 FontSize="24"
                                 Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                Glyph="&#xEB90;" />
+                                Icon="DismissCircleFilled" />
                             <TextBlock
                                 Grid.Column="2"
                                 VerticalAlignment="Center"
@@ -781,7 +781,7 @@
                                 Click="Button_Click"
                                 ToolTip="{Binding Source={x:Static Member=strings:Resources.S_TOOLTIP_MORE_INFO}}">
                                 <ui:Button.Content>
-                                    <ui:FontIcon Glyph="&#xE897;" />
+                                    <local:FluentIcon Icon="Question" />
                                 </ui:Button.Content>
                             </ui:Button>
                             <ui:HyperlinkButton

@@ -47,13 +47,13 @@ public class AdbLocation : Navigation
 
     public AdbLocation WithDevice(string? deviceId) => new(this) { DeviceId = deviceId };
 
-    private static readonly Dictionary<SpecialLocation, (Type Page, string Glyph)> PageLocations = new()
+    private static readonly Dictionary<SpecialLocation, (Type Page, AppIcon Icon)> PageLocations = new()
     {
-        { SpecialLocation.Devices, (typeof(DevicesPage), "\uE8CC") },
-        { SpecialLocation.Settings, (typeof(SettingsPage), "\uE713") },
-        { SpecialLocation.Terminal, (typeof(TerminalPage), "\uE756") },
-        { SpecialLocation.Operations, (typeof(OperationsPage), "\uEADF") },
-        { SpecialLocation.Log, (typeof(LogPage), "\uE8FD") },
+        { SpecialLocation.Devices, (typeof(DevicesPage), AppIcon.PhoneTablet) },
+        { SpecialLocation.Settings, (typeof(SettingsPage), AppIcon.Settings) },
+        { SpecialLocation.Terminal, (typeof(TerminalPage), AppIcon.Console) },
+        { SpecialLocation.Operations, (typeof(OperationsPage), AppIcon.ClipboardTasks) },
+        { SpecialLocation.Log, (typeof(LogPage), AppIcon.BulletList) },
     };
 
     public bool IsPage => PageLocations.ContainsKey(Location);
@@ -225,7 +225,7 @@ public class AdbLocation : Navigation
         device = DeviceFor(device);
 
         if (PageLocations.TryGetValue(Location, out var page))
-            return new BaseIcon(page.Glyph, 16);
+            return new BaseIcon(page.Icon, 16);
 
         if (Location is SpecialLocation.SearchMode)
             return new BaseIcon(FileIconProvider.GetSearchIcon(16), 16);

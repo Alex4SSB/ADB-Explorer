@@ -1,4 +1,6 @@
-﻿namespace ADB_Explorer.ViewModels;
+﻿using ADB_Explorer.Models.Icons;
+
+namespace ADB_Explorer.ViewModels;
 
 public abstract class DeviceViewModel : ObservableObject
 {
@@ -34,19 +36,20 @@ public abstract class DeviceViewModel : ObservableObject
 
     public DeviceStatus Status => Device.Status;
 
-    public string TypeIcon => Type switch
+    /// <summary>The device type's icon; null where the UI draws its own (WSA keeps a Windows-only glyph).</summary>
+    public AppIcon? TypeIcon => Type switch
     {
-        DeviceType.Local => "",
-        DeviceType.Remote => "\uEE77",
-        DeviceType.Emulator => "\uE99A",
-        DeviceType.EmulatorPackage => "\uE99A",
-        DeviceType.Service when Device is ServiceDevice service && service.MdnsType is ServiceDevice.PairingMode.QrCode => "\uED14",
-        DeviceType.Service => "\uEDE4",
-        DeviceType.Recovery => "\uED10",
-        DeviceType.Sideload => "\uE67A",
-        DeviceType.New => "",
-        DeviceType.History => "",
-        DeviceType.WSA => "\uE78A",
+        DeviceType.Local => null,
+        DeviceType.Remote => AppIcon.RemoteDevice,
+        DeviceType.Emulator => AppIcon.Robot,
+        DeviceType.EmulatorPackage => AppIcon.Robot,
+        DeviceType.Service when Device is ServiceDevice service && service.MdnsType is ServiceDevice.PairingMode.QrCode => AppIcon.QrCode,
+        DeviceType.Service => AppIcon.PairingService,
+        DeviceType.Recovery => AppIcon.RecoveryDevice,
+        DeviceType.Sideload => AppIcon.Firmware,
+        DeviceType.New => null,
+        DeviceType.History => null,
+        DeviceType.WSA => null,
         _ => throw new NotImplementedException(),
     };
 

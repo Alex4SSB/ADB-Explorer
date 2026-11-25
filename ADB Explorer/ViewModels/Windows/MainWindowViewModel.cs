@@ -46,16 +46,16 @@ public partial class MainWindowViewModel : ObservableObject
         Visibility = Visibility.Collapsed,
     };
 
-    private readonly NavigationViewItem _devicesItem = CreateItem(Strings.Resources.S_BUTTON_DEVICES, new FontIcon { Glyph = "\uE8CC" }, typeof(Views.Pages.DevicesPage));
+    private readonly NavigationViewItem _devicesItem = CreateItem(Strings.Resources.S_BUTTON_DEVICES, new FluentIcon { Icon = AppIcon.PhoneTablet }, typeof(Views.Pages.DevicesPage));
 
-    private readonly NavigationViewItem _terminalItem = CreateItem(Strings.Resources.S_TERMINAL, new FontIcon { Glyph = "\uE756" }, typeof(Views.Pages.TerminalPage));
+    private readonly NavigationViewItem _terminalItem = CreateItem(Strings.Resources.S_TERMINAL, new FluentIcon { Icon = AppIcon.Console }, typeof(Views.Pages.TerminalPage));
 
-    private readonly NavigationViewItem _operationsItem = CreateItem(Strings.Resources.S_ACTION_OPERATION_PLURAL, new FontIcon { Glyph = "\uEADF" }, typeof(Views.Pages.OperationsPage));
+    private readonly NavigationViewItem _operationsItem = CreateItem(Strings.Resources.S_ACTION_OPERATION_PLURAL, new FluentIcon { Icon = AppIcon.ClipboardTasks }, typeof(Views.Pages.OperationsPage));
 
     private readonly NavigationViewItem _logItem = CreateItem(Strings.Resources.S_BUTTON_LOG, new FluentPathIcon { Data = FluentPathGeometries.TextBulletListSquare, Width = 16, Height = 16 }, typeof(Views.Pages.LogPage));
 
     /// <summary>Stands in for the four items above on the Explorer page, until the pointer is over the pane's bottom.</summary>
-    private readonly NavigationViewItem _moreItem = CreateItem(Strings.Resources.S_MENU_MORE, new FontIcon { Glyph = "\uE712" });
+    private readonly NavigationViewItem _moreItem = CreateItem(Strings.Resources.S_MENU_MORE, new FluentIcon { Icon = AppIcon.More });
 
     /// <summary>Sets Settings apart from the pages above it; hidden together with them.</summary>
     private readonly NavigationViewItemSeparator _settingsSeparator = new();
@@ -106,7 +106,7 @@ public partial class MainWindowViewModel : ObservableObject
         FooterMenuItems.Add(_logItem);
         FooterMenuItems.Add(_moreItem);
         FooterMenuItems.Add(_settingsSeparator);
-        FooterMenuItems.Add(CreateItem(Strings.Resources.S_SETTINGS_TITLE, new FontIcon { Glyph = "\uE713" }, typeof(Views.Pages.SettingsPage)));
+        FooterMenuItems.Add(CreateItem(Strings.Resources.S_SETTINGS_TITLE, new FluentIcon { Icon = AppIcon.Settings }, typeof(Views.Pages.SettingsPage)));
 
         UpdateFooterVisibility();
 

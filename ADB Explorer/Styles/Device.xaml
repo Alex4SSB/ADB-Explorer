@@ -20,7 +20,7 @@
     <Style
         x:Key="DeviceHeaderIcon"
         BasedOn="{StaticResource GlyphFont}"
-        TargetType="ui:FontIcon">
+        TargetType="controls:FluentIcon">
         <Setter Property="FontSize" Value="18" />
     </Style>
     <Style
@@ -33,7 +33,7 @@
     <Style
         x:Key="RootIconStyle"
         BasedOn="{StaticResource DeviceHeaderIcon}"
-        TargetType="ui:FontIcon">
+        TargetType="controls:FluentIcon">
         <Style.Triggers>
             <DataTrigger Binding="{Binding Root}" Value="Disabled">
                 <Setter Property="Visibility" Value="Visible" />
@@ -398,7 +398,7 @@
 
     <Style x:Key="NewDeviceStackPanelStyle" TargetType="controls:SimpleStackPanel">
         <Style.Resources>
-            <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+            <Style BasedOn="{StaticResource GlyphFont}" TargetType="controls:FluentIcon">
                 <Setter Property="Margin" Value="-1,0,4,0" />
             </Style>
         </Style.Resources>

@@ -80,21 +80,21 @@
                                         <Image RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding Icon}" />
                                         <Image RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding IconOverlay}" />
                                     </Grid>
-                                    <ui:FontIcon
+                                    <controls:FluentIcon
                                         FontFamily="{StaticResource FluentSymbolThemeFontFamily}"
                                         FontSize="14"
                                         Foreground="{DynamicResource AccentButtonBackground}"
-                                        Glyph="&#xE735;">
-                                        <ui:FontIcon.Style>
-                                            <Style TargetType="ui:FontIcon">
+                                        Icon="StarFilled">
+                                        <controls:FluentIcon.Style>
+                                            <Style TargetType="controls:FluentIcon">
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsSavedLocation}" Value="False">
                                                         <Setter Property="Visibility" Value="Collapsed" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </ui:FontIcon.Style>
-                                    </ui:FontIcon>
+                                        </controls:FluentIcon.Style>
+                                    </controls:FluentIcon>
                                 </Grid>
                                 <emoji:TextBlock
                                     Grid.Column="1"

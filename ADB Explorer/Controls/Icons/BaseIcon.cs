@@ -45,6 +45,23 @@ public class BaseIcon
         };
     }
 
+    public BaseIcon(AppIcon icon, double fontSize = 22, string? brush = null, RtlBehavior? rtlBehavior = null)
+    {
+        Size = fontSize;
+        _create = () =>
+        {
+            FluentIcon fluentIcon = new()
+            {
+                Icon = icon,
+                FontSize = fontSize,
+                Style = CreateForegroundStyle(typeof(FluentIcon), "BaseIconFontStyle", brush ?? DefaultForegroundBrush),
+            };
+
+            ApplyRtlBehavior(fluentIcon, rtlBehavior ?? RtlBehavior.None);
+            return fluentIcon;
+        };
+    }
+
     public BaseIcon(Geometry data, double height = 22, string? brush = null, Stretch stretch = Stretch.Uniform, RtlBehavior? rtlBehavior = null)
     {
         Size = height;

@@ -184,9 +184,9 @@
         BasedOn="{StaticResource DefaultUiButtonStyle}"
         TargetType="ui:Button">
         <Style.Resources>
-            <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+            <Style BasedOn="{StaticResource GlyphFont}" TargetType="controls:FluentIcon">
                 <Setter Property="FontSize" Value="14" />
-                <Setter Property="Glyph" Value="&#xE72C;" />
+                <Setter Property="Icon" Value="Refresh" />
                 <Style.Triggers>
                     <Trigger Property="Opacity" Value="0">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -201,8 +201,8 @@
     <Style
         x:Key="UnsupportedIconStyle"
         BasedOn="{StaticResource GlyphFont}"
-        TargetType="ui:FontIcon">
-        <Setter Property="Glyph" Value="&#xE7BA;" />
+        TargetType="controls:FluentIcon">
+        <Setter Property="Icon" Value="Warning" />
         <Setter Property="ToolTip" Value="{Binding Source={x:Static Member=strings:Resources.S_LIMITED_SUPPORT}}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding AndroidVersionIncompatible}" Value="False">

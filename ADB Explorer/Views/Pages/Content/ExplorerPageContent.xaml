@@ -269,7 +269,7 @@
                                         Appearance="Transparent"
                                         BorderThickness="0"
                                         Click="ClosePrimaryPane_Click">
-                                        <ui:SymbolIcon FontSize="12" Symbol="Dismiss16" />
+                                        <local:FluentIcon FontSize="12" Icon="Dismiss" />
                                     </ui:Button>
                                 </Grid>
                                 <Grid x:Name="CloseSecondaryHandle">
@@ -283,7 +283,7 @@
                                         Appearance="Transparent"
                                         BorderThickness="0"
                                         Click="CloseSecondaryPane_Click">
-                                        <ui:SymbolIcon FontSize="12" Symbol="Dismiss16" />
+                                        <local:FluentIcon FontSize="12" Icon="Dismiss" />
                                     </ui:Button>
                                 </Grid>
                                 <ui:Button
@@ -292,10 +292,10 @@
                                     VerticalAlignment="Stretch"
                                     Click="SwapPanes_Click"
                                     ToolTip="{x:Static strings:Resources.S_SWAP_PANES}">
-                                    <ui:FontIcon
+                                    <local:FluentIcon
                                         x:Name="SwapPanesIcon"
                                         FontSize="12"
-                                        Glyph="&#xE8AB;" />
+                                        Icon="Swap" />
                                 </ui:Button>
                                 <ui:Button
                                     x:Name="SwitchOrientationButton"
@@ -396,7 +396,7 @@
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>
-                        <ui:FontIcon Style="{DynamicResource UnsupportedIconStyle}" />
+                        <local:FluentIcon Style="{DynamicResource UnsupportedIconStyle}" />
                         <TextBlock Text="Android " />
                         <TextBlock Text="{Binding AndroidVersion}" />
                         <TextBlock Style="{StaticResource AndroidVersionRecoveryTextblockStyle}">

@@ -70,7 +70,7 @@
                     Command="{Binding ClearCommand.Command}"
                     Style="{StaticResource DeviceIconActionButtonStyle}"
                     ToolTip="{Binding Mode=OneWay, Source={x:Static Member=strings:Resources.S_CLEAR_ALL}}">
-                    <ui:FontIcon Glyph="&#xF78A;" />
+                    <controls:FluentIcon Icon="Dismiss" />
                 </ui:Button>
             </Grid>
         </ui:CardControl.Header>
@@ -81,7 +81,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition />
                     </Grid.ColumnDefinitions>
-                    <ui:FontIcon Glyph="&#xE774;" ToolTip="{Binding Mode=OneWay, Source={x:Static Member=strings:Resources.S_PLACEHOLDER_HOST}}" />
+                    <controls:FluentIcon Icon="Globe" ToolTip="{Binding Mode=OneWay, Source={x:Static Member=strings:Resources.S_PLACEHOLDER_HOST}}" />
                     <controls:MaskedTextBox Grid.Column="1" Style="{StaticResource NewDeviceIpBoxStyle}" />
                 </Grid>
                 <local:DevicePairingFields />

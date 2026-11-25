@@ -7,7 +7,7 @@ public sealed class DeviceTypeIconConverter : IMultiValueConverter
 
     public object? Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-        if (values is not [DeviceType type, string typeIcon, bool isQrCodeService])
+        if (values is not [DeviceType type, var typeIcon, bool isQrCodeService])
             return null;
 
         return type switch
@@ -19,7 +19,10 @@ public sealed class DeviceTypeIconConverter : IMultiValueConverter
             DeviceType.Service when !isQrCodeService => new BaseIcon(() => new WifiSearchIcon(), 28).IconContent,
             DeviceType.New => new BaseIcon(() => new PhoneAddIcon(), 28).IconContent,
             DeviceType.History => new BaseIcon(new PhoneSaveIcon(), 28).IconContent,
-            _ => new BaseIcon(typeIcon, 28).IconContent,
+            // WSA keeps its Segoe glyph; the feature only exists on Windows
+            DeviceType.WSA => new BaseIcon("\uE78A", 28).IconContent,
+            _ when typeIcon is AppIcon icon => new BaseIcon(icon, 28).IconContent,
+            _ => null,
         };
     }
 

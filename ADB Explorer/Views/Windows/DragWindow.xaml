@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:coreViewModels="clr-namespace:ADB_Explorer.ViewModels;assembly=ADB_Explorer.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:ADB_Explorer.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
     xmlns:local="clr-namespace:ADB_Explorer.Views.Windows"
@@ -209,16 +210,16 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition />
                     </Grid.ColumnDefinitions>
-                    <ui:FontIcon
+                    <controls:FluentIcon
                         Width="16"
-                        Glyph="{Binding ViewModel.TooltipGlyph}"
+                        Icon="{Binding ViewModel.TooltipIcon}"
                         Margin="0,0,2,0"
                         HorizontalAlignment="Left"
                         FontSize="12"
                         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                         RenderTransformOrigin="0.5,0.5">
-                        <ui:FontIcon.Style>
-                            <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                        <controls:FluentIcon.Style>
+                            <Style BasedOn="{StaticResource GlyphFont}" TargetType="controls:FluentIcon">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.RuntimeSettings}, Path=IsRTL, Mode=OneTime}" Value="True">
                                         <Setter Property="RenderTransform">
@@ -229,8 +230,8 @@
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </ui:FontIcon.Style>
-                    </ui:FontIcon>
+                        </controls:FluentIcon.Style>
+                    </controls:FluentIcon>
                     <emoji:TextBlock
                         Grid.Column="1"
                         ForegroundRanges="{Binding ViewModel.TooltipInsertRanges}"

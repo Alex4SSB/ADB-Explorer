@@ -9,7 +9,7 @@
     x:Name="Icon"
     mc:Ignorable="d">
     <UserControl.Resources>
-        <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="ui:FontIcon" />
+        <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="controls:FluentIcon" />
     </UserControl.Resources>
     <controls:SimpleStackPanel
         Margin="0,1,-1,0"
@@ -17,13 +17,13 @@
         FlowDirection="LeftToRight"
         Orientation="Horizontal"
         Spacing="0.5">
-        <ui:FontIcon
+        <controls:FluentIcon
             FontSize="{Binding SubFontSize}"
             FontWeight="Bold"
-            Glyph="&#xE71A;" />
-        <ui:FontIcon
+            Icon="Stop" />
+        <controls:FluentIcon
             FontSize="{Binding SubFontSize}"
             FontWeight="Bold"
-            Glyph="&#xE71A;" />
+            Icon="Stop" />
     </controls:SimpleStackPanel>
 </UserControl>
