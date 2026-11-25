@@ -4,11 +4,6 @@ public class SettingsService
 {
     private string _path = "";
 
-    private readonly JsonSerializerOptions _options = new()
-    {
-        WriteIndented = true
-    };
-
     public void Load(string settingsPath, string oldFile = "")
     {
         _path = settingsPath;
@@ -35,8 +30,7 @@ public class SettingsService
         }
         else
         {
-            var json = File.ReadAllText(_path);
-            Data.Settings = JsonSerializer.Deserialize<AppSettings>(json, _options) ?? new AppSettings();
+            Data.Settings = SettingsStore.Read<AppSettings>(_path);
         }
 
         // Load vault-backed settings off the UI thread; a slow/unresponsive vault must not block startup.
@@ -65,15 +59,7 @@ public class SettingsService
         if (!EnsureWritablePath())
             return;
 
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(_path, JsonSerializer.Serialize(Data.Settings, _options));
-        }
-        catch (UnauthorizedAccessException)
-        { }
-        catch (IOException)
-        { }
+        SettingsStore.Write(_path, Data.Settings);
     }
 
     public void DeleteSettingsFile()

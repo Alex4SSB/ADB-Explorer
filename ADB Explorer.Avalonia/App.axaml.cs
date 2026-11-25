@@ -1,4 +1,4 @@
-using ADB_Explorer.AvaloniaUI.Services;
+﻿using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.AvaloniaUI.Views;
 using ADB_Explorer.Helpers;
@@ -26,8 +26,13 @@ public partial class App : Application
         if (OperatingSystem.IsLinux())
             PlatformServices.Shell = new LinuxPlatformShell();
 
+        var settingsPath = Path.Combine(SettingsStore.DefaultFolder, AdbExplorerConst.APP_SETTINGS_FILE);
+        CoreData.Settings = SettingsStore.Read<AppSettingsBase>(settingsPath);
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            desktop.Exit += (_, _) => SettingsStore.Write(settingsPath, CoreData.Settings);
+
             var args = desktop.Args ?? [];
             var actions = new AppDeviceActions();
             CoreData.DeviceActions = actions;

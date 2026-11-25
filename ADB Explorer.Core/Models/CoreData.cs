@@ -6,7 +6,7 @@ namespace ADB_Explorer.Models;
 /// </summary>
 public static class CoreData
 {
-    public static IAppSettings Settings { get; set; } = new DefaultAppSettings();
+    public static AppSettingsBase Settings { get; set; } = new();
 
     /// <summary>The device list, once the app has created it.</summary>
     public static Devices? Devices { get; set; }
@@ -23,7 +23,7 @@ public static class CoreData
     /// <summary>Whether the UI is laid out right to left; set by the app.</summary>
     public static Func<bool> IsRightToLeft { get; set; } = () => false;
 
-    /// <summary>adb commands run, when <see cref="IAppSettings.EnableLog"/> is on.</summary>
+    /// <summary>adb commands run, when <see cref="AppSettingsBase.EnableLog"/> is on.</summary>
     public static ObservableCollection<Log> CommandLog { get; } = [];
 
     public static ObservableProperty<bool> IsLogPaused { get; } = new();

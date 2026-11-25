@@ -1,0 +1,445 @@
+namespace ADB_Explorer.Models;
+
+/// <summary>
+/// The settings every UI shares, saved as JSON by <see cref="SettingsStore"/>.
+/// The Windows app derives its <c>AppSettings</c> from this; other UIs use it as is.
+/// </summary>
+public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJsonOnSerializing
+{
+    /// <summary>What a newly opened Explorer tab starts at.</summary>
+    public enum NewTabLocationMode
+    {
+        DuplicateCurrentTab,
+        DriveView,
+        NoLocation,
+    }
+
+    /// <summary>
+    /// Portable-build update policy. Legacy JSON bool values map via
+    /// <see cref="CheckForUpdatesJsonConverter"/> (<c>false</c>→<see cref="Off"/>, <c>true</c>→<see cref="Check"/>).
+    /// </summary>
+    public enum UpdatesMode
+    {
+        Off,
+        Check,
+        Update,
+    }
+
+    /// <summary>
+    /// Reads legacy <see cref="bool"/> values and current <see cref="UpdatesMode"/> numbers/names.
+    /// </summary>
+    private sealed class CheckForUpdatesJsonConverter : JsonConverter<UpdatesMode>
+    {
+        public override UpdatesMode Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return reader.TokenType switch
+            {
+                JsonTokenType.False => UpdatesMode.Off,
+                JsonTokenType.True => UpdatesMode.Check,
+                JsonTokenType.Number when reader.TryGetInt32(out var number)
+                    && Enum.IsDefined(typeof(UpdatesMode), number)
+                    => (UpdatesMode)number,
+                JsonTokenType.String when Enum.TryParse<UpdatesMode>(reader.GetString(), ignoreCase: true, out var named)
+                    => named,
+                _ => UpdatesMode.Check,
+            };
+        }
+
+        public override void Write(Utf8JsonWriter writer, UpdatesMode value, JsonSerializerOptions options)
+            => writer.WriteNumberValue((int)value);
+    }
+
+    /// <summary>
+    /// Reads legacy <see cref="bool"/> values for the former AllowMultiOp toggle
+    /// (<c>false</c>→1, <c>true</c>→32) and clamps numeric values to 1–999.
+    /// </summary>
+    private sealed class MaxSimultaneousOpsJsonConverter : JsonConverter<int>
+    {
+        public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return reader.TokenType switch
+            {
+                JsonTokenType.False => MaxSimultaneousOpsMin,
+                JsonTokenType.True => MaxSimultaneousOpsDefault,
+                JsonTokenType.Number when reader.TryGetInt32(out var number)
+                    => Math.Clamp(number, MaxSimultaneousOpsMin, MaxSimultaneousOpsMax),
+                JsonTokenType.String when int.TryParse(reader.GetString(), out var parsed)
+                    => Math.Clamp(parsed, MaxSimultaneousOpsMin, MaxSimultaneousOpsMax),
+                _ => MaxSimultaneousOpsDefault,
+            };
+        }
+
+        public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options)
+            => writer.WriteNumberValue(Math.Clamp(value, MaxSimultaneousOpsMin, MaxSimultaneousOpsMax));
+    }
+
+    /// <summary>
+    /// Reads the legacy flat <c>["path", ...]</c> array (each becomes an unclaimed entry with a
+    /// <see langword="null"/> <see cref="SavedLocationEntry.DeviceId"/>) as well as the current
+    /// <c>[{"DeviceId":..,"Path":..}, ...]</c> array.
+    /// </summary>
+    private sealed class SavedLocationsJsonConverter : JsonConverter<ObservableCollection<SavedLocationEntry>>
+    {
+        public override ObservableCollection<SavedLocationEntry> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var result = new ObservableCollection<SavedLocationEntry>();
+            if (reader.TokenType != JsonTokenType.StartArray)
+                return result;
+
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            {
+                if (reader.TokenType == JsonTokenType.String)
+                    result.Add(new(null, reader.GetString() ?? ""));
+                else if (reader.TokenType == JsonTokenType.StartObject
+                    && JsonSerializer.Deserialize<SavedLocationEntry>(ref reader, options) is { } entry)
+                    result.Add(entry);
+            }
+
+            return result;
+        }
+
+        public override void Write(Utf8JsonWriter writer, ObservableCollection<SavedLocationEntry> value, JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            foreach (var entry in value)
+                JsonSerializer.Serialize(writer, entry, options);
+            writer.WriteEndArray();
+        }
+    }
+
+    public const int MaxSimultaneousOpsMin = 1;
+    public const int MaxSimultaneousOpsMax = 999;
+    public const int MaxSimultaneousOpsDefault = 32;
+
+    public const int AutoRetryFailedItemsMax = 10;
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        SavedLocations ??= [];
+        CustomDeviceNames ??= [];
+
+        OnDeserialized();
+    }
+
+    void IJsonOnSerializing.OnSerializing() => OnSerializing();
+
+    /// <summary>Runs after the JSON is read, once the base collections are not null.</summary>
+    protected virtual void OnDeserialized() { }
+
+    /// <summary>Runs before the settings are written as JSON.</summary>
+    protected virtual void OnSerializing() { }
+
+    [JsonConverter(typeof(SavedLocationsJsonConverter))]
+    [ObservableProperty]
+    public partial ObservableCollection<SavedLocationEntry> SavedLocations { get; set; } = [];
+
+    /// <summary>User-defined device names, keyed by <see cref="LogicalDeviceViewModel.SavedLocationsKey"/>.</summary>
+    public Dictionary<string, string> CustomDeviceNames { get; set; } = [];
+
+    [ObservableProperty]
+    public partial StorageDevice[] StorageDevices { get; set; } = [];
+
+    [ObservableProperty]
+    public partial bool SpecialFolderIcons { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool EnableBusyBox { get; set; } = false;
+
+    [ObservableProperty]
+    public partial bool EnableWsa { get; set; } = false;
+
+    [ObservableProperty]
+    public partial bool EnableEmulatorDiscovery { get; set; } = false;
+
+    [ObservableProperty]
+    public partial bool SearchCaseSensitive { get; set; } = false;
+
+    [ObservableProperty]
+    public partial bool SearchContents { get; set; } = false;
+
+    [ObservableProperty]
+    public partial bool SearchArchives { get; set; } = false;
+
+    [ObservableProperty]
+    public partial bool SearchDisplayPathRelative { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsDetailsPaneOpen { get; set; } = false;
+
+    [ObservableProperty]
+    public partial int DetailsPaneWidth { get; set; } = 300;
+
+    [ObservableProperty]
+    public partial int NavigationPaneWidth { get; set; } = 240;
+
+    [ObservableProperty]
+    public partial int MaxPreviewFileSize { get; set; } = 300;
+
+    [ObservableProperty]
+    public partial bool WindowMaximized { get; set; } = false;
+
+    [ObservableProperty]
+    public partial bool ShowMessageOnCrash { get; set; } = true;
+
+    [ObservableProperty]
+    public partial FileSizeDisplay FileSizeMode { get; set; } = FileSizeDisplay.KMG;
+
+    [ObservableProperty]
+    public partial int FileSizeDecimal { get; set; } = 1;
+
+    #region paths
+
+    private string _defaultFolder = "";
+    /// <summary>
+    /// Default Folder For Pull On Double-Click And Folder / File Browsers
+    /// </summary>
+    public string DefaultFolder
+    {
+        get => _defaultFolder;
+        set
+        {
+            if (SetProperty(ref _defaultFolder, value))
+                OnPropertyChanged(nameof(IsPullOnDoubleClickEnabled));
+        }
+    }
+
+    [JsonIgnore]
+    public bool IsPullOnDoubleClickEnabled => !string.IsNullOrEmpty(DefaultFolder);
+
+    [ObservableProperty]
+    public partial string ManualAdbPath { get; set; } = "";
+
+    /// <summary>Whether the checks on the adb executable's path and signature are off for this session.</summary>
+    [JsonIgnore]
+    public virtual bool DisableAdbRestrictionsActive => false;
+
+    #endregion
+
+    #region device
+
+    [ObservableProperty]
+    public partial bool SaveDevices { get; set; } = true;
+
+    /// <summary>
+    /// Automatically Open Device For Browsing
+    /// </summary>
+    [ObservableProperty]
+    public partial bool AutoOpen { get; set; } = false;
+
+    /// <summary>
+    /// Automatically Try To Open Devices Using Root Privileges
+    /// </summary>
+    [ObservableProperty]
+    public partial bool AutoRoot { get; set; } = false;
+
+    #endregion
+
+    #region Drives & Features
+
+    [ObservableProperty]
+    public partial bool PollDrives { get; set; } = true;
+
+    /// <summary>
+    /// Enable moving deleted items to a special folder, instead of permanently deleting them
+    /// </summary>
+    [ObservableProperty]
+    public partial bool EnableRecycle { get; set; } = false;
+
+    [ObservableProperty]
+    public partial bool EnableApk { get; set; } = false;
+
+    #endregion
+
+    #region adb
+
+    /// <summary>
+    /// <see langword="false"/> - disables polling for both ADB devices and mDNS services. Enables manual refresh button
+    /// </summary>
+    [ObservableProperty]
+    public partial bool PollDevices { get; set; } = true;
+
+    /// <summary>
+    /// Enables battery information for all devices (polling and displaying)
+    /// </summary>
+    [ObservableProperty]
+    public partial bool PollBattery { get; set; } = true;
+
+    /// <summary>
+    /// <see langword="false"/> - disables logging of commands and command log button
+    /// </summary>
+    [ObservableProperty]
+    public partial bool EnableLog { get; set; } = false;
+
+    [ObservableProperty]
+    public partial bool KillAdbOnExit { get; set; } = true;
+
+    #endregion
+
+    #region File Ops
+
+    [ObservableProperty]
+    public partial bool StopPollingOnSync { get; set; } = false;
+
+    /// <summary>
+    /// Max concurrent file operations (and sync threads). Legacy JSON bool values map via
+    /// <see cref="MaxSimultaneousOpsJsonConverter"/> (<c>false</c>→1, <c>true</c>→32).
+    /// </summary>
+    [JsonPropertyName("AllowMultiOp")]
+    [JsonConverter(typeof(MaxSimultaneousOpsJsonConverter))]
+    [ObservableProperty]
+    public partial int MaxSimultaneousOps { get; set; } = MaxSimultaneousOpsDefault;
+
+    /// <summary>
+    /// How many more times a file that failed to sync is tried before it is left failed (0 - never).
+    /// A lane that disconnects doesn't use these up, its files move to the other lane.
+    /// </summary>
+    [ObservableProperty]
+    public partial int AutoRetryFailedItems { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial bool RescanOnPush { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool KeepDateModified { get; set; } = true;
+
+    /// <summary>
+    /// Files whose names a target doesn't allow (Windows, or a drive with restricted naming) get lookalike characters there,
+    /// instead of being refused. Also lets the mount show them on drives that aren't FUSE.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool SubstituteIllegalNames { get; set; } = false;
+
+    #endregion
+
+    #region about
+
+    /// <summary>
+    /// Portable builds: whether to check for (or apply) updates from GitHub releases on launch.
+    /// </summary>
+    [JsonConverter(typeof(CheckForUpdatesJsonConverter))]
+    [ObservableProperty]
+    public partial UpdatesMode CheckForUpdates { get; set; } = UpdatesMode.Check;
+
+    #endregion
+
+    #region File Behavior
+
+    [ObservableProperty]
+    public partial bool ShowExtensions { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSystemPackages { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowHiddenItems { get; set; } = true;
+
+    [ObservableProperty]
+    public partial NewTabLocationMode NewTabLocation { get; set; } = NewTabLocationMode.DriveView;
+
+    #endregion
+
+    #region Double Click
+
+    [ObservableProperty]
+    public partial bool DoubleClickToPull { get; set; } = false;
+
+    #endregion
+
+    public string LastVersion { get; set; } = "0.0.0";
+
+    [ObservableProperty]
+    public partial bool ShowLaunchWsaMessage { get; set; } = true;
+
+    public bool? UnrootOnDisconnect { get; set; } = null;
+
+    public string? LastDevice { get; set; } = null;
+
+    #region culture
+
+    [ObservableProperty]
+    public partial string UILanguage { get; set; } = "";
+
+    private CultureInfo? _originalCulture = null;
+    /// <summary>The OS regional format, used for numbers and dates when no app language is set.</summary>
+    [JsonIgnore]
+    public CultureInfo OriginalCulture
+    {
+        get
+        {
+            if (_originalCulture is null)
+            {
+                try
+                {
+                    _originalCulture = CultureInfo.CurrentCulture;
+                }
+                catch
+                { }
+            }
+
+            return _originalCulture ?? CultureInfo.InvariantCulture;
+        }
+    }
+
+    private CultureInfo? _originalUICulture = null;
+    /// <summary>OS display language, used as the default app UI language.</summary>
+    [JsonIgnore]
+    public CultureInfo OriginalUICulture
+    {
+        get
+        {
+            if (_originalUICulture is null)
+            {
+                try
+                {
+                    _originalUICulture = CultureInfo.CurrentUICulture;
+                }
+                catch
+                { }
+            }
+
+            return _originalUICulture ?? CultureInfo.InvariantCulture;
+        }
+    }
+
+    private (string Name, CultureInfo Culture)? _languageCulture;
+
+    /// <summary>The culture <see cref="UILanguage"/> names, or the invariant culture when it's empty or unknown.</summary>
+    [JsonIgnore]
+    public virtual CultureInfo UICulture
+    {
+        get
+        {
+            if (_languageCulture is { } cached && cached.Name == UILanguage)
+                return cached.Culture;
+
+            CultureInfo culture;
+            try
+            {
+                culture = string.IsNullOrEmpty(UILanguage) ? CultureInfo.InvariantCulture : new(UILanguage);
+            }
+            catch (CultureNotFoundException)
+            {
+                culture = CultureInfo.InvariantCulture;
+            }
+
+            _languageCulture = (UILanguage, culture);
+            return culture;
+        }
+        set => UILanguage = value.Name;
+    }
+
+    [JsonIgnore]
+    public CultureInfo ActualUICulture => UICulture.Equals(CultureInfo.InvariantCulture) ? OriginalUICulture : UICulture;
+
+    /// <summary>Culture for numbers, dates and times: the OS regional format when no explicit app language is set.</summary>
+    [JsonIgnore]
+    public CultureInfo ActualFormatCulture => UICulture.Equals(CultureInfo.InvariantCulture) ? OriginalCulture : UICulture;
+
+    #endregion
+
+    [ObservableProperty]
+    public partial bool ShowLanguageNotification { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool HomeLocationsExpanded { get; set; } = false;
+}

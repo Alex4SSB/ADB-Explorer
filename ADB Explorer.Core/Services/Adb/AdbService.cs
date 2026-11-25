@@ -423,8 +423,9 @@ public partial class AdbService
     {
         try
         {
+            // Only the cancelled client: a tree kill would also end an adb server this client started
             if (process is { HasExited: false })
-                ProcessHandling.KillProcess(process);
+                ProcessHandling.KillProcess(process, recursive: false);
         }
         catch
         {
