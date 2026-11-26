@@ -67,15 +67,7 @@ public static class ArchiveHelper
     public static bool IsZipFamily(string fileName) => GetFamily(fileName) is ArchiveFamily.Zip;
 
     /// <summary>Compression implied by a tar-family file name (same suffixes toybox autodetects).</summary>
-    public static TarCompression GetTarCompression(string fileName) => FileHelper.GetExtension(fileName).ToUpperInvariant() switch
-    {
-        ".TAR" => TarCompression.None,
-        ".TGZ" or ".TAR.GZ" => TarCompression.Gzip,
-        ".TBZ" or ".TBZ2" or ".TAR.BZ" or ".TAR.BZ2" => TarCompression.Bzip2,
-        ".TXZ" or ".TAR.XZ" => TarCompression.Xz,
-        ".TZST" or ".TAR.ZST" => TarCompression.Zstd,
-        _ => TarCompression.Other,
-    };
+    public static TarCompression GetTarCompression(string fileName) => ArchiveFormats.GetTarCompression(fileName);
 
     /// <summary>
     /// Explicit <c>tar -c</c> compression option (with a leading space) for <paramref name="fileName"/>,
@@ -117,12 +109,7 @@ public static class ArchiveHelper
         return $"{fileName[..^ext.Length]}.tar.gz";
     }
 
-    public static bool CanBrowse(string fileName, string deviceId) => GetFamily(fileName) switch
-    {
-        ArchiveFamily.Tar => ShellCommands.CanReadTar(deviceId, GetTarCompression(fileName)),
-        ArchiveFamily.Zip => ShellCommands.UnzipExists(deviceId),
-        _ => false,
-    };
+    public static bool CanBrowse(string fileName, string deviceId) => ArchiveFormats.CanBrowse(fileName, deviceId);
 
     public static bool CanModify(string fileName, string deviceId) => GetFamily(fileName) switch
     {
@@ -223,8 +210,7 @@ public static class ArchiveHelper
         return !DriveHelper.IsModificationAllowedAt(path, deviceId);
     }
 
-    public static bool IsNavigableArchive(string fileName, string deviceId)
-        => GetFamily(fileName) is not ArchiveFamily.None && CanBrowse(fileName, deviceId);
+    public static bool IsNavigableArchive(string fileName, string deviceId) => ArchiveFormats.IsNavigableArchive(fileName, deviceId);
 
     /// <summary>Archive-entry names matching <paramref name="query"/>, across archives found under <paramref name="path"/>.
     /// Filenames only - never reads entry contents.</summary>
@@ -272,10 +258,7 @@ public static class ArchiveHelper
     }
 
     public static bool CanNavigateIntoArchive(string fileFullPath, string fileName, string deviceId, bool isInsideArchive)
-        => !isInsideArchive
-        && !ArchivePath.IsArchivePath(fileFullPath, deviceId)
-        && IsNavigableArchive(fileName, deviceId)
-        && ArchivePath.IsBrowsableArchiveFile(fileFullPath, deviceId);
+        => ArchiveFormats.CanNavigateIntoArchive(fileFullPath, fileName, deviceId, isInsideArchive);
 
     public static string GetArchiveModificationTooltip(string fileName, string deviceId)
         => CanModify(fileName, deviceId)

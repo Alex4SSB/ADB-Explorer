@@ -365,7 +365,7 @@ internal static partial class FileActionLogic
 
     public static void RenameTreeNode(NavigationTreeNode node, string text)
     {
-        if (node.File is not { } file)
+        if (node.FileItem is not { } file)
             return;
 
         if (!node.IsRenameUnixLegal

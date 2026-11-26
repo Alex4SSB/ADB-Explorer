@@ -8,6 +8,8 @@ public partial class NavigationTreeViewModel : ObservableObject
     private NavigationTreeNode? _selectedTreeNode;
     private bool _syncing;
 
+    private static NavigationTreeActions Actions => CoreData.TreeActions;
+
     [ObservableProperty]
     public partial ObservableList<NavigationTreeNode> TreeSource { get; set; } = [];
 
@@ -25,7 +27,7 @@ public partial class NavigationTreeViewModel : ObservableObject
 
     public void Sync()
     {
-        App.SafeInvoke(() =>
+        PlatformServices.Dispatcher.Invoke(() =>
         {
             _syncing = true;
             try
@@ -33,10 +35,10 @@ public partial class NavigationTreeViewModel : ObservableObject
                 SyncDeviceRoots();
 
                 // While the tab shows a page, nothing in the tree is the current location.
-                if (Data.ActiveExplorerInstance.IsShowingPage)
+                if (ActiveTab?.IsShowingPage is true)
                     SelectTreeNode(null);
                 else if (!IsTreeDragBlocked)
-                    DiscoverAndSelect(Data.CurrentPath);
+                    DiscoverAndSelect(CurrentPath);
             }
             finally
             {
@@ -74,7 +76,7 @@ public partial class NavigationTreeViewModel : ObservableObject
     // All listed devices, not just the shown ones - a device turning online (or locked) changes which are shown
     private void SubscribeDeviceStatuses()
     {
-        var devices = Data.DevicesObject?.LogicalDeviceViewModels?.ToHashSet() ?? [];
+        var devices = CoreData.Devices?.LogicalDeviceViewModels?.ToHashSet() ?? [];
 
         foreach (var old in _subscribedDevices.Where(device => !devices.Contains(device)).ToList())
         {
@@ -91,7 +93,7 @@ public partial class NavigationTreeViewModel : ObservableObject
 
     private void Device_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(DeviceViewModel.Status))
+        if (e.PropertyName is nameof(DeviceViewModel.Status) or nameof(LogicalDeviceViewModel.IsOpen))
             Sync();
     }
 
@@ -107,14 +109,14 @@ public partial class NavigationTreeViewModel : ObservableObject
         deviceNode.IsExpanded = true;
 
         if (string.IsNullOrEmpty(path)
-            || Data.FileActions.IsDriveViewVisible
+            || Actions.IsDriveViewVisible
             || AdbLocation.LocationFromString(path) is Navigation.SpecialLocation.DriveView)
         {
             SelectTreeNode(deviceNode);
             return;
         }
 
-        if (Data.FileActions.IsSearchMode
+        if (Actions.IsSearchMode
             || AdbLocation.LocationFromString(path) is Navigation.SpecialLocation.SearchMode)
         {
             return;
@@ -164,11 +166,11 @@ public partial class NavigationTreeViewModel : ObservableObject
                     }
                 }
 
-                var location = Data.DirList?.CurrentLocation;
+                var location = Actions.CurrentLocation;
                 if (location is not null && NavigationTreeNode.PathsEqual(location.FullPath, currentNode.Path))
                 {
                     currentNode.DisplayName = location.DisplayName;
-                    currentNode.Icon = location.Icon;
+                    currentNode.Icon = Actions.FileIcon(location);
                 }
             }
         }
@@ -183,15 +185,15 @@ public partial class NavigationTreeViewModel : ObservableObject
         if (!IsActiveDevice(node.OwnerDevice))
             return false;
 
-        if (Data.FileActions.IsDriveViewVisible
-            || Data.FileActions.IsSearchMode
-            || Data.FileActions.IsAppDrive)
+        if (Actions.IsDriveViewVisible
+            || Actions.IsSearchMode
+            || Actions.IsAppDrive)
             return false;
 
         if (node.Drive is not null)
-            return NavigationTreeNode.IsDriveRootPath(Data.CurrentPath, node.Drive);
+            return NavigationTreeNode.IsDriveRootPath(CurrentPath, node.Drive);
 
-        return NavigationTreeNode.PathsEqual(node.Path, Data.CurrentPath);
+        return NavigationTreeNode.PathsEqual(node.Path, CurrentPath);
     }
 
     private bool IsTreeNodeAttached(NavigationTreeNode node)
@@ -210,25 +212,15 @@ public partial class NavigationTreeViewModel : ObservableObject
             UpdateCutStates(child);
     }
 
-    private static DragDropEffects CutStateFor(NavigationTreeNode node)
+    private static NodeCutState CutStateFor(NavigationTreeNode node)
     {
         if (node.Device is not null)
-            return DragDropEffects.None;
+            return NodeCutState.None;
 
-        if (Data.CopyPaste.PasteSource is CopyPasteService.DataSource.None
-            || Data.CopyPaste.Files.Length == 0)
-            return DragDropEffects.None;
-
-        if (!Data.CopyPaste.IsFromDevice(node.OwnerDevice))
-            return DragDropEffects.None;
-
-        if (!Data.CopyPaste.ContainsPath(node.Path))
-            return DragDropEffects.None;
-
-        return Data.CopyPaste.PasteState;
+        return Actions.GetCutState(node);
     }
 
-    private NavigationTreeNode FindOrCreateChild(NavigationTreeNode parent, string path, FileClass? file = null)
+    private NavigationTreeNode FindOrCreateChild(NavigationTreeNode parent, string path, FileClassBase? file = null)
     {
         var existing = parent.FindChild(path);
         if (existing is not null)
@@ -237,8 +229,8 @@ public partial class NavigationTreeViewModel : ObservableObject
             if (file is not null)
             {
                 existing.DisplayName = file.DisplayName;
-                existing.Icon = file.Icon;
-                existing.IconOverlay = file.IconOverlay;
+                existing.Icon = Actions.FileIcon(file);
+                existing.IconOverlay = Actions.FileIconOverlay(file);
                 existing.File ??= file;
             }
             existing.CutState = CutStateFor(existing);
@@ -246,7 +238,11 @@ public partial class NavigationTreeViewModel : ObservableObject
         }
 
         var deviceId = parent.OwnerDevice?.ID;
-        var icon = file?.Icon ?? NavigationTreeNode.FolderIcon(path, deviceId);
+        object? icon = null;
+        if (file is not null)
+            icon = Actions.FileIcon(file);
+
+        icon ??= Actions.FolderIcon(path, deviceId);
         var child = new NavigationTreeNode(
             path,
             file?.DisplayName ?? NavigationTreeNode.FolderDisplayName(path, deviceId),
@@ -255,7 +251,7 @@ public partial class NavigationTreeViewModel : ObservableObject
             ownerDevice: parent.OwnerDevice,
             onExpanded: OnTreeNodeExpanded)
         {
-            IconOverlay = file?.IconOverlay,
+            IconOverlay = file is null ? null : Actions.FileIconOverlay(file),
             File = file
         };
         child.CutState = CutStateFor(child);
@@ -264,10 +260,10 @@ public partial class NavigationTreeViewModel : ObservableObject
         return child;
     }
 
-    internal static string TreeItemPath(FileClass file, string? deviceId)
+    public static string TreeItemPath(FileClassBase file, string? deviceId)
     {
         if (deviceId is not null
-            && ArchiveHelper.CanNavigateIntoArchive(
+            && ArchiveFormats.CanNavigateIntoArchive(
                 file.FullPath,
                 file.FullName,
                 deviceId,
@@ -305,7 +301,7 @@ public partial class NavigationTreeViewModel : ObservableObject
 
     private void OnTreeNodeSelected(NavigationTreeNode node)
     {
-        if (_syncing || node.IsInEditMode || node.IsTemp || _editingNode is not null || DeviceHelper.IsSwitchingTabDevice)
+        if (_syncing || node.IsInEditMode || node.IsTemp || _editingNode is not null || Actions.IsSwitchingTabDevice)
             return;
 
         // A locked device can't be opened - keep the previous selection
@@ -318,27 +314,24 @@ public partial class NavigationTreeViewModel : ObservableObject
 
         if (node.Device is { } device)
         {
-            Data.RuntimeSettings.PendingLocationAfterDeviceOpen = null;
-
             if (!IsActiveDevice(device))
-                DeviceHelper.SwitchTabToDevice(device);
-            else if (!Data.FileActions.IsDriveViewVisible || Data.ActiveExplorerInstance.IsShowingPage)
-                Data.RequestNavigation(new(Navigation.SpecialLocation.DriveView));
+                Actions.SwitchTabToDevice(device, null);
+            else if (!Actions.IsDriveViewVisible || ActiveTab?.IsShowingPage is true)
+                Actions.Navigate(new(Navigation.SpecialLocation.DriveView));
             return;
         }
 
         var owner = GetNodeDevice(node);
         if (owner is not null && !IsActiveDevice(owner))
         {
-            Data.RuntimeSettings.PendingLocationAfterDeviceOpen = new(node.Path);
-            DeviceHelper.SwitchTabToDevice(owner);
+            Actions.SwitchTabToDevice(owner, new(node.Path));
             return;
         }
 
         if (IsTreeNodeCurrent(node))
             return;
 
-        Data.RequestNavigation(new(node.Path));
+        Actions.Navigate(new(node.Path));
     }
 
     /// <summary>Opens a device (its drive view), drive or folder node in a new tab.</summary>
@@ -351,7 +344,7 @@ public partial class NavigationTreeViewModel : ObservableObject
         if (node.Device is null && !string.IsNullOrEmpty(node.Path))
             location = new(node.Path);
 
-        DeviceHelper.OpenDeviceInNewTab(device, location);
+        Actions.OpenDeviceInNewTab(device, location);
     }
 
     private LogicalDeviceViewModel? GetNodeDevice(NavigationTreeNode node)
@@ -364,36 +357,36 @@ public partial class NavigationTreeViewModel : ObservableObject
 
     private bool IsTreeNodeCurrent(NavigationTreeNode node)
     {
-        if (Data.ActiveExplorerInstance.IsShowingPage)
+        if (ActiveTab?.IsShowingPage is true)
             return false;
 
         if (node.Device is not null)
-            return IsActiveDevice(node.Device) && Data.FileActions.IsDriveViewVisible;
+            return IsActiveDevice(node.Device) && Actions.IsDriveViewVisible;
 
         var owner = GetNodeDevice(node);
         if (owner is not null && !IsActiveDevice(owner))
             return false;
 
         if (AdbLocation.LocationFromString(node.Path) is Navigation.SpecialLocation.DriveView)
-            return Data.FileActions.IsDriveViewVisible;
+            return Actions.IsDriveViewVisible;
 
-        if (NavigationTreeNode.PathsEqual(node.Path, Data.CurrentPath))
+        if (NavigationTreeNode.PathsEqual(node.Path, CurrentPath))
             return true;
 
         if (node.Drive is null)
             return false;
 
-        if (node.Drive.Type is AbstractDrive.DriveType.Trash && Data.FileActions.IsRecycleBin)
+        if (node.Drive.Type is AbstractDrive.DriveType.Trash && Actions.IsRecycleBin)
             return true;
 
-        if (node.Drive.Type is AbstractDrive.DriveType.Package && Data.FileActions.IsAppDrive)
+        if (node.Drive.Type is AbstractDrive.DriveType.Package && Actions.IsAppDrive)
             return true;
 
-        if (node.Drive.Type is AbstractDrive.DriveType.Temp && Data.FileActions.IsTemp)
+        if (node.Drive.Type is AbstractDrive.DriveType.Temp && Actions.IsTemp)
             return true;
 
-        return node.Drive == Data.CurrentDrive
-            && NavigationTreeNode.IsDriveRootPath(Data.CurrentPath, node.Drive);
+        return node.Drive == CurrentDrive
+            && NavigationTreeNode.IsDriveRootPath(CurrentPath, node.Drive);
     }
 
     private static List<string> BuildPathChain(string path, DriveViewModel drive)
@@ -404,7 +397,7 @@ public partial class NavigationTreeViewModel : ObservableObject
         while (!NavigationTreeNode.IsDriveRootPath(current, drive))
         {
             chain.Add(current);
-            var parent = FileHelper.GetParentPath(current);
+            var parent = PathHelper.GetParentPath(current);
             if (parent == current)
                 break;
 
@@ -458,7 +451,7 @@ public partial class NavigationTreeViewModel : ObservableObject
         return null;
     }
 
-    private NavigationTreeNode? FindNodeByFile(FileClass file)
+    private NavigationTreeNode? FindNodeByFile(FileClassBase file)
         => FindNode(TreeSource, node => ReferenceEquals(node.File, file));
 
     /// <summary>A folder's subfolders as the tree already holds them, or <see langword="null"/> when the tree hasn't listed that folder.</summary>

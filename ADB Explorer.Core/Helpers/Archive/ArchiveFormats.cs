@@ -43,6 +43,33 @@ public static class ArchiveFormats
         return ArchiveFamily.None;
     }
 
+    public static TarCompression GetTarCompression(string fileName) => PathHelper.GetExtension(fileName).ToUpperInvariant() switch
+    {
+        ".TAR" => TarCompression.None,
+        ".TGZ" or ".TAR.GZ" => TarCompression.Gzip,
+        ".TBZ" or ".TBZ2" or ".TAR.BZ" or ".TAR.BZ2" => TarCompression.Bzip2,
+        ".TXZ" or ".TAR.XZ" => TarCompression.Xz,
+        ".TZST" or ".TAR.ZST" => TarCompression.Zstd,
+        _ => TarCompression.Other,
+    };
+
+    /// <summary>Whether the device has the tools to list this archive.</summary>
+    public static bool CanBrowse(string fileName, string deviceId) => GetFamily(fileName) switch
+    {
+        ArchiveFamily.Tar => ShellCommands.CanReadTar(deviceId, GetTarCompression(fileName)),
+        ArchiveFamily.Zip => ShellCommands.UnzipExists(deviceId),
+        _ => false,
+    };
+
+    public static bool IsNavigableArchive(string fileName, string deviceId)
+        => GetFamily(fileName) is not ArchiveFamily.None && CanBrowse(fileName, deviceId);
+
+    public static bool CanNavigateIntoArchive(string fileFullPath, string fileName, string deviceId, bool isInsideArchive)
+        => !isInsideArchive
+        && !ArchivePath.IsArchivePath(fileFullPath, deviceId)
+        && IsNavigableArchive(fileName, deviceId)
+        && ArchivePath.IsBrowsableArchiveFile(fileFullPath, deviceId);
+
     /// <summary>Glob patterns (for <c>grep -S</c>/<c>--exclude</c>) covering every extension <see cref="GetFamily"/> recognizes.</summary>
     public static IEnumerable<string> ArchiveExcludeGlobs =>
         AdbExplorerConst.APK_NAMES.Select(ext => $"*{ext.ToLowerInvariant()}")

@@ -6,7 +6,7 @@ public partial class NavigationTreeViewModel
 
     private void AddSubfolders(NavigationTreeNode node)
     {
-        if (Data.FileActions.IsAppDrive || Data.FileActions.ListingInProgress)
+        if (Actions.IsAppDrive || Actions.ListingInProgress)
             return;
 
         if (node.Drive?.Type is AbstractDrive.DriveType.Package or AbstractDrive.DriveType.Trash)
@@ -18,28 +18,28 @@ public partial class NavigationTreeViewModel
         UpdateCanExpand(node);
     }
 
-    private IEnumerable<FileClass> CurrentSubfolders()
+    private IEnumerable<FileClassBase> CurrentSubfolders()
     {
         var source = _currentExplorerItems();
         if (source is null)
             return [];
 
-        return SubfoldersOf(source, ActiveDevice?.ID, Data.FileActions.IsArchive);
+        return SubfoldersOf(source, ActiveDevice?.ID, Actions.IsArchive);
     }
 
     /// <summary>The items of a folder's listing that can be navigated into: folders and navigable archives.</summary>
-    internal static IEnumerable<FileClass> SubfoldersOf(IEnumerable<IBrowserItem> source, string? deviceId, bool isInsideArchive)
+    public static IEnumerable<FileClassBase> SubfoldersOf(IEnumerable<IBrowserItem> source, string? deviceId, bool isInsideArchive)
     {
-        var allowHidden = Data.Settings.ShowHiddenItems;
+        var allowHidden = CoreData.Settings.ShowHiddenItems;
         foreach (var item in source)
         {
-            if (item is not FileClass file)
+            if (item is not FileClassBase file)
                 continue;
 
             if (!allowHidden && file.IsHidden)
                 continue;
 
-            if (FileHelper.IsHiddenRecycleItem(file))
+            if (PathHelper.IsHiddenRecycleItem(file))
                 continue;
 
             if (file.IsDirectory)
@@ -49,7 +49,7 @@ public partial class NavigationTreeViewModel
             }
 
             if (deviceId is not null
-                && ArchiveHelper.CanNavigateIntoArchive(file.FullPath, file.FullName, deviceId, isInsideArchive))
+                && ArchiveFormats.CanNavigateIntoArchive(file.FullPath, file.FullName, deviceId, isInsideArchive))
                 yield return file;
         }
     }
@@ -75,7 +75,7 @@ public partial class NavigationTreeViewModel
 
         var task = LoadTreeChildrenCoreAsync(node);
         _childLoadTasks[node] = task;
-        _ = task.ContinueWith(_ => App.SafeInvoke(() =>
+        _ = task.ContinueWith(_ => PlatformServices.Dispatcher.Invoke(() =>
         {
             if (_childLoadTasks.TryGetValue(node, out var current) && ReferenceEquals(current, task))
                 _childLoadTasks.Remove(node);
@@ -87,7 +87,7 @@ public partial class NavigationTreeViewModel
     {
         var epoch = node.ChildrenLoadEpoch;
 
-        if (IsCurrentExplorerPath(node) && Data.FileActions.ListingInProgress)
+        if (IsCurrentExplorerPath(node) && Actions.ListingInProgress)
             return;
 
         if (IsCurrentExplorerPath(node))
@@ -106,7 +106,7 @@ public partial class NavigationTreeViewModel
         var path = node.DropTargetPath;
         var token = TreeListingToken(node);
 
-        List<FileClass> folders;
+        List<FileClassBase> folders;
         try
         {
             folders = await Task.Run(() => ListTreeSubfolders(deviceId, path, token), token);
@@ -122,7 +122,7 @@ public partial class NavigationTreeViewModel
             return;
         }
 
-        App.SafeInvoke(() =>
+        PlatformServices.Dispatcher.Invoke(() =>
         {
             if (epoch != node.ChildrenLoadEpoch
                 || token.IsCancellationRequested
@@ -139,7 +139,7 @@ public partial class NavigationTreeViewModel
         });
     }
 
-    private void ApplyTreeFolders(NavigationTreeNode node, List<FileClass> folders)
+    private void ApplyTreeFolders(NavigationTreeNode node, List<FileClassBase> folders)
     {
         var deviceId = node.OwnerDevice?.ID;
         var matching = folders
@@ -170,7 +170,7 @@ public partial class NavigationTreeViewModel
             node.CanExpand = node.Children.Count > 0;
     }
 
-    internal static List<FileClass> ListTreeSubfolders(string deviceId, string path, CancellationToken token)
+    public static List<FileClassBase> ListTreeSubfolders(string deviceId, string path, CancellationToken token)
     {
         List<FileStat> entries;
         var listingInsideArchive = ArchivePath.TryParse(path, out var archivePath, out var internalPath, deviceId);
@@ -187,9 +187,9 @@ public partial class NavigationTreeViewModel
             return [];
         }
 
-        var allowHidden = Data.Settings.ShowHiddenItems;
-        var device = Data.DevicesObject?.LogicalDeviceViewModels.FirstOrDefault(d => d.Matches(deviceId));
-        var folders = new List<FileClass>();
+        var allowHidden = CoreData.Settings.ShowHiddenItems;
+        var device = CoreData.Devices?.LogicalDeviceViewModels.FirstOrDefault(d => d.Matches(deviceId));
+        var folders = new List<FileClassBase>();
         var unresolvedLinks = new List<FileStat>();
         foreach (var entry in entries)
         {
@@ -198,8 +198,9 @@ public partial class NavigationTreeViewModel
 
             if (entry.Type is AbstractFile.FileType.Folder)
             {
-                var file = new FileClass(entry.FullName, entry.FullPath, AbstractFile.FileType.Folder, entry.IsLink) { Device = device };
-                if (FileHelper.IsHiddenRecycleItem(file))
+                var file = Actions.CreateFile(entry.FullName, entry.FullPath, AbstractFile.FileType.Folder, entry.IsLink);
+                file.Device = device;
+                if (PathHelper.IsHiddenRecycleItem(file))
                     continue;
 
                 folders.Add(file);
@@ -209,10 +210,11 @@ public partial class NavigationTreeViewModel
             if (!listingInsideArchive
                 && entry.Type is AbstractFile.FileType.File
                 && !entry.IsLink
-                && ArchiveHelper.IsNavigableArchive(entry.FullName, deviceId))
+                && ArchiveFormats.IsNavigableArchive(entry.FullName, deviceId))
             {
-                var archive = new FileClass(entry.FullName, entry.FullPath, AbstractFile.FileType.File) { Device = device };
-                if (FileHelper.IsHiddenRecycleItem(archive))
+                var archive = Actions.CreateFile(entry.FullName, entry.FullPath, AbstractFile.FileType.File);
+                archive.Device = device;
+                if (PathHelper.IsHiddenRecycleItem(archive))
                     continue;
 
                 folders.Add(archive);
@@ -243,13 +245,11 @@ public partial class NavigationTreeViewModel
                 continue;
 
             var entry = unresolvedLinks[i];
-            var file = new FileClass(entry.FullName, entry.FullPath, AbstractFile.FileType.Folder, isLink: true)
-            {
-                LinkTarget = linkTypes[i].Target,
-                Device = device,
-            };
+            var file = Actions.CreateFile(entry.FullName, entry.FullPath, AbstractFile.FileType.Folder, isLink: true);
+            file.LinkTarget = linkTypes[i].Target;
+            file.Device = device;
 
-            if (FileHelper.IsHiddenRecycleItem(file))
+            if (PathHelper.IsHiddenRecycleItem(file))
                 continue;
 
             folders.Add(file);
@@ -296,43 +296,21 @@ public partial class NavigationTreeViewModel
     }
 
     /// <summary>
-    /// Token for ADB listing of a tree node. <see cref="Data.DeviceCts"/> is cancelled whenever the
+    /// Token for ADB listing of a tree node. The device token (<see cref="CoreData.GetDeviceToken"/>) is cancelled whenever the
     /// explorer's current device is cleared (including while no device is open, on every poll) — so
     /// listings for other devices, or any device while none is selected, must not use it.
     /// </summary>
     private static CancellationToken TreeListingToken(NavigationTreeNode node)
     {
         if (IsActiveDevice(node.OwnerDevice))
-            return Data.DeviceCts.Token;
+            return CoreData.GetDeviceToken();
 
         return CancellationToken.None;
     }
 
-    private readonly HashSet<FileOperation> _watchedFileOps = [];
-
-    /// <summary>Watches file ops, so a tree folder that just received items (drop / paste) shows them when next expanded.</summary>
-    public void SubscribeFileOps(FileOperationQueue queue)
+    /// <summary>A device folder just received items (drop / paste), so its tree node shows them when next expanded.</summary>
+    public void OnFolderContentsChanged(string deviceId, string folder)
     {
-        queue.Operations.CollectionChanged += (_, _) => App.SafeInvoke(() => WatchFileOps(queue));
-        WatchFileOps(queue);
-    }
-
-    // Batch adds raise Reset, which carries no items - diff against the ops already watched
-    private void WatchFileOps(FileOperationQueue queue)
-    {
-        _watchedFileOps.IntersectWith(queue.Operations);
-
-        foreach (var op in queue.Operations.Where(_watchedFileOps.Add).ToList())
-            op.WhenCompleted(() => App.SafeInvoke(() => OnFileOpCompleted(op)));
-    }
-
-    private void OnFileOpCompleted(FileOperation op)
-    {
-        if (op.TargetPath is not { PathType: AbstractFile.FilePathType.Android })
-            return;
-
-        var deviceId = (op.TargetDevice ?? op.Device).ID;
-        var folder = op.TargetFolderPath;
         var node = FindNode(TreeSource, n => n.Device is null
                                           && n.Drive is null
                                           && n.OwnerDevice?.ID == deviceId

@@ -720,10 +720,10 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
         var actions = source.Actions;
         var selectedFiles = source.SelectedFiles;
         // With names substituted, these only rename the copies, and the content is included
-        var illegalOnWindows = !FileHelper.FileNameLegal(selectedFiles, FileHelper.RenameTarget.Windows);
+        var illegalOnWindows = !FileHelper.FileNameLegal(selectedFiles, RenameTarget.Windows);
         var illegalNaming = !actions.IsRecycleBin
             && !actions.IsAppDrive
-            && !FileHelper.FileNameLegal(selectedFiles, FileHelper.RenameTarget.RestrictedNaming);
+            && !FileHelper.FileNameLegal(selectedFiles, RenameTarget.RestrictedNaming);
         FileActionLogic.SetSelectionNaming(actions, selectedFiles, illegalOnWindows, illegalNaming);
         actions.IsSelectionConflictingNames = selectedFiles.Select(f => f.FullName)
             .Distinct(StringComparer.InvariantCultureIgnoreCase)

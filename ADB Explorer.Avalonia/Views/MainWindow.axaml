@@ -22,25 +22,61 @@
     </Window.KeyBindings>
 
     <DockPanel>
-        <!--  Devices  -->
+        <!--  Navigation tree and the pages below it  -->
         <Border
-            Width="230"
+            Width="260"
             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
             BorderThickness="0,0,1,0"
             DockPanel.Dock="Left">
-            <ListBox ItemsSource="{Binding DeviceList}" SelectedItem="{Binding SelectedDevice}">
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="core:LogicalDeviceViewModel">
-                        <StackPanel Margin="0,4">
-                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                            <StackPanel Opacity="0.7" Orientation="Horizontal" Spacing="8">
-                                <TextBlock FontSize="12" Text="{Binding Status}" />
-                                <TextBlock FontSize="12" Text="{Binding Battery.LevelString}" />
+            <DockPanel>
+                <ItemsControl
+                    Margin="4,8"
+                    DockPanel.Dock="Bottom"
+                    ItemsSource="{Binding Sidebar.FooterItems}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="core:SidebarItem">
+                            <TextBlock
+                                Margin="12,4"
+                                IsVisible="{Binding IsShown}"
+                                Opacity="0.8"
+                                Text="{Binding Title}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TreeView x:Name="NavigationTree" ItemsSource="{Binding Tree.TreeSource}">
+                    <TreeView.Styles>
+                        <Style x:DataType="core:NavigationTreeNode" Selector="TreeViewItem">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                        </Style>
+                        <!--  The built-in chevron needs loaded children; nodes load theirs on expanding, so each row draws its own  -->
+                        <Style Selector="TreeViewItem /template/ ToggleButton">
+                            <Setter Property="IsVisible" Value="False" />
+                        </Style>
+                    </TreeView.Styles>
+                    <TreeView.ItemTemplate>
+                        <TreeDataTemplate x:DataType="core:NavigationTreeNode" ItemsSource="{Binding Children}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Button
+                                    Width="20"
+                                    Height="20"
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Click="OnTreeChevronClick"
+                                    Content="{Binding IsExpanded, Converter={x:Static m:TreeIcons.ChevronConverter}}"
+                                    IsVisible="{Binding CanExpand}" />
+                                <Border Width="20" IsVisible="{Binding !CanExpand}" />
+                                <ui:FASymbolIcon FontSize="16" Symbol="{Binding ., Converter={x:Static m:TreeIcons.Converter}}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Text="{Binding DisplayName}"
+                                    TextTrimming="CharacterEllipsis" />
                             </StackPanel>
-                        </StackPanel>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+                        </TreeDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+            </DockPanel>
         </Border>
 
         <!--  Navigation bar  -->

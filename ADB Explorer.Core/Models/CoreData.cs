@@ -14,6 +14,15 @@ public static class CoreData
     /// <summary>What device view-models ask the UI to do; set by the app.</summary>
     public static DeviceUiActions DeviceActions { get; set; } = new();
 
+    /// <summary>What the navigation tree asks of the UI; set by the app.</summary>
+    public static NavigationTreeActions TreeActions { get; set; } = new();
+
+    /// <summary>The active explorer tab or pane, or <see langword="null"/>; set by the app.</summary>
+    public static Func<ExplorerTabState?> GetActiveTab { get; set; } = () => null;
+
+    /// <summary>Whether the app's explorer filter hides an item; set by the app.</summary>
+    public static Func<FilePath, bool> IsHiddenByFilter { get; set; } = _ => false;
+
     /// <summary>The device the UI is showing, or <see langword="null"/>; set by the app.</summary>
     public static Func<LogicalDeviceViewModel?> GetActiveDevice { get; set; } = () => null;
 

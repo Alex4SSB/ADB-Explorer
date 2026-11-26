@@ -19,7 +19,7 @@ public class SavedLocation : ObservableObject
     /// has none and acts on whichever tab is active when it's clicked.</summary>
     private readonly string? _ownerDeviceId;
 
-    private string? DeviceId => _ownerDeviceId ?? Data.ActiveDevice?.SavedLocationsKey;
+    private string? DeviceId => _ownerDeviceId ?? CoreData.GetActiveDevice()?.SavedLocationsKey;
 
     public SavedLocation(string path = "", string? deviceId = null)
     {
@@ -30,17 +30,17 @@ public class SavedLocation : ObservableObject
             () => !string.IsNullOrEmpty(Path),
             () =>
             {
-                var entry = Data.Settings.SavedLocations.FirstOrDefault(e => e.DeviceId == DeviceId && e.Path == Path);
+                var entry = CoreData.Settings.SavedLocations.FirstOrDefault(e => e.DeviceId == DeviceId && e.Path == Path);
                 if (entry is not null)
-                    Data.Settings.SavedLocations.Remove(entry);
+                    CoreData.Settings.SavedLocations.Remove(entry);
             });
 
         AddAction = new(
             () => string.IsNullOrEmpty(Path) && DeviceId is not null,
-            () => Data.Settings.SavedLocations.Add(new(DeviceId, Data.CurrentPath)));
+            () => CoreData.Settings.SavedLocations.Add(new(DeviceId, CoreData.GetActiveTab()?.Files.Path ?? "")));
 
         NavigateAction = new(
             () => !string.IsNullOrEmpty(Path),
-            () => Data.RequestNavigation(new(Path)));
+            () => CoreData.TreeActions.Navigate(new(Path)));
     }
 }

@@ -12,6 +12,8 @@ public sealed class AvaloniaUiDispatcher : IUiDispatcher
         var avaloniaPriority = DispatcherPriority.Normal;
         if (priority is UiPriority.Background)
             avaloniaPriority = DispatcherPriority.Background;
+        else if (priority is UiPriority.Idle)
+            avaloniaPriority = DispatcherPriority.ContextIdle;
 
         Dispatcher.UIThread.Post(action, avaloniaPriority);
     }

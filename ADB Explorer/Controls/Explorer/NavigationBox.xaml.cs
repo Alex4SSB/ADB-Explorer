@@ -553,7 +553,7 @@ public partial class NavigationBox : UserControl
         if (!IsFolderLocation(location) || !NavigationTreeNode.PathsEqual(dirList.CurrentPath, location.Path, deviceId))
             return [];
 
-        return NavigationTreeViewModel.SubfoldersOf(items ?? dirList.FileList, deviceId, Instance.FileList.Actions.IsArchive);
+        return NavigationTreeViewModel.SubfoldersOf(items ?? dirList.FileList, deviceId, Instance.FileList.Actions.IsArchive).OfType<FileClass>();
     }
 
     private void TrackCurrentListing()
@@ -707,7 +707,7 @@ public partial class NavigationBox : UserControl
             folders = [.. CurrentFolderSubfolders().Select(folder => FolderEntry(folder, device.ID))];
         else if (App.Services.GetService<ExplorerViewModel>()?.Tree.LoadedSubfolders(device.ID, location.Path) is { } nodes)
             // The tree already listed this folder - listing it again can take seconds (e.g. /system/bin's hundreds of links)
-            folders = [.. nodes.Select(node => (node.Path, node.DisplayName, node.Icon))];
+            folders = [.. nodes.Select(node => (node.Path, node.DisplayName, node.IconImage))];
         else
         {
             var deviceId = device.ID;
@@ -715,7 +715,7 @@ public partial class NavigationBox : UserControl
             try
             {
                 var listed = await Task.Run(() => NavigationTreeViewModel.ListTreeSubfolders(deviceId, path, CancellationToken.None));
-                folders = [.. listed.Select(folder => FolderEntry(folder, deviceId))];
+                folders = [.. listed.OfType<FileClass>().Select(folder => FolderEntry(folder, deviceId))];
             }
             catch
             {

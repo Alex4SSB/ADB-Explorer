@@ -418,7 +418,7 @@ internal static partial class FileActionLogic
 
         // With names substituted, names the target refuses only rename the copies there
         var illegalNaming = restrictions.RestrictedNaming
-            && !FileHelper.FileNameLegal(files.Select(FileHelper.GetFullName), FileHelper.RenameTarget.RestrictedNaming);
+            && !FileHelper.FileNameLegal(files.Select(FileHelper.GetFullName), RenameTarget.RestrictedNaming);
         ActionFlags.IsPastingIllegalNaming = illegalNaming && !FileHelper.SubstitutesIllegalNames;
         ActionFlags.IsPastingRenamed = illegalNaming && FileHelper.SubstitutesIllegalNames;
 

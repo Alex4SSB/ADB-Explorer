@@ -6,8 +6,6 @@ public class DirectoryLister(LogicalDeviceViewModel device, Func<FileClass, File
 {
     protected override FileClass PrepareItem(FileClass item) => fileManipulator?.Invoke(item) ?? item;
 
-    protected override DriveRestrictions GetRestrictions(string path) => DriveHelper.GetRestrictions(path, Device);
-
     protected override FileClass BuildLocation(string path, LocationInfo? info, FileClass? source, ShellIdentity? identity, DriveRestrictions restrictions)
         => FileClass.BuildCurrentLocation(path, info, source, identity, restrictions, Device.ID);
 

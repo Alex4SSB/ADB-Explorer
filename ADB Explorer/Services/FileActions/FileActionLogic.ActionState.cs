@@ -262,13 +262,13 @@ internal static partial class FileActionLogic
         actions.IsSelectionFuseProtectedAndroidRoot = c.HasFileSelection && c.FuseProtectedRoot;
 
         var illegalOnWindows = c.HasFileSelection
-            && !FileHelper.FileNameLegal(selectedFiles, FileHelper.RenameTarget.Windows);
+            && !FileHelper.FileNameLegal(selectedFiles, RenameTarget.Windows);
 
         var illegalNaming = !c.IsRecycleBin
             && !c.IsAppDrive
             && !c.IsArchive
             && c.HasFileSelection
-            && !FileHelper.FileNameLegal(selectedFiles, FileHelper.RenameTarget.RestrictedNaming);
+            && !FileHelper.FileNameLegal(selectedFiles, RenameTarget.RestrictedNaming);
 
         SetSelectionNaming(actions, selectedFiles, illegalOnWindows, illegalNaming);
 
@@ -290,7 +290,7 @@ internal static partial class FileActionLogic
         if (substitute)
             actions.IsSelectionIllegalOnWinRoot = selectedFiles.Any(f => AdbExplorerConst.INVALID_WINDOWS_ROOT_PATHS.Contains(f.FullName));
         else
-            actions.IsSelectionIllegalOnWinRoot = selectedFiles.Any() && !FileHelper.FileNameLegal(selectedFiles, FileHelper.RenameTarget.WinRoot);
+            actions.IsSelectionIllegalOnWinRoot = selectedFiles.Any() && !FileHelper.FileNameLegal(selectedFiles, RenameTarget.WinRoot);
     }
 
     private static void UpdatePackageActions(ActionContext c)

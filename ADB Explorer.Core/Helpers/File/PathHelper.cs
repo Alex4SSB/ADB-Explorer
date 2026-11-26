@@ -1,5 +1,14 @@
 ﻿namespace ADB_Explorer.Helpers;
 
+/// <summary>Which naming rules a new name must follow.</summary>
+public enum RenameTarget
+{
+    Unix,
+    RestrictedNaming,
+    Windows,
+    WinRoot,
+}
+
 /// <summary>Path string helpers for device and local paths. The Windows app's <c>FileHelper</c> forwards to these.</summary>
 public static class PathHelper
 {
@@ -116,6 +125,105 @@ public static class PathHelper
             return fullName[secondLast..];
 
         return fullName[lastDot..];
+    }
+
+    /// <summary>Recycle-bin internals, and items the app hides through <see cref="CoreData.IsHiddenByFilter"/>.</summary>
+    public static bool IsHiddenRecycleItem(FilePath file)
+    {
+        if (AdbExplorerConst.POSSIBLE_RECYCLE_PATHS.Contains(file.FullPath) || file.Extension == AdbExplorerConst.RECYCLE_INDEX_SUFFIX)
+            return true;
+
+        return CoreData.IsHiddenByFilter(file);
+    }
+
+    /// <summary>A name not taken in <paramref name="names"/>: <paramref name="fullName"/>, or with an index (and a copy suffix when <paramref name="asCopy"/>).</summary>
+    public static string DuplicateFile(IEnumerable<string> names, string fullName, bool asCopy = false)
+    {
+        // Not a copy - new file
+        var copySuffix = asCopy ? $" - {Strings.Resources.S_COPY_NAME_SUFFIX}" : "";
+        var extension = GetExtension(fullName);
+        var noExtName = fullName[..^extension.Length];
+
+        // Has the exact same name before the suffix, optionally has the suffix which is optionally iterated, and has the exact same extension
+        Regex re = new($"^{Regex.Escape(noExtName)}(?:{Regex.Escape(copySuffix)}(?: (?<iter>\\d+))?)?{Regex.Escape(extension)}$");
+
+        var items = from i in names
+                    let match = re.Match(i)
+                    where match.Success
+                    select match.Groups["iter"].Value;
+
+        return $"{noExtName}{ExistingIndexes(items, copySuffix)}{extension}";
+    }
+
+    public static string ExistingIndexes(IEnumerable<string> suffixes, string copySuffix = "")
+    {
+        var indexes = (from i in suffixes
+                       where int.TryParse(i, out _)
+                       select int.Parse(i)).ToList();
+        if (suffixes.Any(s => s == ""))
+            indexes.Add(0);
+
+        indexes.Sort();
+        if (indexes.Count == 0 || indexes[0] != 0)
+            return "";
+
+        var result = "";
+        for (int i = 0; i < indexes.Count; i++)
+        {
+            if (indexes[i] <= i)
+                continue;
+
+            result = $"{copySuffix} {i}";
+            break;
+        }
+        if (result == "")
+            result = $"{copySuffix} {indexes.Count}";
+
+        return result;
+    }
+
+    private static readonly Func<string, bool> FileNamePredicateWindows = (name) =>
+        !AdbExplorerConst.INVALID_WINDOWS_FILENAMES.Contains(name)
+        && !name.Any(c => AdbExplorerConst.INVALID_NTFS_CHARS.Any(chr => chr == c))
+        && name.Length > 0
+        && name[^1] is not ' ' and not '.'
+        && name[0] is not ' ';
+
+    private static readonly Func<string, bool> FileNamePredicateWinRoot = (name) =>
+        !AdbExplorerConst.INVALID_WINDOWS_ROOT_PATHS.Contains(name)
+        && !AdbExplorerConst.INVALID_WINDOWS_FILENAMES.Contains(name)
+        && !name.Any(c => AdbExplorerConst.INVALID_NTFS_CHARS.Any(chr => chr == c))
+        && name.Length > 0
+        && name[^1] is not ' ' and not '.'
+        && name[0] is not ' ';
+
+    private static readonly Func<string, bool> FileNamePredicateRestrictedNaming = (name) =>
+        !name.Any(c => AdbExplorerConst.INVALID_NTFS_CHARS.Contains(c))
+        && name.Length > 0
+        && name is not "." and not "..";
+
+    private static readonly Func<string, bool> FileNamePredicateUnix = (name) =>
+        name.Length > 0
+        && name is not "." and not "..";
+
+    public static bool FileNameLegal(string fileName, RenameTarget target)
+        => FileNameLegal([fileName], target);
+
+    public static bool FileNameLegal(IEnumerable<FilePath> files, RenameTarget target)
+        => FileNameLegal(files.Select(f => f.FullName), target);
+
+    public static bool FileNameLegal(IEnumerable<string> names, RenameTarget target)
+    {
+        var predicate = target switch
+        {
+            RenameTarget.Unix => FileNamePredicateUnix,
+            RenameTarget.RestrictedNaming => FileNamePredicateRestrictedNaming,
+            RenameTarget.Windows => FileNamePredicateWindows,
+            RenameTarget.WinRoot => FileNamePredicateWinRoot,
+            _ => throw new NotSupportedException(),
+        };
+
+        return names.AnyAll(predicate);
     }
 
     /// <summary>

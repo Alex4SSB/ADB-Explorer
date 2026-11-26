@@ -82,6 +82,7 @@ public sealed partial class MainViewModel : ObservableObject
             NotifyFileCommands();
         };
 
+        Tree = CreateTree();
         SyncDevices();
         UpdateStatus();
     }
@@ -110,6 +111,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (SelectedDevice is null)
             UpdateStatus();
+
+        SyncTree();
     }
 
     private void SyncDrives()
@@ -125,6 +128,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (IsDrivesView)
             UpdateStatus();
+
+        SyncTree();
     }
 
     // The friendly name loads after the device appears; the first crumb follows it
@@ -162,7 +167,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         _ = _polling.PollDrivesAsync(value, CancellationToken.None);
-        Navigate(_startPath ?? DrivesLocation);
+        Navigate(TakePendingPath() ?? _startPath ?? DrivesLocation);
     }
 
     [RelayCommand]
@@ -265,6 +270,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         CurrentPath = path;
         PathText = path;
+        UpdateTabState(path);
         UpdateCrumbs();
         GoBackCommand.NotifyCanExecuteChanged();
         GoForwardCommand.NotifyCanExecuteChanged();
@@ -274,10 +280,12 @@ public sealed partial class MainViewModel : ObservableObject
         if (path == DrivesLocation || SelectedDevice is not { } device)
         {
             UpdateStatus();
+            SyncTree();
             return;
         }
 
         List(device, path);
+        SyncTree();
     }
 
     /// <summary>One shared Core listing per open device; its rows are shown once it finishes, and again when link types resolve.</summary>
@@ -322,6 +330,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         ApplySort();
         UpdateStatus();
+        SyncTree();
 
         if (_pendingError is not null)
         {

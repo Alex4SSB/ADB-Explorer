@@ -6,6 +6,9 @@ public enum UiPriority
 
     /// <summary>After input and rendering, for work like filling a list in batches.</summary>
     Background,
+
+    /// <summary>Once the UI is idle, after input, rendering and background work.</summary>
+    Idle,
 }
 
 /// <summary>

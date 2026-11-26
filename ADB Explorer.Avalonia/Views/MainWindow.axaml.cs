@@ -29,6 +29,14 @@ public partial class MainWindow : Window, IUserPrompts
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
+    private void OnTreeChevronClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: NavigationTreeNode node })
+            node.IsExpanded = !node.IsExpanded;
+
+        e.Handled = true;
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);

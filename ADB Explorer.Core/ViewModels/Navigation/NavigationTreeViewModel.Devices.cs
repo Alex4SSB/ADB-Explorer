@@ -4,10 +4,19 @@ public partial class NavigationTreeViewModel
 {
     /// <summary>The active tab's device. Not <see cref="LogicalDeviceViewModel.IsOpen"/> or
     /// <see cref="Devices.Current"/>, which are app-wide and don't follow tab switches.</summary>
-    private static LogicalDeviceViewModel? ActiveDevice => Data.ActiveExplorerInstance.EffectiveDevice;
+    private static LogicalDeviceViewModel? ActiveDevice => ActiveTab?.EffectiveDevice;
+
+    private static ExplorerTabState? ActiveTab => CoreData.GetActiveTab();
+
+    private static string CurrentPath => ActiveTab?.Files.Path ?? "";
+
+    private static DriveViewModel? CurrentDrive => ActiveTab?.Files.CurrentDrive;
 
     private static bool IsActiveDevice(LogicalDeviceViewModel? device)
         => device is not null && ActiveDevice?.ID == device.ID;
+
+    /// <summary>The device whose node was last expanded for being opened.</summary>
+    private string? _expandedDeviceId;
 
     private NavigationTreeNode? CurrentDeviceNode
         => TreeSource.FirstOrDefault(node => IsActiveDevice(node.Device));
@@ -17,13 +26,13 @@ public partial class NavigationTreeViewModel
 
     private static IEnumerable<LogicalDeviceViewModel> ConnectedDevices()
     {
-        var devices = Data.DevicesObject?.LogicalDeviceViewModels;
+        var devices = CoreData.Devices?.LogicalDeviceViewModels;
         if (devices is null)
             return [];
 
         return devices.Where(device =>
             (device.Status is DeviceStatus.Ok or DeviceStatus.Locked || device.IsOpen || IsActiveDevice(device))
-            && DeviceHelper.DevicePredicate(device));
+            && Devices.IsShown(device, CoreData.Devices));
     }
 
     private void SyncDeviceRoots()
@@ -79,6 +88,26 @@ public partial class NavigationTreeViewModel
         }
 
         UpdateDeviceSeparators();
+        ExpandNewlyOpenedDevice();
+    }
+
+    /// <summary>
+    /// A device opened for browsing shows its drives, like a node created for the open device does.
+    /// Once per opening, so a node the user collapsed stays collapsed.
+    /// </summary>
+    private void ExpandNewlyOpenedDevice()
+    {
+        var activeId = ActiveDevice?.ID;
+        if (activeId == _expandedDeviceId)
+            return;
+
+        if (CurrentDeviceNode is not { } node)
+            return;
+
+        _expandedDeviceId = activeId;
+
+        if (node.Device is { Status: not DeviceStatus.Locked })
+            node.IsExpanded = true;
     }
 
     private void UpdateDeviceSeparators()
@@ -146,7 +175,7 @@ public partial class NavigationTreeViewModel
     private void SyncSavedLocationsForDevice(NavigationTreeNode deviceNode, LogicalDeviceViewModel device)
     {
         // A locked device shows no children, so it can't be expanded
-        var entries = Data.Settings.SavedLocations
+        var entries = CoreData.Settings.SavedLocations
             .Where(e => e.DeviceId == device.SavedLocationsKey && device.Status is not DeviceStatus.Locked)
             .ToList();
         var remaining = new HashSet<NavigationTreeNode>();
@@ -185,8 +214,8 @@ public partial class NavigationTreeViewModel
     /// </summary>
     private NavigationTreeNode CreateSavedLocationNode(string path, LogicalDeviceViewModel device)
     {
-        var name = FileHelper.GetFullName(path);
-        var icon = new FileClass(name, path, AbstractFile.FileType.Folder).Icon;
+        var name = PathHelper.GetFullName(path);
+        var icon = Actions.FileIcon(Actions.CreateFile(name, path, AbstractFile.FileType.Folder));
 
         var node = new NavigationTreeNode(
             path,
@@ -206,7 +235,7 @@ public partial class NavigationTreeViewModel
         => new(
             AdbLocation.StringFromLocation(Navigation.SpecialLocation.DriveView),
             device.Name,
-            NavigationTreeNode.DeviceIcon(),
+            Actions.DeviceIcon(),
             OnTreeNodeSelected,
             device: device)
         {
@@ -221,13 +250,13 @@ public partial class NavigationTreeViewModel
             onExpanded = OnTreeNodeExpanded;
 
         if (drive is VirtualDriveViewModel { Type: AbstractDrive.DriveType.Trash, ItemsCount: null }
-            && Data.Settings.EnableRecycle)
-            TrashHelper.UpdateRecycledItemsCount(device);
+            && CoreData.Settings.EnableRecycle)
+            Actions.UpdateRecycledItemsCount(device);
 
         var node = new NavigationTreeNode(
             drive.Path,
             drive.DisplayName,
-            NavigationTreeNode.DriveIcon(drive),
+            Actions.DriveIcon(drive),
             OnTreeNodeSelected,
             drive,
             ownerDevice: device,
@@ -268,16 +297,16 @@ public partial class NavigationTreeViewModel
             || path.StartsWith($"{AdbExplorerConst.TEMP_PATH}/", StringComparison.Ordinal))
             return FindDrive(AbstractDrive.DriveType.Temp);
 
-        if (Data.FileActions.IsAppDrive)
+        if (Actions.IsAppDrive)
             return FindDrive(AbstractDrive.DriveType.Package);
 
-        if (Data.FileActions.IsRecycleBin)
+        if (Actions.IsRecycleBin)
             return FindDrive(AbstractDrive.DriveType.Trash);
 
-        if (Data.FileActions.IsTemp)
+        if (Actions.IsTemp)
             return FindDrive(AbstractDrive.DriveType.Temp);
 
-        return DriveHelper.GetCurrentDrive(path, ActiveDevice);
+        return DrivePaths.GetCurrentDrive(path, ActiveDevice);
     }
 
     private static DriveViewModel? FindDrive(AbstractDrive.DriveType type)
@@ -287,15 +316,15 @@ public partial class NavigationTreeViewModel
         => AdbExplorerConst.POSSIBLE_RECYCLE_PATHS.Any(recycle =>
             path == recycle || path.StartsWith($"{recycle}/", StringComparison.Ordinal));
 
-    internal static IEnumerable<DriveViewModel> VisibleDrives(LogicalDeviceViewModel device)
+    public static IEnumerable<DriveViewModel> VisibleDrives(LogicalDeviceViewModel device)
     {
         if (device.Status is DeviceStatus.Locked)
             return [];
 
         return device.Drives.Where(drive => drive.Type switch
         {
-            AbstractDrive.DriveType.Trash => Data.Settings.EnableRecycle,
-            AbstractDrive.DriveType.Package => Data.Settings.EnableApk,
+            AbstractDrive.DriveType.Trash => CoreData.Settings.EnableRecycle,
+            AbstractDrive.DriveType.Package => CoreData.Settings.EnableApk,
             _ => true,
         });
     }

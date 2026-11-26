@@ -173,6 +173,9 @@ public static partial class Data
         CoreData.GetSearchOriginPath = () => SearchOriginPath;
         CoreData.GetDeviceToken = () => DeviceCts.Token;
         CoreData.DeviceActions = new WpfDeviceUiActions();
+        CoreData.TreeActions = new WpfNavigationTreeActions();
+        CoreData.GetActiveTab = () => ActiveExplorerInstance;
+        CoreData.IsHiddenByFilter = FileHelper.IsHiddenByFilter;
         CoreData.LoadStepMarker = step => ApkIconService.MarkLoadStep(step);
         AdbService.DeviceRootChanged += (id, isRoot) => DevicesObject?.UpdateDeviceRoot(id, isRoot);
         AdbService.AdbSetupRequired += AdbHelper.EnterAdbSetupMode;

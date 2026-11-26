@@ -55,13 +55,13 @@ public partial class NavigationTreeViewModel
             return;
 
         var siblingNames = parent.Children.Select(child => child.DisplayName);
-        var fileName = FileHelper.DuplicateFile(siblingNames, ADB_Explorer.Strings.Resources.S_NEW_FOLDER);
-        var path = FileHelper.ConcatPaths(parent.Path, fileName);
-        var file = new FileClass(fileName, path, AbstractFile.FileType.Folder, isTemp: true);
+        var fileName = PathHelper.DuplicateFile(siblingNames, ADB_Explorer.Strings.Resources.S_NEW_FOLDER);
+        var path = PathHelper.ConcatPaths(parent.Path, fileName);
+        var file = Actions.CreateFile(fileName, path, AbstractFile.FileType.Folder, isTemp: true);
         var child = new NavigationTreeNode(
             path,
             fileName,
-            NavigationTreeNode.FolderIcon(path, parent.OwnerDevice?.ID),
+            Actions.FolderIcon(path, parent.OwnerDevice?.ID),
             OnTreeNodeSelected,
             ownerDevice: parent.OwnerDevice,
             onExpanded: OnTreeNodeExpanded)
@@ -80,10 +80,10 @@ public partial class NavigationTreeViewModel
         if (!ReferenceEquals(_editingNode, node))
             CancelEdit();
 
-        node.File ??= new FileClass(node.DisplayName, node.Path, AbstractFile.FileType.Folder);
+        node.File ??= Actions.CreateFile(node.DisplayName, node.Path, AbstractFile.FileType.Folder);
         _editingNode = node;
         node.IsInEditMode = true;
-        Data.FileActions.IsExplorerEditing = true;
+        Actions.IsExplorerEditing = true;
         NodeEditStarted?.Invoke(this, node);
     }
 
@@ -94,7 +94,7 @@ public partial class NavigationTreeViewModel
 
         var node = _editingNode;
         node.IsInEditMode = false;
-        Data.FileActions.IsExplorerEditing = false;
+        Actions.IsExplorerEditing = false;
         _editingNode = null;
 
         if (removeTemp && node.IsTemp)
@@ -128,7 +128,7 @@ public partial class NavigationTreeViewModel
 
     public void RemoveDeletedFolder(string deviceId, string path)
     {
-        App.SafeInvoke(() =>
+        PlatformServices.Dispatcher.Invoke(() =>
         {
             var node = FindNode(TreeSource, candidate =>
                 candidate.Device is null
@@ -148,22 +148,22 @@ public partial class NavigationTreeViewModel
                 RestoreParentChevron(parent);
             }
 
-            if (deviceId != ActiveDevice?.ID || string.IsNullOrEmpty(Data.CurrentPath))
+            if (deviceId != ActiveDevice?.ID || string.IsNullOrEmpty(CurrentPath))
                 return;
 
-            var current = NavigationTreeNode.NormalizePath(Data.CurrentPath);
+            var current = NavigationTreeNode.NormalizePath(CurrentPath);
             var deleted = NavigationTreeNode.NormalizePath(path);
             var isCurrentOrChild = NavigationTreeNode.PathsEqual(current, deleted)
                 || current.StartsWith($"{deleted}/", StringComparison.Ordinal);
 
             if (isCurrentOrChild && !string.IsNullOrEmpty(parentPath))
-                Data.RequestNavigation(new(parentPath));
+                Actions.Navigate(new(parentPath));
         });
     }
 
     public void RenameFolder(string deviceId, string oldPath, string newPath)
     {
-        App.SafeInvoke(() =>
+        PlatformServices.Dispatcher.Invoke(() =>
         {
             var node = FindNode(TreeSource, candidate =>
                 candidate.Device is null
@@ -178,21 +178,21 @@ public partial class NavigationTreeViewModel
                 UpdateSubtreePaths(node, oldPath, newPath);
             }
 
-            if (deviceId != ActiveDevice?.ID || string.IsNullOrEmpty(Data.CurrentPath))
+            if (deviceId != ActiveDevice?.ID || string.IsNullOrEmpty(CurrentPath))
                 return;
 
-            var current = NavigationTreeNode.NormalizePath(Data.CurrentPath);
+            var current = NavigationTreeNode.NormalizePath(CurrentPath);
             var oldNorm = NavigationTreeNode.NormalizePath(oldPath);
             if (NavigationTreeNode.PathsEqual(current, oldNorm))
             {
-                Data.RequestNavigation(new(newPath));
+                Actions.Navigate(new(newPath));
                 return;
             }
 
             if (!current.StartsWith($"{oldNorm}/", StringComparison.Ordinal))
                 return;
 
-            Data.RequestNavigation(new(newPath + current[oldNorm.Length..]));
+            Actions.Navigate(new(newPath + current[oldNorm.Length..]));
         });
     }
 
@@ -204,7 +204,7 @@ public partial class NavigationTreeViewModel
     /// </summary>
     public void AddCreatedFolder(string deviceId, string path)
     {
-        App.SafeInvoke(() =>
+        PlatformServices.Dispatcher.Invoke(() =>
         {
             var parent = FindNode(TreeSource, candidate =>
                 candidate.OwnerDevice?.ID == deviceId
@@ -244,7 +244,7 @@ public partial class NavigationTreeViewModel
         return path;
     }
 
-    public void CancelTempFile(FileClass file)
+    public void CancelTempFile(FileClassBase file)
     {
         var node = FindNodeByFile(file);
         if (node is null)
@@ -256,7 +256,7 @@ public partial class NavigationTreeViewModel
             RemoveTempNode(node);
     }
 
-    public void CompleteTempFile(FileClass file)
+    public void CompleteTempFile(FileClassBase file)
     {
         var node = FindNodeByFile(file);
         if (node is null)
@@ -278,9 +278,9 @@ public partial class NavigationTreeViewModel
             return;
 
         var node = _editingNode;
-        FileActionLogic.RenameTreeNode(node, text);
+        Actions.RenameNode(node, text);
         node.IsInEditMode = false;
-        Data.FileActions.IsExplorerEditing = false;
+        Actions.IsExplorerEditing = false;
         _editingNode = null;
 
         if (restorePreviousSelection)
@@ -296,18 +296,18 @@ public partial class NavigationTreeViewModel
     public static DriveRestrictions? GetRenameRestrictions(NavigationTreeNode node)
     {
         var drive = node.Drive
-            ?? DriveHelper.GetCurrentDrive(node.Path, node.OwnerDevice)
-            ?? Data.CurrentDrive;
+            ?? DrivePaths.GetCurrentDrive(node.Path, node.OwnerDevice)
+            ?? CurrentDrive;
 
         return drive?.Restrictions;
     }
 
     public void UpdateRenameLegality(NavigationTreeNode node, string text, DriveRestrictions restrictions)
     {
-        node.IsRenameUnixLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.Unix);
-        node.IsRenameNamingLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.RestrictedNaming);
-        node.IsRenameWindowsLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.Windows);
-        node.IsRenameDriveRootLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.WinRoot);
+        node.IsRenameUnixLegal = PathHelper.FileNameLegal(text, RenameTarget.Unix);
+        node.IsRenameNamingLegal = PathHelper.FileNameLegal(text, RenameTarget.RestrictedNaming);
+        node.IsRenameWindowsLegal = PathHelper.FileNameLegal(text, RenameTarget.Windows);
+        node.IsRenameDriveRootLegal = PathHelper.FileNameLegal(text, RenameTarget.WinRoot);
 
         var comparison = restrictions.CaseInsensitiveNames
             ? StringComparison.InvariantCultureIgnoreCase
@@ -326,12 +326,12 @@ public partial class NavigationTreeViewModel
         node.SetSelected(false);
         _selectedTreeNode?.SetSelected(true);
 
-        App.SafeBeginInvoke(() =>
+        PlatformServices.Dispatcher.Post(() =>
         {
             node.SetSelected(false);
             _selectedTreeNode?.SetSelected(true);
             if (NavigationTreeNode.SuppressUserSelectFromEdit > 0)
                 NavigationTreeNode.SuppressUserSelectFromEdit--;
-        }, DispatcherPriority.ContextIdle);
+        }, UiPriority.Idle);
     }
 }

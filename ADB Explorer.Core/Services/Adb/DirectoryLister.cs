@@ -70,7 +70,7 @@ public partial class DirectoryLister<T>(LogicalDeviceViewModel device, Func<File
     protected virtual T PrepareItem(T item) => item;
 
     /// <summary>The restrictions of the drive holding <paramref name="path"/>.</summary>
-    protected virtual DriveRestrictions GetRestrictions(string path) => DriveRestrictions.None;
+    protected virtual DriveRestrictions GetRestrictions(string path) => DrivePaths.GetRestrictions(path, Device);
 
     /// <summary>The item for the listed folder itself, from what is known so far.</summary>
     protected virtual T BuildLocation(string path, LocationInfo? info, T? source, ShellIdentity? identity, DriveRestrictions restrictions)

@@ -6,9 +6,9 @@ public partial class NavigationTreeNode : ObservableObject
     private readonly Action<NavigationTreeNode>? _onExpanded;
     private bool _suppressSelectionCallback;
 
-    internal static int SuppressUserSelectFromExpander;
+    public static int SuppressUserSelectFromExpander;
 
-    internal static int SuppressUserSelectFromEdit;
+    public static int SuppressUserSelectFromEdit;
 
     public DriveViewModel? Drive { get; }
 
@@ -33,10 +33,10 @@ public partial class NavigationTreeNode : ObservableObject
     public partial string DisplayName { get; set; }
 
     [ObservableProperty]
-    public partial BitmapSource? Icon { get; set; }
+    public partial object? Icon { get; set; }
 
     [ObservableProperty]
-    public partial BitmapSource? IconOverlay { get; set; }
+    public partial object? IconOverlay { get; set; }
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
@@ -60,7 +60,7 @@ public partial class NavigationTreeNode : ObservableObject
     public partial bool IsDragSource { get; set; }
 
     [ObservableProperty]
-    public partial DragDropEffects CutState { get; set; }
+    public partial NodeCutState CutState { get; set; }
 
     [ObservableProperty]
     public partial bool IsInEditMode { get; set; }
@@ -85,9 +85,9 @@ public partial class NavigationTreeNode : ObservableObject
     /// <summary>A saved-location entry shown above the device's drives, not an actual drive-tree folder.</summary>
     public bool IsSavedLocation { get; set; }
 
-    public FileClass? File { get; set; }
+    public FileClassBase? File { get; set; }
 
-    public bool IsRtlName => TextHelper.ContainsRtl(DisplayName);
+    public bool IsRtlName => TextDirection.ContainsRtl(DisplayName);
 
     public bool IsLogicalDriveNode => Drive is LogicalDriveViewModel
         || Drive?.Type is AbstractDrive.DriveType.Temp;
@@ -108,7 +108,7 @@ public partial class NavigationTreeNode : ObservableObject
     public NavigationTreeNode(
         string path,
         string displayName,
-        BitmapSource? icon,
+        object? icon,
         Action<NavigationTreeNode>? onUserSelect,
         DriveViewModel? drive = null,
         LogicalDeviceViewModel? device = null,
@@ -192,7 +192,7 @@ public partial class NavigationTreeNode : ObservableObject
 
     public bool IsDirectChildPath(string childPath)
     {
-        var parentPath = FileHelper.GetParentPath(childPath);
+        var parentPath = PathHelper.GetParentPath(childPath);
 
         if (Drive is not null)
             return IsDriveRootPath(parentPath, Drive) || PathsEqual(parentPath, Path);
@@ -200,45 +200,14 @@ public partial class NavigationTreeNode : ObservableObject
         return PathsEqual(parentPath, Path);
     }
 
-    public static BitmapSource? DriveIcon(DriveViewModel drive)
-    {
-        var trashEmpty = drive is VirtualDriveViewModel { ItemsCount: null or <= 0 };
-        return FileIconProvider.GetDriveIcon(drive.Type, 16, trashEmpty);
-    }
-
-    public static BitmapSource? DeviceIcon() => FileIconProvider.GetPhoneIcon(16);
-
-    /// <summary>A device node's icon, for drawing its row elsewhere (a dragged device).</summary>
-    public static BitmapSource? DeviceRowIcon => DeviceIcon();
-
-    public static BitmapSource? FolderIcon(string path, string? deviceId = null)
-    {
-        deviceId ??= Data.ActiveDevice?.ID;
-
-        string name;
-        if (ArchivePath.IsArchivePath(path, deviceId))
-            name = ArchivePath.GetBreadcrumbLabel(path, deviceId);
-        else
-            name = FileHelper.GetFullName(path);
-
-        AbstractFile.FileType type;
-        if (ArchivePath.TryParse(path, out _, out var internalPath, deviceId)
-            && string.IsNullOrEmpty(internalPath))
-            type = AbstractFile.FileType.File;
-        else
-            type = AbstractFile.FileType.Folder;
-
-        return new FileClass(name, path, type).Icon;
-    }
-
     public static string FolderDisplayName(string path, string? deviceId = null)
     {
-        deviceId ??= Data.ActiveDevice?.ID;
+        deviceId ??= CoreData.GetActiveDeviceId();
 
         if (ArchivePath.IsArchivePath(path, deviceId))
             return ArchivePath.GetBreadcrumbLabel(path, deviceId);
 
-        return FileHelper.GetFullName(path);
+        return PathHelper.GetFullName(path);
     }
 
     public static bool PathsEqual(string? left, string? right, string? deviceId = null)
@@ -267,7 +236,7 @@ public partial class NavigationTreeNode : ObservableObject
         if (string.IsNullOrEmpty(path) || path == "/")
             return path;
 
-        deviceId ??= Data.ActiveDevice?.ID;
+        deviceId ??= CoreData.GetActiveDeviceId();
         if (ArchivePath.IsArchivePath(path, deviceId))
             return path;
 
@@ -312,12 +281,12 @@ public partial class NavigationTreeNode : ObservableObject
         if (e.PropertyName is nameof(DriveViewModel.Type) or nameof(DriveViewModel.IsTrashEmpty))
         {
             DisplayName = Drive.DisplayName;
-            Icon = DriveIcon(Drive);
+            Icon = CoreData.TreeActions.DriveIcon(Drive);
         }
         else if (e.PropertyName is nameof(VirtualDriveViewModel.ItemsCount)
                  && Drive.Type is AbstractDrive.DriveType.Trash)
         {
-            Icon = DriveIcon(Drive);
+            Icon = CoreData.TreeActions.DriveIcon(Drive);
         }
     }
 

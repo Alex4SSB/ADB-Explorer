@@ -138,19 +138,14 @@ public static class FileHelper
             || MatchesSearchQuery(pkg.ToString(), Data.FileActions.ExplorerFilter);
     };
 
-    public static bool IsHiddenRecycleItem(FileClass file)
-    {
-        if (POSSIBLE_RECYCLE_PATHS.Contains(file.FullPath) || file.Extension == RECYCLE_INDEX_SUFFIX)
-            return true;
+    public static bool IsHiddenRecycleItem(FilePath file) => PathHelper.IsHiddenRecycleItem(file);
 
-        if (!string.IsNullOrEmpty(Data.FileActions.ExplorerFilter)
-            && Data.Settings.SearchBox is Controls.SearchBox.SearchBoxMode.CurrentFolder
-            && !MatchesSearchQuery(file.ToString(), Data.FileActions.ExplorerFilter)
-            && Data.ContentSearchMatches?.Contains(file.FullPath) is not true)
-            return true;
-
-        return false;
-    }
+    /// <summary>What the explorer filter hides; Core's <see cref="CoreData.IsHiddenByFilter"/>.</summary>
+    public static bool IsHiddenByFilter(FilePath file)
+        => !string.IsNullOrEmpty(Data.FileActions.ExplorerFilter)
+        && Data.Settings.SearchBox is Controls.SearchBox.SearchBoxMode.CurrentFolder
+        && !MatchesSearchQuery(file.ToString(), Data.FileActions.ExplorerFilter)
+        && Data.ContentSearchMatches?.Contains(file.FullPath) is not true;
 
     public static bool ContainsWildcard(string query) => PathHelper.ContainsWildcard(query);
 
@@ -409,49 +404,10 @@ public static class FileHelper
         => DuplicateFile(fileList.Select(f => f.FullName), fullName, cutType);
 
     public static string DuplicateFile(IEnumerable<string> fileList, string fullName, DragDropEffects cutType = DragDropEffects.None)
-    {
-        // None - new file
-        var copySuffix = cutType is DragDropEffects.None ? "" : $" - {Strings.Resources.S_COPY_NAME_SUFFIX}";
-        var extension = GetExtension(fullName);
-        var noExtName = fullName[..^extension.Length];
-
-        // Has the exact same name before the suffix, optionally has the suffix which is optionally iterated, and has the exact same extension
-        Regex re = new($"^{Regex.Escape(noExtName)}(?:{Regex.Escape(copySuffix)}(?: (?<iter>\\d+))?)?{Regex.Escape(extension)}$");
-
-        var items = from i in fileList
-                    let match = re.Match(i)
-                    where match.Success
-                    select match.Groups["iter"].Value;
-
-        return $"{noExtName}{ExistingIndexes(items, copySuffix)}{extension}";
-    }
+        => PathHelper.DuplicateFile(fileList, fullName, cutType is not DragDropEffects.None);
 
     public static string ExistingIndexes(IEnumerable<string> suffixes, string copySuffix = "")
-    {
-        var indexes = (from i in suffixes
-                       where int.TryParse(i, out _)
-                       select int.Parse(i)).ToList();
-        if (suffixes.Any(s => s == ""))
-            indexes.Add(0);
-
-        indexes.Sort();
-        if (indexes.Count == 0 || indexes[0] != 0)
-            return "";
-
-        var result = "";
-        for (int i = 0; i < indexes.Count; i++)
-        {
-            if (indexes[i] <= i)
-                continue;
-
-            result = $"{copySuffix} {i}";
-            break;
-        }
-        if (result == "")
-            result = $"{copySuffix} {indexes.Count}";
-
-        return result;
-    }
+        => PathHelper.ExistingIndexes(suffixes, copySuffix);
 
     /// <summary>Whether names a target doesn't allow get lookalikes there (the app setting), rather than being refused.</summary>
     public static bool SubstitutesIllegalNames => Data.Settings?.SubstituteIllegalNames is true;
@@ -472,60 +428,17 @@ public static class FileHelper
     public static string DeviceTargetRelativePath(string relativePath, bool restrictedNaming)
         => restrictedNaming && SubstitutesIllegalNames ? FileNameEncoding.ForPath(relativePath, '/', FileNameEncoding.ForRestrictedNaming) : relativePath;
 
-    public enum RenameTarget
-    {
-        Unix,
-        RestrictedNaming,
-        Windows,
-        WinRoot,
-    }
-
-    private static readonly Func<string, bool> FileNamePredicateWindows = (name) => 
-        !INVALID_WINDOWS_FILENAMES.Contains(name)
-        && !name.Any(c => INVALID_NTFS_CHARS.Any(chr => chr == c))
-        && name.Length > 0
-        && name[^1] is not ' ' and not '.'
-        && name[0] is not ' ';
-
-    private static readonly Func<string, bool> FileNamePredicateWinRoot = (name) =>
-        !INVALID_WINDOWS_ROOT_PATHS.Contains(name)
-        && !INVALID_WINDOWS_FILENAMES.Contains(name)
-        && !name.Any(c => INVALID_NTFS_CHARS.Any(chr => chr == c))
-        && name.Length > 0
-        && name[^1] is not ' ' and not '.'
-        && name[0] is not ' ';
-
-    private static readonly Func<string, bool> FileNamePredicateRestrictedNaming = (name) =>
-        !name.Any(c => INVALID_NTFS_CHARS.Contains(c))
-        && name.Length > 0
-        && name is not "." and not "..";
-
-    private static readonly Func<string, bool> FileNamePredicateUnix = (name) =>
-        name.Length > 0
-        && name is not "." and not "..";
-
     /// <summary>An incoming name or path that steps up a folder (".."), so it could land outside where it's put.</summary>
     public static bool HasParentReference(string path) => path.Split('\\', '/').Any(segment => segment == "..");
 
     public static bool FileNameLegal(string fileName, RenameTarget target)
-        => FileNameLegal([fileName], target);
+        => PathHelper.FileNameLegal(fileName, target);
 
     public static bool FileNameLegal(IEnumerable<FilePath> files, RenameTarget target)
-        => FileNameLegal(files.Select(f => f.FullName), target);
+        => PathHelper.FileNameLegal(files, target);
 
     public static bool FileNameLegal(IEnumerable<string> names, RenameTarget target)
-    {
-        var predicate = target switch
-        {
-            RenameTarget.Unix => FileNamePredicateUnix,
-            RenameTarget.RestrictedNaming => FileNamePredicateRestrictedNaming,
-            RenameTarget.Windows => FileNamePredicateWindows,
-            RenameTarget.WinRoot => FileNamePredicateWinRoot,
-            _ => throw new NotSupportedException(),
-        };
-
-        return names.AnyAll(predicate);
-    }
+        => PathHelper.FileNameLegal(names, target);
 
     public static string[] ApkExtensions => [.. APK_NAMES.Select(n => n[1..])];
 

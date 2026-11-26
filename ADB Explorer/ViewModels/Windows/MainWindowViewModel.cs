@@ -46,19 +46,35 @@ public partial class MainWindowViewModel : ObservableObject
         Visibility = Visibility.Collapsed,
     };
 
-    private readonly NavigationViewItem _devicesItem = CreateItem(Strings.Resources.S_BUTTON_DEVICES, new FluentIcon { Icon = AppIcon.PhoneTablet }, typeof(Views.Pages.DevicesPage));
+    /// <summary>The pages below the tree, which the Avalonia sidebar binds to directly.</summary>
+    public SidebarItems Sidebar { get; } = new();
 
-    private readonly NavigationViewItem _terminalItem = CreateItem(Strings.Resources.S_TERMINAL, new FluentIcon { Icon = AppIcon.Console }, typeof(Views.Pages.TerminalPage));
+    /// <summary>The NavigationView item for each Core sidebar item.</summary>
+    private readonly Dictionary<SidebarItem, FrameworkElement> _footerElements = [];
 
-    private readonly NavigationViewItem _operationsItem = CreateItem(Strings.Resources.S_ACTION_OPERATION_PLURAL, new FluentIcon { Icon = AppIcon.ClipboardTasks }, typeof(Views.Pages.OperationsPage));
+    private static Type? PageType(Navigation.SpecialLocation page) => page switch
+    {
+        Navigation.SpecialLocation.Devices => typeof(Views.Pages.DevicesPage),
+        Navigation.SpecialLocation.Terminal => typeof(Views.Pages.TerminalPage),
+        Navigation.SpecialLocation.Operations => typeof(Views.Pages.OperationsPage),
+        Navigation.SpecialLocation.Log => typeof(Views.Pages.LogPage),
+        Navigation.SpecialLocation.Settings => typeof(Views.Pages.SettingsPage),
+        _ => null,
+    };
 
-    private readonly NavigationViewItem _logItem = CreateItem(Strings.Resources.S_BUTTON_LOG, new FluentPathIcon { Data = FluentPathGeometries.TextBulletListSquare, Width = 16, Height = 16 }, typeof(Views.Pages.LogPage));
+    private static FrameworkElement CreateFooterElement(SidebarItem item)
+    {
+        if (item.Kind is SidebarItemKind.Separator)
+            return new NavigationViewItemSeparator();
 
-    /// <summary>Stands in for the four items above on the Explorer page, until the pointer is over the pane's bottom.</summary>
-    private readonly NavigationViewItem _moreItem = CreateItem(Strings.Resources.S_MENU_MORE, new FluentIcon { Icon = AppIcon.More });
+        IconElement icon;
+        if (item.Icon is { } appIcon)
+            icon = new FluentIcon { Icon = appIcon };
+        else
+            icon = new FluentPathIcon { Data = FluentPathGeometries.TextBulletListSquare, Width = 16, Height = 16 };
 
-    /// <summary>Sets Settings apart from the pages above it; hidden together with them.</summary>
-    private readonly NavigationViewItemSeparator _settingsSeparator = new();
+        return CreateItem(item.Title, icon, PageType(item.Page));
+    }
 
     /// <summary>Pane top: only the hidden Explorer item - every visible page sits below the tree, in <see cref="FooterMenuItems"/>.</summary>
     [ObservableProperty]
@@ -100,13 +116,12 @@ public partial class MainWindowViewModel : ObservableObject
     {
         MenuItems.Add(_explorerItem);
 
-        FooterMenuItems.Add(_devicesItem);
-        FooterMenuItems.Add(_terminalItem);
-        FooterMenuItems.Add(_operationsItem);
-        FooterMenuItems.Add(_logItem);
-        FooterMenuItems.Add(_moreItem);
-        FooterMenuItems.Add(_settingsSeparator);
-        FooterMenuItems.Add(CreateItem(Strings.Resources.S_SETTINGS_TITLE, new FluentIcon { Icon = AppIcon.Settings }, typeof(Views.Pages.SettingsPage)));
+        foreach (var item in Sidebar.FooterItems)
+        {
+            var element = CreateFooterElement(item);
+            _footerElements[item] = element;
+            FooterMenuItems.Add(element);
+        }
 
         UpdateFooterVisibility();
 
@@ -133,15 +148,18 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>On the Explorer page the pages collapse into "More", to leave the tree the room - unless the pointer is over them.</summary>
     private void UpdateFooterVisibility()
     {
-        var enabled = IsNavigationEnabled;
-        var expanded = enabled && (!IsExplorerPage || IsFooterHovered);
+        Sidebar.Update(IsNavigationEnabled, IsExplorerPage, IsFooterHovered);
 
-        PaneItemAnimation.SetShown(_devicesItem, expanded);
-        PaneItemAnimation.SetShown(_terminalItem, expanded);
-        PaneItemAnimation.SetShown(_operationsItem, expanded);
-        PaneItemAnimation.SetShown(_logItem, expanded && Data.Settings.EnableLog);
-        PaneItemAnimation.SetShown(_moreItem, enabled && !expanded);
-        _settingsSeparator.Visibility = Show(enabled);
+        foreach (var (item, element) in _footerElements)
+        {
+            if (item == Sidebar.Settings)
+                continue;
+
+            if (element is NavigationViewItem navItem)
+                PaneItemAnimation.SetShown(navItem, item.IsShown);
+            else
+                element.Visibility = Show(item.IsShown);
+        }
     }
 
     public void UpdateFileOp()

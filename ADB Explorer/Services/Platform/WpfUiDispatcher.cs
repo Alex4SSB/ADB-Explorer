@@ -11,6 +11,8 @@ public sealed class WpfUiDispatcher : IUiDispatcher
         var wpfPriority = DispatcherPriority.Normal;
         if (priority is UiPriority.Background)
             wpfPriority = DispatcherPriority.Background;
+        else if (priority is UiPriority.Idle)
+            wpfPriority = DispatcherPriority.ContextIdle;
 
         App.SafeBeginInvoke(action, wpfPriority);
     }

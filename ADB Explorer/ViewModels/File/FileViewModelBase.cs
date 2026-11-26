@@ -150,10 +150,10 @@ public partial class FileViewModelBase : ObservableObject
 
     public void UpdateRenameLegality(string text, DriveRestrictions restrictions)
     {
-        IsRenameUnixLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.Unix);
-        IsRenameNamingLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.RestrictedNaming);
-        IsRenameWindowsLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.Windows);
-        IsRenameDriveRootLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.WinRoot);
+        IsRenameUnixLegal = FileHelper.FileNameLegal(text, RenameTarget.Unix);
+        IsRenameNamingLegal = FileHelper.FileNameLegal(text, RenameTarget.RestrictedNaming);
+        IsRenameWindowsLegal = FileHelper.FileNameLegal(text, RenameTarget.Windows);
+        IsRenameDriveRootLegal = FileHelper.FileNameLegal(text, RenameTarget.WinRoot);
 
         var fullName = Data.Settings.ShowExtensions
             ? text
