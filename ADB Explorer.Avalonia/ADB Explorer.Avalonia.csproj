@@ -12,6 +12,8 @@
     <Platforms>x64;ARM64</Platforms>
     <Configurations>Debug;Release;Deploy</Configurations>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- LibraryImport (X11 frame extents) generates unsafe marshalling code -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Deploy'">

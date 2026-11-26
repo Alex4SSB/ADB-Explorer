@@ -10,7 +10,7 @@ public sealed partial class MainViewModel
     /// <summary>The shared navigation tree: devices, saved locations, drives and folders.</summary>
     public NavigationTreeViewModel Tree { get; }
 
-    /// <summary>The shared pages list below the tree; this window has none of the pages yet.</summary>
+    /// <summary>The shared pages list below the tree.</summary>
     public SidebarItems Sidebar { get; } = new();
 
     /// <summary>Where a device opened from the tree goes once it's open, instead of its drives.</summary>
@@ -20,7 +20,7 @@ public sealed partial class MainViewModel
     {
         CoreData.GetActiveTab = () => _tab;
         CoreData.TreeActions = new WindowTreeActions(this);
-        Sidebar.Update(navigationEnabled: true, isExplorerPage: false, isFooterHovered: false);
+        Sidebar.Update(navigationEnabled: true, isExplorerPage: true, isFooterHovered: false);
 
         return new(() => CurrentListing);
     }
@@ -57,6 +57,8 @@ public sealed partial class MainViewModel
 
     private void NavigateTo(AdbLocation location)
     {
+        ShowExplorer();
+
         // Recycle bin, apps and search have no view here yet
         if (location.Location is not (Navigation.SpecialLocation.None or Navigation.SpecialLocation.DriveView))
             return;
@@ -74,6 +76,7 @@ public sealed partial class MainViewModel
 
         public override void SwitchTabToDevice(LogicalDeviceViewModel device, AdbLocation? location)
         {
+            owner.ShowExplorer();
             owner._pendingLocation = location;
             owner.SelectedDevice = device;
         }

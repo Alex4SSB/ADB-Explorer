@@ -19,6 +19,7 @@
     mc:Ignorable="d">
     <UserControl.Resources>
         <converters:ControlAppearanceToCardBrushConverter x:Key="ControlAppearanceToCardBrushConverter" />
+        <BooleanToVisibilityConverter x:Key="SettingShownToVisibility" />
         <Style x:Key="CollapsedTextBlock" TargetType="TextBlock">
             <Style.Triggers>
                 <Trigger Property="Text" Value="">
@@ -172,18 +173,35 @@
                             <RowDefinition />
                             <RowDefinition />
                         </Grid.RowDefinitions>
+                        <Grid.Resources>
+                            <Style x:Key="InfoHeaderTextStyle" TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HeaderAlignment}" Value="Center">
+                                        <Setter Property="TextAlignment" Value="Center" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Resources>
                         <TextBlock
                             VerticalAlignment="Center"
                             FontFamily="{Binding FontFamily}"
                             FontSize="{Binding FontSize}"
+                            Style="{StaticResource InfoHeaderTextStyle}"
                             Text="{Binding Description}"
-                            TextAlignment="{Binding HeaderAlignment}"
                             TextWrapping="Wrap" />
                         <TextBlock
                             Grid.Row="1"
-                            Style="{StaticResource CollapsedTextBlock}"
-                            Text="{Binding AltText}"
-                            TextAlignment="{Binding HeaderAlignment}" />
+                            Text="{Binding AltText}">
+                            <TextBlock.Style>
+                                <Style BasedOn="{StaticResource CollapsedTextBlock}" TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HeaderAlignment}" Value="Center">
+                                            <Setter Property="TextAlignment" Value="Center" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </Grid>
                 </ui:CardControl.Header>
             </ui:CardControl>
@@ -512,7 +530,7 @@
             BasedOn="{StaticResource StretchListViewItem}"
             TargetType="ui:ListViewItem">
             <Setter Property="Margin" Value="0,4,0,0" />
-            <Setter Property="Visibility" Value="{Binding Visibility}" />
+            <Setter Property="Visibility" Value="{Binding IsShown, Converter={StaticResource SettingShownToVisibility}}" />
         </Style>
     </UserControl.Resources>
     <Grid x:Name="RootGrid" Margin="42,10">

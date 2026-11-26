@@ -1,0 +1,39 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--  Surface brushes every view uses, so each OS can give them its own look; these are the Fluent ones  -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="AppWindowBackground" Color="#202020" />
+            <SolidColorBrush x:Key="AppSidebarBackground" Color="#202020" />
+            <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#202020" />
+            <SolidColorBrush x:Key="AppContentBackground" Color="#272727" />
+            <SolidColorBrush x:Key="AppDividerBrush" Color="#1AFFFFFF" />
+            <SolidColorBrush x:Key="AppRowHoverBackground" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="AppRowActiveBackground" Color="#15FFFFFF" />
+            <SolidColorBrush x:Key="AppHeaderButtonBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="AppHeaderButtonHoverBackground" Color="#15FFFFFF" />
+            <SolidColorBrush x:Key="AppHeaderButtonPressedBackground" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="SponsorIconBrush" Color="#DB61A2" />
+            <SolidColorBrush x:Key="NewDeviceAltBorder" Color="#228B22" />
+            <SolidColorBrush x:Key="TempDriveAltBorder" Color="#A349A4" />
+            <SolidColorBrush x:Key="TrashDriveAltBorder" Color="#FF4500" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="AppWindowBackground" Color="#F3F3F3" />
+            <SolidColorBrush x:Key="AppSidebarBackground" Color="#F3F3F3" />
+            <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#F3F3F3" />
+            <SolidColorBrush x:Key="AppContentBackground" Color="#FAFAFA" />
+            <SolidColorBrush x:Key="AppDividerBrush" Color="#14000000" />
+            <SolidColorBrush x:Key="AppRowHoverBackground" Color="#09000000" />
+            <SolidColorBrush x:Key="AppRowActiveBackground" Color="#0F000000" />
+            <SolidColorBrush x:Key="AppHeaderButtonBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="AppHeaderButtonHoverBackground" Color="#0F000000" />
+            <SolidColorBrush x:Key="AppHeaderButtonPressedBackground" Color="#14000000" />
+            <SolidColorBrush x:Key="SponsorIconBrush" Color="#BF3989" />
+            <SolidColorBrush x:Key="NewDeviceAltBorder" Color="#1B701B" />
+            <SolidColorBrush x:Key="TempDriveAltBorder" Color="#813A82" />
+            <SolidColorBrush x:Key="TrashDriveAltBorder" Color="#EB3324" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+    <CornerRadius x:Key="AppRowCornerRadius">4</CornerRadius>
+    <x:Double x:Key="AppHeaderBarHeight">32</x:Double>
+</ResourceDictionary>

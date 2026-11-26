@@ -18,6 +18,14 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
     /// Portable-build update policy. Legacy JSON bool values map via
     /// <see cref="CheckForUpdatesJsonConverter"/> (<c>false</c>→<see cref="Off"/>, <c>true</c>→<see cref="Check"/>).
     /// </summary>
+    /// <summary>The app's theme; the default follows the OS (Windows, or the desktop's color scheme on Linux).</summary>
+    public enum AppTheme
+    {
+        WindowsDefault,
+        Light,
+        Dark,
+    }
+
     public enum UpdatesMode
     {
         Off,
@@ -442,4 +450,7 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
 
     [ObservableProperty]
     public partial bool HomeLocationsExpanded { get; set; } = false;
+
+    [ObservableProperty]
+    public partial AppTheme Theme { get; set; } = AppTheme.WindowsDefault;
 }

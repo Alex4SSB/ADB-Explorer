@@ -5,6 +5,7 @@ using ADB_Explorer.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using FluentAvalonia.UI.Controls;
 
 namespace ADB_Explorer.AvaloniaUI.Views;
@@ -14,6 +15,8 @@ public partial class MainWindow : Window, IUserPrompts
     public MainWindow()
     {
         InitializeComponent();
+        InitializeSidebar();
+        InitializeHeaderBar();
 
         // List items mark the right-button release handled while selecting, so the menu never opens on its own
         FileList.AddHandler(PointerReleasedEvent, OnFileListPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -40,6 +43,8 @@ public partial class MainWindow : Window, IUserPrompts
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+
+        AttachSidebar(ViewModel);
 
         if (ViewModel is { } viewModel)
             viewModel.Prompts = this;
@@ -71,6 +76,20 @@ public partial class MainWindow : Window, IUserPrompts
             return null;
 
         return box.Text;
+    }
+
+    public async Task<string?> PickPathAsync(string title, bool file)
+    {
+        if (file)
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new() { Title = title, AllowMultiple = false });
+
+            return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        }
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new() { Title = title, AllowMultiple = false });
+
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 
     public async Task<bool> ConfirmAsync(string title, string message, string confirmText)

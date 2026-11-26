@@ -641,22 +641,17 @@ public class FileIconProvider
 
         if (specialType is AbstractFile.SpecialFileType.Folder)
         {
-            if (Data.Settings.SpecialFolderIcons && IsOnInternalStorage(filePath))
+            return SpecialFolders.Kind(fileName, filePath ?? Data.CurrentPath) switch
             {
-                return fileName switch
-                {
-                    "Music" => MusicFolderIcon,
-                    "Documents" => DocumentsFolderIcon,
-                    "Downloads" or "Download" => DownloadsFolderIcon,
-                    "Videos" or "Movies" => VideosFolderIcon,
-                    "Pictures" => PicturesFolderIcon,
-                    "DCIM" when Data.RuntimeSettings.IsWindows10 => PicturesFolderIcon,
-                    "DCIM" => GalleryIcon,
-                    _ => FolderIcon,
-                };
-            }
-            else
-                return FolderIcon;
+                SpecialFolderKind.Music => MusicFolderIcon,
+                SpecialFolderKind.Documents => DocumentsFolderIcon,
+                SpecialFolderKind.Downloads => DownloadsFolderIcon,
+                SpecialFolderKind.Videos => VideosFolderIcon,
+                SpecialFolderKind.Pictures => PicturesFolderIcon,
+                SpecialFolderKind.Gallery when Data.RuntimeSettings.IsWindows10 => PicturesFolderIcon,
+                SpecialFolderKind.Gallery => GalleryIcon,
+                _ => FolderIcon,
+            };
         }
 
         return specialType switch

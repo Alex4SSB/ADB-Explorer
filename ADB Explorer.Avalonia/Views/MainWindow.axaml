@@ -6,12 +6,45 @@
     xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
     xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
     xmlns:core="using:ADB_Explorer.ViewModels"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
     x:DataType="vm:MainViewModel"
     Title="ADB Explorer"
     Width="1100"
     Height="680"
     MinWidth="640"
     MinHeight="360">
+
+    <Window.Styles>
+        <!--  Section headers (drive view) stay transparent; only hover tints them  -->
+        <Style Selector="ToggleButton.sectionHeader /template/ ContentPresenter, ToggleButton.sectionHeader:checked /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.sectionHeader:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppRowHoverBackground}" />
+        </Style>
+        <!--  libadwaita window controls: 24 px circles on a faint fill of the text color  -->
+        <Style Selector="Button.headerButton">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource AppHeaderButtonBackground}" />
+        </Style>
+        <Style Selector="Button.headerButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppHeaderButtonHoverBackground}" />
+        </Style>
+        <Style Selector="Button.headerButton:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppHeaderButtonPressedBackground}" />
+        </Style>
+    </Window.Styles>
 
     <Window.KeyBindings>
         <KeyBinding Command="{Binding GoBackCommand}" Gesture="Alt+Left" />
@@ -21,279 +54,571 @@
         <KeyBinding Command="{Binding NewFolderCommand}" Gesture="Ctrl+Shift+N" />
     </Window.KeyBindings>
 
-    <DockPanel>
-        <!--  Navigation tree and the pages below it  -->
-        <Border
-            Width="260"
-            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-            BorderThickness="0,0,1,0"
-            DockPanel.Dock="Left">
-            <DockPanel>
-                <ItemsControl
-                    Margin="4,8"
-                    DockPanel.Dock="Bottom"
-                    ItemsSource="{Binding Sidebar.FooterItems}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="core:SidebarItem">
-                            <TextBlock
-                                Margin="12,4"
-                                IsVisible="{Binding IsShown}"
-                                Opacity="0.8"
-                                Text="{Binding Title}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TreeView x:Name="NavigationTree" ItemsSource="{Binding Tree.TreeSource}">
-                    <TreeView.Styles>
-                        <Style x:DataType="core:NavigationTreeNode" Selector="TreeViewItem">
-                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
-                        </Style>
-                        <!--  The built-in chevron needs loaded children; nodes load theirs on expanding, so each row draws its own  -->
-                        <Style Selector="TreeViewItem /template/ ToggleButton">
-                            <Setter Property="IsVisible" Value="False" />
-                        </Style>
-                    </TreeView.Styles>
-                    <TreeView.ItemTemplate>
-                        <TreeDataTemplate x:DataType="core:NavigationTreeNode" ItemsSource="{Binding Children}">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
+    <Panel>
+        <DockPanel Background="{DynamicResource AppWindowBackground}">
+            <!--  GNOME-style header bar on Linux, buttons placed by the desktop's button layout; Windows keeps the system title bar  -->
+            <Border
+                x:Name="HeaderBar"
+                Height="{DynamicResource AppHeaderBarHeight}"
+                Background="{DynamicResource AppHeaderBarBackground}"
+                BorderBrush="{DynamicResource AppDividerBrush}"
+                BorderThickness="0,0,0,1"
+                DockPanel.Dock="Top"
+                IsVisible="False">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <StackPanel
+                        x:Name="HeaderLeftButtons"
+                        Margin="10,0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="12" />
+                    <TextBlock
+                        Grid.Column="0"
+                        Grid.ColumnSpan="3"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        FontWeight="Bold"
+                        IsHitTestVisible="False"
+                        Text="{Binding $parent[Window].Title}" />
+                    <StackPanel
+                        x:Name="HeaderRightButtons"
+                        Grid.Column="2"
+                        Margin="10,0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="12" />
+                </Grid>
+            </Border>
+
+            <!--  Navigation row: full window width, apart from the file actions, as in the Windows app  -->
+            <Border
+                Height="48"
+                Background="{DynamicResource AppContentBackground}"
+                BorderBrush="{DynamicResource AppDividerBrush}"
+                BorderThickness="0,0,0,1"
+                DockPanel.Dock="Top">
+                <Grid
+                    Margin="6,2"
+                    VerticalAlignment="Center"
+                    ColumnDefinitions="Auto,Auto,Auto,Auto,*"
+                    ColumnSpacing="4">
+                    <Button Command="{Binding GoBackCommand}" ToolTip.Tip="Back (Alt+Left)">
+                        <ui:FASymbolIcon Symbol="Back" />
+                    </Button>
+                    <Button
+                        Grid.Column="1"
+                        Command="{Binding GoForwardCommand}"
+                        ToolTip.Tip="Forward (Alt+Right)">
+                        <ui:FASymbolIcon Symbol="Forward" />
+                    </Button>
+                    <Button
+                        Grid.Column="2"
+                        Command="{Binding GoUpCommand}"
+                        ToolTip.Tip="Up (Backspace)">
+                        <ui:FASymbolIcon Symbol="Up" />
+                    </Button>
+                    <Grid Grid.Column="4" Margin="4,0">
+                        <ItemsControl VerticalAlignment="Center" ItemsSource="{Binding Crumbs}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:Crumb">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button
+                                            Padding="6,2"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).NavigateToCrumbCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="{Binding Name}" />
+                                        <TextBlock VerticalAlignment="Center" Opacity="0.5" Text="›" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                    <Button
+                        Grid.Column="3"
+                        Command="{Binding RefreshCommand}"
+                        ToolTip.Tip="Refresh (F5)">
+                        <ui:FASymbolIcon Symbol="Refresh" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <Grid ColumnDefinitions="260,Auto,*">
+                <!--  Sidebar: navigation tree, then the pages; one selection bar slides between whichever row is active  -->
+                <Panel x:Name="Sidebar" Background="{DynamicResource AppSidebarBackground}">
+                    <Grid RowDefinitions="*,Auto,Auto">
+                        <TreeView
+                            x:Name="NavigationTree"
+                            Classes.pageActive="{Binding !IsExplorerPage}"
+                            ItemsSource="{Binding Tree.TreeSource}">
+                            <TreeView.Styles>
+                                <Style x:DataType="core:NavigationTreeNode" Selector="TreeViewItem">
+                                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                </Style>
+                                <!--  The built-in chevron needs loaded children; nodes load theirs on expanding, so each row draws its own  -->
+                                <Style Selector="TreeViewItem /template/ ToggleButton">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </Style>
+                                <!--  The sidebar's own bar marks the active row; the theme's would double it  -->
+                            <Style Selector="TreeViewItem:selected /template/ Rectangle#SelectionIndicator">
+                                <Setter Property="Opacity" Value="0" />
+                            </Style>
+                            <!--  While a page is shown, the tree's selected row isn't the active one  -->
+                                <Style Selector="TreeView.pageActive TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+                                    <Setter Property="Background" Value="Transparent" />
+                                </Style>
+                            </TreeView.Styles>
+                            <TreeView.ItemTemplate>
+                                <TreeDataTemplate x:DataType="core:NavigationTreeNode" ItemsSource="{Binding Children}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Button
+                                            Width="20"
+                                            Height="20"
+                                            Padding="0"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Click="OnTreeChevronClick"
+                                            Content="{Binding IsExpanded, Converter={x:Static m:TreeIcons.ChevronConverter}}"
+                                            IsVisible="{Binding CanExpand}" />
+                                        <Border Width="20" IsVisible="{Binding !CanExpand}" />
+                                        <ContentControl VerticalAlignment="Center" Content="{Binding ., Converter={x:Static m:TreeIcons.Converter}}" />
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Text="{Binding DisplayName}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </TreeDataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+
+                        <Border
+                            Grid.Row="1"
+                            Height="1"
+                            Margin="4"
+                            Background="{DynamicResource AppDividerBrush}" />
+
+                        <ItemsControl
+                            x:Name="FooterList"
+                            Grid.Row="2"
+                            Margin="4,0,4,4"
+                            Background="Transparent"
+                            ItemsSource="{Binding Sidebar.FooterItems}"
+                            PointerEntered="OnFooterPointerEntered"
+                            PointerExited="OnFooterPointerExited">
+                            <ItemsControl.Styles>
+                                <Style Selector="Button.sidebarItem">
+                                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Left" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="Padding" Value="0,6" />
+                                    <Setter Property="CornerRadius" Value="{DynamicResource AppRowCornerRadius}" />
+                                </Style>
+                                <Style Selector="Button.sidebarItem.active">
+                                    <Setter Property="Background" Value="{DynamicResource AppRowActiveBackground}" />
+                                </Style>
+                            </ItemsControl.Styles>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="core:SidebarItem">
+                                    <Panel IsVisible="{Binding IsShown}">
+                                        <Border
+                                            Height="1"
+                                            Margin="0,4"
+                                            Background="{DynamicResource AppDividerBrush}"
+                                            IsVisible="{Binding Kind, Converter={x:Static m:SidebarConverters.IsSeparator}}" />
+                                        <Button
+                                            Classes="sidebarItem"
+                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenSidebarItemCommand}"
+                                            CommandParameter="{Binding}"
+                                            IsVisible="{Binding Kind, Converter={x:Static m:SidebarConverters.IsNotSeparator}}">
+                                            <Grid ColumnDefinitions="40,*">
+                                                <c:AppIconView HorizontalAlignment="Center" Icon="{Binding Icon}" />
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Text="{Binding Title}" />
+                                            </Grid>
+                                        </Button>
+                                    </Panel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+
+                    <Canvas IsHitTestVisible="False">
+                        <Rectangle
+                            x:Name="SelectionBar"
+                            Width="3"
+                            Height="16"
+                            Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                            Opacity="0"
+                            RadiusX="2"
+                            RadiusY="2" />
+                    </Canvas>
+                </Panel>
+
+                <GridSplitter
+                    Grid.Column="1"
+                    Width="1"
+                    Background="{DynamicResource AppDividerBrush}"
+                    ResizeDirection="Columns" />
+
+                <!--  Pages not ported yet  -->
+                <TextBlock
+                    Grid.Column="2"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    FontSize="20"
+                    IsVisible="{Binding IsPlaceholderPage}"
+                    Opacity="0.7"
+                    Text="{Binding ActivePageTitle}" />
+
+                <views:SettingsView
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    DataContext="{Binding SettingsPage}"
+                    IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsSettingsPage}" />
+
+                <DockPanel
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    IsVisible="{Binding IsExplorerPage}">
+
+                    <!--  File actions  -->
+                    <StackPanel
+                        Margin="8"
+                        DockPanel.Dock="Top"
+                        HorizontalAlignment="Right"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <Button Command="{Binding NewFolderCommand}" ToolTip.Tip="New folder (Ctrl+Shift+N)">
+                            <ui:FASymbolIcon Symbol="NewFolder" />
+                        </Button>
+                        <Button Command="{Binding CutCommand}" ToolTip.Tip="Cut (Ctrl+X)">
+                            <ui:FASymbolIcon Symbol="Cut" />
+                        </Button>
+                        <Button Command="{Binding CopyCommand}" ToolTip.Tip="Copy (Ctrl+C)">
+                            <ui:FASymbolIcon Symbol="Copy" />
+                        </Button>
+                        <Button Command="{Binding PasteCommand}" ToolTip.Tip="Paste (Ctrl+V)">
+                            <ui:FASymbolIcon Symbol="Paste" />
+                        </Button>
+                        <Button Command="{Binding RenameCommand}" ToolTip.Tip="Rename (F2)">
+                            <ui:FASymbolIcon Symbol="Rename" />
+                        </Button>
+                        <Button Command="{Binding DeleteCommand}" ToolTip.Tip="Delete (Del)">
+                            <ui:FASymbolIcon Symbol="Delete" />
+                        </Button>
+                    </StackPanel>
+
+                    <!--  Status bar  -->
+                    <Grid
+                        Margin="8,4"
+                        ColumnDefinitions="*,Auto"
+                        DockPanel.Dock="Bottom">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="{Binding Status}"
+                            TextTrimming="CharacterEllipsis" />
+                        <ProgressBar
+                            Grid.Column="1"
+                            Width="120"
+                            IsIndeterminate="True"
+                            IsVisible="{Binding IsBusy}" />
+                    </Grid>
+
+                    <Grid>
+                        <!--  Drives: cards in a wrap panel under a "Drives" expander, as the Windows app's drive view  -->
+                        <ScrollViewer IsVisible="{Binding IsDrivesView}">
+                            <StackPanel Margin="4">
+                                <!--  A transparent section header with its chevron on the left, as the Windows app's  -->
+                                <ToggleButton
+                                    x:Name="DrivesSectionToggle"
+                                    Classes="sectionHeader"
+                                    Padding="8,6"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    IsChecked="True">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <c:AppIconView Icon="{Binding #DrivesSectionToggle.IsChecked, Converter={x:Static m:DriveVisuals.SectionChevron}}" Size="12" />
+                                        <c:AppIconView Icon="HardDrive" Size="18" />
+                                        <TextBlock VerticalAlignment="Center" Text="{x:Static strings:Resources.S_BUTTON_DRIVES}" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ListBox
+                                    x:Name="DriveList"
+                                    Background="Transparent"
+                                    IsVisible="{Binding #DrivesSectionToggle.IsChecked}"
+                                    DoubleTapped="OnDriveListDoubleTapped"
+                                    ItemsSource="{Binding Drives}"
+                                    KeyDown="OnDriveListKeyDown"
+                                    SelectionMode="Single">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.Styles>
+                                        <Style Selector="ListBoxItem">
+                                            <Setter Property="Margin" Value="5" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="Background" Value="Transparent" />
+                                        </Style>
+                                        <!--  The card draws hover and selection itself  -->
+                                        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter, ListBoxItem:selected /template/ ContentPresenter">
+                                            <Setter Property="Background" Value="Transparent" />
+                                        </Style>
+                                        <Style Selector="ListBoxItem:selected /template/ Rectangle#SelectionIndicator">
+                                            <Setter Property="Opacity" Value="0" />
+                                        </Style>
+                                        <Style Selector="Border.driveCard">
+                                            <Setter Property="Width" Value="260" />
+                                            <Setter Property="Height" Value="80" />
+                                            <Setter Property="Padding" Value="14,10" />
+                                            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+                                            <Setter Property="Background" Value="{DynamicResource AppRowHoverBackground}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource AppDividerBrush}" />
+                                            <Setter Property="BorderThickness" Value="1" />
+                                        </Style>
+                                        <Style Selector="ListBoxItem:pointerover Border.driveCard">
+                                            <Setter Property="Background" Value="{DynamicResource AppRowActiveBackground}" />
+                                        </Style>
+                                        <!--  Virtual drives keep a colored border while not selected  -->
+                                        <Style Selector="Border.driveCard.trash">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource TrashDriveAltBorder}" />
+                                        </Style>
+                                        <Style Selector="Border.driveCard.temp">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource TempDriveAltBorder}" />
+                                        </Style>
+                                        <Style Selector="Border.driveCard.package">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource NewDeviceAltBorder}" />
+                                        </Style>
+                                        <Style Selector="Border.driveCard.unknownCount">
+                                            <Setter Property="BorderBrush" Value="Gray" />
+                                        </Style>
+                                        <Style Selector="ListBoxItem:selected Border.driveCard">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                            <Setter Property="BorderThickness" Value="2" />
+                                            <Setter Property="Padding" Value="13,9" />
+                                        </Style>
+                                        <Style Selector="ListBoxItem:selected Border.driveCard.trash">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource TrashDriveAltBorder}" />
+                                        </Style>
+                                        <Style Selector="ListBoxItem:selected Border.driveCard.temp">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource TempDriveAltBorder}" />
+                                        </Style>
+                                        <Style Selector="ListBoxItem:selected Border.driveCard.package">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource NewDeviceAltBorder}" />
+                                        </Style>
+                                        <Style Selector="Border.usageTrack">
+                                            <Setter Property="Height" Value="1" />
+                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                            <Setter Property="Background" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                                        </Style>
+                                        <Style Selector="Border.usageFill">
+                                            <Setter Property="CornerRadius" Value="3" />
+                                            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                        </Style>
+                                        <Style Selector="Grid.usage.warning Border.usageFill">
+                                            <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                        </Style>
+                                    </ListBox.Styles>
+                                    <ListBox.DataTemplates>
+                                        <DataTemplate x:DataType="core:LogicalDriveViewModel">
+                                            <Border Classes="driveCard">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                                    <ContentControl VerticalAlignment="Center">
+                                                        <ContentControl.Content>
+                                                            <MultiBinding Converter="{x:Static m:DriveVisuals.Icon}">
+                                                                <Binding Path="Type" />
+                                                                <Binding Path="IsTrashEmpty" />
+                                                            </MultiBinding>
+                                                        </ContentControl.Content>
+                                                    </ContentControl>
+                                                    <Grid Grid.Column="1" RowDefinitions="*,Auto,*">
+                                                        <TextBlock
+                                                            VerticalAlignment="Top"
+                                                            FontWeight="SemiBold"
+                                                            Text="{Binding DisplayName}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                        <!--  Usage bar: the theme's ProgressBar has a minimum width wider than the card  -->
+                                                        <Grid
+                                                            Grid.Row="1"
+                                                            Height="6"
+                                                            Margin="0,6"
+                                                            Classes="usage"
+                                                            Classes.warning="{Binding UsageWarning}"
+                                                            Opacity="{Binding UsageP, Converter={x:Static m:DriveVisuals.UsageOpacity}}"
+                                                            ToolTip.Tip="{Binding UsageP, Converter={x:Static m:DriveVisuals.UsageTooltip}}">
+                                                            <Border Classes="usageTrack" />
+                                                            <Border HorizontalAlignment="Left" Classes="usageFill">
+                                                                <Border.Width>
+                                                                    <MultiBinding Converter="{x:Static m:DriveVisuals.UsageWidth}">
+                                                                        <Binding Path="UsageP" />
+                                                                        <Binding Path="Bounds.Width" RelativeSource="{RelativeSource AncestorType=Grid}" />
+                                                                    </MultiBinding>
+                                                                </Border.Width>
+                                                            </Border>
+                                                        </Grid>
+                                                        <TextBlock
+                                                            Grid.Row="2"
+                                                            FontSize="13"
+                                                            Opacity="0.75"
+                                                            TextTrimming="CharacterEllipsis">
+                                                            <TextBlock.Text>
+                                                                <MultiBinding Converter="{x:Static m:DriveVisuals.FreeSpace}">
+                                                                    <Binding Path="Available" />
+                                                                    <Binding Path="Size" />
+                                                                </MultiBinding>
+                                                            </TextBlock.Text>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                        <DataTemplate x:DataType="core:VirtualDriveViewModel">
+                                            <Border
+                                                Classes="driveCard"
+                                                Classes.package="{Binding Type, Converter={x:Static m:DriveVisuals.IsType}, ConverterParameter=Package}"
+                                                Classes.temp="{Binding Type, Converter={x:Static m:DriveVisuals.IsType}, ConverterParameter=Temp}"
+                                                Classes.trash="{Binding Type, Converter={x:Static m:DriveVisuals.IsType}, ConverterParameter=Trash}"
+                                                Classes.unknownCount="{Binding ItemsCount, Converter={x:Static m:DriveVisuals.IsUnknownCount}}">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                                    <ContentControl VerticalAlignment="Center">
+                                                        <ContentControl.Content>
+                                                            <MultiBinding Converter="{x:Static m:DriveVisuals.Icon}">
+                                                                <Binding Path="Type" />
+                                                                <Binding Path="IsTrashEmpty" />
+                                                            </MultiBinding>
+                                                        </ContentControl.Content>
+                                                    </ContentControl>
+                                                    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+                                                        <TextBlock
+                                                            FontWeight="SemiBold"
+                                                            Text="{Binding DisplayName}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock
+                                                            Grid.Row="1"
+                                                            VerticalAlignment="Center"
+                                                            FontSize="13"
+                                                            Opacity="0.75">
+                                                            <TextBlock.Text>
+                                                                <MultiBinding Converter="{x:Static m:DriveVisuals.VirtualSubtitle}">
+                                                                    <Binding Path="ItemsCount" />
+                                                                    <Binding Path="ItemsCountText" />
+                                                                    <Binding Path="Type" />
+                                                                </MultiBinding>
+                                                            </TextBlock.Text>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.DataTemplates>
+                                </ListBox>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!--  Files  -->
+                        <Grid IsVisible="{Binding !IsDrivesView}" RowDefinitions="Auto,*">
+                            <Grid Margin="12,0,12,4" ColumnDefinitions="28,*,100,170">
                                 <Button
-                                    Width="20"
-                                    Height="20"
+                                    Grid.Column="1"
                                     Padding="0"
                                     Background="Transparent"
                                     BorderThickness="0"
-                                    Click="OnTreeChevronClick"
-                                    Content="{Binding IsExpanded, Converter={x:Static m:TreeIcons.ChevronConverter}}"
-                                    IsVisible="{Binding CanExpand}" />
-                                <Border Width="20" IsVisible="{Binding !CanExpand}" />
-                                <ui:FASymbolIcon FontSize="16" Symbol="{Binding ., Converter={x:Static m:TreeIcons.Converter}}" />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    Text="{Binding DisplayName}"
-                                    TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </TreeDataTemplate>
-                    </TreeView.ItemTemplate>
-                </TreeView>
-            </DockPanel>
-        </Border>
-
-        <!--  Navigation bar  -->
-        <Grid
-            Margin="8"
-            ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto"
-            ColumnSpacing="4"
-            DockPanel.Dock="Top">
-            <Button Command="{Binding GoBackCommand}" ToolTip.Tip="Back (Alt+Left)">
-                <ui:FASymbolIcon Symbol="Back" />
-            </Button>
-            <Button
-                Grid.Column="1"
-                Command="{Binding GoForwardCommand}"
-                ToolTip.Tip="Forward (Alt+Right)">
-                <ui:FASymbolIcon Symbol="Forward" />
-            </Button>
-            <Button
-                Grid.Column="2"
-                Command="{Binding GoUpCommand}"
-                ToolTip.Tip="Up (Backspace)">
-                <ui:FASymbolIcon Symbol="Up" />
-            </Button>
-            <Grid Grid.Column="3" Margin="4,0">
-                <ItemsControl VerticalAlignment="Center" ItemsSource="{Binding Crumbs}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="m:Crumb">
-                            <StackPanel Orientation="Horizontal">
+                                    Command="{Binding SortByCommand}"
+                                    CommandParameter="{x:Static m:SortColumn.Name}"
+                                    Content="Name" />
                                 <Button
-                                    Padding="6,2"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).NavigateToCrumbCommand}"
-                                    CommandParameter="{Binding}"
-                                    Content="{Binding Name}" />
-                                <TextBlock VerticalAlignment="Center" Opacity="0.5" Text="›" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Grid>
-            <StackPanel
-                Grid.Column="4"
-                Orientation="Horizontal"
-                Spacing="4">
-                <Button Command="{Binding NewFolderCommand}" ToolTip.Tip="New folder (Ctrl+Shift+N)">
-                    <ui:FASymbolIcon Symbol="NewFolder" />
-                </Button>
-                <Button Command="{Binding CutCommand}" ToolTip.Tip="Cut (Ctrl+X)">
-                    <ui:FASymbolIcon Symbol="Cut" />
-                </Button>
-                <Button Command="{Binding CopyCommand}" ToolTip.Tip="Copy (Ctrl+C)">
-                    <ui:FASymbolIcon Symbol="Copy" />
-                </Button>
-                <Button Command="{Binding PasteCommand}" ToolTip.Tip="Paste (Ctrl+V)">
-                    <ui:FASymbolIcon Symbol="Paste" />
-                </Button>
-                <Button Command="{Binding RenameCommand}" ToolTip.Tip="Rename (F2)">
-                    <ui:FASymbolIcon Symbol="Rename" />
-                </Button>
-                <Button Command="{Binding DeleteCommand}" ToolTip.Tip="Delete (Del)">
-                    <ui:FASymbolIcon Symbol="Delete" />
-                </Button>
-            </StackPanel>
-            <Button
-                Grid.Column="5"
-                Margin="8,0,0,0"
-                Command="{Binding RefreshCommand}"
-                ToolTip.Tip="Refresh (F5)">
-                <ui:FASymbolIcon Symbol="Refresh" />
-            </Button>
-        </Grid>
-
-        <!--  Status bar  -->
-        <Grid
-            Margin="8,4"
-            ColumnDefinitions="*,Auto"
-            DockPanel.Dock="Bottom">
-            <TextBlock
-                VerticalAlignment="Center"
-                Text="{Binding Status}"
-                TextTrimming="CharacterEllipsis" />
-            <ProgressBar
-                Grid.Column="1"
-                Width="120"
-                IsIndeterminate="True"
-                IsVisible="{Binding IsBusy}" />
-        </Grid>
-
-        <Grid>
-            <!--  Drives  -->
-            <ListBox
-                x:Name="DriveList"
-                DoubleTapped="OnDriveListDoubleTapped"
-                IsVisible="{Binding IsDrivesView}"
-                ItemsSource="{Binding Drives}"
-                KeyDown="OnDriveListKeyDown">
-                <ListBox.DataTemplates>
-                    <DataTemplate x:DataType="core:LogicalDriveViewModel">
-                        <Grid Margin="0,4" ColumnDefinitions="36,*,220">
-                            <ui:FASymbolIcon FontSize="24" Symbol="{Binding Type, Converter={x:Static m:DriveIcons.Converter}}" />
-                            <TextBlock
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Text="{Binding DisplayName}" />
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                <ProgressBar Maximum="100" Value="{Binding UsageP}" />
-                                <TextBlock FontSize="12" Opacity="0.7">
-                                    <Run Text="{Binding Used}" />
-                                    <Run Text="/" />
-                                    <Run Text="{Binding Size}" />
-                                </TextBlock>
-                            </StackPanel>
-                        </Grid>
-                    </DataTemplate>
-                    <DataTemplate x:DataType="core:DriveViewModel">
-                        <Grid Margin="0,4" ColumnDefinitions="36,*">
-                            <ui:FASymbolIcon FontSize="24" Symbol="{Binding Type, Converter={x:Static m:DriveIcons.Converter}}" />
-                            <TextBlock
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Text="{Binding DisplayName}" />
-                        </Grid>
-                    </DataTemplate>
-                </ListBox.DataTemplates>
-            </ListBox>
-
-            <!--  Files  -->
-            <Grid IsVisible="{Binding !IsDrivesView}" RowDefinitions="Auto,*">
-                <Grid Margin="12,0,12,4" ColumnDefinitions="28,*,100,170">
-                    <Button
-                        Grid.Column="1"
-                        Padding="0"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Command="{Binding SortByCommand}"
-                        CommandParameter="{x:Static m:SortColumn.Name}"
-                        Content="Name" />
-                    <Button
-                        Grid.Column="2"
-                        Margin="0,0,12,0"
-                        Padding="0"
-                        HorizontalAlignment="Right"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Command="{Binding SortByCommand}"
-                        CommandParameter="{x:Static m:SortColumn.Size}"
-                        Content="Size" />
-                    <Button
-                        Grid.Column="3"
-                        Padding="0"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Command="{Binding SortByCommand}"
-                        CommandParameter="{x:Static m:SortColumn.Modified}"
-                        Content="Modified" />
-                </Grid>
-
-                <ListBox
-                    x:Name="FileList"
-                    Grid.Row="1"
-                    DoubleTapped="OnFileListDoubleTapped"
-                    ItemsSource="{Binding Items}"
-                    KeyDown="OnFileListKeyDown"
-                    SelectionChanged="OnFileListSelectionChanged"
-                    SelectionMode="Multiple">
-                    <ListBox.KeyBindings>
-                        <KeyBinding Command="{Binding RenameCommand}" Gesture="F2" />
-                        <KeyBinding Command="{Binding DeleteCommand}" Gesture="Delete" />
-                        <KeyBinding Command="{Binding CopyCommand}" Gesture="Ctrl+C" />
-                        <KeyBinding Command="{Binding CutCommand}" Gesture="Ctrl+X" />
-                        <KeyBinding Command="{Binding PasteCommand}" Gesture="Ctrl+V" />
-                    </ListBox.KeyBindings>
-                    <ListBox.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Command="{Binding CutCommand}" Header="Cut" InputGesture="Ctrl+X" />
-                            <MenuItem Command="{Binding CopyCommand}" Header="Copy" InputGesture="Ctrl+C" />
-                            <MenuItem Command="{Binding PasteCommand}" Header="Paste" InputGesture="Ctrl+V" />
-                            <Separator />
-                            <MenuItem Command="{Binding RenameCommand}" Header="Rename" InputGesture="F2" />
-                            <MenuItem Command="{Binding DeleteCommand}" Header="Delete" InputGesture="Delete" />
-                            <Separator />
-                            <MenuItem Command="{Binding NewFolderCommand}" Header="New folder" InputGesture="Ctrl+Shift+N" />
-                        </ContextMenu>
-                    </ListBox.ContextMenu>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="m:FileItem">
-                            <Grid ColumnDefinitions="28,*,100,170">
-                                <ui:FASymbolIcon
-                                    HorizontalAlignment="Left"
-                                    FontSize="18"
-                                    Symbol="{Binding Icon}" />
-                                <TextBlock
-                                    Grid.Column="1"
-                                    VerticalAlignment="Center"
-                                    Text="{Binding Name}"
-                                    TextTrimming="CharacterEllipsis" />
-                                <TextBlock
                                     Grid.Column="2"
                                     Margin="0,0,12,0"
+                                    Padding="0"
                                     HorizontalAlignment="Right"
-                                    VerticalAlignment="Center"
-                                    Text="{Binding SizeText}" />
-                                <TextBlock
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Command="{Binding SortByCommand}"
+                                    CommandParameter="{x:Static m:SortColumn.Size}"
+                                    Content="Size" />
+                                <Button
                                     Grid.Column="3"
-                                    VerticalAlignment="Center"
-                                    Text="{Binding ModifiedText}" />
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Command="{Binding SortByCommand}"
+                                    CommandParameter="{x:Static m:SortColumn.Modified}"
+                                    Content="Modified" />
                             </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+
+                            <ListBox
+                                x:Name="FileList"
+                                Grid.Row="1"
+                                DoubleTapped="OnFileListDoubleTapped"
+                                ItemsSource="{Binding Items}"
+                                KeyDown="OnFileListKeyDown"
+                                SelectionChanged="OnFileListSelectionChanged"
+                                SelectionMode="Multiple">
+                                <ListBox.KeyBindings>
+                                    <KeyBinding Command="{Binding RenameCommand}" Gesture="F2" />
+                                    <KeyBinding Command="{Binding DeleteCommand}" Gesture="Delete" />
+                                    <KeyBinding Command="{Binding CopyCommand}" Gesture="Ctrl+C" />
+                                    <KeyBinding Command="{Binding CutCommand}" Gesture="Ctrl+X" />
+                                    <KeyBinding Command="{Binding PasteCommand}" Gesture="Ctrl+V" />
+                                </ListBox.KeyBindings>
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Command="{Binding CutCommand}" Header="Cut" InputGesture="Ctrl+X" />
+                                        <MenuItem Command="{Binding CopyCommand}" Header="Copy" InputGesture="Ctrl+C" />
+                                        <MenuItem Command="{Binding PasteCommand}" Header="Paste" InputGesture="Ctrl+V" />
+                                        <Separator />
+                                        <MenuItem Command="{Binding RenameCommand}" Header="Rename" InputGesture="F2" />
+                                        <MenuItem Command="{Binding DeleteCommand}" Header="Delete" InputGesture="Delete" />
+                                        <Separator />
+                                        <MenuItem Command="{Binding NewFolderCommand}" Header="New folder" InputGesture="Ctrl+Shift+N" />
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="m:FileItem">
+                                        <Grid ColumnDefinitions="28,*,100,170">
+                                            <ui:FASymbolIcon
+                                                HorizontalAlignment="Left"
+                                                FontSize="18"
+                                                Symbol="{Binding Icon}" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                Text="{Binding Name}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <TextBlock
+                                                Grid.Column="2"
+                                                Margin="0,0,12,0"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Text="{Binding SizeText}" />
+                                            <TextBlock
+                                                Grid.Column="3"
+                                                VerticalAlignment="Center"
+                                                Text="{Binding ModifiedText}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Grid>
+                </DockPanel>
             </Grid>
-        </Grid>
-    </DockPanel>
+        </DockPanel>
+
+        <!--  Edges to resize the window by, where the app draws its own frame  -->
+        <Panel x:Name="ResizeGrips" IsVisible="False" />
+    </Panel>
 </Window>

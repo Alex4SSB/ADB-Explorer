@@ -66,19 +66,3 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, long?
 
     public string ModifiedText => Modified is DateTime time && time.Year > 1970 ? time.ToString("g", CultureInfo.CurrentCulture) : "";
 }
-
-public static class DriveIcons
-{
-    public static readonly FuncValueConverter<DriveType, FASymbol> Converter = new(For);
-
-    public static FASymbol For(DriveType type) => type switch
-    {
-        DriveType.Root => FASymbol.Code,
-        DriveType.Internal or DriveType.Emulated => FASymbol.CellPhone,
-        DriveType.Expansion => FASymbol.SaveLocal,
-        DriveType.External => FASymbol.Link,
-        DriveType.Trash => FASymbol.Delete,
-        DriveType.Temp or DriveType.Package => FASymbol.AllApps,
-        _ => FASymbol.Folder,
-    };
-}

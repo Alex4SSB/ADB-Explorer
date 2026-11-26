@@ -5,13 +5,6 @@ namespace ADB_Explorer.Models;
 /// <summary>The Windows app's settings: the shared ones plus thumbnails, layout, theme and vault-backed values.</summary>
 public partial class AppSettings : AppSettingsBase
 {
-    public enum AppTheme
-    {
-        WindowsDefault,
-        Light,
-        Dark,
-    }
-
     public enum ThumbnailMode
     {
         Off,
@@ -245,9 +238,6 @@ public partial class AppSettings : AppSettingsBase
     partial void OnUseCustomAccentChanged(bool value) => OnPropertyChanged(nameof(AccentColor));
 
     #endregion
-
-    [ObservableProperty]
-    public partial AppTheme Theme { get; set; } = AppTheme.WindowsDefault;
 
     public string? PrivacyCheckAppVersion { get; set; }
 

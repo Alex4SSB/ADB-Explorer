@@ -1,0 +1,47 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--  Linux: Yaru / libadwaita surfaces, merged over AppColors and over the Fluent control resources  -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="AppWindowBackground" Color="#242424" />
+            <SolidColorBrush x:Key="AppSidebarBackground" Color="#2E2E2E" />
+            <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#2E2E2E" />
+            <SolidColorBrush x:Key="AppContentBackground" Color="#1E1E1E" />
+            <SolidColorBrush x:Key="AppDividerBrush" Color="#24FFFFFF" />
+            <SolidColorBrush x:Key="AppRowHoverBackground" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="AppRowActiveBackground" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="AppHeaderButtonBackground" Color="#1AFFFFFF" />
+            <SolidColorBrush x:Key="AppHeaderButtonHoverBackground" Color="#2EFFFFFF" />
+            <SolidColorBrush x:Key="AppHeaderButtonPressedBackground" Color="#4DFFFFFF" />
+            <Color x:Key="SolidBackgroundFillColorBase">#242424</Color>
+            <Color x:Key="ControlFillColorDefault">#14FFFFFF</Color>
+            <Color x:Key="ControlFillColorSecondary">#1FFFFFFF</Color>
+            <Color x:Key="ControlFillColorTertiary">#0FFFFFFF</Color>
+            <Color x:Key="ControlStrokeColorDefault">#00FFFFFF</Color>
+            <Color x:Key="ControlStrokeColorSecondary">#00FFFFFF</Color>
+            <Color x:Key="CardStrokeColorDefault">#24FFFFFF</Color>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="AppWindowBackground" Color="#FAFAFA" />
+            <SolidColorBrush x:Key="AppSidebarBackground" Color="#EBEBEB" />
+            <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#EBEBEB" />
+            <SolidColorBrush x:Key="AppContentBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AppDividerBrush" Color="#1F000000" />
+            <SolidColorBrush x:Key="AppRowHoverBackground" Color="#0D000000" />
+            <SolidColorBrush x:Key="AppRowActiveBackground" Color="#1A000000" />
+            <SolidColorBrush x:Key="AppHeaderButtonBackground" Color="#14000000" />
+            <SolidColorBrush x:Key="AppHeaderButtonHoverBackground" Color="#24000000" />
+            <SolidColorBrush x:Key="AppHeaderButtonPressedBackground" Color="#4D000000" />
+            <Color x:Key="SolidBackgroundFillColorBase">#FAFAFA</Color>
+            <Color x:Key="ControlFillColorDefault">#14000000</Color>
+            <Color x:Key="ControlFillColorSecondary">#1F000000</Color>
+            <Color x:Key="ControlFillColorTertiary">#0D000000</Color>
+            <Color x:Key="ControlStrokeColorDefault">#00000000</Color>
+            <Color x:Key="ControlStrokeColorSecondary">#00000000</Color>
+            <Color x:Key="CardStrokeColorDefault">#1F000000</Color>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+    <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+    <CornerRadius x:Key="AppRowCornerRadius">6</CornerRadius>
+    <x:Double x:Key="AppHeaderBarHeight">46</x:Double>
+</ResourceDictionary>

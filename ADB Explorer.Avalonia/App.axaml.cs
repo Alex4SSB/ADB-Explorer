@@ -24,14 +24,21 @@ public partial class App : Application
         PlatformServices.Dispatcher = new AvaloniaUiDispatcher();
 
         if (OperatingSystem.IsLinux())
+        {
             PlatformServices.Shell = new LinuxPlatformShell();
+            LinuxLook.Apply(this);
+        }
 
         var settingsPath = Path.Combine(SettingsStore.DefaultFolder, AdbExplorerConst.APP_SETTINGS_FILE);
         CoreData.Settings = SettingsStore.Read<AppSettingsBase>(settingsPath);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.Exit += (_, _) => SettingsStore.Write(settingsPath, CoreData.Settings);
+            desktop.Exit += (_, _) =>
+            {
+                LinuxLook.Stop();
+                SettingsStore.Write(settingsPath, CoreData.Settings);
+            };
 
             var args = desktop.Args ?? [];
             var actions = new AppDeviceActions();
@@ -41,7 +48,17 @@ public partial class App : Application
             CoreData.Devices = devices;
 
             var polling = new DevicePolling(devices);
-            var window = new MainWindow { DataContext = new MainViewModel(devices, polling, actions, Argument(args, "--open")) };
+            var viewModel = new MainViewModel(devices, polling, actions, Argument(args, "--open"));
+            var window = new MainWindow { DataContext = viewModel };
+
+            // Developer aid: start on a page, such as --page Settings
+            if (Enum.TryParse<Navigation.SpecialLocation>(Argument(args, "--page"), ignoreCase: true, out var page))
+                viewModel.ActivePage = page;
+
+            // Developer aid: open a settings group, such as --settings-group About
+            if (Argument(args, "--settings-group") is { } groupName)
+                viewModel.SettingsPage.SelectedGroup = viewModel.SettingsPage.Groups.FirstOrDefault(g => g.Name.Equals(groupName, StringComparison.OrdinalIgnoreCase));
+
             desktop.MainWindow = window;
 
             var shutdown = new CancellationTokenSource();

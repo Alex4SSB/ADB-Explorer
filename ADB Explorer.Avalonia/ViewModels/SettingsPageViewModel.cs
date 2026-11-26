@@ -1,0 +1,81 @@
+using ADB_Explorer.AvaloniaUI.Controls;
+using ADB_Explorer.Models.Icons;
+using Avalonia.Controls;
+using ADB_Explorer.Services;
+using ADB_Explorer.ViewModels;
+using CommunityToolkit.Mvvm.ComponentModel;
+using static ADB_Explorer.ViewModels.SettingsAction;
+
+namespace ADB_Explorer.AvaloniaUI.ViewModels;
+
+/// <summary>The settings page: the shared groups, one shown at a time.</summary>
+public sealed partial class SettingsPageViewModel : ObservableObject
+{
+    public IReadOnlyList<SettingsGroup> Groups { get; }
+
+    [ObservableProperty]
+    public partial SettingsGroup? SelectedGroup { get; set; }
+
+    /// <param name="pickFolder">Asks for a folder, or for a file when the flag is set; null when cancelled.</param>
+    public SettingsPageViewModel(Func<string, bool, Task<string?>> pickFolder)
+    {
+        Groups = [.. new AvaloniaSettingsCatalog(pickFolder).Build().OfType<SettingsGroup>()];
+        SelectedGroup = Groups.FirstOrDefault();
+    }
+
+    private sealed class AvaloniaSettingsCatalog(Func<string, bool, Task<string?>> pick) : SettingsCatalog
+    {
+        protected override SettingsAction? PlatformAction(ActionType type) => type switch
+        {
+            ActionType.ChangeDefaultPath => new(type, () => true,
+                () => _ = PickInto(Strings.Resources.S_SETTINGS_DEFAULT_FOLDER, false, path => Settings.DefaultFolder = path),
+                AppIcon.Edit, Strings.Resources.S_BUTTON_CHANGE),
+            ActionType.ChangeAdbPath => new(type, () => true,
+                () => _ = PickInto(Strings.Resources.S_SETTINGS_OVERRIDE_ADB, true, path => Settings.ManualAdbPath = path),
+                AppIcon.Edit, Strings.Resources.S_BUTTON_CHANGE),
+            _ => null,
+        };
+
+        /// <summary>The donate heart, in the sponsor color of the current theme.</summary>
+        private static AppIconView SponsorIcon()
+        {
+            var heart = new AppIconView { Icon = AppIcon.Heart, Size = BrandIconFactory.SettingsIconSize };
+            heart.Bind(AppIconView.ForegroundProperty, heart.GetResourceObservable("SponsorIconBrush"));
+
+            return heart;
+        }
+
+        private async Task PickInto(string title, bool file, Action<string> apply)
+        {
+            if (await pick(title, file) is { Length: > 0 } path)
+                apply(path);
+        }
+
+        protected override List<AbstractSetting>? AboutGroup() =>
+        [
+            new InfoSetting("ADB Explorer", altText: $"v{typeof(App).Assembly.GetName().Version?.ToString(3)}", fontSize: 18,
+                headerAlignment: SettingHeaderAlignment.Center),
+            new LinkSetting(Strings.Resources.S_DONATE, new("https://github.com/sponsors/Alex4SSB"), SponsorIcon()),
+            new LinkSetting(Strings.Resources.S_APP_DATA_FOLDER, new(SettingsStore.DefaultFolder), Icon(AppIcon.Folder)),
+            new LinkSetting(Strings.Resources.S_GITHUB_REPO, new("https://github.com/Alex4SSB/ADB-Explorer"), BrandIconFactory.Create(BrandIcons.GitHub)),
+            new LinkSetting(Strings.Resources.S_GOTO_WEBLATE, new("https://hosted.weblate.org/engage/adb-explorer/"), BrandIconFactory.Create(BrandIcons.Weblate)),
+            new LinkSetting(Strings.Resources.S_PRIVACY_POLICY, new("https://github.com/Alex4SSB/ADB-Explorer/blob/master/Privacy.md"), Icon(AppIcon.Lock)),
+            new LinkSetting(Strings.Resources.S_ADB_DOWNLOAD, new("https://developer.android.com/tools/releases/platform-tools"), BrandIconFactory.Create(BrandIcons.AndroidHead, 16)),
+            new MultiLinkSetting(Strings.Resources.S_ATTRIBUTIONS,
+            [
+                new("Avalonia", new("https://github.com/AvaloniaUI/Avalonia")),
+                new("FluentAvalonia", new("https://github.com/amwx/FluentAvalonia")),
+                new("AdvancedSharpAdb", new("https://github.com/SharpAdb/AdvancedSharpAdbClient")),
+                new("CommunityToolkit.Mvvm", new("https://github.com/CommunityToolkit/dotnet")),
+                new("Fluent System Icons", new("https://github.com/microsoft/fluentui-system-icons/tree/main")),
+                new("Icons8", new("https://icons8.com")),
+                new("Vecteezy", new("https://www.vecteezy.com/free-vector/apk")),
+                new("LGPL v3", new("https://opensource.org/license/lgpl-3-0")),
+                new("Apache", new("https://www.apache.org/licenses/LICENSE-2.0")),
+                new(Strings.Resources.S_CC_NAME, new("https://creativecommons.org/licenses/by-sa/3.0/")),
+            ], Icon(AppIcon.Wrench)),
+            new LongDescriptionSetting(Strings.Resources.S_ANDROID_ICONS_TITLE,
+                $"{Strings.Resources.S_ANDROID_ROBOT_LIC}\n\n{Strings.Resources.S_APK_ICON_LIC}", Icon(AppIcon.Info)),
+        ];
+    }
+}
