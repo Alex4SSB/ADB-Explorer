@@ -26,6 +26,26 @@ public static class PathHelper
         return result.Replace(separator is '/' ? '\\' : '/', separator);
     }
 
+    /// <summary>
+    /// Returns the relation of <paramref name="other"/> to <paramref name="self"/>.<br />
+    /// Example: RelationFrom(File, File.Parent) = Ancestor
+    /// </summary>
+    public static AbstractFile.RelationType RelationFrom(string self, string other)
+    {
+        var separator = GetSeparator(self);
+
+        if (other == self)
+            return AbstractFile.RelationType.Self;
+
+        if (other.StartsWith(self) && other[self.Length..(self.Length + 1)][0] == separator)
+            return AbstractFile.RelationType.Descendant;
+
+        if (self.StartsWith(other))
+            return AbstractFile.RelationType.Ancestor;
+
+        return AbstractFile.RelationType.Unrelated;
+    }
+
     public static string GetParentPath(string fullPath, string? deviceId = null)
     {
         if (ArchivePath.IsArchivePath(fullPath, deviceId))

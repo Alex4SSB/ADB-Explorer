@@ -1,6 +1,7 @@
 ﻿<Popup
     x:Class="ADB_Explorer.Views.Windows.DragWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:coreModels="clr-namespace:ADB_Explorer.Models;assembly=ADB_Explorer.Core"
     xmlns:coreViewModels="clr-namespace:ADB_Explorer.ViewModels;assembly=ADB_Explorer.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:ADB_Explorer.Controls"
@@ -102,7 +103,7 @@
                             <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource DeviceDragRowTemplate}" />
                         </DataTemplate>
                         <!--  A dragged page shows its icon and name  -->
-                        <DataTemplate DataType="{x:Type models:AdbLocation}">
+                        <DataTemplate DataType="{x:Type coreModels:AdbLocation}">
                             <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PageDragTemplate}" />
                         </DataTemplate>
                         <!--  A dragged tab shows its header, as an inactive tab in the strip  -->

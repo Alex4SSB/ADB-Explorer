@@ -58,7 +58,7 @@ public class SyncFile : FilePath
     }
 
     public SyncFile(ShellItem windowsPath, bool includeContent = false)
-        : base(windowsPath)
+        : base(ShellPaths.Describe(windowsPath), windowsPath)
     {
         (Size, _dateModified) = FileHelper.GetShellSizeDate(windowsPath, IsDirectory);
 
@@ -66,7 +66,7 @@ public class SyncFile : FilePath
         {
             IsVirtual = true;
             if (!IsDirectory)
-                OpenContent = () => ShellContentStream.Open(ShellItem, FullPath);
+                OpenContent = () => ShellContentStream.Open(this.ShellItem, FullPath);
         }
 
         if (includeContent && IsDirectory)
@@ -261,8 +261,8 @@ public class SyncFile : FilePath
     public void ClearAll()
     {
         ProgressUpdates.Clear();
-        ShellItem?.Dispose();
-        ShellItem = null;
+        this.ShellItem?.Dispose();
+        this.ShellItem = null;
 
         foreach (var child in Children)
         {

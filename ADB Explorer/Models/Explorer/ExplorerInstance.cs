@@ -1,4 +1,4 @@
-namespace ADB_Explorer.Models;
+﻿namespace ADB_Explorer.Models;
 
 /// <summary>Which edge of a tab's page area a new split pane is placed against.</summary>
 public enum SplitSide
@@ -21,51 +21,42 @@ public static class SplitSideExtensions
 /// <summary>
 /// Per-tab explorer state: the file-browsing session (<see cref="FileList"/>), its own
 /// navigation history, and the view state its explorer content binds to (sort, thumbnails,
-/// view mode, selection). Exactly one instance is active app-wide for now, via <see cref="Data.ActiveExplorerInstance"/>.
+/// view mode, selection), on top of the shared <see cref="ExplorerTabState"/>. One instance is active app-wide, via <see cref="Data.ActiveExplorerInstance"/>.
 /// </summary>
-public partial class ExplorerInstance : ObservableObject
+public partial class ExplorerInstance : ExplorerTabState
 {
-    public FileList FileList { get; } = new();
-
-    public InstanceNavHistory History => field ??= new(this);
-
-    /// <summary>True while this tab's current history entry is an app page (Settings, Devices...) rather than a folder / drive.</summary>
-    public bool IsShowingPage => History.Current?.IsPage is true;
-
-    /// <summary>
-    /// For a tab opened in the background, where its device opens once the tab is first switched to; null otherwise.
-    /// Until then the tab strip shows it by this location.
-    /// </summary>
-    public AdbLocation? DeferredLocation
+    public ExplorerInstance()
+        : base(new FileList())
     {
-        get;
-        set
-        {
-            field = value;
-            NotifyTabChanged();
-        }
+        History.Changed += device => MenuHistory.Value = BuildMenuHistory(device);
     }
 
-    /// <summary>The location the tab strip shows: where the tab is, or where it will open.</summary>
-    private AdbLocation? ShownLocation => History.Current ?? DeferredLocation;
+    public FileList FileList => (FileList)Files;
 
-    public LogicalDeviceViewModel? Device
+    /// <summary>This tab's history entries other than the current one, as menu items.</summary>
+    public ObservableProperty<IEnumerable<SubMenu>> MenuHistory { get; } = new() { Value = [] };
+
+    private IEnumerable<SubMenu> BuildMenuHistory(LogicalDeviceViewModel? device)
     {
-        get;
-        set
-        {
-            field = value;
-            NotifyEffectiveDeviceChanged();
-        }
-    }
+        var entries = History.PathHistory
+            .Distinct()
+            .Where(path => !path.Equals(History.Current))
+            .ToList();
 
-    /// <summary>This tab's own device once pinned to one, else the app-wide current device.</summary>
-    public LogicalDeviceViewModel? EffectiveDevice => Device ?? Data.DevicesObject?.Current;
+        var spansDevices = History.PathHistory
+            .Select(path => path.DeviceId)
+            .OfType<string>()
+            .Distinct()
+            .Skip(1)
+            .Any();
+
+        return entries.Select(path => path.GetIconSubMenu(device, spansDevices));
+    }
 
     /// <summary>Call when the app-wide current device changes under a tab that tracks it.</summary>
-    public void NotifyEffectiveDeviceChanged()
+    public override void NotifyEffectiveDeviceChanged()
     {
-        OnPropertyChanged(nameof(EffectiveDevice));
+        base.NotifyEffectiveDeviceChanged();
         RefreshSavedItems();
         NotifyOwnerTabChanged();
     }
@@ -234,12 +225,12 @@ public partial class ExplorerInstance : ObservableObject
 
     /// <summary>Call after navigating this tab's <see cref="History"/> so the tab strip refreshes -
     /// History itself isn't observable.</summary>
-    public void NotifyTabChanged()
+    public override void NotifyTabChanged()
     {
+        base.NotifyTabChanged();
         OnPropertyChanged(nameof(TabDisplayName));
         NotifyTooltipChanged();
         OnPropertyChanged(nameof(TabIcon));
-        OnPropertyChanged(nameof(IsShowingPage));
 
         NotifyOwnerTabChanged();
         TabPageSync.ShowTabPage(this);
@@ -269,10 +260,6 @@ public partial class ExplorerInstance : ObservableObject
         }
     }
 
-    /// <summary>Whether this pane's directory listing is still running past its short grace period, which the status bar marks with an asterisk.</summary>
-    [ObservableProperty]
-    public partial bool IsListingUnfinished { get; set; }
-
     /// <summary>Whether this tab's split view has its panes one above the other instead of side by side.</summary>
     public bool IsSplitStacked { get; set; }
 
@@ -284,10 +271,6 @@ public partial class ExplorerInstance : ObservableObject
 
     /// <summary>The pane last focused in this tab, restored when the tab is switched back to.</summary>
     public ExplorerInstance? LastFocusedPane { get; set; }
-
-    /// <summary>True until this tab is explicitly pointed at a device - while true, it follows
-    /// <see cref="Devices.Current"/> the way the single pre-tabs instance always did.</summary>
-    public bool TracksAppWideCurrentDevice { get; set; } = true;
 
     [ObservableProperty]
     public partial bool IsSearchExpanded { get; set; }
@@ -344,186 +327,15 @@ public partial class ExplorerInstance : ObservableObject
     }
 }
 
-/// <summary>
-/// Per-tab back/forward history. Entries are folder / drive locations (stamped with their device)
-/// or app pages, so one tab can walk through several devices and pages.
-/// </summary>
-public class InstanceNavHistory(ExplorerInstance owner)
+/// <summary>The Windows app's menu of a tab's history.</summary>
+public static class InstanceNavHistoryMenus
 {
-    public List<AdbLocation> PathHistory { get; private set; } = [];
-
-    public ObservableProperty<IEnumerable<SubMenu>> MenuHistory { get; private set; } = new() { Value = [] };
-
-    /// <summary>The last folder / drive location this tab's explorer showed - it stays as is while a page is on top.</summary>
-    public AdbLocation? LastExplorerLocation { get; private set; }
-
-    /// <summary>Gives a location the tab's current device, unless it's a page or already has one.</summary>
-    public AdbLocation Stamp(AdbLocation location)
+    extension(InstanceNavHistory history)
     {
-        if (location.IsPage || location.DeviceId is not null)
-            return location;
+        /// <summary>This tab's history entries other than the current one, as menu items.</summary>
+        public ObservableProperty<IEnumerable<SubMenu>> MenuHistory => ((ExplorerInstance)history.Owner).MenuHistory;
 
-        return location.WithDevice(owner.EffectiveDevice?.ID);
-    }
-
-    private static bool IsReachable(AdbLocation entry)
-    {
-        // Its pane item is hidden and its tabs closed while the log is off
-        if (entry.Location is Navigation.SpecialLocation.Log)
-            return Data.Settings.EnableLog;
-
-        if (entry.IsPage || entry.DeviceId is null)
-            return true;
-
-        return Data.DevicesObject?.LogicalDeviceViewModels?.Any(device => device.Matches(entry.DeviceId) && device.Status is DeviceStatus.Ok) is true;
-    }
-
-    private void UpdateMenuHistory(LogicalDeviceViewModel? device)
-    {
-        var entries = PathHistory
-            .Distinct()
-            .Where(path => !path.Equals(Current))
-            .ToList();
-
-        var spansDevices = PathHistory
-            .Select(path => path.DeviceId)
-            .OfType<string>()
-            .Distinct()
-            .Skip(1)
-            .Any();
-
-        MenuHistory.Value = entries.Select(path => path.GetIconSubMenu(device, spansDevices));
-    }
-
-    /// <summary>Rebuilds history menu icons, e.g. after the recycle bin's empty/full state changes.</summary>
-    public void RefreshMenuHistory(LogicalDeviceViewModel? device = null) => UpdateMenuHistory(device);
-
-    private int _historyIndex = -1;
-
-    /// <summary>
-    /// Device path left when navigating back; consumed to restore selection in the parent listing.
-    /// </summary>
-    private string? _pendingSelectionPath;
-
-    /// <summary>Returns and clears the path to select after a back-navigation completes.</summary>
-    public string? TakePendingSelectionPath()
-    {
-        var path = _pendingSelectionPath;
-        _pendingSelectionPath = null;
-        return path;
-    }
-
-    /// <summary>Nearest entry in the given direction whose device is still connected, or -1.</summary>
-    private int FindReachable(int step)
-    {
-        for (var i = _historyIndex + step; i >= 0 && i < PathHistory.Count; i += step)
-        {
-            if (IsReachable(PathHistory[i]))
-                return i;
-        }
-
-        return -1;
-    }
-
-    public bool BackAvailable => FindReachable(-1) >= 0;
-
-    public bool ForwardAvailable => FindReachable(1) >= 0;
-
-    public AdbLocation? GoBack(LogicalDeviceViewModel? device = null)
-    {
-        var target = FindReachable(-1);
-        if (target < 0)
-            return null;
-
-        var departed = PathHistory[_historyIndex].Path;
-        _pendingSelectionPath = string.IsNullOrEmpty(departed) ? null : departed;
-
-        _historyIndex = target;
-
-        UpdateMenuHistory(device);
-
-        return PathHistory[_historyIndex];
-    }
-
-    public AdbLocation? GoForward(LogicalDeviceViewModel? device = null)
-    {
-        var target = FindReachable(1);
-        if (target < 0)
-            return null;
-
-        _pendingSelectionPath = null;
-
-        _historyIndex = target;
-
-        UpdateMenuHistory(device);
-
-        return PathHistory[_historyIndex];
-    }
-
-    public AdbLocation? Current => PathHistory.Count > 0 ? PathHistory[_historyIndex] : null;
-
-    public void Navigate(string path, LogicalDeviceViewModel? device = null) => Navigate(new AdbLocation(path), device);
-
-    public void Navigate(Navigation.SpecialLocation location, LogicalDeviceViewModel? device = null) => Navigate(new AdbLocation(location), device);
-
-    /// <summary>For any non back / forward navigation.</summary>
-    public void Navigate(AdbLocation path, LogicalDeviceViewModel? device = null)
-    {
-        path = Stamp(path);
-
-        if (!path.IsPage)
-            LastExplorerLocation = path;
-
-        if (PathHistory.Count > 0 && path.Equals(PathHistory[_historyIndex]))
-        {
-            return;
-        }
-
-        _pendingSelectionPath = null;
-
-        if (_historyIndex < PathHistory.Count - 1)
-        {
-            PathHistory.RemoveRange(_historyIndex + 1, PathHistory.Count - _historyIndex - 1);
-        }
-
-        PathHistory.Add(path);
-        _historyIndex++;
-
-        UpdateMenuHistory(device);
-    }
-
-    /// <summary>Records a search; refining the one already current rewrites its entry instead of adding one per keystroke.</summary>
-    public void NavigateSearch(AdbLocation search, LogicalDeviceViewModel? device = null)
-    {
-        search = Stamp(search);
-
-        if (Current is not { Location: Navigation.SpecialLocation.SearchMode } current
-            || current.DeviceId != search.DeviceId
-            || current.SearchOrigin != search.SearchOrigin
-            || current.Equals(search))
-        {
-            Navigate(search, device);
-            return;
-        }
-
-        _pendingSelectionPath = null;
-
-        if (_historyIndex < PathHistory.Count - 1)
-            PathHistory.RemoveRange(_historyIndex + 1, PathHistory.Count - _historyIndex - 1);
-
-        PathHistory[_historyIndex] = search;
-        LastExplorerLocation = search;
-
-        UpdateMenuHistory(device);
-    }
-
-    public void Reset()
-    {
-        PathHistory.Clear();
-        _historyIndex = -1;
-        _pendingSelectionPath = null;
-        LastExplorerLocation = null;
-
-        UpdateMenuHistory(null);
+        /// <summary>Rebuilds history menu icons, e.g. after the recycle bin's empty/full state changes.</summary>
+        public void RefreshMenuHistory(LogicalDeviceViewModel? device = null) => history.Refresh(device);
     }
 }

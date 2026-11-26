@@ -3,11 +3,9 @@ using Vanara.Windows.Shell;
 
 namespace ADB_Explorer.Models;
 
-public partial class FileClass : FilePath, IFileStat, IBrowserItem
+/// <summary>A file or folder in the Windows app: the Core listing data plus icons, view-models and drag and drop.</summary>
+public partial class FileClass : FileClassBase
 {
-    /// <summary>Owning device, set at the main listing construction sites (not yet consulted by anything - groundwork for per-tab devices).</summary>
-    public LogicalDeviceViewModel? Device { get; set; }
-
     #region Notify Properties
 
     public string ParsedFullPath => Data.CurrentDrive?.LinkTargetPath is null
@@ -20,128 +18,19 @@ public partial class FileClass : FilePath, IFileStat, IBrowserItem
             ? FileHelper.ExtractRelativePath(ParentPath, Data.SearchOriginPath, isSearchMode: true)
             : FullPath;
 
-    [ObservableProperty]
-    public partial long? Size { get; set; }
-
-    partial void OnSizeChanged(long? value)
+    protected override void OnSizeOrShellSizeChanged()
     {
         _folderViewModel?.OnSizeChanged();
         _iconViewModel?.OnSizeChanged();
     }
 
-    protected override void OnShellLsSizeChanged(long? value)
+    protected override void OnModifiedTimeChanged()
     {
-        _folderViewModel?.OnSizeChanged();
-        _iconViewModel?.OnSizeChanged();
+        _folderViewModel?.OnModifiedTimeChanged();
+        _iconViewModel?.OnModifiedTimeChanged();
     }
 
-    [ObservableProperty]
-    public partial UnixFileMode? Permissions { get; set; }
-
-    [ObservableProperty]
-    public partial int? OwnerUid { get; set; }
-
-    [ObservableProperty]
-    public partial int? OwnerGid { get; set; }
-
-    public AccessMask? ProbedAccess { get; set; }
-
-    public AccessMask EffectiveAccess { get; set; }
-
-    public bool CanWriteLocation => EffectiveAccess.HasFlag(AccessMask.Write);
-
-    private bool _isLink;
-    public bool IsLink
-    {
-        get => _isLink;
-        set
-        {
-            if (SetProperty(ref _isLink, value))
-                UpdateSpecialType();
-        }
-    }
-
-    [ObservableProperty]
-    public partial string LinkTarget { get; set; } = "";
-
-    [ObservableProperty]
-    public partial bool IsIconPlaceholder { get; set; }
-
-    /// <summary>Files support F2 / delayed-click rename in icon view; packages do not.</summary>
-    public bool SupportsIconRename => true;
-    
-    private FileType _type;
-    public FileType Type
-    {
-        get => _type;
-        set
-        {
-            if (SetProperty(ref _type, value))
-                UpdateSpecialType();
-        }
-    }
-
-    [ObservableProperty]
-    public partial string? User { get; set; }
-
-    [ObservableProperty]
-    public partial string? Group { get; set; }
-
-    [ObservableProperty]
-    public partial DateTimeOffset? LastAccessTime { get; set; }
-
-    [ObservableProperty]
-    public partial DateTimeOffset? CreationTime { get; set; }
-
-    /// <summary>True after <c>stat</c> has been run for creation time (whether or not a value was parsed).</summary>
-    [ObservableProperty]
-    public partial bool IsCreationTimeResolved { get; set; }
-
-    /// <summary>The listing (LIS2) gave this item's access time and owner ids, so the selection stat may be skipped.</summary>
-    public bool HasListingStat { get; private set; }
-
-    // A reset means the item changed since it was listed
-    partial void OnIsCreationTimeResolvedChanged(bool value)
-    {
-        if (!value)
-            HasListingStat = false;
-    }
-
-    public long? CompressedSize { get; set; }
-
-    public string? CompressionMethod { get; set; }
-
-    public string? CompressionRatio { get; set; }
-
-    public string? Crc32 { get; set; }
-
-    public DateTime? ModifiedTime
-    {
-        get;
-        set
-        {
-            if (SetProperty(ref field, value))
-            {
-                _folderViewModel?.OnModifiedTimeChanged();
-                _iconViewModel?.OnModifiedTimeChanged();
-            }
-        }
-    } = null;
-
-    public DateTimeOffset? ModifiedTimeWithOffset
-    {
-        get;
-        set
-        {
-            if (SetProperty(ref field, value))
-            {
-                _folderViewModel?.OnModifiedTimeChanged();
-                _iconViewModel?.OnModifiedTimeChanged();
-            }
-        }
-    } = null;
-
-    public double? UnixTime => ModifiedTime.ToUnixTime();
+    public FlowDirection NameFlowDirection => NameIsRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
     private BitmapSource? _icon = null;
     public BitmapSource Icon
@@ -264,10 +153,6 @@ public partial class FileClass : FilePath, IFileStat, IBrowserItem
 
     #endregion
 
-    public bool IsTemp { get; set; }
-
-    public FileNameSort SortName { get; private set; }
-
     /// <summary>Tree fetched by the "View size" button or a drag/drop, reused by whichever needs it next.</summary>
     public FolderTree[]? CachedChildren { get; set; }
 
@@ -317,27 +202,11 @@ public partial class FileClass : FilePath, IFileStat, IBrowserItem
     /// <summary>Device temp root used when staging archive extract for pull; cleaned after VFDO completes.</summary>
     private string? _archivePullStagingRoot;
 
-    #region Read Only Properties
-
-    public bool IsApk => AdbExplorerConst.APK_NAMES.Contains(Extension.ToUpper());
-
-    public bool IsInstallApk => Array.IndexOf(AdbExplorerConst.INSTALL_APK, Extension.ToUpper()) > -1;
-
-    /// <summary>
-    /// Returns the extension (including the period ".") of a regular file.<br />
-    /// Returns an empty string if file has no extension, or is not a regular file.
-    /// </summary>
-    public override string Extension => Type is FileType.File ? base.Extension : "";
-
-    #endregion
-
     public FileClass(FolderTree treeItem)
-        : this("",
-               treeItem.Name,
-               treeItem.IsFolder ? FileType.Folder : FileType.File,
-               size: treeItem.Size,
-               modifiedTime: treeItem.Date.FromUnixTime())
-    { }
+        : base(treeItem)
+    {
+        WatchSettings();
+    }
 
     public FileClass(
         string fileName,
@@ -348,44 +217,28 @@ public partial class FileClass : FilePath, IFileStat, IBrowserItem
         DateTime? modifiedTime = null,
         bool isTemp = false,
         UnixFileMode? permissions = null)
-        : base(path, fileName, type)
+        : base(fileName, path, type, isLink, size, modifiedTime, isTemp, permissions)
     {
-        Type = type;
-        Size = size;
-        ModifiedTime = modifiedTime;
-        IsLink = isLink;
-        IsTemp = isTemp;
-        Permissions = permissions;
-        
-        SortName = new(FullName);
-
-        // Use a weak event pattern to prevent Settings from rooting this object
-        WeakEventManager<INotifyPropertyChanged, PropertyChangedEventArgs>.AddHandler(
-            Data.Settings, nameof(Data.Settings.PropertyChanged), OnSettingsPropertyChanged);
+        WatchSettings();
     }
 
     public FileClass(FileClass other)
-        : this(other.FullName, other.FullPath, other.Type, other.IsLink, other.Size, other.ModifiedTime, other.IsTemp, other.Permissions)
+        : base(other)
     {
-        User = other.User;
-        Group = other.Group;
-        OwnerUid = other.OwnerUid;
-        OwnerGid = other.OwnerGid;
-        ProbedAccess = other.ProbedAccess;
-        EffectiveAccess = other.EffectiveAccess;
-        LastAccessTime = other.LastAccessTime;
-        CreationTime = other.CreationTime;
-        ModifiedTimeWithOffset = other.ModifiedTimeWithOffset;
-        LinkTarget = other.LinkTarget;
-        CompressedSize = other.CompressedSize;
-        CompressionMethod = other.CompressionMethod;
-        CompressionRatio = other.CompressionRatio;
-        Crc32 = other.Crc32;
+        WatchSettings();
     }
 
     public FileClass(FilePath other)
-        : this(other.FullName, other.FullPath, other.IsDirectory ? FileType.Folder : FileType.File)
-    { }
+        : base(other)
+    {
+        WatchSettings();
+    }
+
+    public FileClass(FileStat fileStat)
+        : base(fileStat)
+    {
+        WatchSettings();
+    }
 
     public FileClass(SyncFile other)
         : this(other.FullName,
@@ -397,12 +250,9 @@ public partial class FileClass : FilePath, IFileStat, IBrowserItem
     { }
 
     public FileClass(ShellItem windowsPath)
-        : base(windowsPath)
+        : base(ShellPaths.Describe(windowsPath), windowsPath)
     {
-        Type = IsDirectory ? FileType.Folder : FileType.File;
         IsLink = windowsPath.IsLink;
-
-        SortName = new(FullName);
 
         if (!IsDirectory)
         {
@@ -423,41 +273,19 @@ public partial class FileClass : FilePath, IFileStat, IBrowserItem
     }
 
     public FileClass(FileDescriptor fileDescriptor)
-        : base(fileDescriptor.SourcePath ?? "", fileDescriptor.Name, fileDescriptor.IsDirectory ? FileType.Folder : FileType.File)
-    {
-        Size = fileDescriptor.Length;
-        ModifiedTime = fileDescriptor.ChangeTimeUtc;
-        Type = fileDescriptor.IsDirectory ? FileType.Folder : FileType.File;
-        SortName = new(FullName);
-    }
+        : base(fileDescriptor.Name,
+               fileDescriptor.SourcePath ?? "",
+               fileDescriptor.IsDirectory ? FileType.Folder : FileType.File,
+               size: fileDescriptor.Length,
+               modifiedTime: fileDescriptor.ChangeTimeUtc)
+    { }
 
-    public static FileClass GenerateAndroidFile(FileStat fileStat)
-    {
-        var file = new FileClass(
-            fileName: fileStat.FullName,
-            path: fileStat.FullPath,
-            type: fileStat.Type,
-            isLink: fileStat.IsLink,
-            size: fileStat.Size,
-            modifiedTime: fileStat.ModifiedTime,
-            permissions: fileStat.Permissions)
-        {
-            CompressedSize = fileStat.CompressedSize,
-            CompressionMethod = fileStat.CompressionMethod,
-            CompressionRatio = fileStat.CompressionRatio,
-            Crc32 = fileStat.Crc32
-        };
+    public static FileClass GenerateAndroidFile(FileStat fileStat) => new(fileStat);
 
-        if (fileStat.AccessTime is { } accessTime && fileStat.OwnerUid is int uid && fileStat.OwnerGid is int gid)
-        {
-            file.LastAccessTime = accessTime.ToLocalTime();
-            file.OwnerUid = uid;
-            file.OwnerGid = gid;
-            file.HasListingStat = true;
-        }
-
-        return file;
-    }
+    // Use a weak event pattern to prevent Settings from rooting this object
+    private void WatchSettings()
+        => WeakEventManager<INotifyPropertyChanged, PropertyChangedEventArgs>.AddHandler(
+            Data.Settings, nameof(Data.Settings.PropertyChanged), OnSettingsPropertyChanged);
 
     /// <summary>
     /// Fills what the selection stat would from the listing, once the owner ids have known names.
@@ -598,45 +426,15 @@ public partial class FileClass : FilePath, IFileStat, IBrowserItem
         }
     }
 
-    public override void UpdatePath(string androidPath)
+    public override void UpdateType()
     {
-        base.UpdatePath(androidPath);
-        UpdateType();
-
-        SortName = new(FullName);
-    }
-
-    public void UpdateType()
-    {
-        UpdateSpecialType();
+        base.UpdateType();
 
         _folderViewModel?.UpdateType();
 
         _iconViewModel?.UpdateType();
 
         GetIcon();
-    }
-
-    public void UpdateSpecialType()
-    {
-        SpecialType = Type switch
-        {
-            FileType.Folder => SpecialFileType.Folder,
-            FileType.Unknown => SpecialFileType.Unknown,
-            FileType.BrokenLink => SpecialFileType.BrokenLink,
-            FileType.Gallery => SpecialFileType.Gallery,
-            FileType.EnterFolder => SpecialFileType.EnterFolder,
-            _ => SpecialFileType.Regular
-        };
-
-        if (IsApk)
-            SpecialType |= SpecialFileType.Apk;
-
-        if (Type is FileType.File && AdbExplorerConst.ARCHIVE_NAMES.Contains(Extension.ToUpperInvariant()))
-            SpecialType |= SpecialFileType.Archive;
-
-        if (IsLink && Type is not FileType.BrokenLink)
-            SpecialType |= SpecialFileType.LinkOverlay;
     }
 
     public async Task UpdateExtraInfoAsync(CancellationToken cancellationToken)
@@ -926,33 +724,6 @@ public partial class FileClass : FilePath, IFileStat, IBrowserItem
         }
     }
 
-    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
-    {
-        base.OnPropertyChanged(e);
-
-        // Refresh after the new value is stored — UpdateType reads Type / FullName / IsLink.
-        if (e.PropertyName is nameof(FullName) or nameof(Type) or nameof(IsLink))
-            UpdateType();
-    }
-
     public static explicit operator SyncFile(FileClass self)
         => new(self.FullPath, self.Type);
-}
-
-public class FileNameSort(string name) : IComparable
-{
-    public string Name { get; } = name;
-
-    public override string ToString()
-    {
-        return Name;
-    }
-
-    public int CompareTo(object? obj)
-    {
-        if (obj is not FileNameSort other)
-            return 0;
-
-        return ShlwApi.StrCmpLogicalW(Name, other.Name);
-    }
 }

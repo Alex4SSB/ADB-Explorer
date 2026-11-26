@@ -155,7 +155,11 @@ public static partial class Data
 
     /// <summary>Friendly display names for special/drive paths, keyed by owning device so two
     /// devices open in different tabs don't clobber each other's entries for the same path.</summary>
-    public static Dictionary<(string? DeviceId, string Path), string> CurrentDisplayNames { get; set; } = [];
+    public static Dictionary<(string? DeviceId, string Path), string> CurrentDisplayNames
+    {
+        get => CoreData.CurrentDisplayNames;
+        set => CoreData.CurrentDisplayNames = value;
+    }
 
     private static AppSettings _settings = Share(new());
 
@@ -166,6 +170,8 @@ public static partial class Data
     {
         CoreData.GetActiveDevice = () => ActiveDevice;
         CoreData.IsRightToLeft = () => RuntimeSettings.IsRTL;
+        CoreData.GetSearchOriginPath = () => SearchOriginPath;
+        CoreData.GetDeviceToken = () => DeviceCts.Token;
         CoreData.DeviceActions = new WpfDeviceUiActions();
         CoreData.LoadStepMarker = step => ApkIconService.MarkLoadStep(step);
         AdbService.DeviceRootChanged += (id, isRoot) => DevicesObject?.UpdateDeviceRoot(id, isRoot);

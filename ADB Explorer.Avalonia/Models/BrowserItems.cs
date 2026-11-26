@@ -39,6 +39,19 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, long?
         return new(stat.FullName, stat.FullPath, kind, stat.Size, stat.ModifiedTime);
     }
 
+    public static FileItem From(FileClassBase file)
+    {
+        FileKind kind;
+        if (file.IsLink)
+            kind = FileKind.Link;
+        else if (file.Type is AbstractFile.FileType.Folder)
+            kind = FileKind.Folder;
+        else
+            kind = FileKind.File;
+
+        return new(file.FullName, file.FullPath, kind, file.Size, file.ModifiedTime);
+    }
+
     /// <summary>Folders, and links that may point at one (/sdcard is a link); opening them lists them.</summary>
     public bool IsFolderLike => Kind is FileKind.Folder or FileKind.Link;
 

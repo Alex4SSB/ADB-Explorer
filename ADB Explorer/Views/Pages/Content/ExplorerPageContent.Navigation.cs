@@ -37,7 +37,7 @@ public partial class ExplorerPageContent
     {
         var device = Instance.EffectiveDevice;
         Instance.FileList.Device = device;
-        Instance.FileList.DirList = new(App.AppDispatcher, device, FileHelper.ListerFileManipulator);
+        Instance.FileList.DirList = new(device, FileHelper.ListerFileManipulator);
         Instance.FileList.DirList.PropertyChanged += DirectoryLister_PropertyChanged;
     }
 

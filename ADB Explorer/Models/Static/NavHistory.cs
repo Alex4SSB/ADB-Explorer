@@ -1,423 +1,111 @@
 ﻿namespace ADB_Explorer.Models;
 
-public class AdbLocation : Navigation
+/// <summary>The Windows app's pages, icons and menu items for <see cref="AdbLocation"/>.</summary>
+public static class AdbLocationVisuals
 {
-    public AdbLocation(SpecialLocation location)
+    private static readonly Dictionary<Navigation.SpecialLocation, (Type Page, AppIcon Icon)> Pages = new()
     {
-        Location = location;
-    }
-
-    public AdbLocation(string path)
-    {
-        var specialLocation = LocationFromString(path);
-        if (specialLocation is not SpecialLocation.None)
-            Location = specialLocation;
-        else
-            Path = path;
-    }
-
-    private AdbLocation(AdbLocation other)
-    {
-        Path = other.Path;
-        Location = other.Location;
-        SearchQuery = other.SearchQuery;
-        SearchOrigin = other.SearchOrigin;
-    }
-
-    public string Path { get; private set; } = "";
-
-    public SpecialLocation Location { get; private set; }
-
-    /// <summary>For a search-mode location, the text that was searched for.</summary>
-    public string? SearchQuery { get; private set; }
-
-    /// <summary>For a search-mode location, the folder the search started from.</summary>
-    public string? SearchOrigin { get; private set; }
-
-    /// <summary>A search-mode location's query and what it is, or null when it has no query.</summary>
-    public string? SearchTitle => string.IsNullOrEmpty(SearchQuery)
-        ? null
-        : $"{SearchQuery} - {Strings.Resources.S_SEARCH}";
-
-    public static AdbLocation ForSearch(string query, string origin) =>
-        new(SpecialLocation.SearchMode) { SearchQuery = query, SearchOrigin = origin };
-
-    /// <summary>The device this location belongs to, once it's part of a tab's history. Null for pages and not-yet-stamped locations.</summary>
-    public string? DeviceId { get; private set; }
-
-    public AdbLocation WithDevice(string? deviceId) => new(this) { DeviceId = deviceId };
-
-    private static readonly Dictionary<SpecialLocation, (Type Page, AppIcon Icon)> PageLocations = new()
-    {
-        { SpecialLocation.Devices, (typeof(DevicesPage), AppIcon.PhoneTablet) },
-        { SpecialLocation.Settings, (typeof(SettingsPage), AppIcon.Settings) },
-        { SpecialLocation.Terminal, (typeof(TerminalPage), AppIcon.Console) },
-        { SpecialLocation.Operations, (typeof(OperationsPage), AppIcon.ClipboardTasks) },
-        { SpecialLocation.Log, (typeof(LogPage), AppIcon.BulletList) },
+        { Navigation.SpecialLocation.Devices, (typeof(DevicesPage), AppIcon.PhoneTablet) },
+        { Navigation.SpecialLocation.Settings, (typeof(SettingsPage), AppIcon.Settings) },
+        { Navigation.SpecialLocation.Terminal, (typeof(TerminalPage), AppIcon.Console) },
+        { Navigation.SpecialLocation.Operations, (typeof(OperationsPage), AppIcon.ClipboardTasks) },
+        { Navigation.SpecialLocation.Log, (typeof(LogPage), AppIcon.BulletList) },
     };
 
-    public bool IsPage => PageLocations.ContainsKey(Location);
-
-    /// <summary>The app page this location stands for, or null for a folder / drive location (shown by the Explorer page).</summary>
-    public Type? PageType => PageLocations.TryGetValue(Location, out var page) ? page.Page : null;
-
-    public static AdbLocation? ForPage(Type? pageType)
+    extension(AdbLocation location)
     {
-        foreach (var (location, page) in PageLocations)
+        /// <summary>The app page this location stands for, or null for a folder / drive location (shown by the Explorer page).</summary>
+        public Type? PageType => Pages.TryGetValue(location.Location, out var page) ? page.Page : null;
+
+        public BaseIcon? Icon => location.GetIcon(Data.ActiveDevice);
+
+        /// <summary>Same as <see cref="Icon"/>, against an explicit device instead of the app-wide
+        /// current one - for chrome (e.g. the tab strip) that renders a location for a tab that
+        /// isn't necessarily the active one.</summary>
+        public BaseIcon? GetIcon(LogicalDeviceViewModel? device)
         {
-            if (page.Page == pageType)
-                return new(location);
-        }
+            device = location.DeviceFor(device);
 
-        return null;
-    }
+            if (Pages.TryGetValue(location.Location, out var page))
+                return new BaseIcon(page.Icon, 16);
 
-    private LogicalDeviceViewModel? DeviceFor(LogicalDeviceViewModel? fallback)
-    {
-        if (DeviceId is null)
-            return fallback;
+            if (location.Location is Navigation.SpecialLocation.SearchMode)
+                return new BaseIcon(FileIconProvider.GetSearchIcon(16), 16);
 
-        return Data.DevicesObject?.LogicalDeviceViewModels?.FirstOrDefault(device => device.Matches(DeviceId));
-    }
+            if (location.Location is Navigation.SpecialLocation.DriveView)
+                return new BaseIcon(FileIconProvider.GetPhoneIcon(16), 16);
 
-    public string DisplayName
-    {
-        get
-        {
-            if (!string.IsNullOrEmpty(Path))
-                return Path;
+            const int size = 16;
+            var lookupKey = !string.IsNullOrEmpty(location.Path)
+                ? location.Path
+                : location.Location is not Navigation.SpecialLocation.None
+                    ? Navigation.StringFromLocation(location.Location)
+                    : null;
 
-            return Location switch
+            if (lookupKey is not null && AdbExplorerConst.DRIVE_TYPES.TryGetValue(lookupKey, out var driveType))
             {
-                SpecialLocation.RecycleBin => AbstractDrive.GetDriveDisplayName(AbstractDrive.DriveType.Trash),
-                SpecialLocation.PackageDrive => AbstractDrive.GetDriveDisplayName(AbstractDrive.DriveType.Package),
-                SpecialLocation.Back or SpecialLocation.Forward or SpecialLocation.Up => Location.ToString(),
-                SpecialLocation.DriveView => Strings.Resources.S_BUTTON_DRIVES,
-                SpecialLocation.SearchMode => SearchResultsLabel(DeviceFor(null)),
-                SpecialLocation.devNull => Strings.Resources.S_LOCATION_PERM_DEL,
-                SpecialLocation.Unknown => Strings.Resources.S_LOCATION_NA,
-                SpecialLocation.Devices => Strings.Resources.S_BUTTON_DEVICES,
-                SpecialLocation.Settings => Strings.Resources.S_SETTINGS_TITLE,
-                SpecialLocation.Terminal => Strings.Resources.S_TERMINAL,
-                SpecialLocation.Operations => Strings.Resources.S_ACTION_OPERATION_PLURAL,
-                SpecialLocation.Log => Strings.Resources.S_BUTTON_LOG,
-                SpecialLocation.Windows => "Windows",
-                _ => "",
-            };
+                var trashEmpty = driveType is AbstractDrive.DriveType.Trash
+                    && TrashHelper.GetTrashDrive(device)?.ItemsCount is null or <= 0;
+
+                return DriveVisuals.GetDriveIcon(driveType, size, trashEmpty);
+            }
+
+            var drive = device?.Drives.FirstOrDefault(d => d.Path == location.Path);
+            return drive?.GetIcon(size);
         }
-    }
 
-    public string BreadcrumbLabel => GetBreadcrumbLabel(Data.ActiveDevice);
-
-    /// <summary>Same as <see cref="BreadcrumbLabel"/>, against an explicit device - see <see cref="GetIcon"/>.</summary>
-    public string GetBreadcrumbLabel(LogicalDeviceViewModel? device)
-    {
-        device = DeviceFor(device);
-
-        if (IsPage)
-            return DisplayName;
-
-        if (!string.IsNullOrEmpty(Path) && ArchivePath.IsArchivePath(Path, device?.ID))
-            return ArchivePath.GetBreadcrumbLabel(Path, device?.ID);
-
-        if (Location is SpecialLocation.SearchMode)
-            return SearchResultsLabel(device);
-
-        return GetNavigationName(device);
-    }
-
-    public bool IsNavigable
-    {
-        get
+        /// <summary><see cref="GetIcon"/>, falling back for a plain folder to the same special-folder-aware icon the Explorer list uses.</summary>
+        public BaseIcon? GetIconOrFolderIcon(LogicalDeviceViewModel? device)
         {
-            if (!string.IsNullOrEmpty(Path))
-                return true;
+            if (location.GetIcon(device) is { } icon)
+                return icon;
 
-            return Location switch
+            if (string.IsNullOrEmpty(location.Path))
+                return null;
+
+            var bitmap = NavigationTreeNode.FolderIcon(location.Path, location.DeviceFor(device)?.ID);
+            return bitmap is null ? null : new BaseIcon(bitmap, 16);
+        }
+
+        public SubMenu IconSubMenu => location.GetIconSubMenu(Data.ActiveDevice);
+
+        /// <summary>Same as <see cref="IconSubMenu"/>, against an explicit device - see <see cref="GetIcon"/>.</summary>
+        public SubMenu GetIconSubMenu(LogicalDeviceViewModel? device, bool includeDevice = false)
+        {
+            var name = location.GetHistoryName(device);
+            if (includeDevice && !location.IsPage && location.DeviceFor(device) is { } owner)
+                name = $"{name} - {owner.Name}";
+
+            return new LocationSubMenu(new FileAction(FileAction.FileActionType.None, new(() => true, () => Data.RequestNavigation(location)), name), location.GetIconOrFolderIcon(device));
+        }
+
+        public SubMenu ExcessSubMenu => location.GetExcessSubMenu(Data.ActiveDevice);
+
+        /// <summary>Same as <see cref="ExcessSubMenu"/>, against an explicit device - see <see cref="GetIcon"/>.</summary>
+        public SubMenu GetExcessSubMenu(LogicalDeviceViewModel? device) =>
+            new LocationSubMenu(new FileAction(FileAction.FileActionType.None, new(() => true, () => Data.RequestNavigation(location)), location.GetNavigationName(device)), location.GetIconOrFolderIcon(device));
+
+        public TextMenu NameSubMenu => location.GetNameSubMenu(Data.ActiveDevice);
+
+        /// <summary>Same as <see cref="NameSubMenu"/>, against an explicit device - see <see cref="GetIcon"/>.</summary>
+        public TextMenu GetNameSubMenu(LogicalDeviceViewModel? device) =>
+            new TextMenu(new FileAction(FileAction.FileActionType.None, new(() => true, () => Data.RequestNavigation(location)), location.GetBreadcrumbLabel(device)))
             {
-                SpecialLocation.DriveView => true,
-                SpecialLocation.Back => true,
-                SpecialLocation.Forward => true,
-                SpecialLocation.Up => true,
-                SpecialLocation.RecycleBin => true,
-                SpecialLocation.PackageDrive => true,
-                SpecialLocation.SearchMode => true,
-                _ => IsPage,
+                Location = location,
             };
-        }
     }
 
-    public bool IsNoneOrNavigable
+    extension(AdbLocation)
     {
-        get
+        public static AdbLocation? ForPage(Type? pageType)
         {
-            if (!string.IsNullOrEmpty(Path))
-                return true;
+            foreach (var (location, page) in Pages)
+            {
+                if (page.Page == pageType)
+                    return new(location);
+            }
 
-            return Location is SpecialLocation.None || IsNavigable;
-        }
-    }
-
-    public string StringFromLocation() => !string.IsNullOrEmpty(Path)
-        ? Path
-        : StringFromLocation(Location);
-
-    private string SearchResultsLabel(LogicalDeviceViewModel? device)
-    {
-        var root = SearchOrigin ?? Data.SearchOriginPath;
-        if (string.IsNullOrEmpty(root))
-            return Strings.Resources.S_SEARCH;
-
-        var pathLabel = Data.CurrentDisplayNames.TryGetValue((device?.ID ?? Data.ActiveDevice?.ID, root), out var displayName)
-            ? displayName
-            : FileHelper.GetFullName(root);
-
-        return string.Format(Strings.Resources.S_SEARCH_RESULTS_IN, pathLabel);
-    }
-
-    public string HistoryName => GetHistoryName(Data.ActiveDevice);
-
-    /// <summary>Same as <see cref="HistoryName"/>, against an explicit device - see <see cref="GetIcon"/>.</summary>
-    public string GetHistoryName(LogicalDeviceViewModel? device)
-    {
-        device = DeviceFor(device);
-
-        if (SearchTitle is { } searchTitle)
-            return searchTitle;
-
-        if (Data.CurrentDisplayNames.TryGetValue((device?.ID, DisplayName), out var name))
-            return name;
-
-        return DisplayName;
-    }
-
-    public string NavigationName => GetNavigationName(Data.ActiveDevice);
-
-    /// <summary>Same as <see cref="NavigationName"/>, against an explicit device - see <see cref="GetIcon"/>.</summary>
-    public string GetNavigationName(LogicalDeviceViewModel? device)
-    {
-        device = DeviceFor(device);
-
-        if (IsPage)
-            return DisplayName;
-
-        // The device's own name, not the display-name cache, which is only filled once its
-        // props are loaded and can be emptied while another device is being opened.
-        if (Location is SpecialLocation.DriveView && device is not null)
-            return device.Name;
-
-        if (Data.CurrentDisplayNames.TryGetValue((device?.ID, StringFromLocation(Location)), out var name))
-            return name;
-
-        if (Data.CurrentDisplayNames.TryGetValue((device?.ID, DisplayName), out var display))
-            return display;
-
-        return FileHelper.GetFullName(DisplayName);
-    }
-
-    public BaseIcon? Icon => GetIcon(Data.ActiveDevice);
-
-    /// <summary>Same as <see cref="Icon"/>, against an explicit device instead of the app-wide
-    /// current one - for chrome (e.g. the tab strip) that renders a location for a tab that
-    /// isn't necessarily the active one.</summary>
-    public BaseIcon? GetIcon(LogicalDeviceViewModel? device)
-    {
-        device = DeviceFor(device);
-
-        if (PageLocations.TryGetValue(Location, out var page))
-            return new BaseIcon(page.Icon, 16);
-
-        if (Location is SpecialLocation.SearchMode)
-            return new BaseIcon(FileIconProvider.GetSearchIcon(16), 16);
-
-        if (Location is SpecialLocation.DriveView)
-            return new BaseIcon(FileIconProvider.GetPhoneIcon(16), 16);
-
-        const int size = 16;
-        var lookupKey = !string.IsNullOrEmpty(Path)
-            ? Path
-            : Location is not SpecialLocation.None
-                ? StringFromLocation(Location)
-                : null;
-
-        if (lookupKey is not null && AdbExplorerConst.DRIVE_TYPES.TryGetValue(lookupKey, out var driveType))
-        {
-            var trashEmpty = driveType is AbstractDrive.DriveType.Trash
-                && TrashHelper.GetTrashDrive(device)?.ItemsCount is null or <= 0;
-
-            return DriveVisuals.GetDriveIcon(driveType, size, trashEmpty);
-        }
-
-        var drive = device?.Drives.FirstOrDefault(d => d.Path == Path);
-        return drive?.GetIcon(size);
-    }
-
-    /// <summary><see cref="GetIcon"/>, falling back for a plain folder to the same special-folder-aware icon the Explorer list uses.</summary>
-    public BaseIcon? GetIconOrFolderIcon(LogicalDeviceViewModel? device)
-    {
-        if (GetIcon(device) is { } icon)
-            return icon;
-
-        if (string.IsNullOrEmpty(Path))
             return null;
-
-        var bitmap = NavigationTreeNode.FolderIcon(Path, DeviceFor(device)?.ID);
-        return bitmap is null ? null : new BaseIcon(bitmap, 16);
-    }
-
-    public SubMenu IconSubMenu => GetIconSubMenu(Data.ActiveDevice);
-
-    /// <summary>Same as <see cref="IconSubMenu"/>, against an explicit device - see <see cref="GetIcon"/>.</summary>
-    public SubMenu GetIconSubMenu(LogicalDeviceViewModel? device, bool includeDevice = false)
-    {
-        var name = GetHistoryName(device);
-        if (includeDevice && !IsPage && DeviceFor(device) is { } owner)
-            name = $"{name} - {owner.Name}";
-
-        return new LocationSubMenu(new FileAction(FileAction.FileActionType.None, new(() => true, () => Data.RequestNavigation(this)), name), GetIconOrFolderIcon(device));
-    }
-
-    public SubMenu ExcessSubMenu => GetExcessSubMenu(Data.ActiveDevice);
-
-    /// <summary>Same as <see cref="ExcessSubMenu"/>, against an explicit device - see <see cref="GetIcon"/>.</summary>
-    public SubMenu GetExcessSubMenu(LogicalDeviceViewModel? device) =>
-        new LocationSubMenu(new FileAction(FileAction.FileActionType.None, new(() => true, () => Data.RequestNavigation(this)), GetNavigationName(device)), GetIconOrFolderIcon(device));
-
-    public TextMenu NameSubMenu => GetNameSubMenu(Data.ActiveDevice);
-
-    /// <summary>Same as <see cref="NameSubMenu"/>, against an explicit device - see <see cref="GetIcon"/>.</summary>
-    public TextMenu GetNameSubMenu(LogicalDeviceViewModel? device) =>
-        new TextMenu(new FileAction(FileAction.FileActionType.None, new(() => true, () => Data.RequestNavigation(this)), GetBreadcrumbLabel(device)))
-        {
-            Location = this,
-        };
-
-    public override bool Equals(object? other)
-    {
-        if (other is not AdbLocation location)
-            return false;
-
-        if (IsPage || location.IsPage)
-            return Location == location.Location;
-
-        if (DeviceId != location.DeviceId)
-            return false;
-
-        if (Location is SpecialLocation.SearchMode && location.Location is SpecialLocation.SearchMode)
-            return SearchQuery == location.SearchQuery && SearchOrigin == location.SearchOrigin;
-
-        if (string.IsNullOrEmpty(Path) && string.IsNullOrEmpty(location.Path))
-            return Location == location.Location;
-
-        return Path == location.Path;
-    }
-
-    public override int GetHashCode() => 
-        HashCode.Combine(Path, Location, DeviceId, SearchQuery, SearchOrigin);
-
-    /// <summary>Splits a location into its breadcrumb locations: drive view, drive, folders, archive levels, search.</summary>
-    public static IEnumerable<AdbLocation> SeparatePath(string path, LogicalDeviceViewModel? device = null)
-    {
-        string current = path;
-
-        var driveView = AdbLocation.StringFromLocation(Navigation.SpecialLocation.DriveView);
-        if (path.StartsWith(driveView))
-        {
-            yield return new(Navigation.SpecialLocation.DriveView);
-            current = current[driveView.Length..];
-        }
-
-        if (current.Length == 0)
-            yield break;
-
-        var searchModePath = AdbLocation.StringFromLocation(Navigation.SpecialLocation.SearchMode);
-        if (current.EndsWith(searchModePath, StringComparison.Ordinal))
-        {
-            var pathBeforeSearch = current.Length == searchModePath.Length
-                ? ""
-                : current[..^searchModePath.Length];
-
-            if (!string.IsNullOrEmpty(pathBeforeSearch))
-            {
-                foreach (var loc in SeparatePath($"{driveView}{pathBeforeSearch}", device))
-                {
-                    if (loc.Location is Navigation.SpecialLocation.DriveView)
-                        continue;
-
-                    yield return loc;
-                }
-            }
-
-            yield return new(Navigation.SpecialLocation.SearchMode);
-            yield break;
-        }
-
-        if (AdbLocation.LocationFromString(current) is Navigation.SpecialLocation special
-            and not Navigation.SpecialLocation.None)
-        {
-            yield return new(special);
-            yield break;
-        }
-
-        var deviceId = device?.ID;
-        var pairs = Data.CurrentDisplayNames.Where(kv => kv.Key.DeviceId == deviceId && current.StartsWith(kv.Key.Path));
-        var drive = pairs.Count() > 1
-            ? pairs.OrderBy(kv => kv.Key.Path.Length).Last()
-            : pairs.FirstOrDefault();
-
-        if (string.IsNullOrEmpty(drive.Key.Path))
-            yield break;
-
-        yield return new(drive.Key.Path);
-
-        if (current.Length == 0)
-            yield break;
-
-        var index = drive.Key.Path.Length;
-
-        if (current.Length == index)
-            yield break;
-
-        var tail = current[index..].TrimStart('/');
-        if (string.IsNullOrEmpty(tail))
-            yield break;
-
-        var fullPath = FileHelper.ConcatPaths(drive.Key.Path, tail);
-        var prefix = drive.Key.Path;
-
-        if (ArchivePath.TryParse(fullPath, out var archivePath, out var internalPath, deviceId))
-        {
-            var afterDrive = archivePath[drive.Key.Path.Length..].TrimStart('/');
-            var deviceSegments = afterDrive.Split('/', StringSplitOptions.RemoveEmptyEntries);
-
-            foreach (var segment in deviceSegments[..Math.Max(0, deviceSegments.Length - 1)])
-            {
-                prefix = $"{prefix.TrimEnd('/')}/{segment}";
-                yield return new(prefix);
-            }
-
-            yield return new(ArchivePath.Join(archivePath, ""));
-
-            if (!string.IsNullOrEmpty(internalPath))
-            {
-                var internalPrefix = "";
-                foreach (var segment in internalPath.Split('/', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    internalPrefix = string.IsNullOrEmpty(internalPrefix)
-                        ? segment
-                        : $"{internalPrefix}/{segment}";
-                    yield return new(ArchivePath.Join(archivePath, internalPrefix));
-                }
-            }
-
-            yield break;
-        }
-
-        // Trimmed, or the root drive "/" would give "//system"
-        foreach (var segment in tail.Split('/', StringSplitOptions.RemoveEmptyEntries))
-        {
-            prefix = $"{prefix.TrimEnd('/')}/{segment}";
-            yield return new(prefix);
         }
     }
 }

@@ -539,21 +539,7 @@ public static class FileHelper
     /// <param name="self"></param>
     /// <param name="other"></param>
     /// <returns></returns>
-    public static RelationType RelationFrom(string self, string other)
-    {
-        var separator = GetSeparator(self);
-
-        if (other == self)
-            return RelationType.Self;
-
-        if (other.StartsWith(self) && other[self.Length..(self.Length + 1)][0] == separator)
-            return RelationType.Descendant;
-
-        if (self.StartsWith(other))
-            return RelationType.Ancestor;
-
-        return RelationType.Unrelated;
-    }
+    public static RelationType RelationFrom(string self, string other) => PathHelper.RelationFrom(self, other);
 
     /// <summary>The path is the recycle bin or one of its subfolders.</summary>
     public static bool IsInTrash(string path)

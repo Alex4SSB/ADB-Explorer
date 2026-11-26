@@ -48,7 +48,7 @@ public static partial class ShellFileOperation
                 continue;
             }
 
-            var op = new PackageInstallOperation(dispatcher, device, new(new FilePath(item)), pushPackage: true);
+            var op = new PackageInstallOperation(dispatcher, device, new(ShellPaths.ToFilePath(item)), pushPackage: true);
             op.WhenCompleted(() => OnInstallCompleted(op));
             
             Data.FileOpQ.AddOperation(op);

@@ -1,5 +1,3 @@
-﻿using Vanara.Windows.Shell;
-
 namespace ADB_Explorer.Models;
 
 public class FilePath : AbstractFile, IBaseFile
@@ -19,7 +17,7 @@ public class FilePath : AbstractFile, IBaseFile
         protected set => SetProperty(ref _fullPath, value);
     }
 
-    public string ParentPath => FileHelper.GetParentPath(FullPath);
+    public string ParentPath => PathHelper.GetParentPath(FullPath);
 
     private string _fullName = "";
     public string FullName
@@ -27,24 +25,26 @@ public class FilePath : AbstractFile, IBaseFile
         get => _fullName;
         protected set => SetProperty(ref _fullName, value);
     }
+
     public string NoExtName => IsRegularFile ? FullName[..^Extension.Length] : FullName;
-    public bool NameIsRtl => TextHelper.ContainsRtl(NoExtName);
-    public bool ExtensionIsRtl => TextHelper.ContainsRtl(Extension);
-    public FlowDirection NameFlowDirection => NameIsRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+
+    public bool NameIsRtl => TextDirection.ContainsRtl(NoExtName);
+
+    public bool ExtensionIsRtl => TextDirection.ContainsRtl(Extension);
 
     public string DisplayName
     {
         get
         {
             var noExtName = NoExtName;
-            return Data.Settings.ShowExtensions ? $"{noExtName}{Extension}" : noExtName;
+            return CoreData.Settings.ShowExtensions ? $"{noExtName}{Extension}" : noExtName;
         }
     }
 
-    public bool IsRtlName => TextHelper.ContainsRtl(FullName);
+    public bool IsRtlName => TextDirection.ContainsRtl(FullName);
 
-    // Only set for FilePaths constructed from a Windows-side ShellItem; absent for Android paths.
-    public ShellItem? ShellItem { get; set; }
+    /// <summary>The OS shell object a local path was made from (a Vanara <c>ShellItem</c> on Windows); absent for Android paths.</summary>
+    public object? PlatformItem { get; set; }
 
     public bool IsHidden => IsHiddenName(FullName);
 
@@ -62,7 +62,7 @@ public class FilePath : AbstractFile, IBaseFile
     /// Returns the extension (including the period ".").<br />
     /// Returns an empty string if file has no extension.
     /// </summary>
-    public virtual string Extension => FileHelper.GetExtension(FullName);
+    public virtual string Extension => PathHelper.GetExtension(FullName);
 
     public long? ShellLsSize
     {
@@ -81,10 +81,11 @@ public class FilePath : AbstractFile, IBaseFile
         if (PathType is not FilePathType.Android)
             return;
 
-        if (Data.ActiveDevice is null || !ShellCommands.StatExists(Data.ActiveDevice.ID))
+        var deviceId = CoreData.GetActiveDeviceId();
+        if (deviceId is null || !ShellCommands.StatExists(deviceId))
             return;
 
-        var res = AdbService.ExecuteDeviceAdbShellCommand(Data.ActiveDevice.ID,
+        var res = AdbService.ExecuteDeviceAdbShellCommand(deviceId,
                                                           "stat",
                                                           out string stdout,
                                                           out _,
@@ -103,29 +104,14 @@ public class FilePath : AbstractFile, IBaseFile
         ShellLsSize = size;
     }
 
-    public FilePath(ShellItem windowsPath)
+    /// <summary>A local path the OS shell described; <paramref name="platformItem"/> is the shell object it came from.</summary>
+    protected FilePath((string FullPath, string FullName, bool IsFolder) local, object platformItem)
     {
-        ArgumentNullException.ThrowIfNull(windowsPath);
-
-        ShellItem = windowsPath;
+        PlatformItem = platformItem;
         PathType = FilePathType.Windows;
-
-        try
-        {
-            FullPath = windowsPath.ParsingName ?? "";
-            FullName = windowsPath.GetDisplayName(ShellItemDisplayString.ParentRelativeParsing)
-                ?? FileHelper.GetFullName(FullPath);
-
-            SpecialType = windowsPath.IsNonArchiveFolder()
-                ? SpecialFileType.Folder
-                : SpecialFileType.Regular;
-        }
-        catch
-        {
-            FullPath ??= windowsPath.ParsingName ?? "";
-            FullName ??= FileHelper.GetFullName(FullPath);
-            SpecialType = SpecialFileType.Regular;
-        }
+        FullPath = local.FullPath;
+        FullName = local.FullName;
+        SpecialType = local.IsFolder ? SpecialFileType.Folder : SpecialFileType.Regular;
     }
 
     public FilePath(string androidPath,
@@ -135,7 +121,7 @@ public class FilePath : AbstractFile, IBaseFile
         PathType = FilePathType.Android;
 
         FullPath = androidPath;
-        FullName = string.IsNullOrEmpty(fullName) ? FileHelper.GetFullName(androidPath) : fullName;
+        FullName = string.IsNullOrEmpty(fullName) ? PathHelper.GetFullName(androidPath) : fullName;
 
         SpecialType = fileType switch
         {
@@ -149,7 +135,7 @@ public class FilePath : AbstractFile, IBaseFile
 
         if (fileType is FileType.File)
         {
-            var ext = FileHelper.GetExtension(FullName).ToUpper();
+            var ext = PathHelper.GetExtension(FullName).ToUpper();
             if (AdbExplorerConst.APK_NAMES.Contains(ext))
                 SpecialType = SpecialFileType.Apk;
 
@@ -161,7 +147,7 @@ public class FilePath : AbstractFile, IBaseFile
     public virtual void UpdatePath(string newPath)
     {
         FullPath = newPath;
-        FullName = FileHelper.GetFullName(newPath);
+        FullName = PathHelper.GetFullName(newPath);
 
         OnPropertyChanged(nameof(NoExtName));
         OnPropertyChanged(nameof(DisplayName));
@@ -173,7 +159,7 @@ public class FilePath : AbstractFile, IBaseFile
     /// </summary>
     public RelationType RelationFrom(FilePath other) => Relation(other.FullPath);
 
-    public RelationType Relation(string other) => FileHelper.RelationFrom(FullPath, other);
+    public RelationType Relation(string other) => PathHelper.RelationFrom(FullPath, other);
 
     public override string ToString()
     {

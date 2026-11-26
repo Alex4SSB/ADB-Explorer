@@ -22,13 +22,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     private readonly string? _startPath;
 
-    private readonly Stack<string> _back = new();
+    /// <summary>The shared tab state: this window's device and back/forward history.</summary>
+    private readonly ExplorerTabState _tab = new();
 
-    private readonly Stack<string> _forward = new();
+    private DirectoryLister<FileClassBase>? _lister;
 
     private List<FileItem> _listing = [];
-
-    private CancellationTokenSource _listingCts = new();
 
     public ObservableCollection<LogicalDeviceViewModel> DeviceList { get; } = [];
 
@@ -151,8 +150,9 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedDeviceChanged(LogicalDeviceViewModel? value)
     {
         Devices.SetOpenDevice(value);
-        _back.Clear();
-        _forward.Clear();
+        _tab.Device = value;
+        _tab.History.Reset();
+        SetLister(value);
         SyncDrives();
 
         if (value is null)
@@ -162,7 +162,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         _ = _polling.PollDrivesAsync(value, CancellationToken.None);
-        ShowLocation(_startPath ?? DrivesLocation);
+        Navigate(_startPath ?? DrivesLocation);
     }
 
     [RelayCommand]
@@ -182,20 +182,26 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanGoBack))]
     private void GoBack()
     {
-        _forward.Push(CurrentPath);
-        ShowLocation(_back.Pop());
+        if (_tab.History.GoBack(SelectedDevice) is { } location)
+            ShowLocation(PathOf(location));
     }
 
-    private bool CanGoBack() => _back.Count > 0;
+    private bool CanGoBack() => _tab.History.BackAvailable;
 
     [RelayCommand(CanExecute = nameof(CanGoForward))]
     private void GoForward()
     {
-        _back.Push(CurrentPath);
-        ShowLocation(_forward.Pop());
+        if (_tab.History.GoForward(SelectedDevice) is { } location)
+            ShowLocation(PathOf(location));
     }
 
-    private bool CanGoForward() => _forward.Count > 0;
+    private bool CanGoForward() => _tab.History.ForwardAvailable;
+
+    private static AdbLocation LocationOf(string path)
+        => path == DrivesLocation ? new(Navigation.SpecialLocation.DriveView) : new(path);
+
+    private static string PathOf(AdbLocation location)
+        => location.Location is Navigation.SpecialLocation.DriveView ? DrivesLocation : location.Path;
 
     /// <summary>Up from a drive's root leads to the drives view.</summary>
     [RelayCommand(CanExecute = nameof(CanGoUp))]
@@ -249,21 +255,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Goes to a location as a new history step.</summary>
     private void Navigate(string path)
     {
-        if (path == CurrentPath)
-        {
-            ShowLocation(path);
-            return;
-        }
-
-        _back.Push(CurrentPath);
-        _forward.Clear();
+        _tab.History.Navigate(LocationOf(path), SelectedDevice);
         ShowLocation(path);
     }
 
     private void ShowLocation(string path)
     {
-        _listingCts.Cancel();
-        _listingCts = new();
+        _lister?.Stop();
 
         CurrentPath = path;
         PathText = path;
@@ -279,44 +277,56 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        _ = ListAsync(device, path, _listingCts.Token);
+        List(device, path);
     }
 
-    private async Task ListAsync(LogicalDeviceViewModel device, string path, CancellationToken cancellationToken)
+    /// <summary>One shared Core listing per open device; its rows are shown once it finishes, and again when link types resolve.</summary>
+    private void SetLister(LogicalDeviceViewModel? device)
     {
+        if (_lister is not null)
+        {
+            _lister.Stop();
+            _lister.PropertyChanged -= OnListerPropertyChanged;
+        }
+
+        _lister = device is null ? null : new DirectoryLister<FileClassBase>(device, stat => new FileClassBase(stat));
+
+        if (_lister is not null)
+            _lister.PropertyChanged += OnListerPropertyChanged;
+    }
+
+    private void List(LogicalDeviceViewModel device, string path)
+    {
+        if (_lister?.Device != device)
+            SetLister(device);
+
         IsBusy = true;
         Status = "";
-        try
-        {
-            var items = await Task.Run(() => AdbService.ListDirectoryEntries(device.ID, path, cancellationToken)
-                .Where(s => s.FullName is not ("." or ".."))
-                .Select(FileItem.From)
-                .ToList(), cancellationToken);
+        _lister!.Navigate(path);
+    }
 
-            if (cancellationToken.IsCancellationRequested)
-                return;
+    private void OnListerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (sender != _lister || _lister is null || IsDrivesView || _lister.CurrentPath != CurrentPath)
+            return;
 
-            _listing = items;
-            ApplySort();
-            UpdateStatus();
+        var listingDone = e.PropertyName == nameof(DirectoryLister<FileClassBase>.InProgress) && !_lister.InProgress;
+        var linksDone = e.PropertyName == nameof(DirectoryLister<FileClassBase>.IsLinkListingFinished) && _lister.IsLinkListingFinished;
+        if (!listingDone && !linksDone)
+            return;
 
-            if (_pendingError is not null)
-            {
-                Status = _pendingError;
-                _pendingError = null;
-            }
-        }
-        catch (OperationCanceledException)
-        { }
-        catch (Exception e)
+        IsBusy = false;
+        _listing = [.. _lister.FileList
+            .Where(f => f.FullName is not ("." or ".."))
+            .Select(FileItem.From)];
+
+        ApplySort();
+        UpdateStatus();
+
+        if (_pendingError is not null)
         {
-            if (!cancellationToken.IsCancellationRequested)
-                Status = e.Message;
-        }
-        finally
-        {
-            if (!cancellationToken.IsCancellationRequested)
-                IsBusy = false;
+            Status = _pendingError;
+            _pendingError = null;
         }
     }
 
