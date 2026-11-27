@@ -159,11 +159,11 @@
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_RENAME}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.RenameA}" Size="18" />
         </Button>
-        <!--  Recycle bin and apps only, as in the Windows app; those views aren't here yet  -->
+        <!--  Recycle bin only, as in the Windows app  -->
         <Button
             Classes="toolItem"
-            IsEnabled="False"
-            IsVisible="False"
+            Command="{Binding RestoreCommand}"
+            IsVisible="{Binding IsRecycleBin}"
             ToolTip.Tip="{x:Static strings:Resources.S_RESTORE_ACTION}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Restore}" Size="18" />
         </Button>

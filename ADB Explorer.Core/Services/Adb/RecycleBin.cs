@@ -1,0 +1,92 @@
+namespace ADB_Explorer.Services;
+
+/// <summary>
+/// The app's recycle bin on the device: items are moved into <see cref="AdbExplorerConst.RECYCLE_PATH"/>
+/// under a timestamp name, with a hidden index file beside each that records where it came from.
+/// </summary>
+public static class RecycleBin
+{
+    /// <summary>A unique name in the bin, as the Windows app makes them: the Unix time in braces.</summary>
+    public static string NewRecycleName() => $"{{{DateTimeOffset.Now.ToUnixTimeMilliseconds()}}}";
+
+    /// <summary>Every index entry in the bin, with re-recycled originals resolved; empty when there is no bin.</summary>
+    public static IReadOnlyList<TrashIndexer> ReadIndex(string deviceId)
+    {
+        string[] indexPaths;
+        try
+        {
+            indexPaths = IndexFiles(deviceId);
+        }
+        catch
+        {
+            return [];
+        }
+
+        if (indexPaths.Length == 0)
+            return [];
+
+        var exitCode = AdbService.ExecuteDeviceAdbShellCommand(deviceId,
+                                                               "cat",
+                                                               out var stdout,
+                                                               out _,
+                                                               CancellationToken.None,
+                                                               [.. indexPaths.Select(path => AdbService.EscapeAdbShellString(path))]);
+
+        return exitCode == 0 ? TrashIndexer.ParseLines(stdout) : [];
+    }
+
+    /// <summary>The bin's index files.</summary>
+    public static string[] IndexFiles(string deviceId)
+        => AdbService.FindFilesInPath(deviceId, AdbExplorerConst.RECYCLE_PATH, includeNames: ["*" + AdbExplorerConst.RECYCLE_INDEX_SUFFIX]);
+
+    /// <summary>Moves an item into the bin and writes its index entry.</summary>
+    /// <returns>The entry, or null with the shell's error when the move failed.</returns>
+    public static TrashIndexer? Recycle(string deviceId, string path, out string error)
+    {
+        DeviceFileCommands.MakeDirs(deviceId, [AdbExplorerConst.RECYCLE_PATH]).GetAwaiter().GetResult();
+
+        var indexer = new TrashIndexer(NewRecycleName(), path, DateTime.Now);
+        if (!DeviceFileCommands.Move(deviceId, path, PathHelper.ConcatPaths(AdbExplorerConst.RECYCLE_PATH, indexer.RecycleName), out error))
+            return null;
+
+        WriteIndex(deviceId, indexer);
+
+        return indexer;
+    }
+
+    /// <summary>Appends the entry to its index file.</summary>
+    public static void WriteIndex(string deviceId, TrashIndexer indexer)
+    {
+        AdbService.ExecuteDeviceAdbShellCommand(deviceId,
+                                                "echo",
+                                                out _,
+                                                out _,
+                                                CancellationToken.None,
+                                                AdbService.EscapeAdbShellString(indexer.ToString()),
+                                                ">>",
+                                                AdbService.EscapeAdbShellString(indexer.IndexerPath));
+    }
+
+    /// <summary>Moves an item back where it was deleted from, recreating that folder, and drops its index entry.</summary>
+    public static bool Restore(string deviceId, TrashIndexer indexer, out string error)
+    {
+        var parent = indexer.ParentPath;
+        if (!string.IsNullOrEmpty(parent))
+            DeviceFileCommands.MakeDirs(deviceId, [parent]).GetAwaiter().GetResult();
+
+        var source = PathHelper.ConcatPaths(AdbExplorerConst.RECYCLE_PATH, PathHelper.GetFullName(indexer.RecycleName));
+        if (!DeviceFileCommands.Move(deviceId, source, indexer.OriginalPath, out error))
+            return false;
+
+        DeviceFileCommands.Delete(deviceId, [indexer.IndexerPath], out _);
+
+        return true;
+    }
+
+    /// <summary>Deletes items in the bin permanently, with their index entries.</summary>
+    public static bool Delete(string deviceId, IEnumerable<string> paths, IEnumerable<TrashIndexer> indexers, out string error)
+        => DeviceFileCommands.Delete(deviceId, [.. paths, .. indexers.Select(i => i.IndexerPath)], out error);
+
+    /// <summary>How many items the bin holds; 0 when it's empty or missing.</summary>
+    public static long Count(string deviceId) => Math.Max(0, AdbService.CountRecycle(deviceId));
+}

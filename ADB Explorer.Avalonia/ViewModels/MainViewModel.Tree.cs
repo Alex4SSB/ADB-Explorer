@@ -55,11 +55,25 @@ public sealed partial class MainViewModel
         return PathOf(location);
     }
 
+    /// <summary>Shows a device's drives, as its tree menu's open item does.</summary>
+    public void OpenDevice(LogicalDeviceViewModel device)
+    {
+        ShowExplorer();
+        _pendingLocation = null;
+        SelectedDevice = device;
+    }
+
     private void NavigateTo(AdbLocation location)
     {
         ShowExplorer();
 
-        // Recycle bin, apps and search have no view here yet
+        if (location.Location is Navigation.SpecialLocation.RecycleBin)
+        {
+            Navigate(AdbExplorerConst.RECYCLE_PATH);
+            return;
+        }
+
+        // Apps and search have no view here yet
         if (location.Location is not (Navigation.SpecialLocation.None or Navigation.SpecialLocation.DriveView))
             return;
 

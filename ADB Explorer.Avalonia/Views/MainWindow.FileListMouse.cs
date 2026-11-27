@@ -1,0 +1,346 @@
+using ADB_Explorer.AvaloniaUI.Models;
+using ADB_Explorer.AvaloniaUI.ViewModels;
+using ADB_Explorer.Models;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+namespace ADB_Explorer.AvaloniaUI.Views;
+
+/// <summary>
+/// The file list's mouse handling, as the Windows app's ExplorerListHost.Mouse:
+/// <list type="bullet">
+/// <item>A press on an unselected row selects only it; a selected one keeps the selection until the release.</item>
+/// <item>A press on a selected row, or on an unselected row's icon or name, arms a drag; anywhere else a rubber band.</item>
+/// <item>A press on empty space (also beside the rows) clears the selection, without Ctrl or Shift.</item>
+/// <item>Ctrl and Shift clicks toggle and select ranges on the release, so a drag of the selection stays possible.</item>
+/// </list>
+/// </summary>
+public partial class MainWindow
+{
+    private enum DragState { None, Pending, Active }
+
+    private Point? _downPoint;
+    private FileItem? _downItem;
+    private int _anchorIndex = -1;
+    private DragState _drag;
+    private bool _bandActive;
+    private Point _bandOrigin;
+    private HashSet<int> _preBandSelection = [];
+    private bool _downWasSelected;
+    private bool _downOnName;
+    private DispatcherTimer? _clickRenameTimer;
+
+    private void InitializeFileListMouse()
+    {
+        // Tunnel and handled, so the list's own click selection never runs
+        FileList.AddHandler(PointerPressedEvent, OnFileListTunnelPressed, RoutingStrategies.Tunnel);
+        FileList.AddHandler(PointerMovedEvent, OnFileListPointerMoved, RoutingStrategies.Tunnel);
+        FileList.AddHandler(PointerReleasedEvent, OnFileListTunnelReleased, RoutingStrategies.Tunnel);
+        FileList.AddHandler(PointerCaptureLostEvent, (_, _) => EndGesture(), RoutingStrategies.Bubble);
+    }
+
+    private void OnFileListTunnelPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel || (e.Source as Visual)?.FindAncestorOfType<ScrollBar>(includeSelf: true) is not null)
+            return;
+
+        // The rename box places its caret and selects text itself
+        if (RenameItemOf(e.Source, out _) is not null)
+            return;
+
+        CancelClickRename();
+
+        var point = e.GetCurrentPoint(FileList);
+        var properties = point.Properties;
+        var container = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        var item = container?.DataContext as FileItem;
+        var index = item is null ? -1 : viewModel.Items.IndexOf(item);
+        var modifiers = e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Shift);
+        var wasSelected = index >= 0 && FileList.Selection.IsSelected(index);
+
+        // The list's own click would focus the row; keyboard shortcuts (F2, Delete...) need it
+        if (container is not null)
+            container.Focus(NavigationMethod.Pointer);
+        else
+            FileList.Focus(NavigationMethod.Pointer);
+
+        e.Handled = true;
+
+        if (properties.IsMiddleButtonPressed)
+        {
+            if (index >= 0 && !wasSelected)
+                SelectOnly(index);
+
+            return;
+        }
+
+        if (properties.IsRightButtonPressed)
+        {
+            if (index >= 0 && !wasSelected)
+                SelectOnly(index);
+            else if (index < 0 && modifiers is KeyModifiers.None)
+                FileList.Selection.Clear();
+
+            return;
+        }
+
+        if (!properties.IsLeftButtonPressed)
+            return;
+
+        if (e.ClickCount > 1)
+        {
+            if (item is not null)
+                viewModel.Open(item);
+
+            EndGesture();
+            return;
+        }
+
+        if (index >= 0)
+        {
+            if (!wasSelected && modifiers is KeyModifiers.None)
+                SelectOnly(index);
+
+            _drag = wasSelected || IsIconOrNameHit(e, container!) ? DragState.Pending : DragState.None;
+            _downWasSelected = wasSelected;
+            _downOnName = IsNameHit(e, container!);
+        }
+        else
+        {
+            if (modifiers is KeyModifiers.None)
+                FileList.Selection.Clear();
+
+            _drag = DragState.None;
+        }
+
+        _downItem = item;
+        _downPoint = point.Position;
+        e.Pointer.Capture(FileList);
+    }
+
+    private void OnFileListPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_downPoint is not { } down || _drag is DragState.Active)
+            return;
+
+        if (!e.GetCurrentPoint(FileList).Properties.IsLeftButtonPressed)
+        {
+            EndGesture();
+            return;
+        }
+
+        var position = e.GetPosition(FileList);
+        if (_bandActive)
+        {
+            UpdateBand(e);
+            return;
+        }
+
+        var delta = position - down;
+        if (delta.X * delta.X + delta.Y * delta.Y < AdbExplorerConst.DRAG_START_DISTANCE_SQUARED)
+            return;
+
+        if (_drag is DragState.Pending && FileList.Selection.Count > 0)
+        {
+            BeginFileDrag();
+            return;
+        }
+
+        _drag = DragState.None;
+        StartBand(e);
+    }
+
+    private void OnFileListTunnelReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton is not MouseButton.Left)
+            return;
+
+        var item = _downItem;
+        var clicked = _downPoint is not null && !_bandActive && _drag is not DragState.Active;
+        EndGesture();
+        e.Pointer.Capture(null);
+        e.Handled = true;
+
+        if (!clicked || item is null || ViewModel is not { } viewModel)
+            return;
+
+        var index = viewModel.Items.IndexOf(item);
+        if (index < 0)
+            return;
+
+        var modifiers = e.KeyModifiers;
+        if (modifiers.HasFlag(KeyModifiers.Shift))
+        {
+            SelectRange(_anchorIndex < 0 ? index : _anchorIndex, index);
+        }
+        else if (modifiers.HasFlag(KeyModifiers.Control))
+        {
+            if (FileList.Selection.IsSelected(index))
+                FileList.Selection.Deselect(index);
+            else
+                FileList.Selection.Select(index);
+
+            _anchorIndex = index;
+        }
+        else if (!FileList.Selection.IsSelected(index) || FileList.Selection.Count != 1)
+        {
+            SelectOnly(index);
+        }
+        else if (_downWasSelected && _downOnName && viewModel.Actions.RenameEnabled && !item.Rename.IsActive)
+        {
+            StartClickRename(item);
+        }
+    }
+
+    /// <summary>
+    /// A click on the name of the only selected item renames it once the double-click time has passed
+    /// without another click, as in the Windows app.
+    /// </summary>
+    private void StartClickRename(FileItem item)
+    {
+        CancelClickRename();
+        _clickRenameTimer = new DispatcherTimer { Interval = AdbExplorerConst.RENAME_CLICK_DELAY };
+        _clickRenameTimer.Tick += (_, _) =>
+        {
+            CancelClickRename();
+            if (ViewModel is { } viewModel && FileList.Selection.Count == 1 && FileList.SelectedItem == item && viewModel.Actions.RenameEnabled)
+                viewModel.StartRename(item);
+        };
+        _clickRenameTimer.Start();
+    }
+
+    private void CancelClickRename()
+    {
+        _clickRenameTimer?.Stop();
+        _clickRenameTimer = null;
+    }
+
+    /// <summary>
+    /// The drag itself (drag and drop) isn't here yet; until then an armed drag only claims the gesture,
+    /// so it neither starts a rubber band nor changes the selection on release.
+    /// </summary>
+    private void BeginFileDrag() => _drag = DragState.Active;
+
+    private void EndGesture()
+    {
+        _downPoint = null;
+        _downItem = null;
+        _drag = DragState.None;
+        _bandActive = false;
+        SelectionRect.IsVisible = false;
+    }
+
+    /// <summary>Back to the list after an edit: the selected row, as a click would leave it.</summary>
+    private void FocusList()
+    {
+        if (FileList.SelectedIndex >= 0 && FileList.ContainerFromIndex(FileList.SelectedIndex) is { } row)
+            row.Focus();
+        else
+            FileList.Focus();
+    }
+
+    private void SelectOnly(int index)
+    {
+        FileList.Selection.Clear();
+        FileList.Selection.Select(index);
+        _anchorIndex = index;
+    }
+
+    private void SelectRange(int from, int to)
+    {
+        FileList.Selection.BeginBatchUpdate();
+        FileList.Selection.Clear();
+        FileList.Selection.SelectRange(Math.Min(from, to), Math.Max(from, to));
+        FileList.Selection.EndBatchUpdate();
+    }
+
+    /// <summary>The Name column alone: a click there renames, as the Windows app's MouseUpOnName.</summary>
+    private bool IsNameHit(PointerEventArgs e, ListBoxItem container)
+    {
+        var x = e.GetPosition(container).X - container.Padding.Left;
+
+        return ViewModel is { } viewModel && x >= DetailsColumns.IconWidth && x < DetailsColumns.IconWidth + viewModel.Columns.NameWidth;
+    }
+
+    /// <summary>The icon or Name column of the row; the other columns start a rubber band on an unselected row.</summary>
+    private bool IsIconOrNameHit(PointerEventArgs e, ListBoxItem container)
+    {
+        var x = e.GetPosition(container).X - container.Padding.Left;
+
+        return ViewModel is { } viewModel && x < DetailsColumns.IconWidth + viewModel.Columns.NameWidth;
+    }
+
+    // Rows are positioned in the items panel's space, which scrolls with them
+    private Visual? ContentSpace => FileList.ItemsPanelRoot;
+
+    private double RowHeight => FileList.GetRealizedContainers().FirstOrDefault()?.Bounds.Height is > 0 and var height ? height : 32;
+
+    private double RowWidth => FileList.GetRealizedContainers().FirstOrDefault()?.Bounds.Width ?? double.PositiveInfinity;
+
+    private void StartBand(PointerEventArgs e)
+    {
+        if (ContentSpace is not { } content || _downPoint is not { } down || FileList.TranslatePoint(down, content) is not { } origin)
+            return;
+
+        _bandOrigin = origin;
+        _preBandSelection = [.. FileList.Selection.SelectedIndexes];
+        _bandActive = true;
+        SelectionRect.IsVisible = true;
+        UpdateBand(e);
+    }
+
+    private void UpdateBand(PointerEventArgs e)
+    {
+        if (ContentSpace is not { } content || ViewModel is not { } viewModel)
+            return;
+
+        // The band stays inside the list's viewport, as in the Windows app
+        var viewport = FileList.Bounds.Size;
+        var position = e.GetPosition(FileList);
+        position = new(Math.Clamp(position.X, 0, viewport.Width), Math.Clamp(position.Y, 0, viewport.Height));
+        if (FileList.TranslatePoint(position, content) is not { } current)
+            return;
+
+        var band = new Rect(_bandOrigin, current).Normalize();
+        if (content.TranslatePoint(band.TopLeft, FileListHost) is { } topLeft)
+        {
+            Canvas.SetLeft(SelectionRect, topLeft.X);
+            Canvas.SetTop(SelectionRect, topLeft.Y);
+            SelectionRect.Width = band.Width;
+            SelectionRect.Height = band.Height;
+        }
+
+        var rowHeight = RowHeight;
+        var rowWidth = RowWidth;
+        var toggle = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+
+        FileList.Selection.BeginBatchUpdate();
+        try
+        {
+            for (var i = 0; i < viewModel.Items.Count; i++)
+            {
+                var row = new Rect(0, i * rowHeight, rowWidth, rowHeight);
+                var intersects = row.Intersects(band) && band.Width > 0 && band.Height > 0;
+                var wasSelected = _preBandSelection.Contains(i);
+                var select = toggle ? wasSelected ^ intersects : wasSelected || intersects;
+
+                if (select != FileList.Selection.IsSelected(i))
+                {
+                    if (select)
+                        FileList.Selection.Select(i);
+                    else
+                        FileList.Selection.Deselect(i);
+                }
+            }
+        }
+        finally
+        {
+            FileList.Selection.EndBatchUpdate();
+        }
+    }
+}

@@ -18,6 +18,9 @@ public partial class MainWindow : Window, IUserPrompts
         InitializeComponent();
         InitializeSidebar();
         InitializeHeaderBar();
+        InitializeTreeMenu();
+        InitializeFileListMouse();
+        InitializeRename();
 
         // List items mark the right-button release handled while selecting, so the menu never opens on its own
         FileList.AddHandler(PointerPressedEvent, OnFileListPointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -44,6 +47,8 @@ public partial class MainWindow : Window, IUserPrompts
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
+    private MainViewModel? _renameViewModel;
+
 
 
     private void OnTreeChevronClick(object? sender, RoutedEventArgs e)
@@ -59,6 +64,8 @@ public partial class MainWindow : Window, IUserPrompts
         base.OnDataContextChanged(e);
 
         AttachSidebar(ViewModel);
+        OnViewModelForRename(_renameViewModel, ViewModel);
+        _renameViewModel = ViewModel;
 
         if (ViewModel is { } viewModel)
             viewModel.Prompts = this;
@@ -189,8 +196,6 @@ public partial class MainWindow : Window, IUserPrompts
             flyout.Items.Add(item);
         }
     }
-
-    private void OnFileListDoubleTapped(object? sender, TappedEventArgs e) => ViewModel?.Open(FileList.SelectedItem as FileItem);
 
     private void OnDriveListDoubleTapped(object? sender, TappedEventArgs e) => ViewModel?.OpenDrive(DriveList.SelectedItem as DriveViewModel);
 

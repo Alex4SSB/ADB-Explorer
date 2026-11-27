@@ -57,6 +57,15 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
     /// <summary>The listed file this row shows, which the shared file action rules read.</summary>
     public FileClassBase? File { get; init; }
 
+    /// <summary>In the recycle bin: where the item was deleted from. Its name is then the original one.</summary>
+    public TrashIndexer? TrashIndex { get; init; }
+
+    /// <summary>A new folder or file being named inline; it's created on the device once the name is committed.</summary>
+    public bool IsTemp { get; init; }
+
+    /// <summary>Whether the name is being edited inline. A reference, so copies made with <c>with</c> share it.</summary>
+    public RenameState Rename { get; init; } = new();
+
     /// <summary>Folders, and links that may point at one (/sdcard is a link); opening them lists them.</summary>
     public bool IsFolderLike => Kind is FileKind.Folder or FileKind.Link;
 
@@ -141,4 +150,11 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
         AbstractFile.FileType.Socket => "inode/socket",
         _ => null,
     };
+}
+
+/// <summary>A row's inline rename, as the Windows app's edit mode.</summary>
+public sealed partial class RenameState : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial bool IsActive { get; set; }
 }

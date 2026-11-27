@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
+using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using ADB_Explorer.Strings;
@@ -45,10 +46,14 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The folder shown, or <see cref="DrivesLocation"/> for the drives view.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDrivesView))]
+    [NotifyPropertyChangedFor(nameof(IsRecycleBin))]
     [NotifyCanExecuteChangedFor(nameof(GoUpCommand))]
     public partial string CurrentPath { get; set; } = DrivesLocation;
 
     public bool IsDrivesView => CurrentPath == DrivesLocation;
+
+    /// <summary>The app's recycle bin, whose items show their original names and can be restored.</summary>
+    public bool IsRecycleBin => CurrentPath == AdbExplorerConst.RECYCLE_PATH;
 
     [ObservableProperty]
     public partial string PathText { get; set; } = "";
@@ -363,6 +368,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         IsBusy = true;
         Status = "";
+        _recycleIndex = path == AdbExplorerConst.RECYCLE_PATH ? Task.Run(() => RecycleBin.ReadIndex(device.ID)) : null;
         _lister!.Navigate(path);
     }
 
@@ -380,10 +386,37 @@ public sealed partial class MainViewModel : ObservableObject
         if (!listingDone && !linksDone)
             return;
 
-        IsBusy = false;
-        _listing = [.. _lister.FileList
+        List<FileItem> listing = [.. _lister.FileList
             .Where(f => f.FullName is not ("." or ".."))
             .Select(FileItem.From)];
+
+        if (_recycleIndex is { } index)
+            _ = ShowRecycleListingAsync(listing, index, CurrentPath);
+        else
+            ShowListing(listing);
+    }
+
+    /// <summary>The recycle bin's index, read while the bin lists.</summary>
+    private Task<IReadOnlyList<TrashIndexer>>? _recycleIndex;
+
+    /// <summary>Hides the index files and names each item as it was before it was deleted.</summary>
+    private async Task ShowRecycleListingAsync(List<FileItem> listing, Task<IReadOnlyList<TrashIndexer>> index, string path)
+    {
+        var indexers = await index;
+        if (CurrentPath != path)
+            return;
+
+        ShowListing([.. listing
+            .Where(i => !i.Name.EndsWith(AdbExplorerConst.RECYCLE_INDEX_SUFFIX, StringComparison.Ordinal))
+            .Select(i => indexers.FirstOrDefault(x => x.MatchesRecycleFile(i.Name)) is { } indexer
+                ? i with { Name = PathHelper.GetFullName(indexer.OriginalPath), TrashIndex = indexer }
+                : i)]);
+    }
+
+    private void ShowListing(List<FileItem> listing)
+    {
+        IsBusy = false;
+        _listing = listing;
 
         ApplySort();
         UpdateStatus();

@@ -28,6 +28,8 @@ public abstract class AbstractSyncFileOperation : FileOperation
 
     public override bool IsBatch => BatchItems.Count > 0;
 
+    public override bool IsSyncTransfer => true;
+
     public string BatchName => Strings.Plurals.Items(BatchItems.Count);
 
     /// <summary>Each top-level item with where it goes - the batch items, or the op's own source and target.</summary>

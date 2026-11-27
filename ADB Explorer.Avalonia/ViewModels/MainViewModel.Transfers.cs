@@ -10,8 +10,11 @@ public sealed partial class MainViewModel
 {
     private const int MaxShownTransfers = 3;
 
-    /// <summary>The running pulls and pushes, and the latest that ended, newest first.</summary>
-    public ObservableCollection<TransferItem> Transfers { get; } = [];
+    /// <summary>The shared operation queue: pushes and pulls run several at a time, as in the Windows app.</summary>
+    public TransferQueue Queue { get; } = new();
+
+    /// <summary>The running pulls and pushes, and the latest that ended, newest first, for the status bar.</summary>
+    public ObservableCollection<TransferOperation> Transfers { get; } = [];
 
     private bool CanPull() => Actions.PullEnabled;
 
@@ -21,10 +24,10 @@ public sealed partial class MainViewModel
     [RelayCommand(CanExecute = nameof(CanPull))]
     private async Task Pull()
     {
-        if (Prompts is null || SelectedDevice is not { } device)
+        if (Prompts is null || ActionDevice is not { } device)
             return;
 
-        List<FileClassBase> items = [.. SelectedItems.Select(i => i.File).OfType<FileClassBase>()];
+        List<FileClassBase> items = [.. ActionItems.Select(i => i.File).OfType<FileClassBase>()];
         if (items.Count == 0 || await Prompts.PickPathAsync(Strings.Resources.S_PULL_ACTION, file: false) is not { } folder)
             return;
 
@@ -32,13 +35,9 @@ public sealed partial class MainViewModel
         if (taken.Count > 0 && !await ConfirmReplace(taken))
             return;
 
-        var transfer = NewTransfer(Strings.Resources.S_PULL_ACTION, items.Count, items[0].FullName);
-        await RunTransfer(transfer, token =>
-        {
-            var root = BatchRoot(items[0].ParentPath, FilePathType.Android, items.Select(i => SyncTransfer.DeviceTree(device.ID, i, token)));
-
-            return new SyncTransfer(SyncDirection.Pull, device, root, folder);
-        });
+        var parent = items[0].ParentPath;
+        Enqueue(new(FileOperationBase.OperationType.Pull, device, Title(Strings.Resources.S_PULL_ACTION, items.Count, items[0].FullName), parent, folder,
+            token => BatchRoot(parent, FilePathType.Android, items.Select(i => SyncTransfer.DeviceTree(device.ID, i, token)))));
     }
 
     [RelayCommand(CanExecute = nameof(CanPush))]
@@ -50,7 +49,7 @@ public sealed partial class MainViewModel
     /// <summary>Pushes local files or folders the user picks into the open folder.</summary>
     private async Task Push(bool files)
     {
-        if (Prompts is null || SelectedDevice is not { } device)
+        if (Prompts is null || ActionDevice is not { } device)
             return;
 
         var title = files ? Strings.Resources.S_SELECT_FILE_PUSH : Strings.Resources.S_SELECT_FOLDER_PUSH;
@@ -58,23 +57,24 @@ public sealed partial class MainViewModel
         if (paths.Count == 0)
             return;
 
-        var folder = CurrentPath;
+        var folder = ActionFolder;
         var names = paths.Select(Path.GetFileName).OfType<string>().ToList();
-        var taken = names.Where(name => _listing.Any(i => i.Name == name)).ToList();
+        var taken = names.Where(name => ActionListing.Any(i => i.Name == name)).ToList();
         if (taken.Count > 0 && !await ConfirmReplace(taken))
             return;
 
-        var transfer = NewTransfer(Strings.Resources.S_BUTTON_PUSH, paths.Count, names[0]);
-        await RunTransfer(transfer, _ =>
-        {
-            var parent = Path.GetDirectoryName(paths[0]) ?? "";
-            var root = BatchRoot(parent, FilePathType.Windows, paths.Select(SyncFile.FromLocal));
+        var parent = Path.GetDirectoryName(paths[0]) ?? "";
+        TransferOperation operation = new(FileOperationBase.OperationType.Push, device, Title(Strings.Resources.S_BUTTON_PUSH, paths.Count, names[0]), parent, folder,
+            _ => BatchRoot(parent, FilePathType.Windows, paths.Select(SyncFile.FromLocal)));
 
-            return new SyncTransfer(SyncDirection.Push, device, root, folder);
+        // The open folder shows what was pushed into it
+        operation.WhenFinished(_ =>
+        {
+            if (CurrentPath == folder)
+                ShowLocation(folder);
         });
 
-        if (CurrentPath == folder)
-            ShowLocation(folder);
+        Enqueue(operation);
     }
 
     private Task<bool> ConfirmReplace(List<string> names)
@@ -95,40 +95,24 @@ public sealed partial class MainViewModel
         return root;
     }
 
-    private TransferItem NewTransfer(string action, int count, string firstName)
+    private static string Title(string action, int count, string firstName)
     {
         var what = count == 1 ? firstName : Strings.Plurals.Items(count);
-        TransferItem transfer = new($"{action}: {what}");
-        Transfers.Insert(0, transfer);
+
+        return $"{action}: {what}";
+    }
+
+    private void Enqueue(TransferOperation operation)
+    {
+        Transfers.Insert(0, operation);
 
         // The status bar keeps the running ones and the latest few that ended
         while (Transfers.Count > MaxShownTransfers && Transfers.LastOrDefault(t => !t.IsRunning) is { } ended)
         {
             Transfers.Remove(ended);
+            Queue.RemoveOperation(ended);
         }
 
-        return transfer;
-    }
-
-    /// <summary>Lists the source off the UI thread, then runs the transfer, its progress shown on <paramref name="item"/>.</summary>
-    private async Task RunTransfer(TransferItem item, Func<CancellationToken, SyncTransfer> create)
-    {
-        SyncTransferResult result;
-        try
-        {
-            result = await Task.Run(async () =>
-            {
-                var transfer = create(item.Token);
-                transfer.ProgressChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => item.Update(transfer));
-
-                return await transfer.RunAsync(item.Token);
-            });
-        }
-        catch (Exception e)
-        {
-            result = new(0, 0, 0, TimeSpan.Zero, item.Token.IsCancellationRequested, e.Message);
-        }
-
-        item.Finish(result);
+        Queue.AddOperation(operation);
     }
 }

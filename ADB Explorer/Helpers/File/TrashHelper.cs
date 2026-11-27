@@ -105,22 +105,7 @@ internal static class TrashHelper
         if (device is null)
             return;
 
-        string text;
-        try
-        {
-            var indexers = AdbService.FindFilesInPath(device.ID,
-                                                      AdbExplorerConst.RECYCLE_PATH,
-                                                      includeNames: ["*" + AdbExplorerConst.RECYCLE_INDEX_SUFFIX]);
-
-            text = ShellFileOperation.ReadAllText(device, indexers);
-        }
-        catch
-        {
-            Data.RecycleIndex.Clear();
-            return;
-        }
-
-        var parsed = TrashIndexer.ParseLines(text);
+        var parsed = RecycleBin.ReadIndex(device.ID);
         Data.RecycleIndex.Clear();
         Data.RecycleIndex.AddRange(parsed);
     }

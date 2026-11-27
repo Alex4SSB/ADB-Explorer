@@ -9,7 +9,7 @@ public partial class TrashIndexer : ObservableObject
 
     public DateTime? DateModified { get; set; }
 
-    public string ModifiedTimeString => TabularDateFormatter.Format(DateModified, Data.Settings.ActualFormatCulture);
+    public string ModifiedTimeString => TabularDateFormatter.Format(DateModified, CoreData.Settings.ActualFormatCulture);
 
     public string IndexerPath => $"{AdbExplorerConst.RECYCLE_PATH}/.{RecycleName}{AdbExplorerConst.RECYCLE_INDEX_SUFFIX}";
 
@@ -58,13 +58,6 @@ public partial class TrashIndexer : ObservableObject
         RecycleName = recycleName;
         OriginalPath = originalPath;
         DateModified = dateModified;
-    }
-
-    public TrashIndexer(FileMoveOperation op)
-    {
-        RecycleName = op.RecycleName;
-        OriginalPath = op.FilePath.FullPath;
-        DateModified = op.DateModified;
     }
 
     public static IReadOnlyList<TrashIndexer> ParseLines(string text)
@@ -126,7 +119,7 @@ public partial class TrashIndexer : ObservableObject
         if (string.IsNullOrEmpty(path) || !IsTrashPath(path))
             return path;
 
-        var previousName = FileHelper.GetFullName(path);
+        var previousName = PathHelper.GetFullName(path);
         if (string.IsNullOrEmpty(previousName) || previousName == indexer.RecycleName)
             return path;
 
@@ -160,7 +153,7 @@ public partial class TrashIndexer : ObservableObject
         if (RecycleName == fileName)
             return true;
 
-        return FileHelper.GetFullName(RecycleName) == fileName;
+        return PathHelper.GetFullName(RecycleName) == fileName;
     }
 
     private static bool IsTrashPath(string path)

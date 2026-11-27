@@ -1,0 +1,82 @@
+using ADB_Explorer.ViewModels;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+namespace ADB_Explorer.AvaloniaUI.Views;
+
+/// <summary>
+/// The navigation tree's context menu, as in the Windows app: a folder or drive node gets the file menu for
+/// that folder, a device node the device menu. The node is marked while its menu is open; selection stays.
+/// </summary>
+public partial class MainWindow
+{
+    private readonly MenuFlyout _treeMenu = new() { Placement = PlacementMode.Pointer };
+
+    private NavigationTreeNode? _treeMenuTarget;
+
+    private void InitializeTreeMenu()
+    {
+        // Tree items select on a right press; the menu must leave the selection (and the open folder) alone
+        NavigationTree.AddHandler(PointerPressedEvent, OnTreePointerPressed, RoutingStrategies.Tunnel);
+        NavigationTree.AddHandler(PointerReleasedEvent, OnTreePointerReleased, RoutingStrategies.Tunnel);
+        _treeMenu.Closed += OnTreeMenuClosed;
+    }
+
+    private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(NavigationTree).Properties.IsRightButtonPressed && NodeUnder(e.Source) is not null)
+            e.Handled = true;
+    }
+
+    private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton is not MouseButton.Right || ViewModel is not { } viewModel || NodeUnder(e.Source) is not { } node)
+            return;
+
+        e.Handled = true;
+        EndTreeMenu();
+
+        bool hasItems;
+        if (node.Device is { } device)
+        {
+            hasItems = FileContextMenu.FillDevice(_treeMenu, device, () => viewModel.OpenDevice(device));
+        }
+        else
+        {
+            hasItems = viewModel.BeginActionScope(node);
+            if (hasItems)
+                FileContextMenu.Fill(_treeMenu, viewModel, isTreeMenu: true);
+
+            hasItems = hasItems && _treeMenu.Items.Count > 0;
+        }
+
+        if (!hasItems)
+        {
+            viewModel.EndActionScope();
+            return;
+        }
+
+        _treeMenuTarget = node;
+        node.IsContextTarget = true;
+        _treeMenu.ShowAt(NavigationTree, showAtPointer: true);
+    }
+
+    private static NavigationTreeNode? NodeUnder(object? source)
+        => (source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext as NavigationTreeNode;
+
+    // After the clicked item's command has read the scope
+    private void OnTreeMenuClosed(object? sender, EventArgs e) => Dispatcher.UIThread.Post(EndTreeMenu, DispatcherPriority.Background);
+
+    private void EndTreeMenu()
+    {
+        if (_treeMenuTarget is not null)
+            _treeMenuTarget.IsContextTarget = false;
+
+        _treeMenuTarget = null;
+        ViewModel?.EndActionScope();
+    }
+}

@@ -1,6 +1,7 @@
-using ADB_Explorer.AvaloniaUI.Models;
+﻿using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Helpers;
+using ADB_Explorer.Platform;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
@@ -48,9 +49,10 @@ public sealed partial class MainViewModel
     /// <summary>Fills <see cref="Actions"/> from the selection, location and clipboard, then refreshes the commands.</summary>
     private void UpdateFileActions()
     {
-        var device = SelectedDevice;
-        var folderOpen = IsFolderOpen;
-        List<FileClassBase> selection = [.. SelectedItems.Select(i => i.File).OfType<FileClassBase>()];
+        var scope = _scope;
+        var device = ActionDevice;
+        var folderOpen = scope is not null || IsFolderOpen;
+        List<FileClassBase> selection = [.. ActionItems.Select(i => i.File).OfType<FileClassBase>()];
         var single = selection is [{ IsDirectory: true } folder] ? folder : null;
 
         var clipboardIsSelection = CopyPaste.IsExactly(selection, device);
@@ -63,28 +65,46 @@ public sealed partial class MainViewModel
             EnableApk = CoreData.Settings.EnableApk,
             Device = device,
             HasRoot = device?.Root is RootStatus.Enabled,
-            ListingPath = folderOpen ? CurrentPath : null,
-            LocationCanWrite = folderOpen && _lister?.CurrentPath == CurrentPath && _lister.CurrentLocation?.CanWriteLocation == true,
+            ListingPath = folderOpen ? scope?.ParentPath ?? CurrentPath : null,
+            LocationCanWrite = scope?.CanWrite ?? (folderOpen && _lister?.CurrentPath == CurrentPath && _lister.CurrentLocation?.CanWriteLocation == true),
             IsSelectedPasteTarget = single is not null,
             IsSelectedTargetModifiable = single is not null && !DrivePaths.GetRestrictions(single.FullPath, device).ReadOnly,
             CutIsMove = clipboardIsSelection && CopyPaste.PasteEffect is ClipboardEffect.Move,
             CutIsCopy = clipboardIsSelection && CopyPaste.PasteEffect is ClipboardEffect.Copy,
             HasDirList = folderOpen,
+            IsRecycleBin = scope?.IsRecycleBin ?? IsRecycleBin,
         }.Derive();
 
         FileActionRules.ApplyAll(context, Actions);
+
+        // The shared rules leave the recycle bin's own to the app
+        Actions.IsRecycleBin = context.IsRecycleBin;
+        Actions.RestoreEnabled = context.IsRecycleBin && ActionItems.Any(i => i.TrashIndex is not null);
 
         // Items of this device into a writable folder, not into themselves or back where they were cut from
         Actions.PasteEnabled = folderOpen
             && context.IsWritable
             && CopyPaste.HasClipboardFiles
             && CopyPaste.IsFromDevice(device)
-            && !CopyPaste.IsPasteIntoSource(CurrentPath, device);
+            && !CopyPaste.IsPasteIntoSource(ActionFolder, device);
+
+        // Drives and saved locations in the tree aren't deleted, renamed or moved from their menu, as in the Windows app
+        if (scope is not null)
+        {
+            if (scope.ForbidDestructive)
+                Actions.DeleteEnabled = Actions.RenameEnabled = Actions.CutEnabled = false;
+
+            if (scope.ForbidPaste)
+                Actions.PasteEnabled = false;
+
+            if (scope.ForbidNew)
+                Actions.ContextNewEnabled = Actions.NewEnabled = false;
+        }
 
         // Busy means a listing or an operation is running; nothing acts on the old rows meanwhile
         if (IsBusy)
         {
-            Actions.CutEnabled = Actions.CopyEnabled = Actions.RenameEnabled = Actions.DeleteEnabled = false;
+            Actions.CutEnabled = Actions.CopyEnabled = Actions.RenameEnabled = Actions.DeleteEnabled = Actions.RestoreEnabled = false;
             Actions.IsCopyItemPathEnabled = false;
         }
 
@@ -94,6 +114,7 @@ public sealed partial class MainViewModel
         CopyItemPathCommand.NotifyCanExecuteChanged();
         RenameCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
+        RestoreCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         CutCommand.NotifyCanExecuteChanged();
         PasteCommand.NotifyCanExecuteChanged();
@@ -107,31 +128,46 @@ public sealed partial class MainViewModel
     private bool CanCreate() => Actions.NewEnabled;
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
-    private async Task NewFolder()
-    {
-        if (Prompts is null || SelectedDevice is not { } device)
-            return;
-
-        var name = await Prompts.AskTextAsync(Strings.Resources.S_NEW_FOLDER, UniqueName(Strings.Resources.S_NEW_FOLDER), Strings.Resources.S_NEW_FOLDER);
-        if (ValidateNewName(name, null) is not { } valid)
-            return;
-
-        var target = ChildPath(CurrentPath, valid);
-        await RunAsync(() => DeviceFileCommands.MakeDirs(device.ID, [target]));
-    }
+    private Task NewFolder() => NewItem(isFolder: true);
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
-    private async Task NewFile()
+    private Task NewFile() => NewItem(isFolder: false);
+
+    /// <summary>
+    /// In the open folder, as the Windows app: a placeholder row on top, named inline, created on commit.
+    /// From the tree's menu (another folder), the name is asked for.
+    /// </summary>
+    private async Task NewItem(bool isFolder)
     {
-        if (Prompts is null || SelectedDevice is not { } device)
+        if (ActionDevice is not { } device)
             return;
 
-        var name = await Prompts.AskTextAsync(Strings.Resources.S_MENU_FILE, UniqueName(Strings.Resources.S_MENU_FILE), Strings.Resources.S_MENU_NEW);
-        if (ValidateNewName(name, null) is not { } valid)
+        var defaultName = isFolder ? Strings.Resources.S_NEW_FOLDER : Strings.Resources.S_NEW_ITEM;
+
+        if (_scope is null)
+        {
+            var name = UniqueName(defaultName);
+            var type = isFolder ? AbstractFile.FileType.Folder : AbstractFile.FileType.File;
+            var kind = isFolder ? FileKind.Folder : FileKind.File;
+            var item = new FileItem(name, ChildPath(CurrentPath, name), kind, type, null, null) { IsTemp = true };
+
+            _listing.Insert(0, item);
+            Items.Insert(0, item);
+            Prompts?.SelectOnly(item);
+            StartRename(item);
+
+            return;
+        }
+
+        if (Prompts is null)
             return;
 
-        var target = ChildPath(CurrentPath, valid);
-        await RunAsync(() => DeviceFileCommands.MakeFile(device.ID, target));
+        var asked = await Prompts.AskTextAsync(defaultName, defaultName, isFolder ? Strings.Resources.S_NEW_FOLDER : Strings.Resources.S_MENU_NEW);
+        if (ValidateNewName(asked, null) is not { } valid)
+            return;
+
+        var target = ChildPath(ActionFolder, valid);
+        await RunAsync(() => isFolder ? DeviceFileCommands.MakeDirs(device.ID, [target]) : DeviceFileCommands.MakeFile(device.ID, target));
     }
 
     /// <summary>The selected items' paths, one per line, or the open folder's without a selection.</summary>
@@ -141,7 +177,7 @@ public sealed partial class MainViewModel
         if (Prompts is null)
             return;
 
-        var paths = SelectedItems.Count > 0 ? SelectedItems.Select(i => i.FullPath) : [CurrentPath];
+        var paths = ActionItems.Count > 0 ? ActionItems.Select(i => i.FullPath) : [ActionFolder];
         await Prompts.CopyTextAsync(string.Join(Environment.NewLine, paths));
     }
 
@@ -154,63 +190,241 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void InvertSelection() => Prompts?.ChangeSelection(SelectionChange.Invert);
 
+    /// <summary>Renames inline in the list; from the tree's menu, asks for the name.</summary>
     [RelayCommand(CanExecute = nameof(CanRename))]
     private async Task Rename()
     {
-        if (Prompts is null || SelectedDevice is not { } device || SelectedItems is not [var item])
+        if (ActionDevice is not { } device || ActionItems is not [var item])
+            return;
+
+        if (_scope is null)
+        {
+            // F2 again leaves the edit, keeping the name as typed, as in the Windows app
+            if (item.Rename.IsActive)
+                RenameRequested?.Invoke(item, RenameEnd.Commit);
+            else
+                StartRename(item);
+
+            return;
+        }
+
+        if (Prompts is null)
             return;
 
         var name = await Prompts.AskTextAsync(Strings.Resources.S_MENU_RENAME, item.Name, Strings.Resources.S_MENU_RENAME);
         if (name == item.Name || ValidateNewName(name, item) is not { } valid)
             return;
 
+        await RenameOnDevice(device, item, valid);
+    }
+
+    private Task RenameOnDevice(LogicalDeviceViewModel device, FileItem item, string name)
+    {
+        var target = ChildPath(ParentPath(item.FullPath) ?? CurrentPath, name);
+
+        return RunAsync(() => Check(DeviceFileCommands.Move(device.ID, item.FullPath, target, out var error), error));
+    }
+
+    public enum RenameEnd { Commit, Cancel }
+
+    /// <summary>Asks the view to end an inline edit, reading the text it holds.</summary>
+    public event Action<FileItem, RenameEnd>? RenameRequested;
+
+    /// <summary>Raised when an inline edit begins, so the view can scroll to it and focus its box.</summary>
+    public event Action<FileItem>? RenameStarted;
+
+    private FileItem? _renaming;
+
+    public void StartRename(FileItem item)
+    {
+        if (_renaming is { } other && other != item)
+            RenameRequested?.Invoke(other, RenameEnd.Commit);
+
+        _renaming = item;
+        item.Rename.IsActive = true;
+        Actions.IsExplorerEditing = true;
+        RenameStarted?.Invoke(item);
+    }
+
+    /// <summary>
+    /// Ends the edit with the typed name. An unusable name keeps the edit open with the reason in the status bar,
+    /// as the Windows app does; an unchanged one just ends it.
+    /// </summary>
+    /// <returns>Whether the edit ended.</returns>
+    public bool CommitRename(FileItem item, string text)
+    {
+        if (!item.Rename.IsActive || ActionDevice is not { } device)
+            return true;
+
+        var trimmed = text.Trim();
+        if (item.IsTemp && trimmed.Length == 0)
+        {
+            CancelRename(item);
+            return true;
+        }
+
+        if (!item.IsTemp && trimmed == item.Name)
+        {
+            EndRename(item);
+            return true;
+        }
+
+        if (ValidateNewName(trimmed, item) is not { } valid)
+            return false;
+
+        EndRename(item);
+
+        if (!item.IsTemp)
+        {
+            _ = RenameOnDevice(device, item, valid);
+            return true;
+        }
+
         var target = ChildPath(CurrentPath, valid);
-        await RunAsync(() => Check(DeviceFileCommands.Move(device.ID, item.FullPath, target, out var error), error));
+        var isFolder = item.Type is AbstractFile.FileType.Folder;
+        _ = RunAsync(() => isFolder ? DeviceFileCommands.MakeDirs(device.ID, [target]) : DeviceFileCommands.MakeFile(device.ID, target));
+
+        return true;
+    }
+
+    /// <summary>Ends the edit; a new item that wasn't named yet is dropped.</summary>
+    public void CancelRename(FileItem item)
+    {
+        EndRename(item);
+
+        if (!item.IsTemp)
+            return;
+
+        _listing.Remove(item);
+        Items.Remove(item);
+    }
+
+    private void EndRename(FileItem item)
+    {
+        item.Rename.IsActive = false;
+        if (_renaming == item)
+            _renaming = null;
+
+        Actions.IsExplorerEditing = false;
     }
 
     private bool CanRename() => Actions.RenameEnabled;
 
-    private bool CanCopyItemPath() => Actions.IsCopyItemPathEnabled || (SelectedItems.Count == 0 && Actions.IsCopyCurrentPathEnabled);
+    private bool CanCopyItemPath() => Actions.IsCopyItemPathEnabled || (ActionItems.Count == 0 && Actions.IsCopyCurrentPathEnabled);
 
-    /// <summary>Deletes permanently; there is no recycle bin here yet.</summary>
+    /// <summary>
+    /// Moves the selection to the recycle bin when it's enabled, as the Windows app does, without asking.
+    /// Otherwise, and in the bin itself, deletes permanently after asking.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanDelete))]
     private async Task Delete()
     {
-        if (Prompts is null || SelectedDevice is not { } device)
+        if (Prompts is null || ActionDevice is not { } device)
             return;
 
-        var items = SelectedItems.ToList();
+        var items = ActionItems.ToList();
+        var inBin = _scope is null && IsRecycleBin;
+
+        if (CoreData.Settings.EnableRecycle && !inBin)
+        {
+            await RunAsync(() => RecycleItems(device, items));
+            return;
+        }
+
         // The Windows app's wording: the names (or how many), then Delete
         var what = items is [var single] ? single.Name : Strings.Plurals.Items(items.Count);
         if (!await Prompts.ConfirmAsync(Strings.Resources.S_DEL_CONF_TITLE, string.Format(Strings.Resources.S_DELETE_PERMANENT, what), Strings.Resources.S_DELETE_ACTION))
             return;
 
-        await RunAsync(() => Check(DeviceFileCommands.Delete(device.ID, items.Select(i => i.FullPath), out var error), error));
+        var paths = items.Select(i => i.FullPath);
+        if (inBin)
+        {
+            var indexers = items.Select(i => i.TrashIndex).OfType<TrashIndexer>();
+            await RunAsync(() => Check(RecycleBin.Delete(device.ID, paths, indexers, out var error), error));
+            UpdateTrashCount(device);
+        }
+        else
+        {
+            await RunAsync(() => Check(DeviceFileCommands.Delete(device.ID, paths, out var error), error));
+        }
+    }
+
+    private Task RecycleItems(LogicalDeviceViewModel device, List<FileItem> items)
+    {
+        List<string> errors = [];
+        foreach (var item in items)
+        {
+            if (RecycleBin.Recycle(device.ID, item.FullPath, out var error) is null)
+                errors.Add($"{item.Name}: {error.Trim()}");
+        }
+
+        UpdateTrashCount(device);
+
+        if (errors.Count > 0)
+            throw new Exception(string.Join("; ", errors));
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Moves the selected items in the recycle bin back where they were deleted from.</summary>
+    [RelayCommand(CanExecute = nameof(CanRestore))]
+    private async Task Restore()
+    {
+        if (ActionDevice is not { } device)
+            return;
+
+        var items = ActionItems.Where(i => i.TrashIndex is not null).ToList();
+        await RunAsync(() =>
+        {
+            List<string> errors = [];
+            foreach (var item in items)
+            {
+                if (!RecycleBin.Restore(device.ID, item.TrashIndex!, out var error))
+                    errors.Add($"{item.Name}: {error.Trim()}");
+            }
+
+            UpdateTrashCount(device);
+
+            if (errors.Count > 0)
+                throw new Exception(string.Join("; ", errors));
+
+            return Task.CompletedTask;
+        });
+    }
+
+    private bool CanRestore() => Actions.RestoreEnabled;
+
+    /// <summary>Recounts the bin for its drive card and tree icon; safe off the UI thread.</summary>
+    private static void UpdateTrashCount(LogicalDeviceViewModel device)
+    {
+        var count = RecycleBin.Count(device.ID);
+        PlatformServices.Dispatcher.Post(() =>
+            device.Drives.OfType<VirtualDriveViewModel>().FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Trash)?.SetItemsCount(count));
     }
 
     private bool CanDelete() => Actions.DeleteEnabled;
 
     [RelayCommand(CanExecute = nameof(CanCopy))]
-    private void Copy() => SetClipboard([.. SelectedItems], ClipboardEffect.Copy);
+    private void Copy() => SetClipboard([.. ActionItems], ClipboardEffect.Copy);
 
     private bool CanCopy() => Actions.CopyEnabled;
 
     private bool CanCut() => Actions.CutEnabled;
 
     [RelayCommand(CanExecute = nameof(CanCut))]
-    private void Cut() => SetClipboard([.. SelectedItems], ClipboardEffect.Move);
+    private void Cut() => SetClipboard([.. ActionItems], ClipboardEffect.Move);
 
     /// <summary>Pastes into the open folder; copies get a new name when theirs is taken.</summary>
     [RelayCommand(CanExecute = nameof(CanPaste))]
     private async Task Paste()
     {
-        if (!CopyPaste.HasClipboardFiles || SelectedDevice is not { } device)
+        if (!CopyPaste.HasClipboardFiles || ActionDevice is not { } device)
             return;
 
         var items = ClipboardItems;
         var isCut = CopyPaste.IsCut;
-        var folder = CurrentPath;
-        var taken = _listing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+        var folder = ActionFolder;
+        var taken = ActionListing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
 
         await RunAsync(() =>
         {
@@ -303,7 +517,7 @@ public sealed partial class MainViewModel
             problem = "That name can't be used.";
         else if (trimmed.Contains('/'))
             problem = "Names can't contain \"/\".";
-        else if (_listing.Any(i => i != renaming && i.Name == trimmed))
+        else if (ActionListing.Any(i => i != renaming && i.Name == trimmed))
             problem = $"\"{trimmed}\" already exists here.";
 
         if (problem is null)
@@ -314,7 +528,7 @@ public sealed partial class MainViewModel
         return null;
     }
 
-    private string UniqueName(string name) => UniqueName(name, _listing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal), keepExtension: false);
+    private string UniqueName(string name) => UniqueName(name, ActionListing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal), keepExtension: false);
 
     /// <summary>"name", else "name (2)", "name (3)"…, optionally keeping the extension last.</summary>
     private static string UniqueName(string name, HashSet<string> taken, bool keepExtension)

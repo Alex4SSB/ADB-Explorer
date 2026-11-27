@@ -220,9 +220,19 @@
                                 <Style Selector="TreeView.pageActive TreeViewItem:selected /template/ Border#PART_LayoutRoot">
                                     <Setter Property="Background" Value="Transparent" />
                                 </Style>
+                                <Style Selector="Border.treeRow">
+                                    <Setter Property="BorderThickness" Value="1" />
+                                    <Setter Property="BorderBrush" Value="Transparent" />
+                                    <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+                                </Style>
+                                <Style Selector="Border.treeRow.contextTarget">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                </Style>
                             </TreeView.Styles>
                             <TreeView.ItemTemplate>
                                 <TreeDataTemplate x:DataType="core:NavigationTreeNode" ItemsSource="{Binding Children}">
+                                    <!--  Marked while its context menu is open, as in the Windows app  -->
+                                    <Border Classes.contextTarget="{Binding IsContextTarget}" Classes="treeRow">
                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                         <Button
                                             Width="20"
@@ -240,6 +250,7 @@
                                             Text="{Binding DisplayName}"
                                             TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
+                                    </Border>
                                 </TreeDataTemplate>
                             </TreeView.ItemTemplate>
                         </TreeView>
@@ -357,7 +368,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="vm:TransferItem">
+                                <DataTemplate DataType="vm:TransferOperation">
                                     <StackPanel
                                         Orientation="Horizontal"
                                         Spacing="8"
@@ -740,16 +751,18 @@
                                 </Grid>
                             </Grid>
 
+                            <!--  The rubber band draws over the list; presses, drags and releases are handled in MainWindow.FileListMouse  -->
+                            <Panel x:Name="FileListHost" Grid.Row="1">
                             <ListBox
                                 x:Name="FileList"
-                                Grid.Row="1"
-                                DoubleTapped="OnFileListDoubleTapped"
                                 ItemsSource="{Binding Items}"
                                 KeyDown="OnFileListKeyDown"
                                 SelectionChanged="OnFileListSelectionChanged"
                                 SelectionMode="Multiple">
                                 <ListBox.Styles>
+                                    <!--  Rows span only the shown columns, as in the Windows app, so the space beside them is empty space  -->
                                     <Style Selector="ListBox#FileList ListBoxItem">
+                                        <Setter Property="HorizontalAlignment" Value="Left" />
                                         <Setter Property="Padding" Value="12,0" />
                                         <Setter Property="MinHeight" Value="32" />
                                     </Style>
@@ -775,7 +788,6 @@
                                                 <ColumnDefinition Width="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).Columns.ModifiedWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
                                                 <ColumnDefinition Width="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).Columns.TypeWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
                                                 <ColumnDefinition Width="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).Columns.SizeWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
-                                                <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Grid.Styles>
                                                 <Style Selector="TextBlock">
@@ -788,7 +800,18 @@
                                                 HorizontalAlignment="Center"
                                                 VerticalAlignment="Center"
                                                 Content="{Binding Icon}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Name}" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                IsVisible="{Binding !Rename.IsActive}"
+                                                Text="{Binding Name}" />
+                                            <!--  Inline rename, as the Windows app's edit mode (MainWindow.Rename)  -->
+                                            <TextBox
+                                                Grid.Column="1"
+                                                Margin="4,0"
+                                                VerticalAlignment="Center"
+                                                Classes="renameBox"
+                                                IsVisible="{Binding Rename.IsActive}"
+                                                Text="{Binding Name, Mode=OneTime}" />
                                             <TextBlock Grid.Column="2" Text="{Binding ModifiedText}" />
                                             <TextBlock Grid.Column="3" Text="{Binding TypeName}" />
                                             <TextBlock
@@ -799,6 +822,16 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+                            <Canvas ClipToBounds="True" IsHitTestVisible="False">
+                                <Border
+                                    x:Name="SelectionRect"
+                                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    IsVisible="False">
+                                    <Border Background="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.25" />
+                                </Border>
+                            </Canvas>
+                            </Panel>
                         </Grid>
                     </Grid>
                 </DockPanel>

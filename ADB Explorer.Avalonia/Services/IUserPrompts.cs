@@ -1,3 +1,4 @@
+using ADB_Explorer.AvaloniaUI.Models;
 namespace ADB_Explorer.AvaloniaUI.Services;
 
 /// <summary>Questions the view-model asks the user; the window shows them as dialogs.</summary>
@@ -18,6 +19,9 @@ public interface IUserPrompts
 
     /// <summary>Changes the file list's selection, for the toolbar's select all / none / invert.</summary>
     void ChangeSelection(SelectionChange change);
+
+    /// <summary>Selects just this row of the file list.</summary>
+    void SelectOnly(FileItem item);
 }
 
 public enum SelectionChange

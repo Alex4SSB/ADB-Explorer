@@ -4,6 +4,7 @@ using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Models.Icons;
+using ADB_Explorer.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -21,13 +22,18 @@ public static class FileContextMenu
 {
     private const double IconSize = 16;
 
+    /// <summary>For the menu being filled.</summary>
+    private static bool _showGestures = true;
+
     /// <summary>An icon wider than the menu's icon slot, drawn at full size over the gap before the text (App.axaml).</summary>
     private const string WideIcon = "wideIcon";
 
     private sealed record Entry(string Header, Control? Icon, Action? Run, string? Gesture = null, IReadOnlyList<object>? Children = null, bool IsChecked = false);
 
-    public static void Fill(MenuFlyout flyout, MainViewModel vm)
+    /// <param name="isTreeMenu">The tree's menu shows no shortcuts and no empty placeholder, as in the Windows app.</param>
+    public static void Fill(MenuFlyout flyout, MainViewModel vm, bool isTreeMenu = false)
     {
+        _showGestures = !isTreeMenu;
         flyout.Items.Clear();
 
         List<List<Entry>> groups = [Sorting(vm), Opening(vm), Transfers(vm), New(vm), Clipboard(vm), Archive(vm), ItemActions(vm), Package(vm), Deleting(vm)];
@@ -45,8 +51,57 @@ public static class FileContextMenu
         }
 
         // The Windows app's empty placeholder
-        if (visible.Count == 0)
+        if (visible.Count == 0 && !isTreeMenu)
             flyout.Items.Add(Item(new(R.S_MENU_EMPTY, AppIcon(Ic.Subtract), null)));
+    }
+
+    /// <summary>A device node's menu, as the Windows app's DeviceContextMenu: only what's enabled shows.</summary>
+    /// <returns>False when nothing applies, so no menu opens.</returns>
+    public static bool FillDevice(MenuFlyout flyout, LogicalDeviceViewModel device, Action open)
+    {
+        _showGestures = false;
+        flyout.Items.Clear();
+
+        static Entry? Enabled(string header, Control? icon, BaseAction action)
+            => action.IsEnabled ? new(header, icon, action.Execute) : null;
+
+        var canOpen = device.Status is DeviceStatus.Ok && device.Type is not DeviceType.Sideload;
+        List<Entry?> opening =
+        [
+            canOpen ? new(R.S_OPEN_IN_NEW_TAB, Composed(ComposedIcons.OpenInNewTab), open) : null,
+            Enabled(device.OpenInExplorerCommand.Description, Composed(ComposedIcons.FolderOpen), device.OpenInExplorerCommand),
+        ];
+
+        var toggleRoot = device.Root is RootStatus.Enabled ? R.S_BUTTON_DISABLE : R.S_BUTTON_ENABLE;
+        List<Entry?> device_ =
+        [
+            canOpen
+                ? new(string.Format(R.S_ROOT_STATUS_TITLE, device.RootString), AppIcon(Ic.Admin), null, Children: [.. new[] { Enabled(toggleRoot, null, device.ToggleRootCommand) }.OfType<Entry>().Select(e => (object)e)])
+                : null,
+            device.Status is DeviceStatus.Ok
+                ? new(R.S_DEVICE_REBOOT_TITLE, AppIcon(Ic.ArrowCounterclockwise), null, Children: [.. device.RebootCommands.Select(c => Enabled(c.Description, null, c)).OfType<Entry>().Select(e => (object)e)])
+                : null,
+            Enabled(device.RemoveCommand.Description, AppIcon(Ic.Dismiss), device.RemoveCommand),
+            Enabled(R.S_REBOOT_SIDELOAD, AppIcon(Ic.Firmware), device.SideloadCommand),
+        ];
+
+        var visible = new[] { opening, device_ }
+            .Select(g => g.OfType<Entry>().Where(e => e.Run is not null || e.Children is { Count: > 0 }).ToList())
+            .Where(g => g.Count > 0)
+            .ToList();
+
+        for (var i = 0; i < visible.Count; i++)
+        {
+            if (i > 0)
+                flyout.Items.Add(new Separator());
+
+            foreach (var entry in visible[i])
+            {
+                flyout.Items.Add(Item(entry));
+            }
+        }
+
+        return visible.Count > 0;
     }
 
     private static List<Entry> Sorting(MainViewModel vm)
@@ -85,7 +140,7 @@ public static class FileContextMenu
 
     private static List<Entry> Opening(MainViewModel vm)
     {
-        if (vm.SelectedItems is not [{ IsFolderLike: true } folder])
+        if (vm.ActionItems is not [{ IsFolderLike: true } folder])
             return [];
 
         return
@@ -97,7 +152,7 @@ public static class FileContextMenu
 
     private static List<Entry> Transfers(MainViewModel vm)
     {
-        if (vm.SelectedItems.Count > 0)
+        if (vm.ActionItems.Count > 0)
         {
             return vm.Actions.PullEnabled
                 ? [new(R.S_PULL_ACTION, TransferIcon(pull: true), () => vm.PullCommand.Execute(null), "Alt+C")]
@@ -157,7 +212,7 @@ public static class FileContextMenu
             var paste = clipboard.IsCut ? Strings.Plurals.PasteCutItems(count) : Strings.Plurals.PasteCopiedItems(count);
             entries.Add(new(paste, Composed(ComposedIcons.Paste), () => vm.PasteCommand.Execute(null), "Ctrl+V"));
 
-            if (!clipboard.IsCut && count == 1 && vm.SelectedDevice?.Root is RootStatus.Enabled)
+            if (!clipboard.IsCut && count == 1 && vm.ActionDevice?.Root is RootStatus.Enabled)
                 entries.Add(new(R.S_MENU_PASTE_LINK, Composed(ComposedIcons.DocumentLink), static () => { }, "Ctrl+L"));
         }
 
@@ -167,9 +222,9 @@ public static class FileContextMenu
     private static List<Entry> Archive(MainViewModel vm)
     {
         List<Entry> entries = [];
-        var selection = vm.SelectedItems.ToList();
+        var selection = vm.ActionItems.ToList();
 
-        if (selection is [{ Kind: FileKind.File } archive] && vm.SelectedDevice is { } device && ArchiveFormats.CanBrowse(archive.Name, device.ID))
+        if (selection is [{ Kind: FileKind.File } archive] && vm.ActionDevice is { } device && ArchiveFormats.CanBrowse(archive.Name, device.ID))
         {
             entries.Add(new(R.S_MENU_COPY_CONTENTS, Composed(ComposedIcons.CopyArrowRight), static () => { }));
             entries.Add(new(R.S_MENU_EXTRACT_HERE, Composed(ComposedIcons.FolderArrowRight), static () => { }));
@@ -184,7 +239,7 @@ public static class FileContextMenu
     private static List<Entry> ItemActions(MainViewModel vm)
     {
         List<Entry> entries = [];
-        var selection = vm.SelectedItems.ToList();
+        var selection = vm.ActionItems.ToList();
 
         if (vm.RenameCommand.CanExecute(null))
             entries.Add(new(R.S_MENU_RENAME, Composed(ComposedIcons.RenameA), () => vm.RenameCommand.Execute(null), "F2"));
@@ -195,7 +250,7 @@ public static class FileContextMenu
         if (vm.Actions.IsCopyItemPathEnabled)
             entries.Add(new(R.S_COPY_PATH, Composed(PlatformIcons.ItemPath), () => vm.CopyItemPathCommand.Execute(null), "Ctrl+Shift+C"));
 
-        if (selection is [{ IsFolderLike: true } folder] && vm.SelectedDevice is { } device)
+        if (selection is [{ IsFolderLike: true } folder] && vm.ActionDevice is { } device)
         {
             var key = device.SavedLocationsKey;
             var saved = CoreData.Settings.SavedLocations.FirstOrDefault(e => e.DeviceId == key && e.Path == folder.FullPath);
@@ -226,9 +281,16 @@ public static class FileContextMenu
     }
 
     private static List<Entry> Deleting(MainViewModel vm)
-        => vm.DeleteCommand.CanExecute(null)
-            ? [new(R.S_DELETE_ACTION, Composed(ComposedIcons.Delete), () => vm.DeleteCommand.Execute(null), "Delete")]
-            : [];
+    {
+        List<Entry> entries = [];
+        if (vm.RestoreCommand.CanExecute(null))
+            entries.Add(new(R.S_RESTORE_ACTION, Composed(ComposedIcons.Restore), () => vm.RestoreCommand.Execute(null)));
+
+        if (vm.DeleteCommand.CanExecute(null))
+            entries.Add(new(R.S_DELETE_ACTION, Composed(ComposedIcons.Delete), () => vm.DeleteCommand.Execute(null), "Delete"));
+
+        return entries;
+    }
 
     private static IReadOnlyList<object> TarFormats()
         => [.. new[] { ".tar", ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst" }.Select(ext => (object)new Entry(ext, null, static () => { }))];
@@ -239,7 +301,7 @@ public static class FileContextMenu
         if (entry.Icon?.Classes.Contains(WideIcon) is true)
             item.Classes.Add(WideIcon);
 
-        if (entry.Gesture is { } gesture)
+        if (_showGestures && entry.Gesture is { } gesture)
             item.InputGesture = KeyGesture.Parse(gesture);
 
         if (entry.IsChecked)
