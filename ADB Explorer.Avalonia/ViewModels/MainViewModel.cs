@@ -81,7 +81,7 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedItems.CollectionChanged += (_, _) =>
         {
             UpdateStatus();
-            NotifyFileCommands();
+            UpdateFileActions();
         };
 
         Tree = CreateTree();
@@ -158,10 +158,10 @@ public sealed partial class MainViewModel : ObservableObject
         if (newValue is not null)
             newValue.PropertyChanged += OnSelectedDevicePropertyChanged;
 
-        NotifyFileCommands();
+        UpdateFileActions();
     }
 
-    partial void OnCurrentPathChanged(string value) => NotifyFileCommands();
+    partial void OnCurrentPathChanged(string value) => UpdateFileActions();
 
     private void OnSelectedDevicePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -370,6 +370,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (sender != _lister || _lister is null || IsDrivesView || _lister.CurrentPath != CurrentPath)
             return;
+
+        // The location's access is probed after it opens; writability decides what can change here
+        if (e.PropertyName == nameof(DirectoryLister<FileClassBase>.CurrentLocation))
+            UpdateFileActions();
 
         var listingDone = e.PropertyName == nameof(DirectoryLister<FileClassBase>.InProgress) && !_lister.InProgress;
         var linksDone = e.PropertyName == nameof(DirectoryLister<FileClassBase>.IsLinkListingFinished) && _lister.IsLinkListingFinished;

@@ -1,5 +1,7 @@
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
+using ADB_Explorer.Helpers;
+using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -7,28 +9,86 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
 
-/// <summary>Items copied or cut, waiting for a paste on the same device.</summary>
-public sealed record FileClipboard(string DeviceId, IReadOnlyList<FileItem> Items, bool IsCut);
-
 public sealed partial class MainViewModel
 {
     /// <summary>Set by the window; operations that need an answer do nothing without it.</summary>
     public IUserPrompts? Prompts { get; set; }
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(PasteCommand))]
-    [NotifyPropertyChangedFor(nameof(CutItemsCount))]
-    public partial FileClipboard? Clipboard { get; set; }
+    /// <summary>Items copied or cut, waiting for a paste on the same device.</summary>
+    public CopyPasteServiceBase CopyPaste { get; } = new();
 
-    /// <summary>How many cut items wait for a paste, shown next to Paste as in the Windows app; empty without any.</summary>
-    public string CutItemsCount => Clipboard is { IsCut: true, Items.Count: > 0 } clipboard ? $"{clipboard.Items.Count}" : "";
+    /// <summary>The rows <see cref="CopyPaste"/> holds, which the paste needs for their names and kinds.</summary>
+    public IReadOnlyList<FileItem> ClipboardItems { get; private set; } = [];
+
+    /// <summary>How many items wait for a paste, shown next to Paste as in the Windows app; empty without any.</summary>
+    public string CutItemsCount => CopyPaste.HasClipboardFiles ? $"{CopyPaste.Files.Length}" : "";
+
+    private void SetClipboard(IReadOnlyList<FileItem> items, ClipboardEffect effect)
+    {
+        if (effect is ClipboardEffect.None || SelectedDevice is not { } device)
+        {
+            CopyPaste.ClearItems();
+            ClipboardItems = [];
+        }
+        else
+        {
+            CopyPaste.SetDeviceItems(device, items.Select(i => i.FullPath), effect);
+            ClipboardItems = items;
+        }
+
+        OnPropertyChanged(nameof(CutItemsCount));
+        UpdateFileActions();
+    }
 
     private bool IsFolderOpen => !IsDrivesView && SelectedDevice is not null && !IsBusy;
 
-    private bool HasSelection => IsFolderOpen && SelectedItems.Count > 0;
+    /// <summary>Which file actions apply, by the rules the Windows app uses.</summary>
+    public FileActionsEnableBase Actions { get; } = new();
 
-    private void NotifyFileCommands()
+    /// <summary>Fills <see cref="Actions"/> from the selection, location and clipboard, then refreshes the commands.</summary>
+    private void UpdateFileActions()
     {
+        var device = SelectedDevice;
+        var folderOpen = IsFolderOpen;
+        List<FileClassBase> selection = [.. SelectedItems.Select(i => i.File).OfType<FileClassBase>()];
+        var single = selection is [{ IsDirectory: true } folder] ? folder : null;
+
+        var clipboardIsSelection = CopyPaste.IsExactly(selection, device);
+
+        var context = new FileActionContext
+        {
+            Selection = selection,
+            IsExplorerVisible = folderOpen,
+            IsDriveViewVisible = IsDrivesView && device is not null,
+            EnableApk = CoreData.Settings.EnableApk,
+            Device = device,
+            HasRoot = device?.Root is RootStatus.Enabled,
+            ListingPath = folderOpen ? CurrentPath : null,
+            LocationCanWrite = folderOpen && _lister?.CurrentPath == CurrentPath && _lister.CurrentLocation?.CanWriteLocation == true,
+            IsSelectedPasteTarget = single is not null,
+            IsSelectedTargetModifiable = single is not null && !DrivePaths.GetRestrictions(single.FullPath, device).ReadOnly,
+            CutIsMove = clipboardIsSelection && CopyPaste.PasteEffect is ClipboardEffect.Move,
+            CutIsCopy = clipboardIsSelection && CopyPaste.PasteEffect is ClipboardEffect.Copy,
+            HasDirList = folderOpen,
+        }.Derive();
+
+        FileActionRules.ApplyAll(context, Actions);
+
+        // Items of this device into a writable folder, not into themselves or back where they were cut from
+        Actions.PasteEnabled = folderOpen
+            && context.IsWritable
+            && CopyPaste.HasClipboardFiles
+            && CopyPaste.IsFromDevice(device)
+            && !CopyPaste.IsPasteIntoSource(CurrentPath, device);
+
+        // Busy means a listing or an operation is running; nothing acts on the old rows meanwhile
+        if (IsBusy)
+        {
+            Actions.CutEnabled = Actions.CopyEnabled = Actions.RenameEnabled = Actions.DeleteEnabled = false;
+            Actions.IsCopyItemPathEnabled = false;
+        }
+
+        Actions.NotifyAllChanged();
         NewFolderCommand.NotifyCanExecuteChanged();
         NewFileCommand.NotifyCanExecuteChanged();
         CopyItemPathCommand.NotifyCanExecuteChanged();
@@ -39,9 +99,11 @@ public sealed partial class MainViewModel
         PasteCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnIsBusyChanged(bool value) => NotifyFileCommands();
+    partial void OnIsBusyChanged(bool value) => UpdateFileActions();
 
-    [RelayCommand(CanExecute = nameof(IsFolderOpen))]
+    private bool CanCreate() => Actions.NewEnabled;
+
+    [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task NewFolder()
     {
         if (Prompts is null || SelectedDevice is not { } device)
@@ -55,7 +117,7 @@ public sealed partial class MainViewModel
         await RunAsync(() => DeviceFileCommands.MakeDirs(device.ID, [target]));
     }
 
-    [RelayCommand(CanExecute = nameof(IsFolderOpen))]
+    [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task NewFile()
     {
         if (Prompts is null || SelectedDevice is not { } device)
@@ -70,7 +132,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>The selected items' paths, one per line, or the open folder's without a selection.</summary>
-    [RelayCommand(CanExecute = nameof(IsFolderOpen))]
+    [RelayCommand(CanExecute = nameof(CanCopyItemPath))]
     private async Task CopyItemPath()
     {
         if (Prompts is null)
@@ -103,10 +165,12 @@ public sealed partial class MainViewModel
         await RunAsync(() => Check(DeviceFileCommands.Move(device.ID, item.FullPath, target, out var error), error));
     }
 
-    private bool CanRename() => IsFolderOpen && SelectedItems.Count == 1;
+    private bool CanRename() => Actions.RenameEnabled;
+
+    private bool CanCopyItemPath() => Actions.IsCopyItemPathEnabled || (SelectedItems.Count == 0 && Actions.IsCopyCurrentPathEnabled);
 
     /// <summary>Deletes permanently; there is no recycle bin here yet.</summary>
-    [RelayCommand(CanExecute = nameof(HasSelection))]
+    [RelayCommand(CanExecute = nameof(CanDelete))]
     private async Task Delete()
     {
         if (Prompts is null || SelectedDevice is not { } device)
@@ -121,26 +185,34 @@ public sealed partial class MainViewModel
         await RunAsync(() => Check(DeviceFileCommands.Delete(device.ID, items.Select(i => i.FullPath), out var error), error));
     }
 
-    [RelayCommand(CanExecute = nameof(HasSelection))]
-    private void Copy() => Clipboard = new(SelectedDevice!.ID, [.. SelectedItems], IsCut: false);
+    private bool CanDelete() => Actions.DeleteEnabled;
 
-    [RelayCommand(CanExecute = nameof(HasSelection))]
-    private void Cut() => Clipboard = new(SelectedDevice!.ID, [.. SelectedItems], IsCut: true);
+    [RelayCommand(CanExecute = nameof(CanCopy))]
+    private void Copy() => SetClipboard([.. SelectedItems], ClipboardEffect.Copy);
+
+    private bool CanCopy() => Actions.CopyEnabled;
+
+    private bool CanCut() => Actions.CutEnabled;
+
+    [RelayCommand(CanExecute = nameof(CanCut))]
+    private void Cut() => SetClipboard([.. SelectedItems], ClipboardEffect.Move);
 
     /// <summary>Pastes into the open folder; copies get a new name when theirs is taken.</summary>
     [RelayCommand(CanExecute = nameof(CanPaste))]
     private async Task Paste()
     {
-        if (Clipboard is not { } clipboard || SelectedDevice is not { } device)
+        if (!CopyPaste.HasClipboardFiles || SelectedDevice is not { } device)
             return;
 
+        var items = ClipboardItems;
+        var isCut = CopyPaste.IsCut;
         var folder = CurrentPath;
         var taken = _listing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
 
         await RunAsync(() =>
         {
             List<string> errors = [];
-            foreach (var item in clipboard.Items)
+            foreach (var item in items)
             {
                 if (IsUnder(folder, item.FullPath))
                 {
@@ -149,16 +221,16 @@ public sealed partial class MainViewModel
                 }
 
                 // Cutting into the folder it came from leaves it in place
-                if (clipboard.IsCut && ParentPath(item.FullPath) == folder.TrimEnd('/'))
+                if (isCut && ParentPath(item.FullPath) == folder.TrimEnd('/'))
                     continue;
 
-                var name = clipboard.IsCut ? item.Name : UniqueName(item.Name, taken, keepExtension: !item.IsFolderLike);
+                var name = isCut ? item.Name : UniqueName(item.Name, taken, keepExtension: !item.IsFolderLike);
                 taken.Add(name);
                 var target = ChildPath(folder, name);
 
                 string error;
                 bool done;
-                if (clipboard.IsCut)
+                if (isCut)
                     done = DeviceFileCommands.Move(device.ID, item.FullPath, target, out error);
                 else
                     done = DeviceFileCommands.Copy(device.ID, item.FullPath, target, item.IsFolderLike, out error);
@@ -173,11 +245,11 @@ public sealed partial class MainViewModel
             return Task.CompletedTask;
         });
 
-        if (clipboard.IsCut)
-            Clipboard = null;
+        if (isCut)
+            SetClipboard([], ClipboardEffect.None);
     }
 
-    private bool CanPaste() => IsFolderOpen && Clipboard is { } clipboard && clipboard.DeviceId == SelectedDevice?.ID;
+    private bool CanPaste() => Actions.PasteEnabled;
 
     /// <summary>Runs a device command off the UI thread, then reloads the folder; failures go to the status bar.</summary>
     private async Task RunAsync(Func<Task> operation)

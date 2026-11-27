@@ -107,60 +107,27 @@ internal static partial class FileActionLogic
         SelectedDriveList = list;
     }
 
-    /// <summary>
-    /// Selection, location and device state that every action's enabled state is derived from.
-    /// </summary>
-    private sealed class ActionContext
+    /// <summary>The shared <see cref="FileActionContext"/>, filled from a Windows app file list.</summary>
+    private sealed class ActionContext : FileActionContext
     {
         public FileList List { get; }
         public FileActionsEnable Actions { get; }
         public IEnumerable<FileClass> SelectedFiles { get; }
         public FileClass? SelectedFile { get; }
-        public bool HasFileSelection { get; }
-        public bool HasPackageSelection { get; }
-        public bool SingleFileSelected { get; }
-        public bool SinglePackageSelected { get; }
-
-        public bool IsAppDrive { get; }
-        public bool IsRecycleBin { get; }
-        public bool IsSearchMode { get; }
-        public bool IsExplorerVisible { get; }
-        public bool IsDriveViewVisible { get; }
-        public bool IsTreeList { get; }
-        public bool EnableApk { get; }
-        public LogicalDeviceViewModel? Device { get; }
-        public string? DeviceId { get; }
-        public bool IsNotRecovery { get; }
-        public bool HasRoot { get; }
-        public bool FuseProtectedRoot { get; }
-
-        public bool IsRegularItem { get; }
-        public bool IsFollowLinkEnabled { get; }
-        public bool FollowLinkAllowsAction { get; }
-        public bool NoBrokenLinks { get; }
-        public string? ListingPath { get; }
-        public DriveRestrictions Restrictions { get; }
-        public bool IsArchive { get; }
-        public bool IsWritable { get; }
-        public bool CanPasteIntoTar { get; }
-        public bool ArchiveAllowsModify { get; }
-        public bool IsExplorerFolder { get; }
-
-        public bool CutIsMove { get; }
-        public bool CutIsCopy { get; }
-        public bool CutIsLink { get; }
 
         public ActionContext(FileList list)
         {
             List = list;
             Actions = list.Actions;
             SelectedFiles = list.SelectedFiles ?? [];
+            SelectedFile = SelectedFiles.Count() == 1 ? SelectedFiles.First() : null;
             var selectedPackages = list.SelectedPackages ?? [];
-            HasFileSelection = SelectedFiles.Any();
+            var device = list.Device ?? Data.DevicesObject?.Current;
+            var deviceId = device?.ID ?? "";
+
+            Selection = [.. SelectedFiles];
             HasPackageSelection = selectedPackages.Any();
-            SingleFileSelected = SelectedFiles.Count() == 1;
             SinglePackageSelected = selectedPackages.Count() == 1;
-            SelectedFile = SingleFileSelected ? SelectedFiles.First() : null;
 
             IsAppDrive = Actions.IsAppDrive;
             IsRecycleBin = Actions.IsRecycleBin;
@@ -169,58 +136,42 @@ internal static partial class FileActionLogic
             IsDriveViewVisible = Actions.IsDriveViewVisible;
             IsTreeList = !ReferenceEquals(list, Data.Files);
             EnableApk = Data.Settings.EnableApk;
-            Device = list.Device ?? Data.DevicesObject?.Current;
-            DeviceId = Device?.ID;
-            IsNotRecovery = Device?.Type is not DeviceType.Recovery;
+            Device = device;
             HasRoot = HasRootShell;
             FuseProtectedRoot = SelectionIsFuseProtectedAndroidRoot;
 
-            IsRegularItem = !HasFileSelection || HasRoot
-                || SelectedFiles.AnyAll(item => item.Type is FileType.File or FileType.Folder);
-
-            IsFollowLinkEnabled = !IsRecycleBin
-                && SingleFileSelected
-                && SelectedFile is { IsLink: true, Type: not FileType.BrokenLink };
-
-            FollowLinkAllowsAction = !IsFollowLinkEnabled || HasRoot;
-            NoBrokenLinks = SelectedFiles.AnyAll(f => f.Type is not FileType.BrokenLink);
-
             ListingPath = list.DirList?.CurrentPath ?? list.Path;
-            Restrictions = DriveHelper.GetRestrictions(ListingPath, Device);
-            IsArchive = DeviceId is not null && !string.IsNullOrEmpty(ListingPath)
-                ? ArchivePath.IsArchivePath(ListingPath, DeviceId)
-                : Actions.IsArchive;
+            IsArchiveFallback = Actions.IsArchive;
+            CanWriteOverride = list.CanWrite;
+            SearchOriginCanWrite = Data.SearchOriginCanWrite;
+            LocationCanWrite = list.DirList?.CurrentLocation?.CanWriteLocation == true;
+            CanPasteIntoTar = device is not null && ArchiveHelper.CanPasteIntoArchive(list.Path ?? "", deviceId);
 
-            // CanWrite (when set) is computed by the caller against the actual selected node's own
-            // path - e.g. a tree drive node's Path is its parent, so the listing path's restrictions
-            // would otherwise check the wrong location's writability for it.
-            if (list.CanWrite is bool canWrite)
-                IsWritable = canWrite;
-            else if (Restrictions.ReadOnly is true)
-                IsWritable = false;
-            else if (IsSearchMode)
-                IsWritable = Data.SearchOriginCanWrite;
-            else
-                IsWritable = list.DirList?.CurrentLocation?.CanWriteLocation == true;
+            IsSelectedPasteTarget = SelectedFile is not null && ArchiveHelper.IsPasteTargetContainer(SelectedFile, deviceId);
+            IsSelectedTargetModifiable = IsSelectedPasteTarget && IsModifiable(SelectedFile!, device);
 
-            CanPasteIntoTar = DeviceId is not null
-                && ArchiveHelper.CanPasteIntoArchive(list.Path ?? "", DeviceId);
-
-            ArchiveAllowsModify = !IsArchive || CanPasteIntoTar;
-            IsExplorerFolder = IsExplorerVisible
-                && !IsRecycleBin
-                && !IsAppDrive
-                && !IsArchive
-                && !IsSearchMode;
-
-            var selectedFiles = SelectedFiles;
-            var allSelectedAreCut = Data.CopyPaste.IsFromDevice(list.Device ?? ActionDevice)
-                && Data.CopyPaste.Files.Length == selectedFiles.Count()
-                && Data.CopyPaste.Files.AnyAll(item => selectedFiles.Any(f => NavigationTreeNode.PathsEqual(f.FullPath, item)));
+            var allSelectedAreCut = Data.CopyPaste.IsExactly(Selection,list.Device ?? ActionDevice);
 
             CutIsMove = allSelectedAreCut && Data.CopyPaste.PasteState is DragDropEffects.Move;
             CutIsCopy = allSelectedAreCut && Data.CopyPaste.PasteState is DragDropEffects.Copy;
             CutIsLink = allSelectedAreCut && Data.CopyPaste.PasteState is DragDropEffects.Link;
+
+            ForbidNew = list.ForbidNew;
+            ForbidDestructive = list.ForbidDestructive;
+            HasDirList = list.DirList is not null;
+
+            Derive();
+        }
+
+        private static bool IsModifiable(FileClass selected, LogicalDeviceViewModel? device)
+        {
+            if (device is null)
+                return false;
+
+            var path = selected.IsLink ? selected.LinkTarget : selected.FullPath;
+            path = ArchiveHelper.ResolvePasteTargetPath(path, device.ID);
+
+            return DriveHelper.IsModificationAllowedAt(path, device.ID);
         }
     }
 
@@ -231,7 +182,7 @@ internal static partial class FileActionLogic
         UpdateSelectionState(context);
         UpdatePackageActions(context);
         UpdateNavigationActions(context);
-        UpdateCreateActions(context);
+        FileActionRules.ApplyCreate(context, context.Actions);
         UpdateDeleteActions(context);
         UpdateTransferActions(context);
         UpdateArchiveActions(context);
@@ -246,20 +197,8 @@ internal static partial class FileActionLogic
         var actions = c.Actions;
         var selectedFiles = c.SelectedFiles;
 
-        actions.IsRegularItem = c.IsRegularItem;
+        FileActionRules.ApplySelection(c, actions);
         actions.IsSingleFolder = !c.IsRecycleBin && c.SelectedFile is not null && CanEnterSelection(c.SelectedFile);
-        actions.IsFollowLinkEnabled = c.IsFollowLinkEnabled;
-        actions.IsOpenItemLocationEnabled = !c.IsRecycleBin && c.IsSearchMode && c.SelectedFile is not null;
-        actions.IsArchive = c.IsArchive;
-
-        // With a single folder selected, paste targets that folder rather than the listing.
-        var pasteTargetWritable = c.IsWritable;
-        if (c.SelectedFile is not null
-            && ArchiveHelper.IsPasteTargetContainer(c.SelectedFile, c.DeviceId ?? ""))
-            pasteTargetWritable = IsSelectedTargetModifiable(c);
-
-        actions.IsCurrentLocationReadOnly = (c.IsExplorerFolder || c.CanPasteIntoTar) && !pasteTargetWritable;
-        actions.IsSelectionFuseProtectedAndroidRoot = c.HasFileSelection && c.FuseProtectedRoot;
 
         var illegalOnWindows = c.HasFileSelection
             && !FileHelper.FileNameLegal(selectedFiles, RenameTarget.Windows);
@@ -271,9 +210,6 @@ internal static partial class FileActionLogic
             && !FileHelper.FileNameLegal(selectedFiles, RenameTarget.RestrictedNaming);
 
         SetSelectionNaming(actions, selectedFiles, illegalOnWindows, illegalNaming);
-
-        actions.IsSelectionConflictingNames = c.Restrictions.CaseInsensitiveNames
-            && selectedFiles.Select(f => f.FullName).Distinct(StringComparer.InvariantCultureIgnoreCase).Count() != selectedFiles.Count();
     }
 
     /// <summary>
@@ -296,43 +232,18 @@ internal static partial class FileActionLogic
     private static void UpdatePackageActions(ActionContext c)
     {
         var actions = c.Actions;
-        var selectedFiles = c.SelectedFiles;
 
-        actions.IsApkActionsVisible.Value = c.EnableApk && c.Device is not null;
-        actions.PushPackageEnabled = actions.IsApkActionsVisible && c.IsNotRecovery;
-
-        actions.UninstallPackageEnabled = c.IsAppDrive && c.HasPackageSelection;
-        actions.ContextPushPackagesEnabled = c.IsAppDrive && !c.HasPackageSelection;
-
-        actions.IsOpenApkLocationEnabled = c.IsAppDrive && c.SinglePackageSelected;
+        FileActionRules.ApplyPackages(c, actions);
         actions.IsApkWebSearchEnabled = actions.IsOpenApkLocationEnabled
             && !string.IsNullOrEmpty(Data.RuntimeSettings.DefaultBrowserPath);
-
-        // APK enabled in settings, all selected files are installable (or app backups), not in trash or recovery.
-        var allInstallOrBackup = selectedFiles.AnyAll(file =>
-            file.IsInstallApk || AppBackupHelper.IsApkBackup(file.FullName));
-
-        actions.PackageActionsEnabled = c.EnableApk
-            && allInstallOrBackup
-            && !c.IsRecycleBin
-            && c.IsNotRecovery;
-
-        actions.SubmenuUninstallEnabled = selectedFiles.AnyAll(file => file.IsInstallApk) && c.IsNotRecovery;
-        actions.InstallPackageEnabled = c.IsNotRecovery;
     }
 
     private static void UpdateNavigationActions(ActionContext c)
     {
         var actions = c.Actions;
 
-        actions.IsRefreshEnabled = c.IsDriveViewVisible || c.IsExplorerVisible;
-        actions.IsPushMenuVisible.Value = !c.IsSearchMode;
+        FileActionRules.ApplyNavigation(c, actions);
         UpdateNavRefreshActionState();
-
-        actions.IsCopyCurrentPathEnabled = c.IsExplorerVisible
-            && !c.IsRecycleBin
-            && !c.IsAppDrive
-            && !c.IsSearchMode;
 
         NavigationTreeNode? treeNode = c.IsTreeList ? ExplorerTree?.ContextTarget : null;
 
@@ -345,75 +256,6 @@ internal static partial class FileActionLogic
 
         // A tree node's list (drives included) has the node as its one selected folder
         actions.IsOpenInWindowsExplorerEnabled = GetWindowsExplorerPath(c.List, c.Device, c.IsExplorerFolder) is not null;
-
-        if (c.IsAppDrive)
-            actions.IsCopyItemPathEnabled = c.SinglePackageSelected;
-        else
-            actions.IsCopyItemPathEnabled = c.SingleFileSelected && !c.IsRecycleBin;
-
-        actions.CopyPathDescription.Value = c.IsAppDrive
-            ? Strings.Resources.S_COPY_APK_NAME
-            : Strings.Resources.S_COPY_PATH;
-    }
-
-    private static void UpdateCreateActions(ActionContext c)
-    {
-        var actions = c.Actions;
-
-        // Push into modifiable tar is allowed; New File/Folder inside modifiable tar is allowed.
-        var isSearchFolderTarget = c.IsSearchMode && c.SelectedFile is { IsDirectory: true };
-
-        actions.PushFilesFoldersEnabled = c.IsWritable && (c.IsExplorerFolder || c.CanPasteIntoTar || isSearchFolderTarget);
-        actions.NewEnabled = c.IsWritable && (c.IsExplorerFolder || c.CanPasteIntoTar);
-        actions.IsNewMenuVisible.Value = c.IsExplorerVisible
-            && !c.IsRecycleBin
-            && !c.IsAppDrive
-            && actions.NewEnabled;
-
-        var singlePasteTarget = c.SelectedFile is not null
-            && ArchiveHelper.IsPasteTargetContainer(c.SelectedFile, c.DeviceId ?? "");
-
-        // A selected folder is the push target, so its own path decides writability,
-        // not the listing it sits in (e.g. /data selected from the read-only root).
-        bool contextPushWritable;
-        if (singlePasteTarget)
-            contextPushWritable = IsSelectedTargetModifiable(c);
-        else
-            contextPushWritable = c.IsWritable && c.ArchiveAllowsModify && !c.IsSearchMode && !c.HasFileSelection;
-
-        actions.ContextPushEnabled = contextPushWritable
-            && !c.IsRecycleBin
-            && !c.IsAppDrive;
-
-        var contextNewOnFolder = c.IsTreeList && c.SelectedFile is { IsDirectory: true };
-
-        actions.ContextNewEnabled = c.IsWritable
-            && !c.IsRecycleBin
-            && !c.IsAppDrive
-            && !c.IsSearchMode
-            && c.ArchiveAllowsModify
-            && !c.List.ForbidNew
-            && (!c.HasFileSelection || contextNewOnFolder);
-
-        actions.UpdateModifiedEnabled = c.IsWritable
-            && !c.IsRecycleBin
-            && c.SelectedFiles.AnyAll(file => file.Type is FileType.File && !file.IsApk && !file.IsLink);
-
-        actions.IsContextSortViewEnabled = c.IsExplorerVisible
-            && !c.IsTreeList
-            && !c.HasFileSelection
-            && !c.HasPackageSelection;
-    }
-
-    private static bool IsSelectedTargetModifiable(ActionContext c)
-    {
-        if (c.SelectedFile is not { } selected || c.DeviceId is null)
-            return false;
-
-        var path = selected.IsLink ? selected.LinkTarget : selected.FullPath;
-        path = ArchiveHelper.ResolvePasteTargetPath(path, c.DeviceId);
-
-        return DriveHelper.IsModificationAllowedAt(path, c.DeviceId);
     }
 
     private static void UpdateDeleteActions(ActionContext c)
@@ -439,16 +281,7 @@ internal static partial class FileActionLogic
             actions.RestoreEnabled = false;
         }
         else
-        {
-            actions.DeleteEnabled = c.IsWritable
-                && !c.FuseProtectedRoot
-                && c.HasFileSelection
-                && c.IsRegularItem
-                && c.FollowLinkAllowsAction
-                && c.ArchiveAllowsModify;
-
-            actions.RestoreEnabled = false;
-        }
+            FileActionRules.ApplyDelete(c, actions);
 
         if (c.IsRecycleBin)
         {
@@ -482,63 +315,8 @@ internal static partial class FileActionLogic
         var actions = c.Actions;
         var selectedFile = c.SelectedFile;
 
-        actions.PullDescription.Value = c.IsFollowLinkEnabled
-            ? Strings.Resources.S_PULL_ACTION_LINK
-            : Strings.Resources.S_PULL_ACTION;
-
-        // Pull from archive extracts selected members to /data/local/tmp then pulls (same as PrepareDescriptors).
-        if (c.IsAppDrive)
-            actions.PullEnabled = c.HasPackageSelection;
-        else
-        {
-            var canPullArchiveMembers = !c.IsArchive
-                || c.SelectedFiles.AnyAll(f =>
-                    ArchivePath.TryParse(f.FullPath, out _, out var inner, c.DeviceId)
-                    && !string.IsNullOrEmpty(inner));
-
-            actions.PullEnabled = !c.IsRecycleBin
-                && c.NoBrokenLinks
-                && c.IsRegularItem
-                && !actions.IsSelectionIllegalOnWindows
-                && !actions.IsSelectionIllegalNaming
-                && !actions.IsSelectionConflictingNames
-                && canPullArchiveMembers;
-        }
-
-        actions.RenameEnabled = c.IsWritable
-            && c.ArchiveAllowsModify
-            && !c.FuseProtectedRoot
-            && !c.IsRecycleBin
-            && c.SingleFileSelected
-            && c.IsRegularItem
-            && c.FollowLinkAllowsAction;
-
-        // Cut from archive is not supported (extract is copy-only).
-        actions.CutEnabled = c.IsWritable
-            && !c.IsArchive
-            && !c.FuseProtectedRoot
-            && c.NoBrokenLinks
-            && !c.CutIsMove
-            && c.IsRegularItem
-            && c.FollowLinkAllowsAction;
-
-        if (c.IsAppDrive)
-            actions.CopyEnabled = c.HasPackageSelection;
-        else
-        {
-            actions.CopyEnabled = c.NoBrokenLinks
-                && !c.CutIsCopy
-                && !c.CutIsLink
-                && c.IsRegularItem
-                && !c.IsRecycleBin;
-        }
-
+        FileActionRules.ApplyTransfers(c, actions);
         IsPasteEnabled();
-
-        actions.IsCopyAsImageEnabled = !c.IsAppDrive
-            && !c.IsRecycleBin
-            && selectedFile is not null
-            && FileHelper.IsSupportedImageFile(selectedFile);
 
         // Search results have no folder of their own to link into.
         string? pasteLinkTarget;
@@ -557,14 +335,6 @@ internal static partial class FileActionLogic
             && Data.CopyPaste.IsSelf
             && Data.CopyPaste.PasteState is DragDropEffects.Copy or DragDropEffects.Link
             && IsSymlinkPasteAllowed(pasteLinkTarget);
-
-        actions.IsCopyLinkEnabled = c.Restrictions.NoSymbolicLinks is not true
-            && c.HasRoot
-            && c.SingleFileSelected
-            && c.NoBrokenLinks
-            && c.IsRegularItem
-            && !c.IsRecycleBin
-            && !c.CutIsLink;
     }
 
     private static void UpdateArchiveActions(ActionContext c)
@@ -606,35 +376,13 @@ internal static partial class FileActionLogic
 
     private static void ApplyListRestrictions(ActionContext c)
     {
-        var actions = c.Actions;
-
-        if (c.List.ForbidDestructive)
-        {
-            actions.CutEnabled = false;
-            actions.RenameEnabled = false;
-            if (!c.IsRecycleBin)
-                actions.DeleteEnabled = false;
-        }
-
-        if (c.List.DirList is null)
-        {
-            if (!c.IsTreeList)
-            {
-                actions.NewEnabled = false;
-                actions.ContextNewEnabled = false;
-                actions.RenameEnabled = false;
-            }
-
-            actions.IsCompressToEnabled.Value = false;
-            actions.IsCompressToContextEnabled = false;
-            actions.IsSingleFolder = false;
-        }
+        FileActionRules.ApplyListRestrictions(c, c.Actions);
 
         Data.FileActions.IsContextNewFileVisible.Value = !c.IsTreeList;
         Data.FileActions.IsContextNewArchiveVisible.Value = !c.IsTreeList && Data.FileActions.IsCompressToEnabled;
 
         if (c.IsTreeList)
-            Data.FileActions.ContextDeleteDescription.Value = actions.ContextDeleteDescription.Value;
+            Data.FileActions.ContextDeleteDescription.Value = c.Actions.ContextDeleteDescription.Value;
     }
 
     private static void UpdateNavRefreshActionState()

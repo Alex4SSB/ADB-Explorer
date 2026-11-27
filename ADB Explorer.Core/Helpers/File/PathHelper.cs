@@ -127,6 +127,21 @@ public static class PathHelper
         return fullName[lastDot..];
     }
 
+    /// <summary>An app backup made by this app (<see cref="AdbExplorerConst.APK_BACKUP_EXTENSION"/>).</summary>
+    public static bool IsApkBackup(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+            return false;
+
+        return GetExtension(path).Equals(AdbExplorerConst.APK_BACKUP_EXTENSION, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A regular file with a common photo extension, which can be copied as an image.</summary>
+    public static bool IsSupportedImageFile(FileClassBase file) =>
+        file.Type is AbstractFile.FileType.File
+        && !file.IsLink
+        && AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.InvariantCultureIgnoreCase);
+
     /// <summary>Recycle-bin internals, and items the app hides through <see cref="CoreData.IsHiddenByFilter"/>.</summary>
     public static bool IsHiddenRecycleItem(FilePath file)
     {

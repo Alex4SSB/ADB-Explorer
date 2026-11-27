@@ -50,8 +50,11 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
         else
             kind = FileKind.File;
 
-        return new(file.FullName, file.FullPath, kind, file.Type, file.Size, file.ModifiedTime);
+        return new(file.FullName, file.FullPath, kind, file.Type, file.Size, file.ModifiedTime) { File = file };
     }
+
+    /// <summary>The listed file this row shows, which the shared file action rules read.</summary>
+    public FileClassBase? File { get; init; }
 
     /// <summary>Folders, and links that may point at one (/sdcard is a link); opening them lists them.</summary>
     public bool IsFolderLike => Kind is FileKind.Folder or FileKind.Link;

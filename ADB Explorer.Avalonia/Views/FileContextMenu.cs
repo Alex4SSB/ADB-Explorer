@@ -48,7 +48,7 @@ public static class FileContextMenu
 
     private static List<Entry> Sorting(MainViewModel vm)
     {
-        if (vm.IsDrivesView || vm.SelectedItems.Count > 0)
+        if (!vm.Actions.IsContextSortViewEnabled)
             return [];
 
         Entry SortBy(string name, SortColumn column) => new(name, null, () => vm.SortByColumn(column, vm.SortDescending), IsChecked: vm.SortColumn == column);
@@ -94,11 +94,15 @@ public static class FileContextMenu
 
     private static List<Entry> Transfers(MainViewModel vm)
     {
-        if (vm.IsDrivesView)
-            return [];
-
         if (vm.SelectedItems.Count > 0)
-            return [new(R.S_PULL_ACTION, TransferIcon(pull: true), static () => { }, "Alt+C")];
+        {
+            return vm.Actions.PullEnabled
+                ? [new(R.S_PULL_ACTION, TransferIcon(pull: true), static () => { }, "Alt+C")]
+                : [];
+        }
+
+        if (!vm.Actions.ContextPushEnabled)
+            return [];
 
         return
         [
@@ -112,7 +116,7 @@ public static class FileContextMenu
 
     private static List<Entry> New(MainViewModel vm)
     {
-        if (vm.IsDrivesView || vm.SelectedItems.Count > 0)
+        if (!vm.Actions.ContextNewEnabled)
             return [];
 
         return
@@ -130,7 +134,6 @@ public static class FileContextMenu
     private static List<Entry> Clipboard(MainViewModel vm)
     {
         List<Entry> entries = [];
-        var selection = vm.SelectedItems.ToList();
 
         if (vm.CutCommand.CanExecute(null))
             entries.Add(new(R.S_MENU_CUT, Composed(ComposedIcons.Cut), () => vm.CutCommand.Execute(null), "Ctrl+X"));
@@ -138,19 +141,20 @@ public static class FileContextMenu
         if (vm.CopyCommand.CanExecute(null))
             entries.Add(new(R.S_MENU_COPY, Composed(ComposedIcons.Copy), () => vm.CopyCommand.Execute(null), "Ctrl+C"));
 
-        // Links need root, as in the Windows app
-        if (selection is [_] && vm.SelectedDevice?.Root is RootStatus.Enabled)
+        if (vm.Actions.IsCopyLinkEnabled)
             entries.Add(new(R.S_MENU_COPY_LINK, Composed(ComposedIcons.DocumentLink), static () => { }, "Ctrl+Shift+L"));
 
-        if (selection is [{ Kind: FileKind.File } image] && IsImage(image.Name))
+        if (vm.Actions.IsCopyAsImageEnabled)
             entries.Add(new(R.S_MENU_COPY_AS_IMAGE, Composed(ComposedIcons.ClipboardImage), static () => { }));
 
-        if (vm.PasteCommand.CanExecute(null) && vm.Clipboard is { } clipboard)
+        if (vm.PasteCommand.CanExecute(null))
         {
-            var paste = clipboard.IsCut ? Strings.Plurals.PasteCutItems(clipboard.Items.Count) : Strings.Plurals.PasteCopiedItems(clipboard.Items.Count);
+            var clipboard = vm.CopyPaste;
+            var count = clipboard.Files.Length;
+            var paste = clipboard.IsCut ? Strings.Plurals.PasteCutItems(count) : Strings.Plurals.PasteCopiedItems(count);
             entries.Add(new(paste, Composed(ComposedIcons.Paste), () => vm.PasteCommand.Execute(null), "Ctrl+V"));
 
-            if (clipboard is { IsCut: false, Items.Count: 1 } && vm.SelectedDevice?.Root is RootStatus.Enabled)
+            if (!clipboard.IsCut && count == 1 && vm.SelectedDevice?.Root is RootStatus.Enabled)
                 entries.Add(new(R.S_MENU_PASTE_LINK, Composed(ComposedIcons.DocumentLink), static () => { }, "Ctrl+L"));
         }
 
@@ -182,10 +186,10 @@ public static class FileContextMenu
         if (vm.RenameCommand.CanExecute(null))
             entries.Add(new(R.S_MENU_RENAME, Composed(ComposedIcons.RenameA), () => vm.RenameCommand.Execute(null), "F2"));
 
-        if (selection is [{ Kind: FileKind.Link }])
+        if (vm.Actions.IsFollowLinkEnabled)
             entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), static () => { }, "Shift+Enter"));
 
-        if (selection is [_])
+        if (vm.Actions.IsCopyItemPathEnabled)
             entries.Add(new(R.S_COPY_PATH, Composed(ComposedIcons.ItemPath), () => vm.CopyItemPathCommand.Execute(null), "Ctrl+Shift+C"));
 
         if (selection is [{ IsFolderLike: true } folder] && vm.SelectedDevice is { } device)
@@ -198,7 +202,7 @@ public static class FileContextMenu
                 entries.Add(new(R.S_MENU_REMOVE_SAVED_LOCATION, AppIcon(Ic.StarOffFilled), () => CoreData.Settings.SavedLocations.Remove(saved)));
         }
 
-        if (selection.Count > 0 && selection.All(f => f.Kind is FileKind.File && !IsApk(f.Name)))
+        if (vm.Actions.UpdateModifiedEnabled)
             entries.Add(new(R.S_MENU_UPDATE_MODIFIED, AppIcon(Ic.Calendar), static () => { }));
 
         return entries;
@@ -206,7 +210,7 @@ public static class FileContextMenu
 
     private static List<Entry> Package(MainViewModel vm)
     {
-        if (!CoreData.Settings.EnableApk || vm.SelectedItems.Count == 0 || !vm.SelectedItems.All(f => f.Kind is FileKind.File && IsApk(f.Name)))
+        if (!vm.Actions.PackageActionsEnabled)
             return [];
 
         return
@@ -271,8 +275,4 @@ public static class FileContextMenu
         return panel;
     }
 
-    private static bool IsApk(string name) => name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsImage(string name)
-        => Path.GetExtension(name).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp";
 }

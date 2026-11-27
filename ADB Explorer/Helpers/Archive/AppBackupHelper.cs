@@ -11,13 +11,7 @@ public readonly record struct AppBackupSources(
 
 public static class AppBackupHelper
 {
-    public static bool IsApkBackup(string? path)
-    {
-        if (string.IsNullOrEmpty(path))
-            return false;
-
-        return FileHelper.GetExtension(path).Equals(APK_BACKUP_EXTENSION, StringComparison.OrdinalIgnoreCase);
-    }
+    public static bool IsApkBackup(string? path) => PathHelper.IsApkBackup(path);
 
     public static bool IsInstallApkName(string? fileName)
     {

@@ -8,6 +8,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://adb-explorer/Themes/AppColors.axaml" />
+                <ResourceInclude Source="avares://adb-explorer/Themes/MenuFlyout.axaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
@@ -25,6 +26,12 @@
         </Style>
         <Style Selector="MenuItem /template/ ContentPresenter#PART_IconPresenter">
             <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+        <!--  On X11 a popup is its own window: keep it transparent so a menu's rounded corners and shadow show  -->
+        <Style Selector="PopupRoot">
+            <Setter Property="TransparencyLevelHint" Value="Transparent" />
+            <Setter Property="TransparencyBackgroundFallback" Value="Transparent" />
+            <Setter Property="Background" Value="Transparent" />
         </Style>
     </Application.Styles>
 </Application>
