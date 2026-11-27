@@ -19,21 +19,21 @@
         <Style Selector="Button.crumb">
             <Setter Property="Margin" Value="2,0,0,0" />
             <Setter Property="Padding" Value="8,1" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         </Style>
         <Style Selector="Button.crumb.joined">
-            <Setter Property="CornerRadius" Value="4,0,0,4" />
+            <Setter Property="CornerRadius" Value="{DynamicResource AppControlLeftCornerRadius}" />
         </Style>
         <Style Selector="Button.chevron">
             <Setter Property="Width" Value="22" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="CornerRadius" Value="0,4,4,0" />
+            <Setter Property="CornerRadius" Value="{DynamicResource AppControlRightCornerRadius}" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.excess">
             <Setter Property="Margin" Value="2,0,0,0" />
             <Setter Property="Padding" Value="6,1" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         </Style>
         <Style Selector="Button.crumb.caution">
             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
@@ -44,7 +44,7 @@
         Height="32"
         Background="{DynamicResource AppHeaderButtonBackground}"
         ClipToBounds="True"
-        CornerRadius="4">
+        CornerRadius="{DynamicResource ControlCornerRadius}">
         <Panel>
             <Grid x:Name="CrumbRow" ColumnDefinitions="Auto,*,Auto">
                 <!--  The drive's restrictions (read-only, no exec), as in the Windows app  -->
@@ -74,6 +74,7 @@
                 <!--  Saved locations: the star fills while the current folder is saved  -->
                 <Button
                     x:Name="SavedButton"
+                    Classes="flat"
                     Grid.Column="2"
                     Width="32"
                     Height="28"

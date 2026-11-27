@@ -427,6 +427,14 @@ public sealed partial class MainViewModel : ObservableObject
     private void UpdateCrumbs()
     {
         Crumbs.Clear();
+
+        // A page's single crumb is the page name, not the device
+        if (!IsExplorerPage)
+        {
+            Crumbs.Add(new(ActivePageTitle, "", IsPage: true));
+            return;
+        }
+
         if (SelectedDevice is null)
             return;
 

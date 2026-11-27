@@ -10,6 +10,9 @@ public static class SettingsConverters
 
     public static readonly FuncValueConverter<SettingCardAppearance?, bool> IsDanger = new(value => value is SettingCardAppearance.Danger);
 
+    /// <summary>A link card, whose button covers the whole card.</summary>
+    public static readonly FuncValueConverter<object?, bool> IsLink = new(value => value is LinkSetting);
+
     public static readonly FuncValueConverter<CultureInfo?, bool> IsInvariant = new(culture => Equals(culture, CultureInfo.InvariantCulture));
 
     public static readonly FuncValueConverter<CultureInfo?, bool> IsNotInvariant = new(culture => !Equals(culture, CultureInfo.InvariantCulture));

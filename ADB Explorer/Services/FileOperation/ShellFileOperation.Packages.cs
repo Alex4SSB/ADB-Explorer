@@ -95,7 +95,7 @@ public static partial class ShellFileOperation
     public static void RestorePackageBackup(LogicalDeviceViewModel device, ShellItem windowsItem, Dispatcher dispatcher)
     {
         var tempArchive = AppBackupHelper.DeviceTempArchivePath();
-        var source = new SyncFile(windowsItem);
+        var source = SyncFile.FromShell(windowsItem);
         var target = new SyncFile(tempArchive);
         var push = FileSyncOperation.PushFile(source, target, device, dispatcher);
         var display = new FileClass(windowsItem);

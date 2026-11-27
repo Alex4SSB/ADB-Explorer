@@ -447,7 +447,7 @@ public static class FileMergeHelper
                 if (item.IsFileSystem || !item.IsFolder)
                     return index;
 
-                root = new SyncFile(item, includeContent: true);
+                root = SyncFile.FromShell(item, includeContent: true);
             }
             catch
             {

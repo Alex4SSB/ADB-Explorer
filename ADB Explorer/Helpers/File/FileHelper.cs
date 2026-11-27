@@ -359,14 +359,7 @@ public static class FileHelper
 
     public static Index IndexAdjust(int originalIndex) => PathHelper.IndexAdjust(originalIndex);
 
-    public static string DirectChildPath(string parentPath, string childPath)
-    {
-        if (childPath is null || !childPath.Contains(parentPath) || childPath.Length - parentPath.Length < 2)
-            return null;
-
-        var index = NextSeparatorIndex(parentPath, childPath);
-        return childPath[..index];
-    }
+    public static string DirectChildPath(string parentPath, string childPath) => PathHelper.DirectChildPath(parentPath, childPath);
 
     public static long TotalSize(IEnumerable<FileClass> files)
     {

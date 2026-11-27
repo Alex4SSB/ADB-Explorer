@@ -16,6 +16,8 @@
             <SolidColorBrush x:Key="NewDeviceAltBorder" Color="#228B22" />
             <SolidColorBrush x:Key="TempDriveAltBorder" Color="#A349A4" />
             <SolidColorBrush x:Key="TrashDriveAltBorder" Color="#FF4500" />
+            <SolidColorBrush x:Key="AppFlatButtonHoverBackground" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="AppFlatButtonPressedBackground" Color="#0AFFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="AppWindowBackground" Color="#F3F3F3" />
@@ -32,8 +34,13 @@
             <SolidColorBrush x:Key="NewDeviceAltBorder" Color="#1B701B" />
             <SolidColorBrush x:Key="TempDriveAltBorder" Color="#813A82" />
             <SolidColorBrush x:Key="TrashDriveAltBorder" Color="#EB3324" />
+            <SolidColorBrush x:Key="AppFlatButtonHoverBackground" Color="#0A000000" />
+            <SolidColorBrush x:Key="AppFlatButtonPressedBackground" Color="#06000000" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
     <CornerRadius x:Key="AppRowCornerRadius">4</CornerRadius>
+    <!--  ControlCornerRadius on one side, for joined buttons (a crumb and its chevron)  -->
+    <CornerRadius x:Key="AppControlLeftCornerRadius">4,0,0,4</CornerRadius>
+    <CornerRadius x:Key="AppControlRightCornerRadius">0,4,4,0</CornerRadius>
     <x:Double x:Key="AppHeaderBarHeight">32</x:Double>
 </ResourceDictionary>

@@ -23,7 +23,8 @@ public enum SortColumn
 }
 
 /// <summary>One segment of the breadcrumb bar; an empty path is the drives view.</summary>
-public sealed record Crumb(string Name, string Path);
+/// <param name="IsPage">An app page (Settings, Devices...), shown as the box's only crumb, as in the Windows app.</param>
+public sealed record Crumb(string Name, string Path, bool IsPage = false);
 
 public sealed record FileItem(string Name, string FullPath, FileKind Kind, AbstractFile.FileType Type, long? Size, DateTime? Modified)
 {

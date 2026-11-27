@@ -100,6 +100,17 @@ public static class PathHelper
     public static Index NextSeparatorIndex(string parentPath, string childPath)
         => IndexAdjust(childPath.IndexOf(GetSeparator(childPath), parentPath.Length + 1));
 
+    /// <summary>The path of the item directly under <paramref name="parentPath"/> that leads to <paramref name="childPath"/>, or null.</summary>
+    public static string? DirectChildPath(string parentPath, string? childPath)
+    {
+        if (childPath is null || !childPath.Contains(parentPath) || childPath.Length - parentPath.Length < 2)
+            return null;
+
+        var index = NextSeparatorIndex(parentPath, childPath);
+
+        return childPath[..index];
+    }
+
     public static Index IndexAdjust(int originalIndex) => originalIndex switch
     {
         < 0 => ^0,

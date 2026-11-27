@@ -34,7 +34,8 @@ public partial class AdbService
 
     private static readonly ConcurrentDictionary<string, ConcurrentBag<SyncService>> _statPool = new();
 
-    private static DeviceData SyncDevice(string deviceId) => new() { Serial = RouteToTransport(deviceId) };
+    /// <summary>The device as the sync protocol reaches it, over the transport its id routes to.</summary>
+    public static DeviceData SyncDevice(string deviceId) => new() { Serial = RouteToTransport(deviceId) };
 
     private static HashSet<string> SyncFeatures(string deviceId)
         => _syncFeatures.GetOrAdd(RouteToTransport(deviceId), serial => GetDeviceFeatures(new DeviceData { Serial = serial }));

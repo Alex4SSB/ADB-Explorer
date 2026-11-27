@@ -53,6 +53,8 @@
         <KeyBinding Command="{Binding GoUpCommand}" Gesture="Alt+Up" />
         <KeyBinding Command="{Binding RefreshCommand}" Gesture="F5" />
         <KeyBinding Command="{Binding NewFolderCommand}" Gesture="Ctrl+Shift+N" />
+        <KeyBinding Command="{Binding PullCommand}" Gesture="Alt+C" />
+        <KeyBinding Command="{Binding PushFilesCommand}" Gesture="Alt+V" />
     </Window.KeyBindings>
 
     <Panel>
@@ -162,7 +164,7 @@
                         Height="35"
                         Margin="0,0,2,0"
                         Background="{DynamicResource AppHeaderButtonBackground}"
-                        CornerRadius="4"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
                         IsVisible="{Binding IsExplorerPage}">
                         <StackPanel Orientation="Horizontal">
                             <TextBox
@@ -174,6 +176,7 @@
                                 Watermark="{x:Static strings:Resources.S_SEARCH}" />
                             <ToggleButton
                                 x:Name="SearchToggle"
+                                Classes="flat"
                                 Width="35"
                                 Height="35"
                                 Padding="0"
@@ -346,6 +349,50 @@
                             VerticalAlignment="Center"
                             Text="{Binding Status}"
                             TextTrimming="CharacterEllipsis" />
+                        <!--  Pulls and pushes: what, how far, and a button to stop a running one  -->
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Transfers}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="16" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:TransferItem">
+                                    <StackPanel
+                                        Orientation="Horizontal"
+                                        Spacing="8"
+                                        ToolTip.Tip="{Binding Detail}">
+                                        <TextBlock
+                                            MaxWidth="200"
+                                            VerticalAlignment="Center"
+                                            Text="{Binding Title}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <ProgressBar
+                                            Width="100"
+                                            VerticalAlignment="Center"
+                                            IsVisible="{Binding IsRunning}"
+                                            Maximum="100"
+                                            Value="{Binding Percentage}" />
+                                        <TextBlock
+                                            MaxWidth="260"
+                                            VerticalAlignment="Center"
+                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                            Text="{Binding Detail}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <Button
+                                            Padding="4"
+                                            VerticalAlignment="Center"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Command="{Binding CancelCommand}"
+                                            IsVisible="{Binding IsRunning}"
+                                            ToolTip.Tip="{x:Static strings:Resources.S_CANCEL}">
+                                            <c:AppIconView Icon="Dismiss" Size="12" />
+                                        </Button>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </Grid>
 
                     <Grid>

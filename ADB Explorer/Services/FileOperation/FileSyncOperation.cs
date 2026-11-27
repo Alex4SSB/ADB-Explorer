@@ -1207,10 +1207,20 @@ public class FileSyncOperation : AbstractSyncFileOperation
     }
 
     public override void AddUpdates(IEnumerable<FileOpProgressInfo> newUpdates)
-        => FilePath.AddUpdates(newUpdates, this);
+        => FilePath.AddUpdates(newUpdates, CurrentFilePath);
 
     public override void AddUpdates(params FileOpProgressInfo[] newUpdates)
-        => FilePath.AddUpdates(newUpdates, this);
+        => FilePath.AddUpdates(newUpdates, CurrentFilePath);
+
+    /// <summary>The file in progress, for updates that came without a path.</summary>
+    private string CurrentFilePath()
+    {
+        var currentPath = (StatusInfo as InProgSyncProgressViewModel)?.CurrentFilePath;
+        if (string.IsNullOrEmpty(currentPath))
+            currentPath = FileHelper.ConcatPaths(TargetPath, FilePath.FullName);
+
+        return currentPath;
+    }
 
     public static FileSyncOperation PullFile(SyncFile sourcePath, SyncFile targetPath, LogicalDeviceViewModel device, Dispatcher dispatcher)
         => new(OperationType.Pull, sourcePath, targetPath, device, dispatcher);

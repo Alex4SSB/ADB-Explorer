@@ -72,7 +72,7 @@ public class VirtualPushTests
             {
                 using var folder = ShellItem.Open(Path.Combine(zip, N("folder")));
                 using var file = ShellItem.Open(Path.Combine(zip, N("top.bin")));
-                List<SyncFile> items = [new(folder, includeContent: true), new(file)];
+                List<SyncFile> items = [SyncFile.FromShell(folder, includeContent: true), SyncFile.FromShell(file)];
 
                 Assert.IsTrue(items.All(i => i.IsVirtual), "Zip members aren't on the file system");
                 Assert.IsNotNull(items[1].OpenContent);

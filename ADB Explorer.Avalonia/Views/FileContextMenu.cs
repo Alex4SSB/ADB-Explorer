@@ -21,6 +21,9 @@ public static class FileContextMenu
 {
     private const double IconSize = 16;
 
+    /// <summary>An icon wider than the menu's icon slot, drawn at full size over the gap before the text (App.axaml).</summary>
+    private const string WideIcon = "wideIcon";
+
     private sealed record Entry(string Header, Control? Icon, Action? Run, string? Gesture = null, IReadOnlyList<object>? Children = null, bool IsChecked = false);
 
     public static void Fill(MenuFlyout flyout, MainViewModel vm)
@@ -97,7 +100,7 @@ public static class FileContextMenu
         if (vm.SelectedItems.Count > 0)
         {
             return vm.Actions.PullEnabled
-                ? [new(R.S_PULL_ACTION, TransferIcon(pull: true), static () => { }, "Alt+C")]
+                ? [new(R.S_PULL_ACTION, TransferIcon(pull: true), () => vm.PullCommand.Execute(null), "Alt+C")]
                 : [];
         }
 
@@ -108,8 +111,8 @@ public static class FileContextMenu
         [
             new(R.S_BUTTON_PUSH, TransferIcon(pull: false), null, Children:
             [
-                new Entry(R.S_MENU_FOLDERS, AppIcon(Ic.Folder), static () => { }),
-                new Entry(R.S_MENU_FILES, AppIcon(Ic.Document), static () => { }),
+                new Entry(R.S_MENU_FOLDERS, AppIcon(Ic.Folder), () => vm.PushFoldersCommand.Execute(null)),
+                new Entry(R.S_MENU_FILES, AppIcon(Ic.Document), () => vm.PushFilesCommand.Execute(null), "Alt+V"),
             ]),
         ];
     }
@@ -190,7 +193,7 @@ public static class FileContextMenu
             entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), static () => { }, "Shift+Enter"));
 
         if (vm.Actions.IsCopyItemPathEnabled)
-            entries.Add(new(R.S_COPY_PATH, Composed(ComposedIcons.ItemPath), () => vm.CopyItemPathCommand.Execute(null), "Ctrl+Shift+C"));
+            entries.Add(new(R.S_COPY_PATH, Composed(PlatformIcons.ItemPath), () => vm.CopyItemPathCommand.Execute(null), "Ctrl+Shift+C"));
 
         if (selection is [{ IsFolderLike: true } folder] && vm.SelectedDevice is { } device)
         {
@@ -233,6 +236,9 @@ public static class FileContextMenu
     private static MenuItem Item(Entry entry)
     {
         var item = new MenuItem { Header = entry.Header, Icon = entry.Icon };
+        if (entry.Icon?.Classes.Contains(WideIcon) is true)
+            item.Classes.Add(WideIcon);
+
         if (entry.Gesture is { } gesture)
             item.InputGesture = KeyGesture.Parse(gesture);
 
@@ -261,15 +267,24 @@ public static class FileContextMenu
 
     private static AppIconView AppIcon(Ic icon) => new() { Icon = icon, Size = IconSize };
 
-    /// <summary>The Windows app's Pull and Push icons: the phone with an accent arrow out of or into it.</summary>
+    /// <summary>
+    /// The Windows app's Pull and Push icons (PullIcon, PushIcon): a phone and an accent arrow out of or into it,
+    /// at the menu's icon height. It's wider than the icon slot, so it's left to overflow it rather than shrink.
+    /// </summary>
     private static Control TransferIcon(bool pull)
     {
-        var arrow = AppIcon(pull ? Ic.ChevronRight : Ic.ChevronLeft);
-        arrow.Size = 11;
+        var arrow = new AppIconView { Icon = pull ? Ic.ChevronRight : Ic.ChevronLeft, Size = 12 };
         arrow.Classes.Add("accentGlyph");
 
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = -4, Height = IconSize };
-        panel.Children.Add(AppIcon(Ic.Phone));
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = -4,
+            Height = IconSize,
+            ClipToBounds = false,
+            Classes = { WideIcon },
+        };
+        panel.Children.Add(new AppIconView { Icon = Ic.Phone, Size = IconSize });
         panel.Children.Add(arrow);
 
         return panel;

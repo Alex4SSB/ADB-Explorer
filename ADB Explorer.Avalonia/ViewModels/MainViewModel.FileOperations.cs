@@ -97,6 +97,9 @@ public sealed partial class MainViewModel
         CopyCommand.NotifyCanExecuteChanged();
         CutCommand.NotifyCanExecuteChanged();
         PasteCommand.NotifyCanExecuteChanged();
+        PullCommand.NotifyCanExecuteChanged();
+        PushFoldersCommand.NotifyCanExecuteChanged();
+        PushFilesCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsBusyChanged(bool value) => UpdateFileActions();

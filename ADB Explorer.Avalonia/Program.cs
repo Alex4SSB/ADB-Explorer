@@ -1,3 +1,4 @@
+using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using Avalonia;
@@ -24,6 +25,7 @@ internal static class Program
     {
         var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .With(EmojiFont.Options())
             .LogToTrace();
 
         if (!softwareRendering)

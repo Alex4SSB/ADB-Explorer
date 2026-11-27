@@ -44,7 +44,11 @@ public sealed partial class MainViewModel
         }
     }
 
-    partial void OnActivePageChanged(Navigation.SpecialLocation value) => UpdateSidebar();
+    partial void OnActivePageChanged(Navigation.SpecialLocation value)
+    {
+        UpdateSidebar();
+        UpdateCrumbs();
+    }
 
     private void UpdateSidebar() => Sidebar.Update(navigationEnabled: true, IsExplorerPage, IsFooterHovered);
 

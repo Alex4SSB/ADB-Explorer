@@ -134,6 +134,17 @@ public partial class MainWindow : Window, IUserPrompts
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 
+    public async Task<IReadOnlyList<string>> PickPathsAsync(string title, bool files)
+    {
+        IEnumerable<Avalonia.Platform.Storage.IStorageItem> picked;
+        if (files)
+            picked = await StorageProvider.OpenFilePickerAsync(new() { Title = title, AllowMultiple = true });
+        else
+            picked = await StorageProvider.OpenFolderPickerAsync(new() { Title = title, AllowMultiple = true });
+
+        return [.. picked.Select(item => item.TryGetLocalPath()).OfType<string>()];
+    }
+
     public async Task<bool> ConfirmAsync(string title, string message, string confirmText)
     {
         var dialog = new FAContentDialog

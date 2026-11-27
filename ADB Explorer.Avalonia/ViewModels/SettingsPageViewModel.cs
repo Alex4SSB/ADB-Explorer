@@ -71,7 +71,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject
             new InfoSetting("ADB Explorer", altText: $"v{typeof(App).Assembly.GetName().Version?.ToString(3)}", fontSize: 18,
                 headerAlignment: SettingHeaderAlignment.Center),
             new LinkSetting(Strings.Resources.S_DONATE, new("https://github.com/sponsors/Alex4SSB"), SponsorIcon()),
-            new LinkSetting(Strings.Resources.S_APP_DATA_FOLDER, new(SettingsStore.DefaultFolder), Icon(AppIcon.Folder, VectorIcons.ItemPath)),
+            new LinkSetting(Strings.Resources.S_APP_DATA_FOLDER, new(SettingsStore.DefaultFolder), new ComposedIconView { Icon = PlatformIcons.ItemPathMono, Size = BrandIconFactory.SettingsIconSize }),
             new LinkSetting(Strings.Resources.S_GITHUB_REPO, new("https://github.com/Alex4SSB/ADB-Explorer"), BrandIconFactory.Create(BrandIcons.GitHub)),
             new LinkSetting(Strings.Resources.S_GOTO_WEBLATE, new("https://hosted.weblate.org/engage/adb-explorer/"), BrandIconFactory.Create(BrandIcons.Weblate)),
             new LinkSetting(Strings.Resources.S_PRIVACY_POLICY, new("https://github.com/Alex4SSB/ADB-Explorer/blob/master/Privacy.md"), Icon(AppIcon.Lock)),

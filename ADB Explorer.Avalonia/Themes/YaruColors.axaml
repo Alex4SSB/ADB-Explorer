@@ -19,6 +19,14 @@
             <Color x:Key="ControlStrokeColorDefault">#00FFFFFF</Color>
             <Color x:Key="ControlStrokeColorSecondary">#00FFFFFF</Color>
             <Color x:Key="CardStrokeColorDefault">#24FFFFFF</Color>
+            <!--  Menu rows light up as libadwaita's do; Fluent's Windows hover is too faint here  -->
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#1AFFFFFF" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#24FFFFFF" />
+            <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundPointerOver" Color="#1AFFFFFF" />
+            <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundPressed" Color="#24FFFFFF" />
+            <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundSubMenuOpened" Color="#1AFFFFFF" />
+            <SolidColorBrush x:Key="AppFlatButtonHoverBackground" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="AppFlatButtonPressedBackground" Color="#24FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="AppWindowBackground" Color="#FAFAFA" />
@@ -38,10 +46,19 @@
             <Color x:Key="ControlStrokeColorDefault">#00000000</Color>
             <Color x:Key="ControlStrokeColorSecondary">#00000000</Color>
             <Color x:Key="CardStrokeColorDefault">#1F000000</Color>
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#14000000" />
+            <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#1F000000" />
+            <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundPointerOver" Color="#14000000" />
+            <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundPressed" Color="#1F000000" />
+            <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundSubMenuOpened" Color="#14000000" />
+            <SolidColorBrush x:Key="AppFlatButtonHoverBackground" Color="#14000000" />
+            <SolidColorBrush x:Key="AppFlatButtonPressedBackground" Color="#24000000" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
     <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
     <CornerRadius x:Key="AppRowCornerRadius">6</CornerRadius>
+    <CornerRadius x:Key="AppControlLeftCornerRadius">6,0,0,6</CornerRadius>
+    <CornerRadius x:Key="AppControlRightCornerRadius">0,6,6,0</CornerRadius>
     <x:Double x:Key="AppHeaderBarHeight">46</x:Double>
 </ResourceDictionary>

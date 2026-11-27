@@ -154,10 +154,11 @@ public partial class NavigationBox : UserControl
         var button = new Button { Content = CrumbContent(viewModel, crumb, index) };
         button.Classes.Add("crumb");
         button.Classes.Set("joined", hasDropDown);
-        button.Click += (_, _) => viewModel.NavigateToPath(crumb.Path);
+        if (!crumb.IsPage)
+            button.Click += (_, _) => viewModel.NavigateToPath(crumb.Path);
 
         // The device's crumb warns while root is on, as in the Windows app
-        if (index == 0 && viewModel.SelectedDevice?.Root is RootStatus.Enabled)
+        if (index == 0 && !crumb.IsPage && viewModel.SelectedDevice?.Root is RootStatus.Enabled)
         {
             button.Classes.Add("caution");
             ToolTip.SetTip(button, Strings.Resources.S_ROOT_ENABLED);
@@ -177,7 +178,7 @@ public partial class NavigationBox : UserControl
 
     private static object CrumbContent(MainViewModel viewModel, Crumb crumb, int index)
     {
-        if (index != 0 || viewModel.SelectedDevice?.Root is not RootStatus.Enabled)
+        if (index != 0 || crumb.IsPage || viewModel.SelectedDevice?.Root is not RootStatus.Enabled)
             return crumb.Name;
 
         var content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
@@ -190,6 +191,9 @@ public partial class NavigationBox : UserControl
     /// <summary>The drives view and folders have something under them; the current folder only when its listing shows a folder.</summary>
     private static bool HasDropDown(MainViewModel viewModel, Crumb crumb, bool isLast)
     {
+        if (crumb.IsPage)
+            return false;
+
         if (crumb.Path == MainViewModel.DrivesLocation)
             return true;
 
@@ -355,7 +359,7 @@ public partial class NavigationBox : UserControl
     private void UpdateRestrictions()
     {
         var restrictions = DriveRestrictions.None;
-        if (_viewModel is { IsDrivesView: false, SelectedDevice: { } device } viewModel)
+        if (_viewModel is { IsDrivesView: false, IsExplorerPage: true, SelectedDevice: { } device } viewModel)
             restrictions = DrivePaths.GetRestrictions(viewModel.CurrentPath, device);
 
         RestrictionsButton.IsVisible = restrictions.HasAny;
@@ -380,7 +384,7 @@ public partial class NavigationBox : UserControl
 
         var deviceKey = device.SavedLocationsKey;
         var saved = CoreData.Settings.SavedLocations.Where(entry => entry.DeviceId == deviceKey).ToList();
-        var isFolder = !viewModel.IsDrivesView;
+        var isFolder = viewModel is { IsDrivesView: false, IsExplorerPage: true };
         var isCurrentSaved = isFolder && saved.Any(entry => PathsEqual(entry.Path, viewModel.CurrentPath));
 
         if (isFolder && !isCurrentSaved)
@@ -446,7 +450,8 @@ public partial class NavigationBox : UserControl
         if (_viewModel is not { SelectedDevice: not null } viewModel || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
 
-        PathBox.Text = viewModel.IsDrivesView ? "" : viewModel.CurrentPath;
+        // A page has no path to edit, as in the Windows app
+        PathBox.Text = viewModel is { IsDrivesView: false, IsExplorerPage: true } ? viewModel.CurrentPath : "";
         PathBox.IsVisible = true;
         CrumbRow.IsVisible = false;
         PathBox.Focus();
@@ -471,6 +476,7 @@ public partial class NavigationBox : UserControl
 
             e.Handled = true;
             EndPathEdit();
+            viewModel.ShowExplorer();
             viewModel.NavigateToPath(path);
         }
     }

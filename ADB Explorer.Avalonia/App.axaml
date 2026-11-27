@@ -3,6 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:sty="using:FluentAvalonia.Styling"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
     RequestedThemeVariant="Default">
     <Application.Resources>
         <ResourceDictionary>
@@ -26,6 +27,28 @@
         </Style>
         <Style Selector="MenuItem /template/ ContentPresenter#PART_IconPresenter">
             <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+        <!--  A wide icon (Pull, Push) keeps its size and overflows its slot instead of shrinking into it  -->
+        <Style Selector="MenuItem.wideIcon /template/ Viewbox">
+            <Setter Property="Stretch" Value="None" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <!--  Accent parts of icons (Pull and Push's arrows), dimmed with the rest when disabled  -->
+        <Style Selector="c|AppIconView.accentGlyph">
+            <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector=":disabled c|AppIconView.accentGlyph">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
+        <!--
+            Flat top-level buttons (toolbar, navigation row, crumbs): a hover the theme can see.
+            Fluent's own is near-white in light theme, which vanishes on a white content area.
+        -->
+        <Style Selector="Button.toolItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.navButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.crumb:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.chevron:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.excess:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.flat:pointerover:unchecked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppFlatButtonHoverBackground}" />
+        </Style>
+        <Style Selector="Button.toolItem:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.navButton:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.crumb:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.chevron:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.excess:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.flat:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.flat:pressed:unchecked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppFlatButtonPressedBackground}" />
         </Style>
         <!--  On X11 a popup is its own window: keep it transparent so a menu's rounded corners and shadow show  -->
         <Style Selector="PopupRoot">

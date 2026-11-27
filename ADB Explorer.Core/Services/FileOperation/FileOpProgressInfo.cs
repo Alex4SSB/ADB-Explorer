@@ -4,14 +4,8 @@ public abstract class FileOpProgressInfo : ObservableObject
 {
     public string AndroidPath { get; protected set; } = "";
 
-    public void SetPathToCurrent(FileOperation op)
-    {
-        string currentPath = ((InProgSyncProgressViewModel)op.StatusInfo).CurrentFilePath;
-        if (string.IsNullOrEmpty(currentPath))
-            currentPath = FileHelper.ConcatPaths(op.TargetPath, op.FilePath.FullName);
-
-        AndroidPath = currentPath;
-    }
+    /// <summary>For an update that came without a path: the file the operation is on.</summary>
+    public void SetPath(string path) => AndroidPath = path;
 }
 
 public abstract class FileOpErrorInfo : FileOpProgressInfo
@@ -54,7 +48,7 @@ public class ShellErrorInfo : FileOpErrorInfo
         AndroidPath = match.Groups["AndroidPath"].Value;
 
         if (!AndroidPath.StartsWith('/'))
-            AndroidPath = FileHelper.ConcatPaths(parentPath, AndroidPath);
+            AndroidPath = PathHelper.ConcatPaths(parentPath, AndroidPath);
     }
 }
 

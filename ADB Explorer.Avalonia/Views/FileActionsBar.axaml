@@ -24,12 +24,6 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
-        <Style Selector="c|AppIconView.accentGlyph">
-            <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-        </Style>
-        <Style Selector="Button:disabled c|AppIconView.accentGlyph">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
-        </Style>
         <Style Selector="MenuItem c|ComposedIconView">
             <Setter Property="Size" Value="16" />
         </Style>
@@ -43,10 +37,10 @@
         Height="48"
         Margin="7,0,0,0"
         Orientation="Horizontal">
-        <!--  Transfers: not connected yet, shown as the Windows app's  -->
+        <!--  Transfers  -->
         <Button
             Classes="toolItem"
-            IsEnabled="False"
+            Command="{Binding PullCommand}"
             ToolTip.Tip="{x:Static strings:Resources.S_PULL_ACTION}">
             <StackPanel Orientation="Horizontal" Spacing="-4">
                 <c:AppIconView Icon="Phone" Size="18" />
@@ -56,7 +50,10 @@
                     Size="14" />
             </StackPanel>
         </Button>
-        <Button Classes="toolItem" ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_PUSH}">
+        <Button
+            Classes="toolItem"
+            IsEnabled="{Binding Actions.PushEnabled}"
+            ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_PUSH}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <StackPanel Orientation="Horizontal" Spacing="-4">
                     <c:AppIconView Icon="Phone" Size="18" />
@@ -69,12 +66,15 @@
             </StackPanel>
             <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                    <MenuItem Header="{x:Static strings:Resources.S_MENU_FOLDERS}" IsEnabled="False">
+                    <MenuItem Command="{Binding PushFoldersCommand}" Header="{x:Static strings:Resources.S_MENU_FOLDERS}">
                         <MenuItem.Icon>
                             <c:AppIconView Icon="Folder" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="{x:Static strings:Resources.S_MENU_FILES}" IsEnabled="False" InputGesture="Alt+V">
+                    <MenuItem
+                        Command="{Binding PushFilesCommand}"
+                        Header="{x:Static strings:Resources.S_MENU_FILES}"
+                        InputGesture="Alt+V">
                         <MenuItem.Icon>
                             <c:AppIconView Icon="Document" />
                         </MenuItem.Icon>
@@ -210,7 +210,7 @@
                         Header="{x:Static strings:Resources.S_COPY_PATH}"
                         InputGesture="Ctrl+Shift+C">
                         <MenuItem.Icon>
-                            <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.ItemPath}" />
+                            <c:ComposedIconView Icon="{x:Static icons:PlatformIcons.ItemPath}" />
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="{x:Static strings:Resources.S_MENU_ARCHIVE}">

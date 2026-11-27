@@ -48,7 +48,7 @@ public static partial class ShellFileOperation
         if (windowsItem.IsFileSystem && !File.Exists(windowsItem.ParsingName) && !Directory.Exists(windowsItem.ParsingName))
             throw new FileNotFoundException(Strings.Resources.S_SYNC_FILE_NOT_FOUND, windowsItem.ParsingName);
         
-        var source = new SyncFile(windowsItem, includeContent: true);
+        var source = SyncFile.FromShell(windowsItem, includeContent: true);
         try
         {
             IEnumerable<SyncFile> files = [source, .. source.AllChildren()];
