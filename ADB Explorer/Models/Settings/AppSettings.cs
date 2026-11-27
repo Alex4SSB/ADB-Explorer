@@ -5,23 +5,6 @@ namespace ADB_Explorer.Models;
 /// <summary>The Windows app's settings: the shared ones plus thumbnails, layout, theme and vault-backed values.</summary>
 public partial class AppSettings : AppSettingsBase
 {
-    public enum ThumbnailMode
-    {
-        Off,
-        IconViewOnly,
-        OnPhotoDir,
-        OnConnect,
-    }
-
-    public enum ThumbnailAge
-    {
-        Disabled,
-        OneMonth,
-        OneWeek,
-        OneDay,
-        OneHour,
-    }
-
     /// <summary>
     /// Concurrent thumbnail pulls and APK icon loads: ⌈<see cref="MaxSimultaneousOps"/> / 6⌉.
     /// Each of those jobs fans out into several adb processes, so the full ops limit is too high.
@@ -57,32 +40,11 @@ public partial class AppSettings : AppSettingsBase
         _locationSorting = LocationSorting.Where(kv => kv.Value.Property != SortingSelector.SortingProperty.Name || kv.Value.Direction != ListSortDirection.Ascending).ToDictionary();
     }
 
-    [ObservableProperty]
-    public partial ThumbnailAge ThumbsAge { get; set; } = ThumbnailAge.Disabled;
-
-    [ObservableProperty]
-    public partial ThumbnailMode ThumbsMode { get; set; } = ThumbnailMode.Off;
-
-    [ObservableProperty]
-    public partial bool MovieThumbsEnabled { get; set; } = false;
-
-    [ObservableProperty]
-    public partial bool PersistThumbs { get; set; } = true;
-
-    [ObservableProperty]
-    public partial bool ThumbSizePerLocation { get; set; } = true;
-
     [JsonIgnore]
     [ObservableProperty]
     public partial Dictionary<string, ThumbnailService.ThumbnailSize> LocationThumbSize { get; set; } = [];
 
     public Dictionary<string, ThumbnailService.ThumbnailSize> _locationThumbSize { get; set; } = [];
-
-    [ObservableProperty]
-    public partial int MaxCustomThumbWeight { get; set; } = 0;
-
-    [ObservableProperty]
-    public partial bool SortingPerLocation { get; set; } = true;
 
     [JsonIgnore]
     [ObservableProperty]
@@ -207,18 +169,6 @@ public partial class AppSettings : AppSettingsBase
 
     #region graphics
 
-    /// <summary>
-    /// Disables HW acceleration
-    /// </summary>
-    [ObservableProperty]
-    public partial bool SwRender { get; set; } = false;
-
-    [ObservableProperty]
-    public partial bool UseCustomAccent { get; set; } = false;
-
-    [ObservableProperty]
-    public partial string? AccentColorHex { get; set; } = null;
-
     [JsonIgnore]
     public Color AccentColor
     {
@@ -234,8 +184,13 @@ public partial class AppSettings : AppSettingsBase
         set => AccentColorHex = $"#{value.R:X2}{value.G:X2}{value.B:X2}";
     }
 
-    partial void OnAccentColorHexChanged(string? value) => OnPropertyChanged(nameof(AccentColor));
-    partial void OnUseCustomAccentChanged(bool value) => OnPropertyChanged(nameof(AccentColor));
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        if (e.PropertyName is nameof(AccentColorHex) or nameof(UseCustomAccent))
+            OnPropertyChanged(nameof(AccentColor));
+    }
 
     #endregion
 

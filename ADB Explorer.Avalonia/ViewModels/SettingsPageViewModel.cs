@@ -1,4 +1,6 @@
 using ADB_Explorer.AvaloniaUI.Controls;
+using ADB_Explorer.AvaloniaUI.Services;
+using ADB_Explorer.Models;
 using ADB_Explorer.Models.Icons;
 using Avalonia.Controls;
 using ADB_Explorer.Services;
@@ -33,8 +35,21 @@ public sealed partial class SettingsPageViewModel : ObservableObject
             ActionType.ChangeAdbPath => new(type, () => true,
                 () => _ = PickInto(Strings.Resources.S_SETTINGS_OVERRIDE_ADB, true, path => Settings.ManualAdbPath = path),
                 AppIcon.Edit, Strings.Resources.S_BUTTON_CHANGE),
+            ActionType.ResetApp => new(type, () => true, AppRestart.Restart, AppIcon.Refresh, Strings.Resources.S_RESTART_APP),
             _ => null,
         };
+
+        protected override AbstractSetting? AccentColorSetting()
+            => new AccentColorSetting(Strings.Resources.S_SETTINGS_ACCENT_COLOR, Icon(AppIcon.PaintBrush));
+
+        /// <summary>Path icons as shapes filling the card's icon box, in the text color, as the Windows app draws them.</summary>
+        protected override object? Icon(AppIcon icon, VectorIcon? path = null)
+        {
+            if (path is null)
+                return icon;
+
+            return new VectorIconView { Icon = path, Size = BrandIconFactory.SettingsIconSize };
+        }
 
         /// <summary>The donate heart, in the sponsor color of the current theme.</summary>
         private static AppIconView SponsorIcon()
@@ -56,11 +71,19 @@ public sealed partial class SettingsPageViewModel : ObservableObject
             new InfoSetting("ADB Explorer", altText: $"v{typeof(App).Assembly.GetName().Version?.ToString(3)}", fontSize: 18,
                 headerAlignment: SettingHeaderAlignment.Center),
             new LinkSetting(Strings.Resources.S_DONATE, new("https://github.com/sponsors/Alex4SSB"), SponsorIcon()),
-            new LinkSetting(Strings.Resources.S_APP_DATA_FOLDER, new(SettingsStore.DefaultFolder), Icon(AppIcon.Folder)),
+            new LinkSetting(Strings.Resources.S_APP_DATA_FOLDER, new(SettingsStore.DefaultFolder), Icon(AppIcon.Folder, VectorIcons.ItemPath)),
             new LinkSetting(Strings.Resources.S_GITHUB_REPO, new("https://github.com/Alex4SSB/ADB-Explorer"), BrandIconFactory.Create(BrandIcons.GitHub)),
             new LinkSetting(Strings.Resources.S_GOTO_WEBLATE, new("https://hosted.weblate.org/engage/adb-explorer/"), BrandIconFactory.Create(BrandIcons.Weblate)),
             new LinkSetting(Strings.Resources.S_PRIVACY_POLICY, new("https://github.com/Alex4SSB/ADB-Explorer/blob/master/Privacy.md"), Icon(AppIcon.Lock)),
             new LinkSetting(Strings.Resources.S_ADB_DOWNLOAD, new("https://developer.android.com/tools/releases/platform-tools"), BrandIconFactory.Create(BrandIcons.AndroidHead, 16)),
+            new SimpleComboSetting<AppSettingsBase.UpdatesMode>(() => Settings.CheckForUpdates, Strings.Resources.S_SETTINGS_UPDATES,
+            [
+                new(AppSettingsBase.UpdatesMode.Off, Strings.Resources.S_SETTINGS_INACTIVE),
+                new(AppSettingsBase.UpdatesMode.Check, Strings.Resources.S_SETTINGS_UPDATES_CHECK),
+                new(AppSettingsBase.UpdatesMode.Update, Strings.Resources.S_SETTINGS_UPDATES_UPDATE),
+            ], icon: Icon(AppIcon.Sync)),
+            new BoolSetting(() => Settings.ShowMessageOnCrash, Strings.Resources.S_SETTINGS_CRASH_DIALOG, icon: Icon(AppIcon.ErrorCircle)),
+            new LongDescriptionSetting(Strings.Resources.S_CRASH_REPORTING_TITLE, Strings.Resources.S_CRASH_REPORTING_NOTICE, Icon(AppIcon.ErrorCircle)),
             new MultiLinkSetting(Strings.Resources.S_ATTRIBUTIONS,
             [
                 new("Avalonia", new("https://github.com/AvaloniaUI/Avalonia")),

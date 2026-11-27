@@ -1,9 +1,10 @@
-using ADB_Explorer.AvaloniaUI.Models;
+﻿using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using FluentAvalonia.UI.Controls;
@@ -19,18 +20,31 @@ public partial class MainWindow : Window, IUserPrompts
         InitializeHeaderBar();
 
         // List items mark the right-button release handled while selecting, so the menu never opens on its own
+        FileList.AddHandler(PointerPressedEvent, OnFileListPointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);
         FileList.AddHandler(PointerReleasedEvent, OnFileListPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
+    /// <summary>The item's own handler has selected it by now, so the menu is built for the new selection.</summary>
+    private void OnFileListPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(FileList).Properties.IsRightButtonPressed && FileList.ContextFlyout is MenuFlyout menu && ViewModel is { } viewModel)
+            FileContextMenu.Fill(menu, viewModel);
+    }
+
+    /// <summary>Opens the menu when Avalonia's own right-click path didn't (an item marked the release handled).</summary>
     private void OnFileListPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton is not MouseButton.Right || FileList.ContextMenu is not { IsOpen: false } menu)
+        if (e.InitialPressMouseButton is not MouseButton.Right || FileList.ContextFlyout is not MenuFlyout { IsOpen: false } menu
+            || ViewModel is not { } viewModel)
             return;
 
-        menu.Open(FileList);
+        FileContextMenu.Fill(menu, viewModel);
+        menu.ShowAt(FileList, showAtPointer: true);
     }
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
+
+
 
     private void OnTreeChevronClick(object? sender, RoutedEventArgs e)
     {
@@ -58,7 +72,7 @@ public partial class MainWindow : Window, IUserPrompts
             Title = title,
             Content = box,
             PrimaryButtonText = confirmText,
-            CloseButtonText = "Cancel",
+            CloseButtonText = Strings.Resources.S_CANCEL,
             DefaultButton = FAContentDialogButton.Primary,
         };
 
@@ -76,6 +90,34 @@ public partial class MainWindow : Window, IUserPrompts
             return null;
 
         return box.Text;
+    }
+
+    public async Task CopyTextAsync(string text)
+    {
+        if (Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(text);
+    }
+
+    public void ChangeSelection(SelectionChange change)
+    {
+        switch (change)
+        {
+            case SelectionChange.All:
+                FileList.SelectAll();
+                break;
+            case SelectionChange.None:
+                FileList.UnselectAll();
+                break;
+            case SelectionChange.Invert:
+                var selected = FileList.SelectedItems?.Cast<object>().ToHashSet() ?? [];
+                FileList.SelectedItems?.Clear();
+                foreach (var item in FileList.Items.Cast<object>().Where(i => !selected.Contains(i)))
+                {
+                    FileList.SelectedItems?.Add(item);
+                }
+
+                break;
+        }
     }
 
     public async Task<string?> PickPathAsync(string title, bool file)
@@ -99,11 +141,42 @@ public partial class MainWindow : Window, IUserPrompts
             Title = title,
             Content = new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 400 },
             PrimaryButtonText = confirmText,
-            CloseButtonText = "Cancel",
+            CloseButtonText = Strings.Resources.S_CANCEL,
             DefaultButton = FAContentDialogButton.Close,
         };
 
         return await dialog.ShowAsync(this) is FAContentDialogResult.Primary;
+    }
+
+    private void OnColumnThumbDragDelta(object? sender, VectorEventArgs e)
+    {
+        SortColumn? column = null;
+        if (sender == NameColumnThumb)
+            column = SortColumn.Name;
+        else if (sender == ModifiedColumnThumb)
+            column = SortColumn.Modified;
+        else if (sender == TypeColumnThumb)
+            column = SortColumn.Type;
+        else if (sender == SizeColumnThumb)
+            column = SortColumn.Size;
+
+        if (column is { } resized)
+            ViewModel?.Columns.Resize(resized, e.Vector.X);
+    }
+
+    private void OnHistoryOpening(object? sender, EventArgs e)
+    {
+        if (sender is not MenuFlyout flyout || ViewModel is not { } viewModel)
+            return;
+
+        flyout.Items.Clear();
+        foreach (var (name, path, isCurrent) in viewModel.HistoryEntries())
+        {
+            var item = new MenuItem { Header = name, FontWeight = isCurrent ? Avalonia.Media.FontWeight.SemiBold : Avalonia.Media.FontWeight.Normal };
+            ToolTip.SetTip(item, path == MainViewModel.DrivesLocation ? null : path);
+            item.Click += (_, _) => viewModel.NavigateToPath(path);
+            flyout.Items.Add(item);
+        }
     }
 
     private void OnFileListDoubleTapped(object? sender, TappedEventArgs e) => ViewModel?.Open(FileList.SelectedItem as FileItem);

@@ -1,8 +1,8 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using Avalonia.Data.Converters;
-using FluentAvalonia.UI.Controls;
+using Avalonia.Controls;
 using DriveType = ADB_Explorer.Models.AbstractDrive.DriveType;
 
 namespace ADB_Explorer.AvaloniaUI.Models;
@@ -17,14 +17,15 @@ public enum FileKind
 public enum SortColumn
 {
     Name,
-    Size,
     Modified,
+    Type,
+    Size,
 }
 
 /// <summary>One segment of the breadcrumb bar; an empty path is the drives view.</summary>
 public sealed record Crumb(string Name, string Path);
 
-public sealed record FileItem(string Name, string FullPath, FileKind Kind, long? Size, DateTime? Modified)
+public sealed record FileItem(string Name, string FullPath, FileKind Kind, AbstractFile.FileType Type, long? Size, DateTime? Modified)
 {
     public static FileItem From(FileStat stat)
     {
@@ -36,7 +37,7 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, long?
         else
             kind = FileKind.File;
 
-        return new(stat.FullName, stat.FullPath, kind, stat.Size, stat.ModifiedTime);
+        return new(stat.FullName, stat.FullPath, kind, stat.Type, stat.Size, stat.ModifiedTime);
     }
 
     public static FileItem From(FileClassBase file)
@@ -49,20 +50,91 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, long?
         else
             kind = FileKind.File;
 
-        return new(file.FullName, file.FullPath, kind, file.Size, file.ModifiedTime);
+        return new(file.FullName, file.FullPath, kind, file.Type, file.Size, file.ModifiedTime);
     }
 
     /// <summary>Folders, and links that may point at one (/sdcard is a link); opening them lists them.</summary>
     public bool IsFolderLike => Kind is FileKind.Folder or FileKind.Link;
 
-    public FASymbol Icon => Kind switch
+    /// <summary>The icon theme's icon for this item, as Linux file managers show it.</summary>
+    public Control? Icon => FileIcons.For(this);
+
+    /// <summary>Sizes show for files only, as in the Windows app.</summary>
+    public string SizeText => Type is AbstractFile.FileType.File && Size is long size ? UnitFormatter.BytesToSize(size) : "";
+
+    public string ModifiedText => TabularDateFormatter.Format(Modified, CoreData.Settings.ActualFormatCulture);
+
+    /// <summary>The Type column in the system's words: shared-mime-info descriptions, and GNOME Files' link wording.</summary>
+    public string TypeName => _typeName ??= GetTypeName();
+
+    private string? _typeName;
+
+    private string GetTypeName()
     {
-        FileKind.Folder => FASymbol.Folder,
-        FileKind.Link => FASymbol.FolderLink,
-        _ => FASymbol.Document,
+        var type = Type switch
+        {
+            AbstractFile.FileType.File => GetFileTypeName(),
+            AbstractFile.FileType.Unknown => "",
+            _ => SystemDescription(InodeMimeType(Type)) ?? AbstractFile.GetFileTypeName(Type),
+        };
+
+        if (Type is AbstractFile.FileType.BrokenLink)
+            return FileManagerText("Link (broken)") ?? type;
+
+        if (Kind is not FileKind.Link)
+            return type;
+
+        if (string.IsNullOrEmpty(type))
+            return Strings.Resources.S_FILE_TYPE_LINK;
+
+        if (FileManagerText("Link to %s") is { } linkTo && linkTo.Contains("%s"))
+            return linkTo.Replace("%s", type);
+
+        return string.Format(Strings.Resources.S_KNOWN_TYPE_LINK, type);
+    }
+
+    /// <summary>GNOME Files' wording in the UI language, when it's the file manager; null otherwise.</summary>
+    private static string? FileManagerText(string msgid)
+    {
+        var fileManager = Platform.Linux.FileManagerNameLookup.Current;
+
+        return fileManager.IsNautilus ? fileManager.GetText(msgid, CoreData.Settings.ActualFormatCulture) : null;
+    }
+
+    private string GetFileTypeName()
+    {
+        var extension = Path.GetExtension(Name);
+
+        // A dot file such as ".nomedia" has no extension
+        if (extension.Length < 2 || extension.Length == Name.Length)
+            return Strings.Resources.S_MENU_FILE;
+
+        var mimeType = Platform.Linux.MimeIcons.System.MimeTypeOf(Name);
+        if (mimeType != Platform.Linux.MimeIcons.FallbackMimeType && SystemDescription(mimeType) is { } description)
+            return description;
+
+        return $"{extension[1..].ToUpperInvariant()} {Strings.Resources.S_MENU_FILE}";
+    }
+
+    /// <summary>The system's (translated) description of a MIME type, as file managers show it.</summary>
+    private static string? SystemDescription(string? mimeType)
+    {
+        if (mimeType is null)
+            return null;
+
+        var description = Platform.Linux.MimeIcons.System.Description(mimeType, CoreData.Settings.ActualFormatCulture);
+
+        return string.IsNullOrEmpty(description) ? null : description;
+    }
+
+    /// <summary>shared-mime-info's types for things that aren't regular files; broken links keep the app's wording.</summary>
+    private static string? InodeMimeType(AbstractFile.FileType type) => type switch
+    {
+        AbstractFile.FileType.Folder => "inode/directory",
+        AbstractFile.FileType.BlockDevice => "inode/blockdevice",
+        AbstractFile.FileType.CharDevice => "inode/chardevice",
+        AbstractFile.FileType.FIFO => "inode/fifo",
+        AbstractFile.FileType.Socket => "inode/socket",
+        _ => null,
     };
-
-    public string SizeText => Kind is FileKind.File && Size is long size ? UnitFormatter.BytesToSize(size) : "";
-
-    public string ModifiedText => Modified is DateTime time && time.Year > 1970 ? time.ToString("g", CultureInfo.CurrentCulture) : "";
 }

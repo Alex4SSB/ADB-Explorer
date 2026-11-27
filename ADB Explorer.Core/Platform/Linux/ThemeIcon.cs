@@ -1,15 +1,15 @@
-namespace ADB_Explorer.Platform.Linux;
+﻿namespace ADB_Explorer.Platform.Linux;
 
-/// <summary>Finds full-color icons (PNG) in the freedesktop icon theme, as file managers show them.</summary>
+/// <summary>Finds full-color icons (PNG or SVG) in the freedesktop icon theme, as file managers show them.</summary>
 public static class ThemeIcon
 {
     private static readonly Dictionary<(string?, string, int), string?> Cache = [];
 
     /// <summary>
-    /// The PNG for the first of <paramref name="names"/> the theme (or its fallbacks) has, at the
-    /// smallest size of at least <paramref name="pixelSize"/>, else the largest; null if none.
+    /// The icon file for the first of <paramref name="names"/> the theme (or its fallbacks) has: a PNG
+    /// of at least <paramref name="pixelSize"/>, else a scalable SVG, else the largest PNG; null if none.
     /// </summary>
-    public static string? FindPng(string? theme, int pixelSize, params string[] names)
+    public static string? FindFile(string? theme, int pixelSize, params string[] names)
     {
         foreach (var name in names)
         {
@@ -33,15 +33,23 @@ public static class ThemeIcon
     {
         foreach (var folder in IconThemePaths.Folders(theme))
         {
-            var candidates = Directory.EnumerateDirectories(folder)
+            var sized = Directory.EnumerateDirectories(folder)
                 .Select(dir => (Dir: dir, Size: PixelSize(Path.GetFileName(dir))))
                 .Where(c => c.Size > 0)
-                .OrderBy(c => c.Size < pixelSize)
-                .ThenBy(c => c.Size < pixelSize ? -c.Size : c.Size);
+                .ToList();
 
-            foreach (var (dir, _) in candidates)
+            // Big enough PNGs first, then scalable art (Adwaita's file types are SVG only), then smaller PNGs
+            IEnumerable<string> candidates =
+            [
+                .. sized.Where(c => c.Size >= pixelSize).OrderBy(c => c.Size).Select(c => c.Dir),
+                .. Directory.EnumerateDirectories(folder, "scalable"),
+                .. sized.Where(c => c.Size < pixelSize).OrderByDescending(c => c.Size).Select(c => c.Dir),
+            ];
+
+            foreach (var dir in candidates)
             {
-                var file = Directory.EnumerateFiles(dir, $"{name}.png", SearchOption.AllDirectories).FirstOrDefault();
+                var file = Directory.EnumerateFiles(dir, $"{name}.png", SearchOption.AllDirectories).FirstOrDefault()
+                    ?? Directory.EnumerateFiles(dir, $"{name}.svg", SearchOption.AllDirectories).FirstOrDefault();
                 if (file is not null)
                     return file;
             }

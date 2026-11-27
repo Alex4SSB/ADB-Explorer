@@ -170,6 +170,9 @@ public partial class App
         var settings = Services.GetRequiredService<SettingsService>();
         settings.Load(settingsPath, oldPath);
 
+        if (Data.Settings.SwRender)
+            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+
         AppCulture.ApplyThreadCultures();
 
 #if !DEPLOY

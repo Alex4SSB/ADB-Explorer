@@ -316,74 +316,12 @@ public static class AdbHelper
         }
     }
 
-    public static bool NeedsMountInfo(LogicalDeviceViewModel? device)
-    {
-        if (device is null)
-            return false;
-
-        if (device.HasRootShell && device.Mounts.IsEmpty)
-            return true;
-
-        var root = device.Drives.FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Root);
-        return root?.FSInfo is null;
-    }
+    public static bool NeedsMountInfo(LogicalDeviceViewModel? device) => DriveMounts.NeedsMountInfo(device);
 
     public static void ApplyMountInfo(LogicalDeviceViewModel device, CancellationToken cancellationToken)
-    {
-        AdbService.ExecuteDeviceAdbShellCommand(device.ID, "mount", out string stdout, out _, cancellationToken);
-        if (cancellationToken.IsCancellationRequested)
-            return;
-
-        var table = MountTable.Parse(stdout);
-        device.GetOrLoadShellIdentity();
-
-        DriveViewModel[] drives = [];
-        App.SafeInvoke(() => drives = [.. device.Drives]);
-
-        List<(DriveViewModel Drive, Models.FileSystemInfo? Info)> assignments = [];
-
-        foreach (var drive in drives.OfType<LogicalDriveViewModel>())
+        => DriveMounts.Apply(device, cancellationToken, () =>
         {
-            if (cancellationToken.IsCancellationRequested)
-                return;
-
-            Models.FileSystemInfo? info;
-            if (drive.Type is AbstractDrive.DriveType.Root)
-            {
-                info = table.Find("/", includeRoot: true);
-            }
-            else
-            {
-                var path = string.IsNullOrEmpty(drive.LinkTargetPath)
-                    ? drive.Path
-                    : drive.LinkTargetPath;
-                info = table.Find(path, includeRoot: false);
-            }
-
-            assignments.Add((drive, info));
-        }
-
-        foreach (var drive in drives.OfType<VirtualDriveViewModel>().Where(d => d.Type is AbstractDrive.DriveType.Temp))
-        {
-            if (cancellationToken.IsCancellationRequested)
-                return;
-
-            Models.FileSystemInfo? info = null;
-            var mountPoint = drive.DfMountPoint;
-            if (!string.IsNullOrEmpty(mountPoint))
-                info = table.Find(mountPoint, includeRoot: false);
-
-            assignments.Add((drive, info));
-        }
-
-        App.SafeInvoke(() =>
-        {
-            device.Mounts = table;
-            foreach (var (drive, info) in assignments)
-                drive.FSInfo = info;
-
             Data.DirList?.RefreshLocationAccess();
             FileActionLogic.UpdateFileActions();
         });
-    }
 }

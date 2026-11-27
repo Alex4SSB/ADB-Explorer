@@ -15,16 +15,16 @@ public class SettingsCatalog
     /// <summary>All groups, top to bottom; a group method returning <see langword="null"/> leaves its group out.</summary>
     public List<AbstractGroup> Build()
     {
-        (string Name, List<AbstractSetting>? Children, AppIcon Icon, string? Path)[] groups =
+        (string Name, List<AbstractSetting>? Children, AppIcon Icon, VectorIcon? Path)[] groups =
         [
             ("ADB", AdbGroup(), AppIcon.PhoneTablet, null),
             (R.S_SETTINGS_GROUP_DEVICE, DeviceGroup(), AppIcon.Phone, null),
             (R.S_FILE_OP_TOOLTIP, FileOperationsGroup(), AppIcon.ClipboardTasks, null),
             (R.S_SETTINGS_GROUP_DRIVES, DrivesGroup(), AppIcon.HardDrive, null),
-            ("APK", ApkGroup(), AppIcon.Apps, "Box"),
+            ("APK", ApkGroup(), AppIcon.Apps, VectorIcons.Box),
             (R.S_SETTINGS_GROUP_EXPLORER, ExplorerGroup(), AppIcon.FolderOpen, null),
             (R.S_SETTINGS_GROUP_ICONS, IconsGroup(), AppIcon.ImageMultiple, null),
-            (R.S_SETTINGS_GROUP_WORK_DIRS, WorkDirsGroup(), AppIcon.Folder, "FolderBriefcase"),
+            (R.S_SETTINGS_GROUP_WORK_DIRS, WorkDirsGroup(), AppIcon.Folder, VectorIcons.FolderBriefcase),
             (R.S_SETTINGS_GROUP_GRAPHICS, GraphicsGroup(), AppIcon.Color, null),
             (R.S_SETTINGS_GROUP_ABOUT, AboutGroup(), AppIcon.Info, null),
         ];
@@ -35,10 +35,10 @@ public class SettingsCatalog
     }
 
     /// <summary>
-    /// The icon object a card shows. <paramref name="path"/> names an app-drawn shape that replaces
-    /// <paramref name="icon"/> where the app has it.
+    /// The icon object a card shows: <paramref name="path"/> when given (a shape no <see cref="AppIcon"/>
+    /// matches), else <paramref name="icon"/>. Each app draws both its own way.
     /// </summary>
-    protected virtual object? Icon(AppIcon icon, string? path = null) => icon;
+    protected virtual object? Icon(AppIcon icon, VectorIcon? path = null) => (object?)path ?? icon;
 
     /// <summary>A path-picking or restart action the app provides, or <see langword="null"/> where it has none.</summary>
     protected virtual SettingsAction? PlatformAction(ActionType type) => null;
@@ -69,7 +69,7 @@ public class SettingsCatalog
         new BoolSetting(() => Settings.PollDevices, R.S_SETTINGS_POLL_DEVICES, icon: Icon(AppIcon.PhoneDesktop)),
         new BoolSetting(() => Settings.PollBattery, R.S_SETTINGS_POLL_BATTERY, icon: Icon(AppIcon.Battery)),
         new BoolSetting(() => Settings.KillAdbOnExit, R.S_SETTINGS_KILL_ADB_ON_EXIT, icon: Icon(AppIcon.DesktopOff)),
-        new BoolSetting(() => Settings.EnableLog, R.S_BUTTON_LOG, icon: Icon(AppIcon.BulletList, "TextBulletListSquare"))
+        new BoolSetting(() => Settings.EnableLog, R.S_BUTTON_LOG, icon: Icon(AppIcon.BulletList, VectorIcons.TextBulletListSquare))
             { CardAppearance = SettingCardAppearance.Caution },
     ];
 
@@ -105,21 +105,22 @@ public class SettingsCatalog
 
     protected virtual List<AbstractSetting>? ApkGroup() =>
     [
-        new BoolSetting(() => Settings.EnableApk, R.S_SETTINGS_APK, icon: Icon(AppIcon.Apps, "BoxCheckmark")),
+        new BoolSetting(() => Settings.EnableApk, R.S_SETTINGS_APK, icon: Icon(AppIcon.Apps, VectorIcons.BoxCheckmark)),
         new BoolSetting(() => Settings.ShowSystemPackages, R.S_SETTINGS_SYSTEM_APPS,
-            visibleProp: AbstractSetting.ExtractPropertyInfo(() => Settings.EnableApk), icon: Icon(AppIcon.Wrench, "BoxToolbox")),
+            visibleProp: AbstractSetting.ExtractPropertyInfo(() => Settings.EnableApk), icon: Icon(AppIcon.Wrench, VectorIcons.BoxToolbox)),
     ];
 
     protected virtual List<AbstractSetting>? ExplorerGroup() =>
     [
         new BoolSetting(() => Settings.ShowExtensions, R.S_SETTINGS_SHOW_EXTENSIONS, icon: Icon(AppIcon.Rename)),
         new BoolSetting(() => Settings.ShowHiddenItems, R.S_SETTINGS_HIDDEN_ITEMS, icon: Icon(AppIcon.Preview)),
+        new BoolSetting(() => Settings.SortingPerLocation, R.S_SETTINGS_SORTING_PER_LOCATION, icon: Icon(AppIcon.Sort)),
         new SimpleComboSetting<AppSettingsBase.NewTabLocationMode>(() => Settings.NewTabLocation, R.S_SETTINGS_NEW_TAB_LOCATION,
         [
             new(AppSettingsBase.NewTabLocationMode.DuplicateCurrentTab, R.S_NEW_TAB_DUPLICATE),
             new(AppSettingsBase.NewTabLocationMode.DriveView, R.S_NEW_TAB_DRIVE_VIEW),
             new(AppSettingsBase.NewTabLocationMode.NoLocation, R.S_NEW_TAB_NONE),
-        ], icon: Icon(AppIcon.Add, "TabAdd")),
+        ], icon: Icon(AppIcon.Add, VectorIcons.TabAdd)),
         new NumericSetting(() => Settings.MaxPreviewFileSize, R.S_SETTINGS_PREVIEW_MAX_SIZE, 0, 100000, SizeUnits[1], icon: Icon(AppIcon.ResizeImage)),
         new SimpleComboSetting<FileSizeDisplay>(() => Settings.FileSizeMode, R.S_SETTINGS_FILE_SIZE_MODE,
         [
@@ -128,16 +129,40 @@ public class SettingsCatalog
             new(FileSizeDisplay.KM, $"{SizeUnits[1]}/{SizeUnits[2]}"),
             new(FileSizeDisplay.KMG, $"{SizeUnits[1]}/{SizeUnits[2]}/{SizeUnits[3]}"),
         ]),
-        new NumericSetting(() => Settings.FileSizeDecimal, R.S_SETTINGS_FILE_SIZE_DECIMAL, 0, 9, icon: Icon(AppIcon.Dot, "IncreaseDecimalPlaces")),
+        new NumericSetting(() => Settings.FileSizeDecimal, R.S_SETTINGS_FILE_SIZE_DECIMAL, 0, 9, icon: Icon(AppIcon.Dot, VectorIcons.IncreaseDecimalPlaces)),
         new BoolSetting(() => Settings.DoubleClickToPull, R.S_SETTINGS_PULL_ON_DOUBLE_CLICK,
             AbstractSetting.ExtractPropertyInfo(() => Settings.DefaultFolder), Icon(AppIcon.Touch)),
     ];
 
-    /// <summary>Thumbnail settings; only the Windows app draws thumbnails so far.</summary>
-    protected virtual List<AbstractSetting>? IconsGroup() =>
-    [
-        new BoolSetting(() => Settings.SpecialFolderIcons, R.S_SETTINGS_SPECIAL_DIR_ICONS, icon: Icon(AppIcon.FolderPerson)),
-    ];
+    protected virtual List<AbstractSetting>? IconsGroup()
+    {
+        var thumbsOn = AbstractSetting.ExtractPropertyInfo(() => Settings.ThumbsMode);
+
+        return
+        [
+            new SimpleComboSetting<AppSettingsBase.ThumbnailMode>(() => Settings.ThumbsMode, R.S_SETTINGS_THUMBNAIL_MODE,
+            [
+                new(AppSettingsBase.ThumbnailMode.Off, R.S_SETTINGS_INACTIVE),
+                new(AppSettingsBase.ThumbnailMode.IconViewOnly, R.S_SETTINGS_THUMBS_ICON_VIEW),
+                new(AppSettingsBase.ThumbnailMode.OnPhotoDir, R.S_SETTINGS_THUMBS_PHOTO_DIR),
+                new(AppSettingsBase.ThumbnailMode.OnConnect, R.S_SETTINGS_THUMBS_CONNECT),
+            ], icon: Icon(AppIcon.ImageLine)),
+            new BoolSetting(() => Settings.MovieThumbsEnabled, R.S_SETTINGS_VIDEO_THUMBNAILS, thumbsOn, Icon(AppIcon.Video)),
+            new BoolSetting(() => Settings.ThumbSizePerLocation, R.S_SETTINGS_THUMB_SIZE_PER_LOCATION, thumbsOn, Icon(AppIcon.ResizeImage, VectorIcons.ResizeImage)),
+            new BoolSetting(() => Settings.PersistThumbs, R.S_SETTINGS_PERSIST_THUMBS, thumbsOn, Icon(AppIcon.SaveDown)),
+            new SimpleComboSetting<AppSettingsBase.ThumbnailAge>(() => Settings.ThumbsAge, R.S_SETTINGS_THUMBS_AGE,
+            [
+                new(AppSettingsBase.ThumbnailAge.Disabled, R.S_SETTINGS_INACTIVE),
+                new(AppSettingsBase.ThumbnailAge.OneMonth, R.S_ONE_MONTH),
+                new(AppSettingsBase.ThumbnailAge.OneWeek, R.S_ONE_WEEK),
+                new(AppSettingsBase.ThumbnailAge.OneDay, R.S_ONE_DAY),
+                new(AppSettingsBase.ThumbnailAge.OneHour, R.S_ONE_HOUR),
+            ], visibleProp: thumbsOn, icon: Icon(AppIcon.Clock)),
+            new NumericSetting(() => Settings.MaxCustomThumbWeight, R.S_SETTINGS_MAX_CUSTOM_THUMB_WEIGHT,
+                0, 1000, SizeUnits[1], thumbsOn, Icon(AppIcon.ImageExport)),
+            new BoolSetting(() => Settings.SpecialFolderIcons, R.S_SETTINGS_SPECIAL_DIR_ICONS, icon: Icon(AppIcon.FolderPerson)),
+        ];
+    }
 
     protected virtual List<AbstractSetting>? WorkDirsGroup() =>
     [
@@ -150,14 +175,26 @@ public class SettingsCatalog
     protected virtual List<AbstractSetting>? GraphicsGroup() =>
     [
         new ComboSetting<CultureInfo>(() => Settings.UICulture, R.S_SETTINGS_LANGUAGE, Languages.GetAvailable(),
-            LanguageProgress(), Icon(AppIcon.Language), Actions(ActionType.ResetApp)),
+            LanguageProgressSource(), Icon(AppIcon.Language), Actions(ActionType.ResetApp)),
         new SimpleComboSetting<AppSettingsBase.AppTheme>(() => Settings.Theme, R.S_SETTINGS_GROUP_THEME,
         [
             new(AppSettingsBase.AppTheme.Light, R.S_SETTINGS_THEME_LIGHT),
             new(AppSettingsBase.AppTheme.Dark, R.S_SETTINGS_THEME_DARK),
             new(AppSettingsBase.AppTheme.WindowsDefault, R.S_SETTINGS_THEME_DEFAULT),
         ], icon: Icon(AppIcon.Color)),
+        new BoolSetting(() => Settings.UseCustomAccent, R.S_SETTINGS_CUSTOM_ACCENT, icon: Icon(AppIcon.Color)),
+        .. AccentColorSetting() is { } accent ? [accent] : Array.Empty<AbstractSetting>(),
+        SoftwareRenderSetting(),
     ];
+
+    /// <summary>The accent color picker card, shown while a custom accent is on; each app draws its own picker.</summary>
+    protected virtual AbstractSetting? AccentColorSetting() => null;
+
+    protected BoolSetting SoftwareRenderSetting()
+        => new(() => Settings.SwRender, R.S_SETTINGS_DISABLE_HW, icon: Icon(AppIcon.NetworkAdapter), commands: Actions(ActionType.ResetApp));
+
+    /// <summary>The language card's "% translated" label; the Windows app keeps its own, measured on the resolved language.</summary>
+    protected virtual ObservableProperty<string> LanguageProgressSource() => LanguageProgress();
 
     /// <summary>How much of the chosen language is translated, kept current as the language changes.</summary>
     private static ObservableProperty<string> LanguageProgress()

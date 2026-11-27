@@ -23,7 +23,7 @@ public class AppIconView : Control
 
     static AppIconView()
     {
-        AffectsRender<AppIconView>(IconProperty, ForegroundProperty);
+        AffectsRender<AppIconView>(IconProperty, ForegroundProperty, IsEffectivelyEnabledProperty);
         AffectsMeasure<AppIconView>(SizeProperty);
         VerticalAlignmentProperty.OverrideDefaultValue<AppIconView>(Avalonia.Layout.VerticalAlignment.Center);
     }
@@ -54,7 +54,7 @@ public class AppIconView : Control
             return;
 
         var scale = Size / AppIconPaths.Artboard;
-        var accent = AccentBrush();
+        var accent = IsEffectivelyEnabled ? AccentBrush() : Foreground;
 
         using (context.PushTransform(Matrix.CreateScale(scale, scale)))
         {

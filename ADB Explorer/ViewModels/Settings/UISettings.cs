@@ -29,9 +29,10 @@ public static class UISettings
 /// <summary>The shared settings plus the Windows app's own: thumbnails, theme, accent, WSA and the vault.</summary>
 public class WpfSettingsCatalog : SettingsCatalog
 {
-    protected override object? Icon(AppIcon icon, string? path = null)
+    protected override object? Icon(AppIcon icon, VectorIcon? path = null)
     {
-        if (path is not null && typeof(FluentPathGeometries).GetField(path)?.GetValue(null) is Geometry geometry)
+        // The WPF geometry carries the icon's RTL behavior
+        if (path is not null && typeof(FluentPathGeometries).GetField(path.Name)?.GetValue(null) is Geometry geometry)
             return new BaseIcon(geometry).IconContent;
 
         return new BaseIcon(icon).IconContent;
@@ -143,43 +144,6 @@ public class WpfSettingsCatalog : SettingsCatalog
         return settings;
     }
 
-    protected override List<AbstractSetting>? ExplorerGroup()
-    {
-        var settings = base.ExplorerGroup()!;
-        settings.Insert(2, new BoolSetting(() => Data.Settings.SortingPerLocation, Strings.Resources.S_SETTINGS_SORTING_PER_LOCATION, icon: Icon(AppIcon.Sort)));
-
-        return settings;
-    }
-
-    protected override List<AbstractSetting>? IconsGroup()
-    {
-        var thumbsOn = AbstractSetting.ExtractPropertyInfo(() => Data.Settings.ThumbsMode);
-
-        return
-        [
-            new SimpleComboSetting<AppSettings.ThumbnailMode>(() => Data.Settings.ThumbsMode, Strings.Resources.S_SETTINGS_THUMBNAIL_MODE, [
-                new(AppSettings.ThumbnailMode.Off, Strings.Resources.S_SETTINGS_INACTIVE),
-                new(AppSettings.ThumbnailMode.IconViewOnly, Strings.Resources.S_SETTINGS_THUMBS_ICON_VIEW),
-                new(AppSettings.ThumbnailMode.OnPhotoDir, Strings.Resources.S_SETTINGS_THUMBS_PHOTO_DIR),
-                new(AppSettings.ThumbnailMode.OnConnect, Strings.Resources.S_SETTINGS_THUMBS_CONNECT) ],
-                icon: Icon(AppIcon.ImageLine)),
-            new BoolSetting(() => Data.Settings.MovieThumbsEnabled, Strings.Resources.S_SETTINGS_VIDEO_THUMBNAILS, thumbsOn, Icon(AppIcon.Video)),
-            new BoolSetting(() => Data.Settings.ThumbSizePerLocation, Strings.Resources.S_SETTINGS_THUMB_SIZE_PER_LOCATION, thumbsOn, Icon(AppIcon.ResizeImage, nameof(FluentPathGeometries.ResizeImage))),
-            new BoolSetting(() => Data.Settings.PersistThumbs, Strings.Resources.S_SETTINGS_PERSIST_THUMBS, thumbsOn, Icon(AppIcon.SaveDown)),
-            new SimpleComboSetting<AppSettings.ThumbnailAge>(() => Data.Settings.ThumbsAge, Strings.Resources.S_SETTINGS_THUMBS_AGE, [
-                new(AppSettings.ThumbnailAge.Disabled, Strings.Resources.S_SETTINGS_INACTIVE),
-                new(AppSettings.ThumbnailAge.OneMonth, Strings.Resources.S_ONE_MONTH),
-                new(AppSettings.ThumbnailAge.OneWeek, Strings.Resources.S_ONE_WEEK),
-                new(AppSettings.ThumbnailAge.OneDay, Strings.Resources.S_ONE_DAY),
-                new(AppSettings.ThumbnailAge.OneHour, Strings.Resources.S_ONE_HOUR)],
-                visibleProp: thumbsOn,
-                icon: Icon(AppIcon.Clock)),
-            new NumericSetting(() => Data.Settings.MaxCustomThumbWeight, Strings.Resources.S_SETTINGS_MAX_CUSTOM_THUMB_WEIGHT,
-                0, 1000, SizeUnits[1], thumbsOn, Icon(AppIcon.ImageExport)),
-            .. base.IconsGroup()!,
-        ];
-    }
-
     protected override List<AbstractSetting>? WorkDirsGroup()
     {
         var settings = base.WorkDirsGroup()!;
@@ -196,24 +160,11 @@ public class WpfSettingsCatalog : SettingsCatalog
         return settings;
     }
 
-    protected override List<AbstractSetting>? GraphicsGroup() =>
-    [
-        new ComboSetting<CultureInfo>(() => Data.Settings.UICulture,
-                         Strings.Resources.S_SETTINGS_LANGUAGE,
-                         SettingsHelper.GetAvailableLanguages(),
-                         Data.Settings.CultureTranslationProgress,
-                         Icon(AppIcon.Language),
-                         Actions(ActionType.ResetApp)),
-        new SimpleComboSetting<AppSettings.AppTheme>(() => Data.Settings.Theme, Strings.Resources.S_SETTINGS_GROUP_THEME, [
-            new(AppSettings.AppTheme.Light, Strings.Resources.S_SETTINGS_THEME_LIGHT),
-            new(AppSettings.AppTheme.Dark, Strings.Resources.S_SETTINGS_THEME_DARK),
-            new(AppSettings.AppTheme.WindowsDefault, Strings.Resources.S_SETTINGS_THEME_DEFAULT)],
-            icon: Icon(AppIcon.Color)),
-        new BoolSetting(() => Data.Settings.UseCustomAccent, Strings.Resources.S_SETTINGS_CUSTOM_ACCENT, icon: Icon(AppIcon.Color)),
-        new ColorSetting(() => Data.Settings.AccentColor,
-                         Strings.Resources.S_SETTINGS_ACCENT_COLOR,
-                         visibleProp: AbstractSetting.ExtractPropertyInfo(() => Data.Settings.UseCustomAccent),
-                         icon: Icon(AppIcon.PaintBrush)),
-        new BoolSetting(() => Data.Settings.SwRender, Strings.Resources.S_SETTINGS_DISABLE_HW, icon: Icon(AppIcon.NetworkAdapter)),
-    ];
+    protected override ObservableProperty<string> LanguageProgressSource() => Data.Settings.CultureTranslationProgress;
+
+    protected override AbstractSetting? AccentColorSetting()
+        => new ColorSetting(() => Data.Settings.AccentColor,
+                            Strings.Resources.S_SETTINGS_ACCENT_COLOR,
+                            visibleProp: AbstractSetting.ExtractPropertyInfo(() => Data.Settings.UseCustomAccent),
+                            icon: Icon(AppIcon.PaintBrush));
 }

@@ -687,28 +687,11 @@ public class FileAction : ObservableObject
 
     private static string FormatGesture(KeyGesture gesture)
     {
-        string result = "";
-        if (gesture.Modifiers is not ModifierKeys.None)
-        {
-            result = gesture.Modifiers.ToString();
+        var modifiers = gesture.Modifiers is ModifierKeys.None
+            ? []
+            : gesture.Modifiers.ToString().Split(',', StringSplitOptions.TrimEntries);
 
-            result = result.Replace("Control", "Ctrl");
-            result = result.Replace(",", "+");
-            result = result.Replace(" ", "");
-
-            result += "+";
-        }
-
-        string key = gesture.Key.ToString();
-        if (key.Length > 1 && key[0] == 'D' && char.IsDigit(key[1]))
-            key = key[1..];
-
-        result += key;
-
-        result = result.Replace("Delete", "Del");
-        result = result.Replace("Return", "Enter");
-
-        return result;
+        return GestureText.Format(modifiers, gesture.Key.ToString());
     }
 
     public string? Info { get; }

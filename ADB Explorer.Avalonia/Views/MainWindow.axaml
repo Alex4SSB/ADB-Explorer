@@ -1,4 +1,4 @@
-<Window
+﻿<Window
     x:Class="ADB_Explorer.AvaloniaUI.Views.MainWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -9,6 +9,7 @@
     xmlns:strings="using:ADB_Explorer.Strings"
     xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
     xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
+    xmlns:icons="using:ADB_Explorer.Models.Icons"
     x:DataType="vm:MainViewModel"
     Title="ADB Explorer"
     Width="1100"
@@ -100,52 +101,90 @@
                 <Grid
                     Margin="6,2"
                     VerticalAlignment="Center"
-                    ColumnDefinitions="Auto,Auto,Auto,Auto,*"
-                    ColumnSpacing="4">
-                    <Button Command="{Binding GoBackCommand}" ToolTip.Tip="Back (Alt+Left)">
-                        <ui:FASymbolIcon Symbol="Back" />
-                    </Button>
+                    ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto"
+                    ColumnSpacing="2">
+                    <Grid.Styles>
+                        <Style Selector="Button.navButton">
+                            <Setter Property="Height" Value="32" />
+                            <Setter Property="Padding" Value="8,0" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
+                        </Style>
+                        <!--  Disabled buttons stay flat; only their icons dim  -->
+                        <Style Selector="Button.navButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                        </Style>
+                    </Grid.Styles>
                     <Button
+                        Classes="navButton"
+                        Command="{Binding GoBackCommand}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_BACK}">
+                        <c:AppIconView Icon="ArrowLeft" Size="16" />
+                    </Button>
+                    <!--  History, as the Windows app's chevron between back and forward  -->
+                    <Button
+                        x:Name="HistoryButton"
                         Grid.Column="1"
-                        Command="{Binding GoForwardCommand}"
-                        ToolTip.Tip="Forward (Alt+Right)">
-                        <ui:FASymbolIcon Symbol="Forward" />
+                        Classes="navButton"
+                        Padding="2,0"
+                        ToolTip.Tip="{x:Static strings:Resources.S_NAV_HISTORY}">
+                        <c:AppIconView Icon="ChevronDown" Size="12" />
+                        <Button.Flyout>
+                            <MenuFlyout Opening="OnHistoryOpening" Placement="BottomEdgeAlignedLeft" />
+                        </Button.Flyout>
                     </Button>
                     <Button
                         Grid.Column="2"
-                        Command="{Binding GoUpCommand}"
-                        ToolTip.Tip="Up (Backspace)">
-                        <ui:FASymbolIcon Symbol="Up" />
+                        Classes="navButton"
+                        Command="{Binding GoForwardCommand}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_FORWARD}">
+                        <c:AppIconView Icon="ArrowRight" Size="16" />
                     </Button>
-                    <Grid Grid.Column="4" Margin="4,0">
-                        <ItemsControl VerticalAlignment="Center" ItemsSource="{Binding Crumbs}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="m:Crumb">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button
-                                            Padding="6,2"
-                                            Background="Transparent"
-                                            BorderThickness="0"
-                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).NavigateToCrumbCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="{Binding Name}" />
-                                        <TextBlock VerticalAlignment="Center" Opacity="0.5" Text="›" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Grid>
                     <Button
                         Grid.Column="3"
-                        Command="{Binding RefreshCommand}"
-                        ToolTip.Tip="Refresh (F5)">
-                        <ui:FASymbolIcon Symbol="Refresh" />
+                        Classes="navButton"
+                        Command="{Binding GoUpCommand}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_UP}">
+                        <c:AppIconView Icon="FolderUp" Size="16" />
                     </Button>
+                    <Button
+                        Grid.Column="4"
+                        Classes="navButton"
+                        Command="{Binding RefreshCommand}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_MENU_REFRESH}">
+                        <c:AppIconView Icon="Refresh" Size="16" />
+                    </Button>
+                    <views:NavigationBox Grid.Column="5" Margin="4,0" />
+                    <!--  Search, as the Windows app's: the icon opens a 200-wide box to its left; filtering isn't connected yet  -->
+                    <Border
+                        Grid.Column="6"
+                        Height="35"
+                        Margin="0,0,2,0"
+                        Background="{DynamicResource AppHeaderButtonBackground}"
+                        CornerRadius="4"
+                        IsVisible="{Binding IsExplorerPage}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox
+                                Width="200"
+                                VerticalContentAlignment="Center"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                IsVisible="{Binding #SearchToggle.IsChecked}"
+                                Watermark="{x:Static strings:Resources.S_SEARCH}" />
+                            <ToggleButton
+                                x:Name="SearchToggle"
+                                Width="35"
+                                Height="35"
+                                Padding="0"
+                                HorizontalContentAlignment="Center"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                ToolTip.Tip="{x:Static strings:Resources.S_SEARCH}">
+                                <c:AppIconView Icon="Search" Size="16" />
+                            </ToggleButton>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
@@ -164,6 +203,10 @@
                                 </Style>
                                 <!--  The built-in chevron needs loaded children; nodes load theirs on expanding, so each row draws its own  -->
                                 <Style Selector="TreeViewItem /template/ ToggleButton">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </Style>
+                                <!--  Its container too: the theme sizes it by expanded state, which shifted expanded rows left  -->
+                                <Style Selector="TreeViewItem /template/ Panel#PART_ExpandCollapseChevronContainer">
                                     <Setter Property="IsVisible" Value="False" />
                                 </Style>
                                 <!--  The sidebar's own bar marks the active row; the theme's would double it  -->
@@ -291,32 +334,8 @@
                     Background="{DynamicResource AppContentBackground}"
                     IsVisible="{Binding IsExplorerPage}">
 
-                    <!--  File actions  -->
-                    <StackPanel
-                        Margin="8"
-                        DockPanel.Dock="Top"
-                        HorizontalAlignment="Right"
-                        Orientation="Horizontal"
-                        Spacing="4">
-                        <Button Command="{Binding NewFolderCommand}" ToolTip.Tip="New folder (Ctrl+Shift+N)">
-                            <ui:FASymbolIcon Symbol="NewFolder" />
-                        </Button>
-                        <Button Command="{Binding CutCommand}" ToolTip.Tip="Cut (Ctrl+X)">
-                            <ui:FASymbolIcon Symbol="Cut" />
-                        </Button>
-                        <Button Command="{Binding CopyCommand}" ToolTip.Tip="Copy (Ctrl+C)">
-                            <ui:FASymbolIcon Symbol="Copy" />
-                        </Button>
-                        <Button Command="{Binding PasteCommand}" ToolTip.Tip="Paste (Ctrl+V)">
-                            <ui:FASymbolIcon Symbol="Paste" />
-                        </Button>
-                        <Button Command="{Binding RenameCommand}" ToolTip.Tip="Rename (F2)">
-                            <ui:FASymbolIcon Symbol="Rename" />
-                        </Button>
-                        <Button Command="{Binding DeleteCommand}" ToolTip.Tip="Delete (Del)">
-                            <ui:FASymbolIcon Symbol="Delete" />
-                        </Button>
-                    </StackPanel>
+                    <!--  File actions, as the Windows app's toolbar row  -->
+                    <views:FileActionsBar DockPanel.Dock="Top" />
 
                     <!--  Status bar  -->
                     <Grid
@@ -327,11 +346,6 @@
                             VerticalAlignment="Center"
                             Text="{Binding Status}"
                             TextTrimming="CharacterEllipsis" />
-                        <ProgressBar
-                            Grid.Column="1"
-                            Width="120"
-                            IsIndeterminate="True"
-                            IsVisible="{Binding IsBusy}" />
                     </Grid>
 
                     <Grid>
@@ -530,33 +544,153 @@
 
                         <!--  Files  -->
                         <Grid IsVisible="{Binding !IsDrivesView}" RowDefinitions="Auto,*">
-                            <Grid Margin="12,0,12,4" ColumnDefinitions="28,*,100,170">
-                                <Button
-                                    Grid.Column="1"
-                                    Padding="0"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Command="{Binding SortByCommand}"
-                                    CommandParameter="{x:Static m:SortColumn.Name}"
-                                    Content="Name" />
-                                <Button
-                                    Grid.Column="2"
-                                    Margin="0,0,12,0"
-                                    Padding="0"
-                                    HorizontalAlignment="Right"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Command="{Binding SortByCommand}"
-                                    CommandParameter="{x:Static m:SortColumn.Size}"
-                                    Content="Size" />
-                                <Button
-                                    Grid.Column="3"
-                                    Padding="0"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Command="{Binding SortByCommand}"
-                                    CommandParameter="{x:Static m:SortColumn.Modified}"
-                                    Content="Modified" />
+                            <!--  Column headers; the rows below share these widths  -->
+                            <Grid Margin="12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="30" />
+                                    <ColumnDefinition Width="{Binding Columns.NameWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
+                                    <ColumnDefinition Width="{Binding Columns.ModifiedWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
+                                    <ColumnDefinition Width="{Binding Columns.TypeWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
+                                    <ColumnDefinition Width="{Binding Columns.SizeWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.Styles>
+                                    <Style Selector="Button.columnHeader">
+                                        <Setter Property="Height" Value="32" />
+                                        <Setter Property="Padding" Value="10,0" />
+                                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="VerticalContentAlignment" Value="Center" />
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderThickness" Value="0" />
+                                        <Setter Property="CornerRadius" Value="0" />
+                                    </Style>
+                                    <Style Selector="Thumb.columnResize">
+                                        <Setter Property="Width" Value="7" />
+                                        <Setter Property="Margin" Value="0,0,-4,0" />
+                                        <Setter Property="HorizontalAlignment" Value="Right" />
+                                        <Setter Property="Cursor" Value="SizeWestEast" />
+                                        <Setter Property="Template">
+                                            <ControlTemplate>
+                                                <Border Background="Transparent">
+                                                    <Rectangle
+                                                        Width="1"
+                                                        Margin="0,8"
+                                                        HorizontalAlignment="Center"
+                                                        Fill="{DynamicResource AppDividerBrush}" />
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter>
+                                    </Style>
+                                </Grid.Styles>
+                                <Grid Grid.Column="1">
+                                    <Button
+                                        Classes="columnHeader"
+                                        Command="{Binding SortByCommand}"
+                                        CommandParameter="{x:Static m:SortColumn.Name}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock
+                                                HorizontalAlignment="Left"
+                                                Text="{x:Static strings:Resources.S_COLUMN_NAME}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <c:AppIconView
+                                                Grid.Column="1"
+                                                Margin="4,0,0,0"
+                                                Icon="ChevronDown"
+                                                IsVisible="{Binding SortColumn, Converter={x:Static vm:DetailsColumns.IsSortedBy}, ConverterParameter=Name}"
+                                                Size="10">
+                                                <c:AppIconView.RenderTransform>
+                                                    <RotateTransform Angle="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.ChevronAngle}}" />
+                                                </c:AppIconView.RenderTransform>
+                                            </c:AppIconView>
+                                        </Grid>
+                                    </Button>
+                                    <Thumb
+                                        x:Name="NameColumnThumb"
+                                        Classes="columnResize"
+                                        DragDelta="OnColumnThumbDragDelta" />
+                                </Grid>
+                                <Grid Grid.Column="2">
+                                    <Button
+                                        Classes="columnHeader"
+                                        Command="{Binding SortByCommand}"
+                                        CommandParameter="{x:Static m:SortColumn.Modified}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock
+                                                HorizontalAlignment="Left"
+                                                Text="{x:Static strings:Resources.S_COLUMN_DATE_MODIFIED}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <c:AppIconView
+                                                Grid.Column="1"
+                                                Margin="4,0,0,0"
+                                                Icon="ChevronDown"
+                                                IsVisible="{Binding SortColumn, Converter={x:Static vm:DetailsColumns.IsSortedBy}, ConverterParameter=Modified}"
+                                                Size="10">
+                                                <c:AppIconView.RenderTransform>
+                                                    <RotateTransform Angle="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.ChevronAngle}}" />
+                                                </c:AppIconView.RenderTransform>
+                                            </c:AppIconView>
+                                        </Grid>
+                                    </Button>
+                                    <Thumb
+                                        x:Name="ModifiedColumnThumb"
+                                        Classes="columnResize"
+                                        DragDelta="OnColumnThumbDragDelta" />
+                                </Grid>
+                                <Grid Grid.Column="3">
+                                    <Button
+                                        Classes="columnHeader"
+                                        Command="{Binding SortByCommand}"
+                                        CommandParameter="{x:Static m:SortColumn.Type}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock
+                                                HorizontalAlignment="Left"
+                                                Text="{x:Static strings:Resources.S_COLUMN_TYPE}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <c:AppIconView
+                                                Grid.Column="1"
+                                                Margin="4,0,0,0"
+                                                Icon="ChevronDown"
+                                                IsVisible="{Binding SortColumn, Converter={x:Static vm:DetailsColumns.IsSortedBy}, ConverterParameter=Type}"
+                                                Size="10">
+                                                <c:AppIconView.RenderTransform>
+                                                    <RotateTransform Angle="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.ChevronAngle}}" />
+                                                </c:AppIconView.RenderTransform>
+                                            </c:AppIconView>
+                                        </Grid>
+                                    </Button>
+                                    <Thumb
+                                        x:Name="TypeColumnThumb"
+                                        Classes="columnResize"
+                                        DragDelta="OnColumnThumbDragDelta" />
+                                </Grid>
+                                <Grid Grid.Column="4">
+                                    <Button
+                                        Classes="columnHeader"
+                                        Command="{Binding SortByCommand}"
+                                        CommandParameter="{x:Static m:SortColumn.Size}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock
+                                                HorizontalAlignment="Left"
+                                                Text="{x:Static strings:Resources.S_COLUMN_SIZE}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <c:AppIconView
+                                                Grid.Column="1"
+                                                Margin="4,0,0,0"
+                                                Icon="ChevronDown"
+                                                IsVisible="{Binding SortColumn, Converter={x:Static vm:DetailsColumns.IsSortedBy}, ConverterParameter=Size}"
+                                                Size="10">
+                                                <c:AppIconView.RenderTransform>
+                                                    <RotateTransform Angle="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.ChevronAngle}}" />
+                                                </c:AppIconView.RenderTransform>
+                                            </c:AppIconView>
+                                        </Grid>
+                                    </Button>
+                                    <Thumb
+                                        x:Name="SizeColumnThumb"
+                                        Classes="columnResize"
+                                        DragDelta="OnColumnThumbDragDelta" />
+                                </Grid>
                             </Grid>
 
                             <ListBox
@@ -567,47 +701,53 @@
                                 KeyDown="OnFileListKeyDown"
                                 SelectionChanged="OnFileListSelectionChanged"
                                 SelectionMode="Multiple">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBox#FileList ListBoxItem">
+                                        <Setter Property="Padding" Value="12,0" />
+                                        <Setter Property="MinHeight" Value="32" />
+                                    </Style>
+                                </ListBox.Styles>
                                 <ListBox.KeyBindings>
                                     <KeyBinding Command="{Binding RenameCommand}" Gesture="F2" />
                                     <KeyBinding Command="{Binding DeleteCommand}" Gesture="Delete" />
                                     <KeyBinding Command="{Binding CopyCommand}" Gesture="Ctrl+C" />
                                     <KeyBinding Command="{Binding CutCommand}" Gesture="Ctrl+X" />
                                     <KeyBinding Command="{Binding PasteCommand}" Gesture="Ctrl+V" />
+                                    <KeyBinding Command="{Binding CopyItemPathCommand}" Gesture="Ctrl+Shift+C" />
                                 </ListBox.KeyBindings>
-                                <ListBox.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Command="{Binding CutCommand}" Header="Cut" InputGesture="Ctrl+X" />
-                                        <MenuItem Command="{Binding CopyCommand}" Header="Copy" InputGesture="Ctrl+C" />
-                                        <MenuItem Command="{Binding PasteCommand}" Header="Paste" InputGesture="Ctrl+V" />
-                                        <Separator />
-                                        <MenuItem Command="{Binding RenameCommand}" Header="Rename" InputGesture="F2" />
-                                        <MenuItem Command="{Binding DeleteCommand}" Header="Delete" InputGesture="Delete" />
-                                        <Separator />
-                                        <MenuItem Command="{Binding NewFolderCommand}" Header="New folder" InputGesture="Ctrl+Shift+N" />
-                                    </ContextMenu>
-                                </ListBox.ContextMenu>
+                                <!--  A flyout, not a ContextMenu: on X11 the ContextMenu opened as an empty window at the screen corner  -->
+                                <ListBox.ContextFlyout>
+                                    <MenuFlyout Placement="Pointer" />
+                                </ListBox.ContextFlyout>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="m:FileItem">
-                                        <Grid ColumnDefinitions="28,*,100,170">
-                                            <ui:FASymbolIcon
-                                                HorizontalAlignment="Left"
-                                                FontSize="18"
-                                                Symbol="{Binding Icon}" />
-                                            <TextBlock
-                                                Grid.Column="1"
+                                        <Grid Height="32">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="30" />
+                                                <ColumnDefinition Width="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).Columns.NameWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
+                                                <ColumnDefinition Width="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).Columns.ModifiedWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
+                                                <ColumnDefinition Width="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).Columns.TypeWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
+                                                <ColumnDefinition Width="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).Columns.SizeWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.Styles>
+                                                <Style Selector="TextBlock">
+                                                    <Setter Property="Margin" Value="10,0" />
+                                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                                </Style>
+                                            </Grid.Styles>
+                                            <ContentControl
+                                                HorizontalAlignment="Center"
                                                 VerticalAlignment="Center"
-                                                Text="{Binding Name}"
-                                                TextTrimming="CharacterEllipsis" />
+                                                Content="{Binding Icon}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding ModifiedText}" />
+                                            <TextBlock Grid.Column="3" Text="{Binding TypeName}" />
                                             <TextBlock
-                                                Grid.Column="2"
-                                                Margin="0,0,12,0"
+                                                Grid.Column="4"
                                                 HorizontalAlignment="Right"
-                                                VerticalAlignment="Center"
                                                 Text="{Binding SizeText}" />
-                                            <TextBlock
-                                                Grid.Column="3"
-                                                VerticalAlignment="Center"
-                                                Text="{Binding ModifiedText}" />
                                         </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>

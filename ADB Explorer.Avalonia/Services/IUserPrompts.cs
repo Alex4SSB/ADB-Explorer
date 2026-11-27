@@ -10,4 +10,16 @@ public interface IUserPrompts
 
     /// <returns>The local folder (or file, with <paramref name="file"/>) picked, or null when cancelled.</returns>
     Task<string?> PickPathAsync(string title, bool file);
+
+    Task CopyTextAsync(string text);
+
+    /// <summary>Changes the file list's selection, for the toolbar's select all / none / invert.</summary>
+    void ChangeSelection(SelectionChange change);
+}
+
+public enum SelectionChange
+{
+    All,
+    None,
+    Invert,
 }

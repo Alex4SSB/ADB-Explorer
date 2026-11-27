@@ -1,3 +1,4 @@
+using ADB_Explorer.Helpers;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
 
@@ -15,4 +16,7 @@ public sealed class AppDeviceActions : DeviceUiActions
     public override void BrowseDevice(LogicalDeviceViewModel device) => DeviceBrowseRequested?.Invoke(device);
 
     public override void BrowseDrive(DriveViewModel drive) => DriveBrowseRequested?.Invoke(drive);
+
+    public override void ApplyMountInfo(LogicalDeviceViewModel device)
+        => _ = Task.Run(() => DriveMounts.Apply(device, CancellationToken.None));
 }

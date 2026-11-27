@@ -1,0 +1,109 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.NavigationBox"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    x:DataType="vm:MainViewModel">
+    <UserControl.Styles>
+        <!--  Crumbs are flat until hovered, as in the Windows app; a crumb with a dropdown joins its chevron  -->
+        <Style Selector="Button.crumb, Button.chevron, Button.excess">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.crumb">
+            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="Padding" Value="8,1" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Button.crumb.joined">
+            <Setter Property="CornerRadius" Value="4,0,0,4" />
+        </Style>
+        <Style Selector="Button.chevron">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="0,4,4,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.excess">
+            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Button.crumb.caution">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border
+        Height="32"
+        Background="{DynamicResource AppHeaderButtonBackground}"
+        ClipToBounds="True"
+        CornerRadius="4">
+        <Panel>
+            <Grid x:Name="CrumbRow" ColumnDefinitions="Auto,*,Auto">
+                <!--  The drive's restrictions (read-only, no exec), as in the Windows app  -->
+                <Button
+                    x:Name="RestrictionsButton"
+                    Height="24"
+                    Margin="4,0,0,0"
+                    Padding="3,0"
+                    VerticalAlignment="Center"
+                    Classes="accent"
+                    IsVisible="False">
+                    <c:AppIconView x:Name="RestrictionsIcon" Size="16" />
+                </Button>
+                <!--  A press on the free space opens the path for editing  -->
+                <Panel
+                    x:Name="CrumbHost"
+                    Grid.Column="1"
+                    Background="Transparent"
+                    PointerPressed="OnCrumbHostPressed">
+                    <StackPanel
+                        x:Name="CrumbPanel"
+                        Margin="2,0"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal" />
+                </Panel>
+                <!--  Saved locations: the star fills while the current folder is saved  -->
+                <Button
+                    x:Name="SavedButton"
+                    Grid.Column="2"
+                    Width="32"
+                    Height="28"
+                    Margin="0,0,2,0"
+                    Padding="0"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    IsVisible="False"
+                    ToolTip.Tip="{x:Static strings:Resources.S_SAVED_LOCATIONS}">
+                    <c:AppIconView x:Name="SavedIcon" Size="16" />
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight" />
+                    </Button.Flyout>
+                </Button>
+            </Grid>
+            <TextBox
+                x:Name="PathBox"
+                VerticalAlignment="Stretch"
+                VerticalContentAlignment="Center"
+                BorderThickness="0"
+                IsVisible="False"
+                KeyDown="OnPathBoxKeyDown"
+                LostFocus="OnPathBoxLostFocus" />
+            <ProgressBar
+                Height="2"
+                MinHeight="2"
+                VerticalAlignment="Bottom"
+                IsIndeterminate="True"
+                IsVisible="{Binding IsBusy}" />
+        </Panel>
+    </Border>
+</UserControl>

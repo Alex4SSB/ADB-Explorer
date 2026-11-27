@@ -17,7 +17,11 @@ public sealed partial class MainViewModel
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PasteCommand))]
+    [NotifyPropertyChangedFor(nameof(CutItemsCount))]
     public partial FileClipboard? Clipboard { get; set; }
+
+    /// <summary>How many cut items wait for a paste, shown next to Paste as in the Windows app; empty without any.</summary>
+    public string CutItemsCount => Clipboard is { IsCut: true, Items.Count: > 0 } clipboard ? $"{clipboard.Items.Count}" : "";
 
     private bool IsFolderOpen => !IsDrivesView && SelectedDevice is not null && !IsBusy;
 
@@ -26,6 +30,8 @@ public sealed partial class MainViewModel
     private void NotifyFileCommands()
     {
         NewFolderCommand.NotifyCanExecuteChanged();
+        NewFileCommand.NotifyCanExecuteChanged();
+        CopyItemPathCommand.NotifyCanExecuteChanged();
         RenameCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
@@ -41,7 +47,7 @@ public sealed partial class MainViewModel
         if (Prompts is null || SelectedDevice is not { } device)
             return;
 
-        var name = await Prompts.AskTextAsync("New folder", UniqueName("New folder"), "Create");
+        var name = await Prompts.AskTextAsync(Strings.Resources.S_NEW_FOLDER, UniqueName(Strings.Resources.S_NEW_FOLDER), Strings.Resources.S_NEW_FOLDER);
         if (ValidateNewName(name, null) is not { } valid)
             return;
 
@@ -49,13 +55,47 @@ public sealed partial class MainViewModel
         await RunAsync(() => DeviceFileCommands.MakeDirs(device.ID, [target]));
     }
 
+    [RelayCommand(CanExecute = nameof(IsFolderOpen))]
+    private async Task NewFile()
+    {
+        if (Prompts is null || SelectedDevice is not { } device)
+            return;
+
+        var name = await Prompts.AskTextAsync(Strings.Resources.S_MENU_FILE, UniqueName(Strings.Resources.S_MENU_FILE), Strings.Resources.S_MENU_NEW);
+        if (ValidateNewName(name, null) is not { } valid)
+            return;
+
+        var target = ChildPath(CurrentPath, valid);
+        await RunAsync(() => DeviceFileCommands.MakeFile(device.ID, target));
+    }
+
+    /// <summary>The selected items' paths, one per line, or the open folder's without a selection.</summary>
+    [RelayCommand(CanExecute = nameof(IsFolderOpen))]
+    private async Task CopyItemPath()
+    {
+        if (Prompts is null)
+            return;
+
+        var paths = SelectedItems.Count > 0 ? SelectedItems.Select(i => i.FullPath) : [CurrentPath];
+        await Prompts.CopyTextAsync(string.Join(Environment.NewLine, paths));
+    }
+
+    [RelayCommand]
+    private void SelectAll() => Prompts?.ChangeSelection(SelectionChange.All);
+
+    [RelayCommand]
+    private void SelectNone() => Prompts?.ChangeSelection(SelectionChange.None);
+
+    [RelayCommand]
+    private void InvertSelection() => Prompts?.ChangeSelection(SelectionChange.Invert);
+
     [RelayCommand(CanExecute = nameof(CanRename))]
     private async Task Rename()
     {
         if (Prompts is null || SelectedDevice is not { } device || SelectedItems is not [var item])
             return;
 
-        var name = await Prompts.AskTextAsync("Rename", item.Name, "Rename");
+        var name = await Prompts.AskTextAsync(Strings.Resources.S_MENU_RENAME, item.Name, Strings.Resources.S_MENU_RENAME);
         if (name == item.Name || ValidateNewName(name, item) is not { } valid)
             return;
 
@@ -73,8 +113,9 @@ public sealed partial class MainViewModel
             return;
 
         var items = SelectedItems.ToList();
-        var what = items is [var single] ? $"\"{single.Name}\"" : $"{items.Count} items";
-        if (!await Prompts.ConfirmAsync("Delete", $"Permanently delete {what}? This can't be undone.", "Delete"))
+        // The Windows app's wording: the names (or how many), then Delete
+        var what = items is [var single] ? single.Name : Strings.Plurals.Items(items.Count);
+        if (!await Prompts.ConfirmAsync(Strings.Resources.S_DEL_CONF_TITLE, string.Format(Strings.Resources.S_DELETE_PERMANENT, what), Strings.Resources.S_DELETE_ACTION))
             return;
 
         await RunAsync(() => Check(DeviceFileCommands.Delete(device.ID, items.Select(i => i.FullPath), out var error), error));

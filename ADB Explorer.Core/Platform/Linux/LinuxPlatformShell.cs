@@ -6,7 +6,7 @@ namespace ADB_Explorer.Platform.Linux;
 /// </summary>
 public sealed class LinuxPlatformShell : IPlatformShell
 {
-    private readonly FileManagerNameLookup _fileManagerName = FileManagerNameLookup.ForCurrentSystem();
+    private readonly FileManagerNameLookup _fileManagerName = FileManagerNameLookup.Current;
 
     public string AdbExecutableName => "adb";
 

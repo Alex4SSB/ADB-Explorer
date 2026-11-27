@@ -378,7 +378,11 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
             {
                 try
                 {
-                    _originalCulture = CultureInfo.CurrentCulture;
+                    // Linux desktops keep the region apart from the language; .NET's CurrentCulture only sees the language
+                    if (OperatingSystem.IsLinux())
+                        _originalCulture = Platform.Linux.LinuxFormatCulture.Current();
+
+                    _originalCulture ??= CultureInfo.CurrentCulture;
                 }
                 catch
                 { }
@@ -453,4 +457,53 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
 
     [ObservableProperty]
     public partial AppTheme Theme { get; set; } = AppTheme.WindowsDefault;
+
+    [ObservableProperty]
+    public partial bool UseCustomAccent { get; set; } = false;
+
+    /// <summary>The custom accent as #RRGGBB; null follows the system accent.</summary>
+    [ObservableProperty]
+    public partial string? AccentColorHex { get; set; } = null;
+
+    public enum ThumbnailMode
+    {
+        Off,
+        IconViewOnly,
+        OnPhotoDir,
+        OnConnect,
+    }
+
+    public enum ThumbnailAge
+    {
+        Disabled,
+        OneMonth,
+        OneWeek,
+        OneDay,
+        OneHour,
+    }
+
+    [ObservableProperty]
+    public partial ThumbnailAge ThumbsAge { get; set; } = ThumbnailAge.Disabled;
+
+    [ObservableProperty]
+    public partial ThumbnailMode ThumbsMode { get; set; } = ThumbnailMode.Off;
+
+    [ObservableProperty]
+    public partial bool MovieThumbsEnabled { get; set; } = false;
+
+    [ObservableProperty]
+    public partial bool PersistThumbs { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ThumbSizePerLocation { get; set; } = true;
+
+    [ObservableProperty]
+    public partial int MaxCustomThumbWeight { get; set; } = 0;
+
+    [ObservableProperty]
+    public partial bool SortingPerLocation { get; set; } = true;
+
+    /// <summary>Draws without the GPU; read at startup, so a change applies after a restart.</summary>
+    [ObservableProperty]
+    public partial bool SwRender { get; set; } = false;
 }

@@ -142,6 +142,31 @@
             </Grid>
         </DataTemplate>
 
+        <!--  The accent swatch; picking a color isn't connected yet  -->
+        <DataTemplate x:DataType="vm:AccentColorSetting">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Text="{Binding Description}"
+                    TextWrapping="Wrap" />
+                <Border
+                    Grid.Column="2"
+                    Width="48"
+                    Height="32"
+                    Padding="4"
+                    BorderBrush="{DynamicResource AppDividerBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4">
+                    <Panel>
+                        <Border Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="2" IsVisible="{Binding !HasStoredColor}" />
+                        <Border Background="{Binding Swatch}" CornerRadius="2" IsVisible="{Binding HasStoredColor}" />
+                    </Panel>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate x:DataType="core:NumericSetting">
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />

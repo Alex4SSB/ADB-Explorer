@@ -13,5 +13,18 @@
     </Application.Resources>
     <Application.Styles>
         <sty:FluentAvaloniaTheme />
+        <!--  Menu icons may stick out of their box, as the Windows app's badges are designed to (e.g. Install's arrow)  -->
+        <Style Selector="MenuItem /template/ Viewbox">
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+        <!--  Shortcuts as the Windows app writes them in menus: small, faded, on the text's baseline side  -->
+        <Style Selector="MenuItem /template/ TextBlock#PART_InputGestureText">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+        </Style>
+        <Style Selector="MenuItem /template/ ContentPresenter#PART_IconPresenter">
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
     </Application.Styles>
 </Application>

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
@@ -14,7 +14,7 @@ namespace ADB_Explorer.AvaloniaUI.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     /// <summary>The location of the drives view.</summary>
-    private const string DrivesLocation = "";
+    public const string DrivesLocation = "";
 
     private readonly Devices _devices;
 
@@ -58,6 +58,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
+
+    public DetailsColumns Columns { get; } = new();
 
     [ObservableProperty]
     public partial SortColumn SortColumn { get; set; } = SortColumn.Name;
@@ -117,6 +119,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void SyncDrives()
     {
+        foreach (var drive in Drives)
+        {
+            drive.PropertyChanged -= OnDrivePropertyChanged;
+        }
+
         Drives.Clear();
         if (SelectedDevice is null)
             return;
@@ -124,12 +131,22 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var drive in SelectedDevice.Drives)
         {
             Drives.Add(drive);
+            drive.PropertyChanged += OnDrivePropertyChanged;
         }
 
         if (IsDrivesView)
             UpdateStatus();
+        else
+            UpdateCrumbs(); // a folder opened before the drives arrived gets its drive's crumb (and restrictions) now
 
         SyncTree();
+    }
+
+    /// <summary>A drive's name and mount options arrive after the drive itself; the crumbs (and restrictions icon) follow them.</summary>
+    private void OnDrivePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (!IsDrivesView && e.PropertyName is nameof(DriveViewModel.DisplayName) or nameof(DriveViewModel.HasDriveRestrictions))
+            Avalonia.Threading.Dispatcher.UIThread.Post(UpdateCrumbs);
     }
 
     // The friendly name loads after the device appears; the first crumb follows it
@@ -177,9 +194,6 @@ public sealed partial class MainViewModel : ObservableObject
         if (path.Length > 0)
             Navigate(path);
     }
-
-    [RelayCommand]
-    private void NavigateToCrumb(Crumb crumb) => Navigate(crumb.Path);
 
     [RelayCommand]
     private void ShowDrives() => Navigate(DrivesLocation);
@@ -230,6 +244,14 @@ public sealed partial class MainViewModel : ObservableObject
             ShowLocation(CurrentPath);
     }
 
+    /// <summary>Sorts by a column in a given direction, as the context menu's Sort choices do.</summary>
+    public void SortByColumn(SortColumn column, bool descending)
+    {
+        SortColumn = column;
+        SortDescending = descending;
+        ApplySort();
+    }
+
     [RelayCommand]
     private void SortBy(SortColumn column)
     {
@@ -256,6 +278,37 @@ public sealed partial class MainViewModel : ObservableObject
         if (drive is not null)
             Navigate(drive.Path);
     }
+
+    /// <summary>The tab's visited locations, newest first, named as their crumbs are; the current one is marked.</summary>
+    public IEnumerable<(string Name, string Path, bool IsCurrent)> HistoryEntries()
+    {
+        var current = _tab.History.Current;
+        foreach (var location in Enumerable.Reverse(_tab.History.PathHistory).Distinct())
+        {
+            if (location.Location is not (Navigation.SpecialLocation.None or Navigation.SpecialLocation.DriveView))
+                continue;
+
+            var path = PathOf(location);
+
+            yield return (LocationName(path), path, Equals(location, current));
+        }
+    }
+
+    private string LocationName(string path)
+    {
+        if (path == DrivesLocation)
+            return SelectedDevice?.Name ?? "";
+
+        if (Drives.FirstOrDefault(d => d.Path.TrimEnd('/') == path.TrimEnd('/')) is { } drive)
+            return drive.DisplayName;
+
+        var trimmed = path.TrimEnd('/');
+
+        return trimmed.Length == 0 ? "/" : trimmed[(trimmed.LastIndexOf('/') + 1)..];
+    }
+
+    /// <summary>Goes to a folder (or <see cref="DrivesLocation"/>) as a new history step, as the location box does.</summary>
+    public void NavigateToPath(string path) => Navigate(path);
 
     /// <summary>Goes to a location as a new history step.</summary>
     private void Navigate(string path)
@@ -339,13 +392,17 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Natural name order, as the Windows app sorts names.</summary>
+    private static readonly IComparer<string> NameComparer = Comparer<string>.Create(FileNameSort.Compare);
+
     private void ApplySort()
     {
         IEnumerable<FileItem> sorted = SortColumn switch
         {
             SortColumn.Size => Order(_listing, i => i.Size ?? -1),
             SortColumn.Modified => Order(_listing, i => i.Modified ?? DateTime.MinValue),
-            _ => Order(_listing, i => i.Name, StringComparer.CurrentCultureIgnoreCase),
+            SortColumn.Type => Order(_listing, i => i.TypeName, StringComparer.CurrentCultureIgnoreCase),
+            _ => Order(_listing, i => i.Name, NameComparer),
         };
 
         Items.Clear();
@@ -423,8 +480,9 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
+        // As the Windows app's status: the count, and the selection's when there is one
         Status = SelectedItems.Count > 0
-            ? $"{Plurals.Items(Items.Count)}, {SelectedItems.Count} selected"
-            : Plurals.Items(Items.Count);
+            ? $"{Plurals.ItemCount(Items.Count)}    {Plurals.ItemsSelected(SelectedItems.Count)}"
+            : Plurals.ItemCount(Items.Count);
     }
 }

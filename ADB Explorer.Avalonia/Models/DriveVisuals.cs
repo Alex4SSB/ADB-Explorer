@@ -1,4 +1,4 @@
-using ADB_Explorer.AvaloniaUI.Controls;
+﻿using ADB_Explorer.AvaloniaUI.Controls;
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Models;
 using ADB_Explorer.Models.Icons;
@@ -109,12 +109,12 @@ public static class DriveVisuals
     public static Image? CreateThemeImage(double size, int minPixels, params string[] names)
     {
         var pixels = Math.Max((int)Math.Ceiling(size * 2), minPixels);
-        var path = ThemeIcon.FindPng(LinuxLook.Appearance.IconTheme, pixels, names);
-        if (path is null)
+        var path = ThemeIcon.FindFile(LinuxLook.Appearance.IconTheme, pixels, names);
+        if (path is null || LoadBitmap(path, pixels) is not { } bitmap)
             return null;
 
         // Sized by height only, so icons that aren't square keep their proportions
-        return new Image { Source = LoadBitmap(path), Height = size, Stretch = Avalonia.Media.Stretch.Uniform };
+        return new Image { Source = bitmap, Height = size, Stretch = Avalonia.Media.Stretch.Uniform };
     }
 
     /// <summary>Theme icon names per drive type, most specific first; mirrors the Windows app's DLL icons.</summary>
@@ -128,14 +128,21 @@ public static class DriveVisuals
         _ => ["drive-harddisk"],
     };
 
-    private static Bitmap LoadBitmap(string path)
+    /// <summary>A theme icon file as a bitmap; SVGs are drawn at <paramref name="pixels"/> high.</summary>
+    private static Bitmap? LoadBitmap(string path, int pixels)
     {
+        var isSvg = path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
+        var key = isSvg ? $"{path}|{pixels}" : path;
+
         lock (Bitmaps)
         {
-            if (!Bitmaps.TryGetValue(path, out var bitmap))
+            if (!Bitmaps.TryGetValue(key, out var bitmap))
             {
-                bitmap = new Bitmap(path);
-                Bitmaps[path] = bitmap;
+                bitmap = isSvg ? SvgRaster.Render(path, pixels) : new Bitmap(path);
+                if (bitmap is null)
+                    return null;
+
+                Bitmaps[key] = bitmap;
             }
 
             return bitmap;

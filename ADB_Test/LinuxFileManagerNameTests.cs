@@ -89,6 +89,21 @@ public class LinuxFileManagerNameTests
     }
 
     [TestMethod]
+    public void TranslatesFileManagerTexts()
+    {
+        WriteDesktopFile("usr", "org.gnome.Nautilus.desktop", Ubuntu);
+        WriteMo("langpack", "ru", "nautilus", ("Link to %s", "Ссылка на %s"));
+
+        var lookup = Lookup("org.gnome.Nautilus.desktop");
+
+        Assert.IsTrue(lookup.IsNautilus);
+        Assert.AreEqual("Ссылка на %s", lookup.GetText("Link to %s", Culture("ru-RU")));
+        Assert.AreEqual("Link (broken)", lookup.GetText("Link (broken)", Culture("en-GB")));
+        Assert.IsNull(lookup.GetText("Link (broken)", Culture("ru-RU")), "not in the catalog");
+        Assert.IsFalse(Lookup("org.kde.dolphin.desktop").IsNautilus);
+    }
+
+    [TestMethod]
     public void PrefersUserDataDir_AndVendorSubfolder()
     {
         WriteDesktopFile("usr", "org.gnome.Nautilus.desktop", "[Desktop Entry]\nName=System");

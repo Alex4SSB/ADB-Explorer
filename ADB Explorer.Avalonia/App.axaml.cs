@@ -29,8 +29,7 @@ public partial class App : Application
             LinuxLook.Apply(this);
         }
 
-        var settingsPath = Path.Combine(SettingsStore.DefaultFolder, AdbExplorerConst.APP_SETTINGS_FILE);
-        CoreData.Settings = SettingsStore.Read<AppSettingsBase>(settingsPath);
+        var settingsPath = Program.SettingsPath;
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
