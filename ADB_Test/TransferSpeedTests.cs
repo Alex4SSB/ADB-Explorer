@@ -1,4 +1,5 @@
 using ADB_Explorer.Models;
+using ADB_Explorer.Services;
 using AdvancedSharpAdbClient;
 using AdvancedSharpAdbClient.Models;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -62,6 +63,9 @@ public class TransferSpeedTests
     [ClassInitialize]
     public static void ClassInitialize(TestContext _)
     {
+        // The app's exit hook would kill the adb server when the test host exits, dropping Wi-Fi transports with it
+        Data.Settings = new AppSettings { KillAdbOnExit = false };
+
         _deviceId = ResolveSingleDeviceId();
         if (_deviceId is null)
             return;
@@ -493,6 +497,617 @@ public class TransferSpeedTests
             CleanupDevice(_deviceId, remoteDir);
         }
     }
+
+    /// <summary>
+    /// One phone over two transports at once (ADBX_SPEED_SERIALS="usb;wifi"):
+    /// each transport's workers take files from a shared queue.
+    /// </summary>
+    [TestMethod]
+    [Timeout(1_800_000)]
+    public void DualTransport_PushPull()
+    {
+        var serials = (Environment.GetEnvironmentVariable("ADBX_SPEED_SERIALS") ?? "")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries);
+
+        var online = new AdbClient().GetDevices().Where(d => d.State == DeviceState.Online).ToList();
+        var devices = serials.Select(s => online.FirstOrDefault(d => d.Serial == s)).ToList();
+        if (devices.Count < 2 || devices.Any(d => d.Serial is null))
+        {
+            Assert.Inconclusive("Set ADBX_SPEED_SERIALS to two online transports, separated by ';'.");
+            return;
+        }
+
+        var useSyncV2 = DeviceSupportsSyncV2(devices[0]);
+        int[] workerCounts = [8, 16];
+
+        Log("");
+        Log("=== Dual transport (shared queue) ===");
+        Log($"Transports: {devices.Count}, sync v2: {useSyncV2}");
+        Log($"{"Dir",-5}  {"Files",6}  {"Per file",10}  {"Workers",8}  {"Duration",10}  {"MB/s",8}  {"Share per transport",-30}  {"Fail",5}");
+        Log(new string('-', 96));
+
+        foreach (var scenario in new[] { new BenchmarkScenario(100, TotalBytes: TotalBytes), new BenchmarkScenario(1000, FixedBytesPerFile: MinBytesPerFile) })
+        {
+            var fileSizes = scenario.ResolveFileSizes();
+            var runId = Guid.NewGuid().ToString("N");
+            var localDir = Path.Combine(Path.GetTempPath(), "AdbExplorerSpeedTest", runId);
+            var remoteDir = $"{DeviceRoot}/{runId}";
+
+            Directory.CreateDirectory(localDir);
+
+            try
+            {
+                CreatePayload(localDir, scenario.FileCount, fileSizes);
+                EnsureDeviceDir(devices[0].Serial, remoteDir);
+
+                var pairs = Enumerable.Range(0, scenario.FileCount)
+                    .Select(i => (Local: Path.Combine(localDir, FileName(i)), Remote: $"{remoteDir}/{FileName(i)}"))
+                    .ToList();
+
+                foreach (var workers in workerCounts)
+                {
+                    var push = TransferDual(TransferDirection.Push, devices, useSyncV2, pairs, workers);
+                    LogDual("push", scenario.FileCount, fileSizes[0], workers, push);
+                }
+
+                var pullDir = localDir + "-pull";
+                Directory.CreateDirectory(pullDir);
+                var pullPairs = pairs.Select(p => (Local: Path.Combine(pullDir, Path.GetFileName(p.Local)), p.Remote)).ToList();
+
+                foreach (var workers in workerCounts)
+                {
+                    var pull = TransferDual(TransferDirection.Pull, devices, useSyncV2, pullPairs, workers);
+                    LogDual("pull", scenario.FileCount, fileSizes[0], workers, pull);
+                }
+
+                CleanupLocal(pullDir);
+            }
+            finally
+            {
+                CleanupLocal(localDir);
+                CleanupDevice(devices[0].Serial, remoteDir);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Per-lane model inputs for each transport in ADBX_SPEED_SERIALS: per-file latency and
+    /// per-connection bandwidth (one worker), and the lane's cap (16 workers).
+    /// </summary>
+    [TestMethod]
+    [Timeout(1_800_000)]
+    public void Lane_Profile()
+    {
+        var serials = (Environment.GetEnvironmentVariable("ADBX_SPEED_SERIALS") ?? "")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries);
+
+        var online = new AdbClient().GetDevices().Where(d => d.State == DeviceState.Online).ToList();
+        var devices = serials.Select(s => online.FirstOrDefault(d => d.Serial == s)).Where(d => d.Serial is not null).ToList();
+        if (devices.Count == 0)
+        {
+            Assert.Inconclusive("Set ADBX_SPEED_SERIALS.");
+            return;
+        }
+
+        var useSyncV2 = DeviceSupportsSyncV2(devices[0]);
+        (string Label, int Files, long Size, int Workers)[] probes =
+        [
+            ("small x1", 300, 80 * 1024, 1),
+            ("small x16", 3000, 80 * 1024, 16),
+            ("large x1", 4, 64L << 20, 1),
+            ("large x16", 64, 16L << 20, 16),
+        ];
+
+        Log("");
+        Log($"{"Transport",-12}  {"Dir",-5}  {"Probe",-10}  {"ms/file",8}  {"MB/s",8}");
+
+        foreach (var device in devices)
+        {
+            var name = device.Serial.Contains("._tcp") || device.Serial.Contains(':') ? "Wi-Fi" : "USB";
+            foreach (var probe in probes)
+            {
+                var sizes = Enumerable.Repeat(probe.Size, probe.Files).ToArray();
+                var runId = Guid.NewGuid().ToString("N");
+                var localDir = Path.Combine(Path.GetTempPath(), "AdbExplorerSpeedTest", runId);
+                var remoteDir = $"{DeviceRoot}/{runId}";
+                Directory.CreateDirectory(localDir);
+
+                try
+                {
+                    CreatePayload(localDir, probe.Files, sizes);
+                    EnsureDeviceDir(device.Serial, remoteDir);
+                    var pairs = Enumerable.Range(0, probe.Files)
+                        .Select(i => (Local: Path.Combine(localDir, FileName(i)), Remote: $"{remoteDir}/{FileName(i)}"))
+                        .ToList();
+
+                    var push = TransferDual(TransferDirection.Push, [device], useSyncV2, pairs, probe.Workers);
+                    var pull = TransferDual(TransferDirection.Pull, [device], useSyncV2, pairs, probe.Workers);
+
+                    foreach (var (dir, r) in new[] { ("push", push), ("pull", pull) })
+                    {
+                        var ms = r.Duration.TotalMilliseconds * probe.Workers / probe.Files;
+                        Log($"{name,-12}  {dir,-5}  {probe.Label,-10}  {ms,8:F2}  {r.Bytes / 1_000_000.0 / r.Duration.TotalSeconds,8:F1}  fail {r.Failed}");
+                    }
+                }
+                finally
+                {
+                    CleanupLocal(localDir);
+                    CleanupDevice(device.Serial, remoteDir);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The app's own lane scheduler (<see cref="TransferLanes"/>) over ADBX_SPEED_SERIALS="usb;wifi", in shared storage so MTP can reach it:
+    /// adb-USB alone, adb-USB + Wi-Fi as planned without MTP, and the full plan (<see cref="LanePlanner"/>) with MTP when it's available.
+    /// </summary>
+    [TestMethod]
+    [Timeout(900_000)]
+    public void Scheduler_PlanVsUsb()
+    {
+        var serials = (Environment.GetEnvironmentVariable("ADBX_SPEED_SERIALS") ?? "")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries);
+
+        var online = new AdbClient().GetDevices().Where(d => d.State == DeviceState.Online).ToList();
+        var devices = serials.Select(s => online.FirstOrDefault(d => d.Serial == s)).ToList();
+        // Wi-Fi is optional: without it, the plan picks between adb-USB and MTP alone
+        if (devices.Count == 0 || devices[0]?.Serial is null)
+        {
+            Assert.Inconclusive("Set ADBX_SPEED_SERIALS to the USB transport, then optionally the Wi-Fi one, separated by ';'.");
+            return;
+        }
+
+        AdbService.VerifyAdbVersion(AdbExplorerConst.ADB_PROCESS);
+        var usbData = devices[0]!;
+        var wifiData = devices.ElementAtOrDefault(1);
+        var useSyncV2 = DeviceSupportsSyncV2(usbData);
+        var (txMbps, rxMbps) = ReadWifiLinkSpeeds(usbData.Serial);
+        var usbVersion = Environment.GetEnvironmentVariable("ADBX_SPEED_USB") ?? "3.0";
+        const int workers = 32;
+
+        using var mtp = MtpDevice.FindPnpId(usbData.Serial) is { } pnpId ? MtpDevice.Open(pnpId) : null;
+        var mtpState = mtp?.State() ?? MtpState.None;
+        var root = $"/sdcard/Download/{TestNames.Pseudo("adbx-lane-test")}";
+
+        // Half-size shapes for slow links (ADBX_SPEED_SMALL=1), so a USB 2 run fits the timeout
+        var small = Environment.GetEnvironmentVariable("ADBX_SPEED_SMALL") == "1";
+        (string Label, long[] Sizes)[] smallScenarios =
+        [
+            ("1 x 512 MiB", [512L << 20]),
+            ("2 x 256 MiB", [256L << 20, 256L << 20]),
+            ("10 x 50 MiB", [.. Enumerable.Repeat(50L << 20, 10)]),
+            ("200 x 4 MiB", [.. Enumerable.Repeat(4L << 20, 200)]),
+            ("512M + 20x4M", [512L << 20, .. Enumerable.Repeat(4L << 20, 20)]),
+            ("512M + 150x4M", [512L << 20, .. Enumerable.Repeat(4L << 20, 150)]),
+            ("1000 x 80 KiB", [.. Enumerable.Repeat(80L << 10, 1000)]),
+        ];
+
+        (string Label, long[] Sizes)[] scenarios = small ? smallScenarios :
+        [
+            ("1 x 1 GiB", [1L << 30]),
+            ("2 x 512 MiB", [512L << 20, 512L << 20]),
+            ("10 x 100 MiB", [.. Enumerable.Repeat(100L << 20, 10)]),
+            ("500 x 4 MiB", [.. Enumerable.Repeat(4L << 20, 500)]),
+            ("1 GiB + 20x4M", [1L << 30, .. Enumerable.Repeat(4L << 20, 20)]),
+            ("1 GiB + 300x4M", [1L << 30, .. Enumerable.Repeat(4L << 20, 300)]),
+            ("2000 x 80 KiB", [.. Enumerable.Repeat(80L << 10, 2000)]),
+        ];
+
+        // MTP hides storage while the phone is locked, so the screen stays on (over USB) for the run
+        var stayOn = RunAdb(["-s", usbData.Serial, "shell", "settings", "get", "global", "stay_on_while_plugged_in"]).Stdout.Trim();
+        RunAdb(["-s", usbData.Serial, "shell", "svc", "power", "stayon", "usb"]);
+        RunAdb(["-s", usbData.Serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"]);
+
+        try
+        {
+            RunSchedulerScenarios(usbData, wifiData, mtp, mtpState, root, scenarios, useSyncV2, txMbps, rxMbps, usbVersion, workers);
+        }
+        finally
+        {
+            RunAdb(["-s", usbData.Serial, "shell", "settings", "put", "global", "stay_on_while_plugged_in", string.IsNullOrEmpty(stayOn) ? "0" : stayOn]);
+            CleanupDevice(usbData.Serial, root);
+        }
+    }
+
+    private void RunSchedulerScenarios(
+        DeviceData usbData,
+        DeviceData? wifiData,
+        MtpDevice? mtp,
+        MtpState mtpState,
+        string root,
+        (string Label, long[] Sizes)[] scenarios,
+        bool useSyncV2,
+        int? txMbps,
+        int? rxMbps,
+        string usbVersion,
+        int workers)
+    {
+        Log("");
+        Log($"=== App scheduler (USB {usbVersion}, Wi-Fi Tx {txMbps} / Rx {rxMbps} Mbps, MTP {mtpState}, {workers} workers) ===");
+        Log($"{"Scenario",-15}  {"Dir",-4}  {"Plan",-12}  {"Gain est",8}  {"USB",7}  {"USB+WiFi",8}  {"Plan",7}  {"MTP/WiFi share",15}  {"Fail",4}");
+        Log(new string('-', 98));
+
+        foreach (var (label, sizes) in scenarios)
+        {
+            wifiData = EnsureWifi(usbData.Serial, wifiData);
+
+            var runId = Guid.NewGuid().ToString("N");
+            var localDir = Path.Combine(Path.GetTempPath(), "AdbExplorerSpeedTest", runId);
+            var pullDir = localDir + "-pull";
+            var remoteDir = $"{root}/{runId}";
+            Directory.CreateDirectory(localDir);
+            Directory.CreateDirectory(pullDir);
+
+            try
+            {
+                CreatePayload(localDir, sizes.Length, sizes);
+                EnsureDeviceDir(usbData.Serial, remoteDir);
+
+                foreach (var direction in new[] { TransferDirection.Push, TransferDirection.Pull })
+                {
+                    var push = direction is TransferDirection.Push;
+                    var usbProfile = LaneProfile.Usb(usbVersion);
+                    LaneProfile? wifiProfile = null;
+                    if (wifiData?.Serial is not null)
+                        wifiProfile = LaneProfile.Wifi(push ? rxMbps : txMbps);
+                    var withoutMtp = LanePlanner.Choose(sizes, usbProfile, wifiProfile, null, workers, push);
+
+                    // Live, as the phone may have locked since
+                    LaneProfile? mtpProfile = null;
+                    if (mtp?.State() is MtpState.Ready)
+                        mtpProfile = LaneProfile.Mtp(push, usbProfile);
+
+                    var plan = LanePlanner.Choose(sizes, usbProfile, wifiProfile, mtpProfile, workers, push);
+
+                    var items = Enumerable.Range(0, sizes.Length).Select(i =>
+                    {
+                        var local = Path.Combine(push ? localDir : pullDir, FileName(i));
+
+                        return (Item: new SyncFile(local, false, sizes[i], null, null), Remote: $"{remoteDir}/{FileName(i)}");
+                    }).ToList();
+
+                    SchedulerRun RunWith(bool wifi, int mtpFiles)
+                    {
+                        List<TransferLane> lanes = wifi
+                            ? [new(usbData, false, usbProfile, "USB"), new(wifiData!, true, wifiProfile!, "Wi-Fi")]
+                            : [new(usbData, true, usbProfile, "USB")];
+
+                        return RunScheduler(direction, lanes, items, useSyncV2, workers, mtpFiles, mtp);
+                    }
+
+                    // Push runs also seed the device for the pulls
+                    var alone = RunWith(false, 0);
+                    var adbPlan = withoutMtp.UseWifi ? RunWith(true, 0) : alone;
+                    var full = plan == withoutMtp ? adbPlan : RunWith(plan.UseWifi, plan.MtpFiles);
+
+                    List<string> used = ["USB"];
+                    if (plan.MtpFiles > 0)
+                        used.Insert(0, $"MTP{plan.MtpFiles}");
+
+                    if (plan.UseWifi)
+                        used.Add("WiFi");
+
+                    var lanesUsed = string.Join("+", used);
+                    var share = full.Bytes > 0 ? $"{full.MtpBytes * 100.0 / full.Bytes:F0}% / {full.WifiBytes * 100.0 / full.Bytes:F0}%" : "";
+                    Log($"{label,-15}  {direction.ToString().ToLowerInvariant(),-4}  {lanesUsed,-12}  {plan.Gain,8:P0}  {alone.MBps,7:F1}  {adbPlan.MBps,8:F1}  {full.MBps,7:F1}  {share,15}  {alone.Failed + adbPlan.Failed + full.Failed,4}");
+
+                    foreach (var error in alone.Errors.Concat(adbPlan.Errors).Concat(full.Errors).Distinct().Take(3))
+                        Log($"  {error}");
+                }
+            }
+            finally
+            {
+                CleanupLocal(localDir);
+                CleanupLocal(pullDir);
+                CleanupDevice(usbData.Serial, remoteDir);
+            }
+        }
+    }
+
+    /// <summary>The Wi-Fi transport, brought back as the app does (by the IP and port read over USB) if it dropped; null if it can't be.</summary>
+    private DeviceData? EnsureWifi(string usbSerial, DeviceData? wifi)
+    {
+        if (wifi is null)
+            return null;
+
+        if (new AdbClient().GetDevices().Any(d => d.Serial == wifi.Serial && d.State == DeviceState.Online))
+            return wifi;
+
+        if (AdbService.GetWirelessDebuggingAddress(usbSerial) is var (ip, port))
+        {
+            try
+            {
+                AdbService.ConnectNetworkDevice($"{ip}:{port}", default);
+            }
+            catch (Exception)
+            {
+                // Reported below
+            }
+
+            var back = new AdbClient().GetDevices().FirstOrDefault(d => d.Serial == $"{ip}:{port}" && d.State == DeviceState.Online);
+            if (back?.Serial is not null)
+            {
+                Log("  (Wi-Fi had dropped; reconnected by IP and port)");
+                return back;
+            }
+        }
+
+        Log("  (Wi-Fi dropped and couldn't be brought back; continuing without it)");
+        return null;
+    }
+
+    /// <summary>
+    /// Why pushes into shared storage slowed down with Wi-Fi added: the same files pushed with different lanes and worker counts,
+    /// into shared storage (FUSE on Android 11+) and into /data/local/tmp. ADBX_SPEED_SERIALS="usb;wifi".
+    /// </summary>
+    [TestMethod]
+    [Timeout(900_000)]
+    public void Push_SharedStorage_Concurrency()
+    {
+        var serials = (Environment.GetEnvironmentVariable("ADBX_SPEED_SERIALS") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
+        var online = new AdbClient().GetDevices().Where(d => d.State == DeviceState.Online).ToList();
+        var devices = serials.Select(s => online.FirstOrDefault(d => d.Serial == s)).ToList();
+        if (devices.Count != 2 || devices.Any(d => d?.Serial is null))
+        {
+            Assert.Inconclusive("Set ADBX_SPEED_SERIALS to the USB and Wi-Fi transports.");
+            return;
+        }
+
+        var (usbData, wifiData) = (devices[0]!, devices[1]!);
+        var useSyncV2 = DeviceSupportsSyncV2(usbData);
+        var usbVersion = Environment.GetEnvironmentVariable("ADBX_SPEED_USB") ?? "2.0";
+        var (_, rxMbps) = ReadWifiLinkSpeeds(usbData.Serial);
+        var usbProfile = LaneProfile.Usb(usbVersion);
+        var wifiProfile = LaneProfile.Wifi(rxMbps);
+        var count = int.TryParse(Environment.GetEnvironmentVariable("ADBX_SPEED_FILES"), out var n) ? n : 200;
+        var sizes = Enumerable.Repeat(4L << 20, count).ToArray();
+
+        (string Lanes, int Workers)[] variants = [("USB", 32), ("USB", 8), ("WiFi", 32), ("WiFi", 8), ("USB+WiFi", 32), ("USB+WiFi", 8), ("USB+WiFi", 4)];
+        string[] roots = [$"/sdcard/Download/{TestNames.Pseudo("adbx-conc-test")}", $"{DeviceRoot}-conc"];
+
+        var localDir = Path.Combine(Path.GetTempPath(), "AdbExplorerSpeedTest", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(localDir);
+        CreatePayload(localDir, count, sizes);
+
+        Log("");
+        Log($"=== Push concurrency: {count} x 4 MiB, USB {usbVersion}, Wi-Fi Rx {rxMbps} Mbps ===");
+        Log($"{"Target",-8}  {"Lanes",-9}  {"Workers",7}  {"MB/s",7}  {"Wi-Fi share",11}  {"Fail",4}");
+
+        try
+        {
+            foreach (var root in roots)
+            {
+                var target = root.StartsWith("/sdcard") ? "shared" : "tmp";
+                foreach (var (lanesName, workers) in variants)
+                {
+                    var remoteDir = $"{root}/{Guid.NewGuid():N}";
+                    EnsureDeviceDir(usbData.Serial, remoteDir);
+
+                    var items = Enumerable.Range(0, count)
+                        .Select(i => (Item: new SyncFile(Path.Combine(localDir, FileName(i)), false, sizes[i], null, null), Remote: $"{remoteDir}/{FileName(i)}"))
+                        .ToList();
+
+                    List<TransferLane> lanes = lanesName switch
+                    {
+                        "USB" => [new(usbData, true, usbProfile, "USB")],
+                        "WiFi" => [new(wifiData, true, wifiProfile, "Wi-Fi")],
+                        _ => [new(usbData, false, usbProfile, "USB"), new(wifiData, true, wifiProfile, "Wi-Fi")],
+                    };
+
+                    var run = RunScheduler(TransferDirection.Push, lanes, items, useSyncV2, workers);
+                    var share = run.Bytes > 0 ? run.WifiBytes * 100.0 / run.Bytes : 0;
+                    Log($"{target,-8}  {lanesName,-9}  {workers,7}  {run.MBps,7:F1}  {share,10:F0}%  {run.Failed,4}");
+
+                    CleanupDevice(usbData.Serial, remoteDir);
+                }
+
+                CleanupDevice(usbData.Serial, root);
+            }
+        }
+        finally
+        {
+            CleanupLocal(localDir);
+        }
+    }
+
+    private sealed record SchedulerRun(double MBps, long Bytes, long WifiBytes, long MtpBytes, int Failed, List<string> Errors);
+
+    private static SchedulerRun RunScheduler(
+        TransferDirection direction,
+        List<TransferLane> lanes,
+        List<(SyncFile Item, string Remote)> items,
+        bool useSyncV2,
+        int workers,
+        int mtpFiles = 0,
+        MtpDevice? mtp = null)
+    {
+        var remotes = items.ToDictionary(i => i.Item, i => i.Remote);
+        var queue = new TransferQueue(items.Select(i => i.Item));
+        var fileMode = UnixFileStatus.AllPermissions | UnixFileStatus.Regular;
+        var errors = new ConcurrentBag<string>();
+        var failed = 0;
+        long bytes = 0;
+        long wifiBytes = 0;
+        long mtpBytes = 0;
+
+        // As the app's MTP turn: one file at a time on the USB lane's link, false hands it back to adb
+        MtpTurn? turn = null;
+        if (mtpFiles > 0 && mtp is not null)
+        {
+            var usbLane = lanes[0];
+            turn = new(mtpFiles, usbLane, item =>
+            {
+                var claimed = item.Size ?? 0;
+                long reported = 0;
+
+                void Progress(long now)
+                {
+                    usbLane.Done(now - reported);
+                    reported = now;
+                }
+
+                try
+                {
+                    var canceled = false;
+                    if (direction is TransferDirection.Push)
+                    {
+                        using var stream = new FileStream(item.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                        mtp.Push(stream, remotes[item], claimed, Progress, in canceled);
+                    }
+                    else
+                    {
+                        using var stream = new FileStream(item.FullPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+                        mtp.Pull(remotes[item], stream, Progress, in canceled);
+                    }
+
+                    usbLane.Claim(reported - claimed);
+                    Interlocked.Add(ref bytes, claimed);
+                    Interlocked.Add(ref mtpBytes, claimed);
+
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    usbLane.Done(-reported);
+                    if (errors.Count < 5)
+                        errors.Add($"MTP (back to adb): {ex.Message}");
+
+                    return false;
+                }
+            });
+        }
+
+        var sw = Stopwatch.StartNew();
+
+        TransferLanes.Run(lanes, queue, workers, () => false, (item, lane, _) =>
+        {
+            var claimed = item.Size ?? 0;
+            long reported = 0;
+
+            void Progress(SyncProgressChangedEventArgs e)
+            {
+                var now = (long)e.ReceivedBytesSize;
+                lane.Done(now - reported);
+                reported = now;
+            }
+
+            try
+            {
+                using var service = new SyncService(lane.DeviceData);
+                var canceled = false;
+
+                if (direction is TransferDirection.Push)
+                {
+                    using var stream = new FileStream(item.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    service.Push(stream, remotes[item], fileMode, DateTime.Now, Progress, useSyncV2, in canceled);
+                }
+                else
+                {
+                    using var stream = new FileStream(item.FullPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+                    service.Pull(remotes[item], stream, Progress, useSyncV2, in canceled);
+                }
+
+                Interlocked.Add(ref bytes, claimed);
+                if (lane.Name == "Wi-Fi")
+                    Interlocked.Add(ref wifiBytes, claimed);
+            }
+            catch (Exception ex)
+            {
+                Interlocked.Increment(ref failed);
+                if (errors.Count < 5)
+                    errors.Add($"{lane.Name ?? "USB"}: {ex.Message}");
+            }
+            finally
+            {
+                // Settles the claim, as the app does
+                lane.Done(claimed - reported);
+            }
+        }, turn).GetAwaiter().GetResult();
+
+        sw.Stop();
+
+        return new(bytes / 1_000_000.0 / Math.Max(sw.Elapsed.TotalSeconds, 0.001), bytes, wifiBytes, mtpBytes, failed, [.. errors]);
+    }
+
+    private static (int? Tx, int? Rx) ReadWifiLinkSpeeds(string serial)
+    {
+        var output = RunAdb(["-s", serial, "shell", "cmd", "wifi", "status"]).Stdout;
+        int? tx = null, rx = null;
+
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(output, @"(Tx |Rx )?Link speed: (\d+)Mbps"))
+        {
+            var value = int.Parse(m.Groups[2].Value);
+            if (m.Groups[1].Value.StartsWith("Tx"))
+                tx = value;
+            else if (m.Groups[1].Value.StartsWith("Rx"))
+                rx = value;
+            else
+                tx = rx ??= value;
+        }
+
+        return (tx, rx);
+    }
+
+    private void LogDual(string dir, int files, long perFile, int workers, DualResult r)
+    {
+        var shares = string.Join(" / ", r.BytesPerTransport.Select(b => $"{b * 100.0 / Math.Max(1, r.Bytes):F0}%"));
+        Log($"{dir,-5}  {files,6}  {perFile,10}  {workers,8}  {r.Duration,10:mm\\:ss\\.ff}  {r.Bytes / 1_000_000.0 / Math.Max(r.Duration.TotalSeconds, 0.001),8:F1}  {shares,-30}  {r.Failed,5}");
+        if (r.Errors.Count > 0)
+            Log($"  Errors: {string.Join("; ", r.Errors.Take(3))}");
+    }
+
+    private static DualResult TransferDual(
+        TransferDirection direction,
+        List<DeviceData> devices,
+        bool useSyncV2,
+        List<(string Local, string Remote)> files,
+        int workersPerTransport)
+    {
+        var queue = new ConcurrentQueue<(string Local, string Remote)>(files);
+        var perTransport = new long[devices.Count];
+        var errors = new ConcurrentBag<string>();
+        var failed = 0;
+        var fileMode = UnixFileStatus.AllPermissions | UnixFileStatus.Regular;
+        var sw = Stopwatch.StartNew();
+
+        var tasks = devices.SelectMany((device, t) => Enumerable.Range(0, workersPerTransport).Select(_ => Task.Factory.StartNew(() =>
+        {
+            while (queue.TryDequeue(out var file))
+            {
+                try
+                {
+                    using var service = new SyncService(device);
+                    var canceled = false;
+                    if (direction is TransferDirection.Push)
+                    {
+                        using var stream = new FileStream(file.Local, FileMode.Open, FileAccess.Read, FileShare.Read);
+                        service.Push(stream, file.Remote, fileMode, DateTime.Now, null, useSyncV2, in canceled);
+                        Interlocked.Add(ref perTransport[t], stream.Length);
+                    }
+                    else
+                    {
+                        using var stream = new FileStream(file.Local, FileMode.Create, FileAccess.Write, FileShare.Read);
+                        service.Pull(file.Remote, stream, null, useSyncV2, in canceled);
+                        Interlocked.Add(ref perTransport[t], stream.Length);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Interlocked.Increment(ref failed);
+                    if (errors.Count < 20)
+                        errors.Add($"{Path.GetFileName(file.Local)}: {ex.Message}");
+                }
+            }
+        }, TaskCreationOptions.LongRunning))).ToArray();
+
+        Task.WaitAll(tasks);
+        sw.Stop();
+
+        return new DualResult(sw.Elapsed, perTransport.Sum(), perTransport, failed, [.. errors]);
+    }
+
+    private sealed record DualResult(TimeSpan Duration, long Bytes, long[] BytesPerTransport, int Failed, List<string> Errors);
 
     private void RunBenchmarks(
         TransferDirection direction,
@@ -995,6 +1610,11 @@ public class TransferSpeedTests
             .Where(l => l.EndsWith("\tdevice", StringComparison.Ordinal))
             .Select(l => l.Split('\t')[0])
             .ToList();
+
+        // ADBX_SPEED_SERIAL picks one transport when a phone is on USB and Wi-Fi at once
+        var wanted = Environment.GetEnvironmentVariable("ADBX_SPEED_SERIAL");
+        if (!string.IsNullOrEmpty(wanted))
+            return ids.Contains(wanted) ? wanted : null;
 
         return ids.Count == 1 ? ids[0] : null;
     }

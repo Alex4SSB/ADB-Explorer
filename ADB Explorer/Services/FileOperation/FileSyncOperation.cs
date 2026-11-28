@@ -202,68 +202,18 @@ public class FileSyncOperation : AbstractSyncFileOperation
             MaxThreads ??= Data.Settings.MaxSimultaneousOps;
             _useSyncV2 = Device.SupportsSyncV2;
 
-            var lanes = GetTransferLanes(MaxThreads.Value);
+            var lanes = GetTransferLanes(MaxThreads.Value, allowMtp: true, out var mtpPlan);
             var queue = new TransferQueue(Files.Where(f => !f.IsDirectory));
-            ParallelOptions options = new()
-            {
-                MaxDegreeOfParallelism = MaxThreads.Value
-            };
 
-            // A retired lane leaves its share to the other, unless none is left to take it.
-            bool IsDraining(TransferLane lane) => !lane.IsRetired || lanes.All(l => l.IsRetired);
+            // The USB lane is always first; MTP takes its turn on the same link
+            MtpTurn? mtp = null;
+            if (mtpPlan is var (count, mtpDevice))
+                mtp = new(count, lanes[0], item => TransferOverMtp(item, lanes[0], mtpDevice));
 
-            TransferLane? OtherLane(TransferLane lane) => lanes.FirstOrDefault(l => l != lane && !l.IsRetired);
-
-            // Workers of this op still on each lane
-            var workers = new int[lanes.Count];
-
-            void DrainLane(TransferLane lane)
-            {
-                var index = lanes.IndexOf(lane);
-                var left = false;
-                Interlocked.Increment(ref workers[index]);
-
-                try
-                {
-                    while (!_isCanceled && IsDraining(lane))
-                    {
-                        var take = queue.TryTake(lane, OtherLane(lane), out var item);
-                        if (take is TakeResult.Empty)
-                            return;
-
-                        // Not this lane's turn yet - the rates and in-flight bytes it was judged by keep changing.
-                        // The lane's last worker stays to poll; the rest leave rather than hold pool threads.
-                        if (take is TakeResult.Wait)
-                        {
-                            if (Interlocked.Decrement(ref workers[index]) > 0)
-                            {
-                                left = true;
-                                return;
-                            }
-
-                            Interlocked.Increment(ref workers[index]);
-                            Thread.Sleep(LaneRetryDelay);
-                            continue;
-                        }
-
-                        TransferFile(item!, lane, OtherLane(lane), fileMode);
-                    }
-                }
-                finally
-                {
-                    if (!left)
-                        Interlocked.Decrement(ref workers[index]);
-                }
-            }
-
-            // With two lanes, a thread each, so one lane's workers can't starve the other's start.
-            // Each worker opens its own connection per file, so transfers run in parallel on every lane.
-            var creation = lanes.Count > 1 ? TaskCreationOptions.LongRunning : TaskCreationOptions.None;
             try
             {
-                await Task.WhenAll(lanes.Select(lane => Task.Factory.StartNew(
-                    () => Parallel.For(0, MaxThreads.Value, options, _ => DrainLane(lane)),
-                    creation)));
+                await TransferLanes.Run(lanes, queue, MaxThreads.Value, () => _isCanceled,
+                    (item, lane, other) => TransferFile(item, lane, other, fileMode), mtp);
             }
             finally
             {
@@ -336,216 +286,132 @@ public class FileSyncOperation : AbstractSyncFileOperation
         }, TaskContinuationOptions.OnlyOnFaulted);
     }
 
-    /// <summary>A transport files are synced over, which end of the <see cref="TransferQueue"/> it drains, and how fast.</summary>
-    private sealed class TransferLane(DeviceData deviceData, bool takesLargest, string? name = null, double nominalRate = 0)
-    {
-        private static readonly Dictionary<string, TransferLane> SharedLanes = [];
-
-        public DeviceData DeviceData { get; } = deviceData;
-
-        public bool TakesLargest { get; } = takesLargest;
-
-        /// <summary>Only set when files are split across lanes; shown in the command log.</summary>
-        public string? Name { get; } = name;
-
-        /// <summary>Consecutive files that failed here but then synced over the other lane.</summary>
-        public int Strikes;
-
-        public bool IsRetired => Volatile.Read(ref Strikes) >= 3;
-
-        private readonly Stopwatch _busy = new();
-        private string? _sharedKey;
-        private int _users;
-        private long _claimedBytes;
-        private long _doneBytes;
-
-        /// <summary>
-        /// Operations running at once on the same transport and direction (e.g. one per selected file) share its lane,
-        /// so each one balances against what the others have in flight too. Only a new lane reads its nominal rate.
-        /// </summary>
-        public static TransferLane Acquire(DeviceData deviceData, OperationType direction, bool takesLargest, string name, Func<double> nominalRate)
-        {
-            var key = $"{deviceData.Serial}|{direction}|{name}";
-
-            lock (SharedLanes)
-            {
-                if (!SharedLanes.TryGetValue(key, out var lane))
-                    SharedLanes[key] = lane = new(deviceData, takesLargest, name, nominalRate()) { _sharedKey = key };
-
-                lane._users++;
-
-                return lane;
-            }
-        }
-
-        public void Release()
-        {
-            if (_sharedKey is null)
-                return;
-
-            lock (SharedLanes)
-            {
-                if (--_users == 0)
-                    SharedLanes.Remove(_sharedKey);
-            }
-        }
-
-        public void Claim(long bytes)
-        {
-            Interlocked.Add(ref _claimedBytes, bytes);
-            UpdateBusy();
-        }
-
-        public void Done(long bytes)
-        {
-            Interlocked.Add(ref _doneBytes, bytes);
-            UpdateBusy();
-        }
-
-        /// <summary>Never negative, though a file of unknown size reports bytes before its claim is settled.</summary>
-        public long InFlightBytes => Math.Max(0, Interlocked.Read(ref _claimedBytes) - Interlocked.Read(ref _doneBytes));
-
-        // Times only while files are in flight, so a lane left idle doesn't look slower.
-        private void UpdateBusy()
-        {
-            // Most progress calls don't change the state, so they skip the lock
-            if (_busy.IsRunning == InFlightBytes > 0)
-                return;
-
-            lock (_busy)
-            {
-                if (InFlightBytes > 0)
-                    _busy.Start();
-                else
-                    _busy.Stop();
-            }
-        }
-
-        /// <summary>
-        /// Bytes per second: the link's nominal rate (by USB version / Wi-Fi link speed) until the lane
-        /// has been busy a couple of seconds, then what it has measured so far, updated as it goes.
-        /// </summary>
-        public double Rate()
-        {
-            var done = Interlocked.Read(ref _doneBytes);
-            double busy;
-            lock (_busy)
-                busy = _busy.Elapsed.TotalSeconds;
-
-            if (busy < 2 || done == 0)
-                return nominalRate;
-
-            return done / busy;
-        }
-    }
-
-    private enum TakeResult { Taken, Wait, Empty }
-
-    private static readonly TimeSpan LaneRetryDelay = TimeSpan.FromMilliseconds(200);
-
-    /// <summary>Files by size. With two lanes, one takes the smallest and the other the largest, meeting wherever their speeds balance.</summary>
-    private sealed class TransferQueue
-    {
-        private readonly SyncFile[] _files;
-        // Shared by all queues, since ops sharing lanes must each see the others' claims before deciding.
-        private static readonly Lock ClaimLock = new();
-        private int _first;
-        private int _last;
-        private long _remainingBytes;
-
-        public TransferQueue(IEnumerable<SyncFile> files)
-        {
-            _files = [.. files.OrderBy(f => f.Size ?? 0)];
-            _last = _files.Length - 1;
-            _remainingBytes = _files.Sum(f => f.Size ?? 0);
-        }
-
-        /// <summary>While <paramref name="other"/> works too, a lane waits instead of claiming a file it shouldn't take yet.</summary>
-        public TakeResult TryTake(TransferLane lane, TransferLane? other, out SyncFile? file)
-        {
-            lock (ClaimLock)
-            {
-                file = null;
-                if (_first > _last)
-                    return TakeResult.Empty;
-
-                var candidate = lane.TakesLargest ? _files[_last] : _files[_first];
-                var size = candidate.Size ?? 0;
-
-                if (other is not null && !ShouldTake(lane, other, size))
-                    return TakeResult.Wait;
-
-                if (lane.TakesLargest)
-                    _last--;
-                else
-                    _first++;
-
-                _remainingBytes -= size;
-                lane.Claim(size);
-                file = candidate;
-
-                return TakeResult.Taken;
-            }
-        }
-
-        /// <summary>
-        /// Take it if this lane still finishes by when an even split of all the work would end, or sooner than
-        /// <paramref name="other"/> could finish it even if it took it next. Once both lanes are idle, one always qualifies.
-        /// </summary>
-        private bool ShouldTake(TransferLane lane, TransferLane other, long size)
-        {
-            var rate = lane.Rate();
-            var otherRate = other.Rate();
-            var finish = (lane.InFlightBytes + size) / rate;
-            var evenFinish = (lane.InFlightBytes + other.InFlightBytes + _remainingBytes) / (rate + otherRate);
-
-            return finish <= evenFinish || finish <= (other.InFlightBytes + size) / otherRate;
-        }
-    }
-
     /// <summary>
-    /// On a device connected over both USB and Wi-Fi, USB takes the small files (lower latency per file)
-    /// and Wi-Fi the large ones, at the same time. Otherwise everything goes over the preferred transport.
+    /// The lanes <see cref="LanePlanner"/> estimates beat adb-USB alone, USB first. With Wi-Fi too, USB takes the small files
+    /// (lower latency per file) and Wi-Fi the large ones, at the same time. Without USB, everything goes over the preferred transport.
     /// </summary>
-    private List<TransferLane> GetTransferLanes(int maxThreads)
+    /// <param name="allowMtp">Whether MTP may take a turn on the USB link (not for shell streams, which pull in the shell's order).</param>
+    /// <param name="mtp">How many of the largest files go over MTP first, and its connection - checked live, as phones hide it when locked.</param>
+    private List<TransferLane> GetTransferLanes(int maxThreads, bool allowMtp, out (int Count, MtpDevice Device)? mtp)
     {
+        mtp = null;
         var online = Device.Connections.Where(c => c.Status is DeviceStatus.Ok).ToList();
         var usb = online.FirstOrDefault(c => c.Type is DeviceType.Local);
         var wifi = online.Where(c => c.IsWifi).MinBy(c => c.Rank);
 
         // A single-threaded op (e.g. thumbnails) stays sequential. Largest first, so no worker is left with a big file at the end.
-        if (usb is null || wifi is null || maxThreads < 2)
-            return [new(Device.DeviceData, true)];
+        if (usb is null || maxThreads < 2)
+            return [new(Device.DeviceData, true, LaneProfile.Usb(Device.UsbVersion))];
+
+        var usbProfile = LaneProfile.Usb(Device.UsbVersion);
+        var wifiProfile = wifi is null ? null : CurrentWifiProfile();
+
+        var onSharedStorage = MtpDevice.SharedRelativePath(AndroidPath.FullPath.TrimEnd('/') + '/') is not null;
+
+        MtpDevice? mtpDevice = null;
+        if (allowMtp && onSharedStorage)
+            mtpDevice = Device.RefreshMtp();
+
+        LaneProfile? mtpProfile = null;
+        if (mtpDevice is not null)
+            mtpProfile = LaneProfile.Mtp(OperationName is OperationType.Push, usbProfile);
+
+        var sizes = Files.Where(f => !f.IsDirectory).Select(f => f.Size ?? 0).ToList();
+        var plan = LanePlanner.Choose(sizes, usbProfile, wifiProfile, mtpProfile, maxThreads, OperationName is OperationType.Push && onSharedStorage);
+
+        if (plan.MtpFiles > 0)
+            mtp = (plan.MtpFiles, mtpDevice!);
+
+        if (!plan.UseWifi)
+            return [new(usb.DeviceData, true, usbProfile, plan.MtpFiles > 0 ? "USB" : null)];
 
         return
         [
-            TransferLane.Acquire(usb.DeviceData, OperationName, false, "USB", () => NominalUsbRate(Device.UsbVersion)),
-            TransferLane.Acquire(wifi.DeviceData, OperationName, true, "Wi-Fi", CurrentWifiRate),
+            TransferLane.Acquire(usb.DeviceData, OperationName, false, "USB", () => usbProfile),
+            TransferLane.Acquire(wifi!.DeviceData, OperationName, true, "Wi-Fi", () => wifiProfile!),
         ];
     }
 
+    /// <summary>
+    /// Syncs a file over MTP during its turn on <paramref name="usbLane"/>'s link, counting its bytes on that lane.
+    /// False when it failed (e.g. the phone locked), with its progress undone, so adb takes it.
+    /// </summary>
+    private bool TransferOverMtp(SyncFile item, TransferLane usbLane, MtpDevice mtp)
+    {
+        var claimed = item.Size ?? 0;
+        long reported = 0;
+
+        void Progress(long bytes)
+        {
+            var delta = AddUpdates(item, new SyncProgressChangedEventArgs((ulong)bytes, (ulong)claimed));
+            reported += delta;
+            usbLane.Done(delta);
+        }
+
+        var targetPath = TargetPathOf(item);
+
+        try
+        {
+            if (Data.Settings.EnableLog && !Data.IsLogPaused)
+                Data.CommandLog.Add(new($"@MTP: {OperationName.ToString().ToLowerInvariant()} {item.FullPath} -> {targetPath}"));
+
+            if (OperationName is OperationType.Push)
+            {
+                using var stream = item.OpenRead();
+                mtp.Push(stream, targetPath, claimed, Progress, in _isCanceled);
+            }
+            else
+            {
+                using var stream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+                mtp.Pull(item.FullPath, stream, Progress, in _isCanceled);
+
+                if (item.DateModified is not null)
+                {
+                    stream.Flush();
+                    File.SetLastWriteTime(stream.SafeFileHandle, item.DateModified.Value);
+                }
+            }
+
+            // Settles the claim to what synced, as an adb transfer does
+            usbLane.Claim(reported - claimed);
+
+            return true;
+        }
+        catch (Exception)
+        {
+            ResetProgress(item);
+            _activeFiles.TryRemove(item, out _);
+            usbLane.Done(-reported);
+
+            return false;
+        }
+    }
+
+    /// <summary>Where <paramref name="item"/> goes: the target folder, plus its path under the source folder when a folder is synced.</summary>
+    private string TargetPathOf(SyncFile item)
+    {
+        if (!FilePath.IsDirectory)
+            return TargetPath.FullPath;
+
+        var relative = FileHelper.ExtractRelativePath(item.FullPath, FilePath.FullPath);
+
+        // Pulled names get lookalikes for what Windows refuses, when names are substituted
+        if (OperationName is OperationType.Pull)
+            relative = FileHelper.WindowsTargetRelativePath(relative);
+
+        return FileHelper.ConcatPaths(TargetPath, relative);
+    }
+
     /// <summary>Re-reads the Wi-Fi rates first, as they shift with the signal.</summary>
-    private double CurrentWifiRate()
+    private LaneProfile CurrentWifiProfile()
     {
         Device.RefreshWifiSpeeds();
 
         // A push is bound by the rate the device receives at, a pull by the rate it sends at
         var wifiMbps = OperationName is OperationType.Push ? Device.WifiRxMbps : Device.WifiTxMbps;
 
-        return NominalWifiRate(wifiMbps);
+        return LaneProfile.Wifi(wifiMbps);
     }
-
-    /// <summary>Typical sync throughput in bytes per second, until a lane measures its own.</summary>
-    private static double NominalUsbRate(string? version) => version switch
-    {
-        "1.1" => 1 * 1_048_576.0,
-        "3.0" => 300 * 1_048_576.0,
-        "3.1" => 600 * 1_048_576.0,
-        _ => 40 * 1_048_576.0,
-    };
-
-    /// <summary>adb sync gets roughly 60% of the Wi-Fi link rate.</summary>
-    private static double NominalWifiRate(int? linkMbps) => (linkMbps ?? 150) * 1_000_000.0 / 8 * 0.6;
 
     private void TransferFile(SyncFile item, TransferLane lane, TransferLane? other, UnixFileStatus fileMode)
     {
@@ -645,18 +511,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
 
     private void SyncFileOver(TransferLane lane, SyncFile item, Action<SyncProgressChangedEventArgs> progressCallback, UnixFileStatus fileMode)
     {
-        var targetPath = TargetPath.FullPath;
-        if (FilePath.IsDirectory)
-        {
-            var relative = FileHelper.ExtractRelativePath(item.FullPath, FilePath.FullPath);
-
-            // Pulled names get lookalikes for what Windows refuses, when names are substituted
-            if (OperationName is OperationType.Pull)
-                relative = FileHelper.WindowsTargetRelativePath(relative);
-
-            targetPath = FileHelper.ConcatPaths(TargetPath, relative);
-        }
-
+        var targetPath = TargetPathOf(item);
         var via = lane.Name is null ? "" : $" ({lane.Name})";
 
         // A new connection per file; its ctor / Open can throw (e.g. device offline), which the caller reports.
@@ -906,7 +761,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
         var limit = MaxThreads ?? Data.Settings.MaxSimultaneousOps;
         lock (_shellPulls)
         {
-            var lanes = (_shellLanes ??= GetTransferLanes(limit)).Count;
+            var lanes = (_shellLanes ??= GetTransferLanes(limit, false, out _)).Count;
             StartLargestShellPull();
 
             var unread = _shellPulls.Values.Count(p => !p.Pipe.Drained.IsCompleted);
@@ -1004,7 +859,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
     {
         List<TransferLane> lanes;
         lock (_shellPulls)
-            lanes = _shellLanes ??= GetTransferLanes(MaxThreads ?? Data.Settings.MaxSimultaneousOps);
+            lanes = _shellLanes ??= GetTransferLanes(MaxThreads ?? Data.Settings.MaxSimultaneousOps, false, out _);
 
         if (lanes.Count == 1)
             return lanes[0];
@@ -1019,7 +874,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
         if (open.Count > 0)
             active = open.Any(l => !l.TakesLargest) ? [.. open.Where(l => !l.TakesLargest)] : open;
 
-        return active.MinBy(l => (l.InFlightBytes + size) / l.Rate())!;
+        return active.MinBy(l => l.Finish(size))!;
     }
 
     private void PullToShell(string devicePath, ShellPull pull)

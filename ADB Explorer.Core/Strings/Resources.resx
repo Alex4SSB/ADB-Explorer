@@ -1072,6 +1072,14 @@ Cancel All Running</value>
     <value>WiFi</value>
     <comment>A device that was manually connected over WiFi, without using mDNS</comment>
   </data>
+  <data name="S_TYPE_MTP" xml:space="preserve">
+    <value>MTP (file transfer)</value>
+    <comment>The phone's MTP connection, the USB mode Windows uses to browse and copy a phone's files</comment>
+  </data>
+  <data name="S_MTP_NO_STORAGE" xml:space="preserve">
+    <value>MTP: unlock the phone, or set its USB mode to File transfer</value>
+    <comment>Tooltip when the phone's MTP connection is there but shows no storage</comment>
+  </data>
   <data name="S_TYPE_WSA" xml:space="preserve">
     <value>WSA</value>
     <comment>Windows Subsystem for Android - an Android emulator by Microsoft, now discontinued</comment>

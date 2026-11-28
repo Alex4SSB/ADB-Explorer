@@ -22,7 +22,7 @@ namespace ADB_Test
         [TestMethod]
         public void ToSizeTest()
         {
-            Data.Settings = new AppSettings { UILanguage = "en-US" };
+            Data.Settings = new AppSettings { UILanguage = "en-US", KillAdbOnExit = false };
 
             var testVals = new Dictionary<long, string>()
             {
@@ -47,7 +47,7 @@ namespace ADB_Test
         [TestMethod]
         public void ToDriveSizeTest()
         {
-            Data.Settings = new AppSettings { UILanguage = "en-US" };
+            Data.Settings = new AppSettings { UILanguage = "en-US", KillAdbOnExit = false };
 
             Assert.AreEqual("32 GB", (32L * 1024 * 1024 * 1024).BytesToDriveSize(true));
             Assert.AreEqual("1,117.9 GB", 1200300400500L.BytesToDriveSize(true));
@@ -479,7 +479,7 @@ namespace ADB_Test
         [TestInitialize]
         public void Setup()
         {
-            Data.Settings = new AppSettings();
+            Data.Settings = new AppSettings { KillAdbOnExit = false };
             Data.DevicesObject = new Devices();
             // Remove the default VMs added by Devices() so tests start with a clean UIList
             Data.DevicesObject.UIList.Clear();

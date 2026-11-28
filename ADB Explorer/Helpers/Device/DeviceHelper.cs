@@ -167,12 +167,12 @@ public static partial class DeviceHelper
         Data.DevicesObject.LastUpdate = DateTime.Now;
     }
 
-    private static int _wifiSpeedsRefreshing;
+    private static int _linksRefreshing;
 
-    /// <summary>Reads all devices' Wi-Fi rates at once, off the poll; skipped while the previous round still runs.</summary>
-    public static void UpdateDevicesWifiSpeeds()
+    /// <summary>Reads all devices' Wi-Fi rates and MTP state at once, off the poll; skipped while the previous round still runs.</summary>
+    public static void UpdateDevicesLinks()
     {
-        if (Interlocked.Exchange(ref _wifiSpeedsRefreshing, 1) == 1)
+        if (Interlocked.Exchange(ref _linksRefreshing, 1) == 1)
             return;
 
         // Snapshot on the UI thread, where UIList changes
@@ -183,11 +183,15 @@ public static partial class DeviceHelper
         {
             try
             {
-                Parallel.ForEach(devices, device => device.RefreshWifiSpeeds());
+                Parallel.ForEach(devices, device =>
+                {
+                    device.RefreshWifiSpeeds();
+                    device.RefreshMtp();
+                });
             }
             finally
             {
-                Volatile.Write(ref _wifiSpeedsRefreshing, 0);
+                Volatile.Write(ref _linksRefreshing, 0);
             }
         });
     }

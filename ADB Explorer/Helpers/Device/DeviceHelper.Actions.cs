@@ -74,6 +74,8 @@ public static partial class DeviceHelper
         {
             try
             {
+                logical.ForgetWifi();
+
                 foreach (var connection in logical.Connections.Where(c => c.Type is DeviceType.Remote))
                     AdbService.DisconnectNetworkDevice(connection.ID, CancellationToken.None);
             }

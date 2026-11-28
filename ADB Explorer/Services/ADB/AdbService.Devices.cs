@@ -117,6 +117,60 @@ public partial class AdbService
         return locked;
     }
 
+    /// <summary>
+    /// The address wireless debugging listens on, read over another transport (USB): the Wi-Fi IP and adbd's TLS port.
+    /// Null when wireless debugging is off or either is unknown.
+    /// </summary>
+    public static (string Ip, int Port)? GetWirelessDebuggingAddress(string deviceId)
+    {
+        var sep = AdbExplorerConst.ADB_UNIT_SEP;
+        var cmd = $"settings get global adb_wifi_enabled; echo {sep}; getprop service.adb.tls.port; echo {sep}; ip -f inet addr show wlan0; echo {sep}; cat /proc/net/tcp6 /proc/net/tcp 2>/dev/null";
+
+        if (ExecuteDeviceAdbShellCommand(deviceId, cmd, out string stdout, out _, CancellationToken.None) != 0)
+            return null;
+
+        return ParseWirelessDebuggingAddress(stdout);
+    }
+
+    /// <summary>
+    /// Parses <see cref="GetWirelessDebuggingAddress"/>'s sections. Some phones (e.g. Samsung) leave <c>service.adb.tls.port</c> empty;
+    /// then it's the TCP port adbd listens on: one owned by shell (adbd drops to it on user builds) or root.
+    /// </summary>
+    internal static (string Ip, int Port)? ParseWirelessDebuggingAddress(string output)
+    {
+        var sections = output.Split(AdbExplorerConst.ADB_UNIT_SEP);
+        if (sections.Length < 4 || sections[0].Trim() != "1")
+            return null;
+
+        var ip = RE_DEVICE_WLAN_INET().Match(sections[2]);
+        if (!ip.Success)
+            return null;
+
+        if (!int.TryParse(sections[1].Trim(), out var port) || port <= 0)
+            port = AdbdListeningPort(sections[3]);
+
+        return port > 0 ? (ip.Groups["IP"].Value, port) : null;
+    }
+
+    /// <summary>A port shell or root listens on, from <c>/proc/net/tcp</c> lines; wireless debugging's own before adb tcpip's 5555. 0 if none.</summary>
+    private static int AdbdListeningPort(string procNetTcp)
+    {
+        List<int> ports = [];
+        foreach (var line in procNetTcp.Split('\n'))
+        {
+            // sl local_address rem_address st tx_queue:rx_queue tr:tm->when retrnsmt uid ...
+            var fields = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length < 8 || fields[3] != "0A" || fields[7] is not ("2000" or "0"))
+                continue;
+
+            var colon = fields[1].LastIndexOf(':');
+            if (colon > 0 && int.TryParse(fields[1][(colon + 1)..], NumberStyles.HexNumber, null, out var port))
+                ports.Add(port);
+        }
+
+        return ports.OrderBy(p => p == 5555).FirstOrDefault();
+    }
+
     public static void ConnectNetworkDevice(string fullAddress, CancellationToken cancellationToken) => NetworkDeviceOperation("connect", fullAddress, cancellationToken);
 
     public static void DisconnectNetworkDevice(string fullAddress, CancellationToken cancellationToken) => NetworkDeviceOperation("disconnect", fullAddress, cancellationToken);

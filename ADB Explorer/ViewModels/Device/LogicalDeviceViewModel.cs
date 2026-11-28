@@ -101,6 +101,15 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
 
     public bool HasMdnsConnection => Connections.Any(c => c.Type is DeviceType.Service);
 
+    /// <summary>
+    /// Was on Wi-Fi earlier this session and wasn't disconnected by the user, so a Wi-Fi transport that's gone
+    /// (e.g. adb's mDNS discovery stalled) is worth bringing back.
+    /// </summary>
+    public bool ExpectsWifi { get; private set; }
+
+    /// <summary>The user disconnected Wi-Fi; it isn't brought back.</summary>
+    public void ForgetWifi() => ExpectsWifi = false;
+
     /// <summary>USB, mDNS and IP devices show an icon per transport instead of <see cref="DeviceViewModel.TypeIconContent"/>.</summary>
     public bool ShowsConnectionIcons => Connections.All(c => c.Type is DeviceType.Local or DeviceType.Service or DeviceType.Remote);
 
@@ -129,6 +138,59 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         }
     }
 
+    /// <summary>
+    /// The phone's MTP connection beside its adb transports: not an adb transport, only a transfer lane.
+    /// Checked live, as phones differ in when they hide their storage (locked, USB mode).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMtpConnection))]
+    [NotifyPropertyChangedFor(nameof(MtpTooltip))]
+    public partial MtpState MtpState { get; private set; }
+
+    public bool HasMtpConnection => MtpState is not MtpState.None;
+
+    public string MtpTooltip => MtpState is MtpState.Ready ? Strings.Resources.S_TYPE_MTP : Strings.Resources.S_MTP_NO_STORAGE;
+
+    private MtpDevice? _mtp;
+    private readonly Lock _mtpLock = new();
+
+    /// <summary>Re-reads the MTP state; the connection when it can transfer now. Blocks on Windows Portable Devices, so call it off the UI thread.</summary>
+    internal MtpDevice? RefreshMtp()
+    {
+        var usbSerial = Connections.FirstOrDefault(c => c.Type is DeviceType.Local && c.Status is DeviceStatus.Ok)?.ID;
+
+        // Only on USB 3: on USB 2 MTP is no faster than adb, and it stalled and failed on a test phone, so it's neither used nor shown
+        var usb3 = UsbVersion?.StartsWith('3') is true;
+
+        lock (_mtpLock)
+        {
+            if (IsTestDevice || usbSerial is null || !usb3)
+            {
+                _mtp?.Dispose();
+                _mtp = null;
+                MtpState = MtpState.None;
+
+                return null;
+            }
+
+            if (_mtp is null && MtpDevice.FindPnpId(usbSerial) is { } pnpId)
+                _mtp = MtpDevice.Open(pnpId);
+
+            var state = _mtp?.State() ?? MtpState.None;
+
+            // The interface went away (unplugged, or another USB mode); it's looked up again next time
+            if (state is MtpState.None)
+            {
+                _mtp?.Dispose();
+                _mtp = null;
+            }
+
+            MtpState = state;
+
+            return state is MtpState.Ready ? _mtp : null;
+        }
+    }
+
     /// <summary>Transports whose speed was read - once each, until they disconnect.</summary>
     private readonly HashSet<string> _measuredConnections = [];
 
@@ -145,7 +207,13 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
                 continue;
 
             if (connection.Type is DeviceType.Local)
-                Task.Run(() => UsbVersion = NativeMethods.GetUsbLinkVersion(connection.ID));
+            {
+                Task.Run(() =>
+                {
+                    UsbVersion = NativeMethods.GetUsbLinkVersion(connection.ID);
+                    RefreshMtp();
+                });
+            }
             else if (connection.IsWifi)
                 Task.Run(RefreshWifiSpeeds);
         }
@@ -593,6 +661,8 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         foreach (var connection in device.Connections)
             _knownIds.Add(connection.ID);
 
+        ExpectsWifi = device.Connections.Any(c => c.IsWifi && c.Status is DeviceStatus.Ok);
+
         InitDeviceDrives();
         RefreshSerialNumber(allowPropLookup: false);
 
@@ -677,6 +747,9 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         var previousIp = IpAddress;
 
         Device.SetConnections(connections);
+
+        if (connections.Any(c => c.IsWifi && c.Status is DeviceStatus.Ok))
+            ExpectsWifi = true;
 
         lock (_knownIds)
             _knownIds.UnionWith(connections.Select(c => c.ID));

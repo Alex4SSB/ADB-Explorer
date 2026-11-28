@@ -185,6 +185,27 @@
                                     Style="{StaticResource DeviceIconCaptionStyle}"
                                     Text="{Binding UsbVersion}" />
                             </StackPanel>
+                            <!--  MTP, a transfer lane beside adb; dimmed while the phone shows no storage (locked, or another USB mode)  -->
+                            <StackPanel ToolTip="{Binding MtpTooltip}" Visibility="{Binding HasMtpConnection, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MtpState}" Value="NoStorage">
+                                                <Setter Property="Opacity" Value="0.45" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <controls:FluentPathIcon
+                                    Width="24"
+                                    Height="24"
+                                    Data="{x:Static controls:FluentPathGeometries.FolderSync}"
+                                    FlowDirection="LeftToRight" />
+                                <TextBlock
+                                    FlowDirection="LeftToRight"
+                                    Style="{StaticResource DeviceIconCaptionStyle}"
+                                    Text="MTP" />
+                            </StackPanel>
                             <StackPanel Visibility="{Binding HasWifiConnection, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <Grid
                                     Width="24"
@@ -268,7 +289,7 @@
         </ui:CardControl.Header>
         <Grid Style="{StaticResource DeviceContentGridStyle}">
             <!--  Browse drops to a row of its own when it doesn't fit beside the actions  -->
-            <controls:TrailingWrapPanel Spacing="8">
+            <controls:TrailingWrapPanel Spacing="22">
                 <Border
                     Padding="0,2"
                     BorderBrush="{DynamicResource SeparatorForeground}"
