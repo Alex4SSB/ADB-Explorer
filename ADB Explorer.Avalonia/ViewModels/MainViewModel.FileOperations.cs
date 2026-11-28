@@ -421,12 +421,19 @@ public sealed partial class MainViewModel
         if (!CopyPaste.HasClipboardFiles || ActionDevice is not { } device)
             return;
 
-        var items = ClipboardItems;
         var isCut = CopyPaste.IsCut;
-        var folder = ActionFolder;
-        var taken = ActionListing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+        await TransferOnDevice(device, ClipboardItems, ActionFolder, isCut, ActionListing);
 
-        await RunAsync(() =>
+        if (isCut)
+            SetClipboard([], ClipboardEffect.None);
+    }
+
+    /// <summary>Copies or moves items into a folder of the same device; copies get a new name when theirs is taken.</summary>
+    private Task TransferOnDevice(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, string folder, bool isCut, IEnumerable<FileItem> listing)
+    {
+        var taken = listing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+
+        return RunAsync(() =>
         {
             List<string> errors = [];
             foreach (var item in items)
@@ -461,9 +468,6 @@ public sealed partial class MainViewModel
 
             return Task.CompletedTask;
         });
-
-        if (isCut)
-            SetClipboard([], ClipboardEffect.None);
     }
 
     private bool CanPaste() => Actions.PasteEnabled;

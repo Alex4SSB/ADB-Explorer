@@ -21,6 +21,7 @@ public partial class MainWindow : Window, IUserPrompts
         InitializeTreeMenu();
         InitializeFileListMouse();
         InitializeRename();
+        InitializeDragDrop();
 
         // List items mark the right-button release handled while selecting, so the menu never opens on its own
         FileList.AddHandler(PointerPressedEvent, OnFileListPointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);

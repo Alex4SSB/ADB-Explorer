@@ -228,11 +228,15 @@
                                 <Style Selector="Border.treeRow.contextTarget">
                                     <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
                                 </Style>
+                                <!--  A drop target looks hovered, as in the Windows app  -->
+                                <Style Selector="Border.treeRow.dragOver">
+                                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                </Style>
                             </TreeView.Styles>
                             <TreeView.ItemTemplate>
                                 <TreeDataTemplate x:DataType="core:NavigationTreeNode" ItemsSource="{Binding Children}">
                                     <!--  Marked while its context menu is open, as in the Windows app  -->
-                                    <Border Classes.contextTarget="{Binding IsContextTarget}" Classes="treeRow">
+                                    <Border Classes.contextTarget="{Binding IsContextTarget}" Classes.dragOver="{Binding IsDragOver}" Classes="treeRow">
                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                         <Button
                                             Width="20"
@@ -765,6 +769,10 @@
                                         <Setter Property="HorizontalAlignment" Value="Left" />
                                         <Setter Property="Padding" Value="12,0" />
                                         <Setter Property="MinHeight" Value="32" />
+                                    </Style>
+                                    <!--  The folder a drag would drop into looks hovered, as in the Windows app  -->
+                                    <Style Selector="ListBox#FileList ListBoxItem.dropTarget /template/ ContentPresenter">
+                                        <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                                     </Style>
                                 </ListBox.Styles>
                                 <ListBox.KeyBindings>

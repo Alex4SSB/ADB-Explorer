@@ -120,6 +120,7 @@ public partial class MainWindow
 
         _downItem = item;
         _downPoint = point.Position;
+        _pressArgs = e;
         e.Pointer.Capture(FileList);
     }
 
@@ -220,16 +221,11 @@ public partial class MainWindow
         _clickRenameTimer = null;
     }
 
-    /// <summary>
-    /// The drag itself (drag and drop) isn't here yet; until then an armed drag only claims the gesture,
-    /// so it neither starts a rubber band nor changes the selection on release.
-    /// </summary>
-    private void BeginFileDrag() => _drag = DragState.Active;
-
     private void EndGesture()
     {
         _downPoint = null;
         _downItem = null;
+        _pressArgs = null;
         _drag = DragState.None;
         _bandActive = false;
         SelectionRect.IsVisible = false;

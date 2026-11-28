@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.Models;
+using ADB_Explorer.ViewModels;
 using ADB_Explorer.Services;
 using CommunityToolkit.Mvvm.Input;
 using static ADB_Explorer.Models.AbstractFile;
@@ -57,9 +59,14 @@ public sealed partial class MainViewModel
         if (paths.Count == 0)
             return;
 
-        var folder = ActionFolder;
+        await PushPaths(device, paths, ActionFolder, ActionListing);
+    }
+
+    /// <summary>Pushes local files or folders into a device folder, asking before replacing items it's known to have.</summary>
+    private async Task PushPaths(LogicalDeviceViewModel device, IReadOnlyList<string> paths, string folder, IReadOnlyList<FileItem> listing)
+    {
         var names = paths.Select(Path.GetFileName).OfType<string>().ToList();
-        var taken = names.Where(name => ActionListing.Any(i => i.Name == name)).ToList();
+        var taken = names.Where(name => listing.Any(i => i.Name == name)).ToList();
         if (taken.Count > 0 && !await ConfirmReplace(taken))
             return;
 
