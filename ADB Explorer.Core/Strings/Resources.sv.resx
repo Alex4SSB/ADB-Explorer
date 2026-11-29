@@ -1799,4 +1799,25 @@ Kontrollerna försöker hindra en ovetande användare från att starta en möjli
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>Installera</value>
   </data>
+  <data name="S_MENU_ADD_SAVED_LOCATION" xml:space="preserve">
+    <value>Lägg till i sparade platser</value>
+  </data>
+  <data name="S_STATUS_LOCKED" xml:space="preserve">
+    <value>{0} – Låst. Lås upp enheten för att komma åt den</value>
+  </data>
+  <data name="S_TYPE_MTP" xml:space="preserve">
+    <value>MTP (filöverföring)</value>
+  </data>
+  <data name="S_MTP_NO_STORAGE" xml:space="preserve">
+    <value>MTP: lås upp telefonen eller ställ in dess USB-läge på Filöverföring</value>
+  </data>
+  <data name="S_POPUP_SELECTED_RENAMED" xml:space="preserve">
+    <value>Några av de valda filerna kan ha bytt namn på målplatsen</value>
+  </data>
+  <data name="S_POPUP_COPIED_RENAMED" xml:space="preserve">
+    <value>Några av de kopierade filerna kommer att byta namn på den här platsen</value>
+  </data>
+  <data name="S_SETTINGS_SUBSTITUTE_NAMES" xml:space="preserve">
+    <value>Substituera tecken som inte är tillåtna i filnamn</value>
+  </data>
 </root>

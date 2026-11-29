@@ -23,6 +23,8 @@ public sealed class WpfDeviceUiActions : DeviceUiActions
 
     public override string? GetUsbLinkVersion(string serial) => NativeMethods.GetUsbLinkVersion(serial);
 
+    public override MtpState RefreshMtp(LogicalDeviceViewModel device) => MtpConnections.ReadState(device);
+
     public override void OnDeviceOffline(DeviceViewModel device) => Data.FileOpQ?.MoveOperationsToPast(true, device);
 
     public override void OnDriveItemsCountChanged(VirtualDriveViewModel drive, bool emptyChanged)

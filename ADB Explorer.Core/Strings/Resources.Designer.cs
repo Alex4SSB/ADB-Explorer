@@ -4865,6 +4865,24 @@ namespace ADB_Explorer.Strings {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to MTP (file transfer).
+        /// </summary>
+        public static string S_TYPE_MTP {
+            get {
+                return ResourceManager.GetString("S_TYPE_MTP", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to MTP: unlock the phone, or set its USB mode to File transfer.
+        /// </summary>
+        public static string S_MTP_NO_STORAGE {
+            get {
+                return ResourceManager.GetString("S_MTP_NO_STORAGE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to WSA.
         /// </summary>
         public static string S_TYPE_WSA {

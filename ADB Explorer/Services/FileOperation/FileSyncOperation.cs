@@ -186,6 +186,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
                 AutoRetries = _autoRetries,
                 UseSyncV2 = _useSyncV2,
                 MapPulledRelativePath = FileHelper.WindowsTargetRelativePath,
+                Mtp = () => MtpConnections.Refresh(Device),
                 MakeDeviceFolders = paths => ShellFileOperation.MakeDirs(Device, paths),
                 ResolvePullSize = item =>
                 {
@@ -479,7 +480,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
         var limit = MaxThreads ?? Data.Settings.MaxSimultaneousOps;
         lock (_shellPulls)
         {
-            var lanes = (_shellLanes ??= SyncLane.ForDevice(Device, SyncDirection.Pull, limit)).Count;
+            var lanes = (_shellLanes ??= SyncLane.ForDevice(Device, SyncDirection.Pull, ShellSizes(), AndroidPath.FullPath, limit, null, out _)).Count;
             StartLargestShellPull();
 
             var unread = _shellPulls.Values.Count(p => !p.Pipe.Drained.IsCompleted);
@@ -572,12 +573,14 @@ public class FileSyncOperation : AbstractSyncFileOperation
             return _shellPulls.Values.Count(p => p.IsPulling && p.Lane == lane);
     }
 
+    private List<long> ShellSizes() => [.. Files.Where(f => !f.IsDirectory).Select(f => f.Size ?? 0)];
+
     /// <summary>The lane that would finish a file of <paramref name="size"/> first.</summary>
     private SyncLane PickShellLane(long size)
     {
         List<SyncLane> lanes;
         lock (_shellPulls)
-            lanes = _shellLanes ??= SyncLane.ForDevice(Device, SyncDirection.Pull, MaxThreads ?? Data.Settings.MaxSimultaneousOps);
+            lanes = _shellLanes ??= SyncLane.ForDevice(Device, SyncDirection.Pull, ShellSizes(), AndroidPath.FullPath, MaxThreads ?? Data.Settings.MaxSimultaneousOps, null, out _);
 
         if (lanes.Count == 1)
             return lanes[0];
@@ -592,7 +595,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
         if (open.Count > 0)
             active = open.Any(l => !l.TakesLargest) ? [.. open.Where(l => !l.TakesLargest)] : open;
 
-        return active.MinBy(l => (l.InFlightBytes + size) / l.Rate())!;
+        return active.MinBy(l => l.Finish(size))!;
     }
 
     private void PullToShell(string devicePath, ShellPull pull)

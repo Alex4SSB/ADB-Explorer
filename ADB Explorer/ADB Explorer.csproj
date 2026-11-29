@@ -116,6 +116,7 @@
     <PackageReference Include="System.IO.Hashing" Version="11.0.0" />
     <PackageReference Include="System.Management" Version="11.0.0" />
     <PackageReference Include="Vanara.PInvoke.CldApi" Version="5.0.8" />
+    <PackageReference Include="Vanara.PInvoke.PortableDeviceApi" Version="5.0.8" />
     <PackageReference Include="Vanara.PInvoke.SHCore" Version="5.0.8" />
     <PackageReference Include="Vanara.Windows.Shell.Common" Version="5.0.8" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />

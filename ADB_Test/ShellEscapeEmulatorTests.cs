@@ -29,7 +29,7 @@ public class ShellEscapeEmulatorTests
     [ClassInitialize]
     public static void ClassInitialize(TestContext _)
     {
-        Data.Settings = new AppSettings();
+        Data.Settings = new AppSettings { KillAdbOnExit = false };
         _deviceId = ResolveDeviceId();
         if (_deviceId is null)
             return;

@@ -86,12 +86,13 @@ public class DevicePollingService : BackgroundService
             DeviceHelper.ConnectWsaDevice();
 
         DeviceHelper.UpdateDevicesRootAccess();
+        DeviceHelper.RecoverWifiTransports();
 
         if (!_isDevicesPage)
             return;
 
         Data.DevicesObject.UpdateLogicalIp();
-        DeviceHelper.UpdateDevicesWifiSpeeds();
+        DeviceHelper.UpdateDevicesLinks();
 
         if (Data.MdnsService?.State is MdnsService.MdnsState.Running)
             DeviceHelper.ListServices(WiFiPairingService.GetServices(cancellationToken), cancellationToken);

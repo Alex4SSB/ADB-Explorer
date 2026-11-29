@@ -29,6 +29,9 @@ public class DeviceUiActions
     /// <summary>The USB link version of a device connected by USB, e.g. "3.2", or <see langword="null"/>.</summary>
     public virtual string? GetUsbLinkVersion(string serial) => null;
 
+    /// <summary>The device's MTP connection state; only the Windows app uses MTP as a transfer lane.</summary>
+    public virtual MtpState RefreshMtp(LogicalDeviceViewModel device) => MtpState.None;
+
     public virtual void OnDeviceOffline(DeviceViewModel device) { }
 
     public virtual void OnDriveItemsCountChanged(VirtualDriveViewModel drive, bool emptyChanged) { }

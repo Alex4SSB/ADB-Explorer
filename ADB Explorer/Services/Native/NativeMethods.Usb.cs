@@ -70,6 +70,41 @@ public static partial class NativeMethods
         }
     }
 
+    /// <summary>
+    /// The serial of the USB device a device interface belongs to (e.g. a phone's MTP interface), so it can be matched to the adb device.
+    /// The interface often sits on a function node (<c>&amp;MI_00</c>, Samsung's <c>&amp;MS_COMP_MTP</c>); the serial is on the device node above it.
+    /// </summary>
+    public static string? GetUsbSerialOfInterface(string interfacePath)
+    {
+        try
+        {
+            // \\?\usb#vid_x&pid_y&...#instance#{guid} -> usb\vid_x&pid_y&...\instance
+            var parts = interfacePath.TrimStart('\\', '?').Split('#');
+            if (parts.Length < 3 || CM_Locate_DevNodeW(out var devInst, string.Join('\\', parts[..3]), 0) != CR_SUCCESS)
+                return null;
+
+            for (var level = 0; level < 4; level++)
+            {
+                if (GetDeviceId(devInst) is not { } id || !id.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase))
+                    return null;
+
+                // The device node itself is USB\VID_x&PID_y\SERIAL, with nothing after the product ID
+                var segments = id.Split('\\');
+                if (segments.Length == 3 && segments[1].Split('&').Length == 2)
+                    return segments[2];
+
+                if (CM_Get_Parent(out devInst, devInst, 0) != CR_SUCCESS)
+                    return null;
+            }
+
+            return null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The present USB device node whose instance ID ends with the serial (<c>USB\VID_x&amp;PID_y\SERIAL</c>).</summary>
     private static uint? FindUsbDevice(string serial)
     {

@@ -15,14 +15,12 @@ public readonly record struct SyncTransferResult(int Completed, int Failed, long
 
 /// <summary>
 /// Moves a <see cref="SyncFile"/> tree between this computer and a device over the adb sync protocol:
-/// a connection per file, several at a time on each lane (USB and Wi-Fi at once when both are up),
-/// smallest files on one lane and largest on the other. A file whose lane drops moves to the other one.
+/// a connection per file, several at a time on each lane. <see cref="LanePlanner"/> picks the lanes: USB, Wi-Fi beside it
+/// on the largest files, and MTP's turn on the USB link first, when each is worth it. A file whose lane drops moves to the other one.
 /// </summary>
 public sealed class SyncTransfer
 {
     private static readonly long ProgressThrottleTicks = TimeSpan.FromMilliseconds(150).Ticks;
-
-    private static readonly TimeSpan LaneRetryDelay = TimeSpan.FromMilliseconds(200);
 
     public SyncDirection Direction { get; }
 
@@ -41,8 +39,8 @@ public sealed class SyncTransfer
 
     #region Hooks
 
-    /// <summary>The lanes to sync over; by default <see cref="SyncLane.ForDevice"/>. Each is released when the transfer ends.</summary>
-    public Func<List<SyncLane>>? Lanes { get; init; }
+    /// <summary>The phone's MTP connection when it can transfer now, read only for a transfer in shared storage; none by default.</summary>
+    public Func<IMtpTransport?>? Mtp { get; init; }
 
     /// <summary>Maps a pulled item's path under the source to its path under the target (e.g. for names a local file system refuses).</summary>
     public Func<string, string>? MapPulledRelativePath { get; init; }
@@ -112,68 +110,23 @@ public sealed class SyncTransfer
         await CreateFolders(all);
 
         var threads = Math.Max(1, MaxThreads);
-        var lanes = Lanes?.Invoke() ?? SyncLane.ForDevice(Device, Direction, threads);
+        var devicePath = Direction is SyncDirection.Push ? TargetPath : Source.FullPath;
+        var sizes = files.Select(f => f.Size ?? 0).ToList();
+        var lanes = SyncLane.ForDevice(Device, Direction, sizes, devicePath, threads, Mtp, out var mtpPlan);
         var queue = new SyncLaneQueue(files);
-        ParallelOptions options = new() { MaxDegreeOfParallelism = threads };
 
-        // A retired lane leaves its share to the other, unless none is left to take it.
-        bool IsDraining(SyncLane lane) => !lane.IsRetired || lanes.All(l => l.IsRetired);
+        // The USB lane is always first; MTP takes its turn on the same link
+        MtpTurn? mtp = null;
+        if (mtpPlan is var (count, transport))
+            mtp = new(count, lanes[0], item => TransferOverMtp(item, lanes[0], transport));
 
-        SyncLane? OtherLane(SyncLane lane) => lanes.FirstOrDefault(l => l != lane && !l.IsRetired);
-
-        // Workers still on each lane
-        var workers = new int[lanes.Count];
-
-        void DrainLane(SyncLane lane)
-        {
-            var index = lanes.IndexOf(lane);
-            var left = false;
-            Interlocked.Increment(ref workers[index]);
-
-            try
-            {
-                while (!_isCanceled && IsDraining(lane))
-                {
-                    var take = queue.TryTake(lane, OtherLane(lane), out var item);
-                    if (take is SyncLaneQueue.TakeResult.Empty)
-                        return;
-
-                    // Not this lane's turn yet - the rates and in-flight bytes it was judged by keep changing.
-                    // The lane's last worker stays to poll; the rest leave rather than hold pool threads.
-                    if (take is SyncLaneQueue.TakeResult.Wait)
-                    {
-                        if (Interlocked.Decrement(ref workers[index]) > 0)
-                        {
-                            left = true;
-                            return;
-                        }
-
-                        Interlocked.Increment(ref workers[index]);
-                        Thread.Sleep(LaneRetryDelay);
-                        continue;
-                    }
-
-                    if (TransferFile(item!, lane, OtherLane(lane)) is { } error)
-                        Interlocked.CompareExchange(ref firstError, error, null);
-                }
-            }
-            finally
-            {
-                if (!left)
-                    Interlocked.Decrement(ref workers[index]);
-            }
-        }
-
-        // With two lanes, a thread each, so one lane's workers can't starve the other's start.
-        // Each worker opens its own connection per file, so transfers run in parallel on every lane.
-        var creation = lanes.Count > 1 ? TaskCreationOptions.LongRunning : TaskCreationOptions.None;
         try
         {
-            await Task.WhenAll(lanes.Select(lane => Task.Factory.StartNew(
-                () => Parallel.For(0, threads, options, _ => DrainLane(lane)),
-                CancellationToken.None,
-                creation,
-                TaskScheduler.Default)));
+            await SyncLanes.Run(lanes, queue, threads, () => _isCanceled, (item, lane, other) =>
+            {
+                if (TransferFile(item, lane, other) is { } error)
+                    Interlocked.CompareExchange(ref firstError, error, null);
+            }, mtp);
         }
         finally
         {
@@ -224,6 +177,77 @@ public sealed class SyncTransfer
             relative = relative.Replace('/', separator);
 
         return PathHelper.ConcatPaths(TargetPath, relative, separator);
+    }
+
+    /// <summary>
+    /// Syncs a file over MTP during its turn on <paramref name="usbLane"/>'s link, counting its bytes on that lane.
+    /// False when it failed (e.g. the phone locked), with its progress undone, so adb takes it.
+    /// </summary>
+    private bool TransferOverMtp(SyncFile item, SyncLane usbLane, IMtpTransport mtp)
+    {
+        var claimed = item.Size ?? 0;
+        var targetPath = TargetOf(item);
+        long reported = 0;
+        long lastBytes = 0;
+        ulong lastRaw = 0;
+        long carry = 0;
+
+        void Progress(long bytes)
+        {
+            var args = new SyncProgressChangedEventArgs((ulong)bytes, (ulong)claimed);
+            long delta;
+            if (FileProgress is not null)
+                delta = FileProgress(item, args);
+            else
+                delta = OwnProgress(item, args, ref lastBytes, ref lastRaw, ref carry);
+
+            delta = Math.Max(delta, 0);
+            Interlocked.Add(ref _bytesTransferred, FileProgress is null ? 0 : delta);
+            reported += delta;
+            usbLane.Done(delta);
+
+            CurrentFile = item.FullPath;
+            RaiseProgress(force: false);
+        }
+
+        try
+        {
+            Log($"@MTP: {Direction.ToString().ToLowerInvariant()} {item.FullPath} -> {targetPath}");
+
+            if (Direction is SyncDirection.Push)
+            {
+                using var stream = item.OpenRead();
+                mtp.Push(stream, targetPath, claimed, Progress, in _isCanceled);
+            }
+            else
+            {
+                using var stream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+                mtp.Pull(item.FullPath, stream, Progress, in _isCanceled);
+
+                if (item.DateModified is { } modified)
+                {
+                    stream.Flush();
+                    File.SetLastWriteTime(stream.SafeFileHandle, modified);
+                }
+            }
+
+            if (_isCanceled)
+                throw new OperationCanceledException();
+
+            // Settles the claim to what synced, as an adb transfer does
+            usbLane.Claim(reported - claimed);
+            Interlocked.Increment(ref _completed);
+
+            return true;
+        }
+        catch (Exception)
+        {
+            Interlocked.Add(ref _bytesTransferred, -reported);
+            FileReset?.Invoke(item);
+            usbLane.Done(-reported);
+
+            return false;
+        }
     }
 
     /// <returns>The error the file ended with, or null once it synced.</returns>
