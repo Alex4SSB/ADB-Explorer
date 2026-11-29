@@ -9,6 +9,8 @@ public interface IUserPrompts
 
     Task<bool> ConfirmAsync(string title, string message, string confirmText);
 
+    Task ShowMessageAsync(string title, string message);
+
     /// <returns>The local folder (or file, with <paramref name="file"/>) picked, or null when cancelled.</returns>
     Task<string?> PickPathAsync(string title, bool file);
 

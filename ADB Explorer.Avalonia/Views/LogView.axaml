@@ -1,0 +1,56 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.LogView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    FlowDirection="LeftToRight">
+    <UserControl.Styles>
+        <Style Selector="Button.logControl">
+            <Setter Property="Margin" Value="3" />
+            <Setter Property="Padding" Value="9,7" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="{DynamicResource AppRowCornerRadius}" />
+        </Style>
+    </UserControl.Styles>
+
+    <!--  As the Windows app's Log page: the commands run, with Pause and Clear floating at the top right  -->
+    <Panel>
+        <TextBox
+            x:Name="LogText"
+            Padding="8"
+            VerticalContentAlignment="Top"
+            AcceptsReturn="True"
+            BorderThickness="0"
+            FontFamily="monospace"
+            IsReadOnly="True"
+            ScrollViewer.HorizontalScrollBarVisibility="Auto"
+            ScrollViewer.VerticalScrollBarVisibility="Auto"
+            TextWrapping="NoWrap" />
+        <Border
+            Margin="20,6"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Background="#407F7F7F"
+            BorderBrush="Gray"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource ControlCornerRadius}">
+            <StackPanel>
+                <Button
+                    x:Name="PauseButton"
+                    Classes="logControl"
+                    Click="OnPauseClick">
+                    <c:AppIconView x:Name="PauseIcon" Size="20" />
+                </Button>
+                <Button
+                    x:Name="ClearButton"
+                    Classes="logControl"
+                    Click="OnClearClick"
+                    ToolTip.Tip="{x:Static strings:Resources.S_MENU_CLEAR_LOG}">
+                    <c:AppIconView Icon="Dismiss" Size="20" />
+                </Button>
+            </StackPanel>
+        </Border>
+    </Panel>
+</UserControl>

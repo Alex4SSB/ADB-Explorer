@@ -341,6 +341,28 @@
                     Opacity="0.7"
                     Text="{Binding ActivePageTitle}" />
 
+                <views:DevicesView
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    IsVisible="{Binding IsDevicesPage}" />
+
+                <views:TerminalView
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    DataContext="{Binding Terminal}"
+                    IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTerminalPage}" />
+
+                <views:OperationsView
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    DataContext="{Binding OperationsPage}"
+                    IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsOperationsPage}" />
+
+                <views:LogView
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    IsVisible="{Binding IsLogPage}" />
+
                 <views:SettingsView
                     Grid.Column="2"
                     Background="{DynamicResource AppContentBackground}"

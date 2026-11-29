@@ -1,4 +1,4 @@
-﻿namespace ADB_Explorer.Models;
+namespace ADB_Explorer.Models;
 
 public static class FileOpFilters
 {
@@ -9,8 +9,8 @@ public static class FileOpFilters
             if (field is null)
             {
                 var filterTypes = Enum.GetValues<FileOpFilter.FilterType>().Where(f => f is not FileOpFilter.FilterType.Running);
-                if (Data.Settings.FileOpFilters.Length == 0)
-                    Data.Settings.FileOpFilters = [.. filterTypes];
+                if (CoreData.Settings.FileOpFilters.Length == 0)
+                    CoreData.Settings.FileOpFilters = [.. filterTypes];
 
                 field = [.. filterTypes.Select(f => new FileOpFilter(f))];
 
@@ -22,6 +22,14 @@ public static class FileOpFilters
     } = null;
 
     public static ObservableProperty<int> CheckedFilterCount { get; private set; } = new() { Value = -1 };
+
+    /// <summary>Whether the Operations page shows an operation in this state; the defaults (all on) are stored first if none are.</summary>
+    public static bool Includes(FileOpFilter.FilterType type)
+    {
+        _ = FilterList;
+
+        return CoreData.Settings.FileOpFilters.Contains(type);
+    }
 
     public static void UpdateCheckedFilters() =>
         CheckedFilterCount.Value = FilterList.Count(col => col.IsChecked is true);
@@ -48,11 +56,11 @@ public class FileOpFilter : ObservableObject
         {
             if (SetProperty(ref _isChecked, value))
             {
-                var filters = Data.Settings.FileOpFilters.Where(f => f != Type);
+                var filters = CoreData.Settings.FileOpFilters.Where(f => f != Type);
                 if (value)
                     filters = [.. filters, Type];
 
-                Data.Settings.FileOpFilters = [.. filters];
+                CoreData.Settings.FileOpFilters = [.. filters];
 
                 if (FileOpFilters.CheckedFilterCount > 0)
                     FileOpFilters.UpdateCheckedFilters();
@@ -83,7 +91,7 @@ public class FileOpFilter : ObservableObject
     {
         Type = type;
 
-        IsChecked = Data.Settings.FileOpFilters.Contains(type);
+        IsChecked = CoreData.Settings.FileOpFilters.Contains(type);
 
         FileOpFilters.CheckedFilterCount.PropertyChanged += (sender, e) => OnPropertyChanged(nameof(IsEnabled));
     }

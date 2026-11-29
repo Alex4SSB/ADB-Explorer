@@ -1,5 +1,7 @@
 using ADB_Explorer.Models;
 using ADB_Explorer.ViewModels;
+using ADB_Explorer.ViewModels.Pages;
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -7,17 +9,70 @@ namespace ADB_Explorer.AvaloniaUI.ViewModels;
 
 public sealed partial class MainViewModel
 {
-    /// <summary>The page shown; <see cref="Navigation.SpecialLocation.None"/> is the explorer.</summary>
+    /// <summary>The page shown; <see cref="Navigation.SpecialLocation.None"/> is the explorer. The app starts on Devices, as the Windows app.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsExplorerPage), nameof(IsSettingsPage), nameof(IsPlaceholderPage), nameof(ActivePageTitle))]
-    public partial Navigation.SpecialLocation ActivePage { get; set; } = Navigation.SpecialLocation.None;
+    [NotifyPropertyChangedFor(nameof(IsExplorerPage), nameof(IsSettingsPage), nameof(IsDevicesPage), nameof(IsTerminalPage), nameof(IsOperationsPage), nameof(IsLogPage), nameof(IsPlaceholderPage), nameof(ActivePageTitle))]
+    public partial Navigation.SpecialLocation ActivePage { get; set; } = Navigation.SpecialLocation.Devices;
+
+    // The first device selected on its own opens in the explorer only with AutoOpen, once
+    private bool _autoOpenDone;
 
     public bool IsExplorerPage => ActivePage is Navigation.SpecialLocation.None;
 
     public bool IsSettingsPage => ActivePage is Navigation.SpecialLocation.Settings;
 
+    public bool IsDevicesPage => ActivePage is Navigation.SpecialLocation.Devices;
+
+    public bool IsTerminalPage => ActivePage is Navigation.SpecialLocation.Terminal;
+
+    public bool IsOperationsPage => ActivePage is Navigation.SpecialLocation.Operations;
+
+    public bool IsLogPage => ActivePage is Navigation.SpecialLocation.Log;
+
     /// <summary>Pages with no view here yet, which show their title instead.</summary>
-    public bool IsPlaceholderPage => !IsExplorerPage && !IsSettingsPage;
+    public bool IsPlaceholderPage => !IsExplorerPage && !IsSettingsPage && !IsDevicesPage && !IsTerminalPage && !IsOperationsPage && !IsLogPage;
+
+    /// <summary>The Terminal page; its targets follow the devices list.</summary>
+    public TerminalViewModelBase Terminal { get; } = new();
+
+    private OperationsPageViewModel? _operationsPage;
+
+    public OperationsPageViewModel OperationsPage => _operationsPage ??= new(Queue);
+
+    /// <summary>The Devices page's phones and tablets (USB, Wi-Fi, recovery), as the Windows app's first column.</summary>
+    public ObservableCollection<LogicalDeviceViewModel> PhoneDevices { get; } = [];
+
+    /// <summary>The Devices page's running emulators, in a column of their own.</summary>
+    public ObservableCollection<LogicalDeviceViewModel> EmulatorDevices { get; } = [];
+
+    public bool HasEmulatorDevices => EmulatorDevices.Count > 0;
+
+    private void SyncDevicePage()
+    {
+        // Sorted by type, as the Windows app's page
+        var shown = DeviceList.OrderBy(d => d.Type).ToList();
+        SyncCards(PhoneDevices, [.. shown.Where(d => d.Type is not DeviceType.Emulator)]);
+        SyncCards(EmulatorDevices, [.. shown.Where(d => d.Type is DeviceType.Emulator)]);
+        OnPropertyChanged(nameof(HasEmulatorDevices));
+    }
+
+    private static void SyncCards(ObservableCollection<LogicalDeviceViewModel> cards, List<LogicalDeviceViewModel> wanted)
+    {
+        for (var i = cards.Count - 1; i >= 0; i--)
+        {
+            if (!wanted.Contains(cards[i]))
+                cards.RemoveAt(i);
+        }
+
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            var at = cards.IndexOf(wanted[i]);
+            if (at < 0)
+                cards.Insert(i, wanted[i]);
+            else if (at != i)
+                cards.Move(at, i);
+        }
+    }
 
     private SettingsPageViewModel? _settingsPage;
 
@@ -46,6 +101,10 @@ public sealed partial class MainViewModel
 
     partial void OnActivePageChanged(Navigation.SpecialLocation value)
     {
+        // As the Windows app: the terminal picks the first online device each time it opens
+        if (value is Navigation.SpecialLocation.Terminal)
+            Terminal.SelectDefault();
+
         UpdateSidebar();
         UpdateCrumbs();
     }

@@ -1,0 +1,40 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.DevicesView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
+    xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
+    x:DataType="vm:MainViewModel">
+    <!--  As the Windows app's Devices page: a title, then a column of cards per kind, centered  -->
+    <DockPanel Margin="0,10">
+        <TextBlock
+            HorizontalAlignment="Center"
+            DockPanel.Dock="Top"
+            FontSize="24"
+            FontWeight="SemiBold"
+            Text="{x:Static strings:Resources.S_BUTTON_DEVICES}" />
+
+        <ScrollViewer Margin="10" HorizontalScrollBarVisibility="Auto">
+            <StackPanel
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Orientation="Horizontal">
+                <ItemsControl ItemsSource="{Binding PhoneDevices}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <views:DeviceCard />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl IsVisible="{Binding HasEmulatorDevices}" ItemsSource="{Binding EmulatorDevices}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <views:DeviceCard />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -145,6 +145,10 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
     /// <summary>User-defined device names, keyed by <see cref="LogicalDeviceViewModel.SavedLocationsKey"/>.</summary>
     public Dictionary<string, string> CustomDeviceNames { get; set; } = [];
 
+    /// <summary>Which operations the Operations page shows, by state.</summary>
+    [ObservableProperty]
+    public partial FileOpFilter.FilterType[] FileOpFilters { get; set; } = [];
+
     /// <summary>Files per second each phone creates in shared storage, keyed like <see cref="CustomDeviceNames"/>; see <see cref="Services.SharedStorageRates"/>.</summary>
     public Dictionary<string, double> SharedStorageFileRates { get; set; } = [];
 

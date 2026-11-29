@@ -1,0 +1,184 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.OperationsView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
+    xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
+    x:DataType="vm:OperationsPageViewModel">
+    <UserControl.Styles>
+        <Style Selector="Button.toolItem">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="MinWidth" Value="40" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.toolItem:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="TextBlock.cell">
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="TextBlock.header">
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="40" />
+        </Style>
+    </UserControl.Styles>
+
+    <!--  As the Windows app's Operations page: a toolbar and title, then a column per detail, newest first  -->
+    <DockPanel Margin="20,10">
+        <StackPanel
+            Margin="0,10"
+            DockPanel.Dock="Top"
+            Orientation="Horizontal">
+            <Button
+                x:Name="FilterButton"
+                Classes="toolItem"
+                Click="OnFilterClick"
+                ToolTip.Tip="{x:Static strings:Resources.S_FILTER_FILE_OPS}">
+                <c:AppIconView Icon="Filter" Size="20" />
+            </Button>
+            <ToggleButton
+                Classes="flat"
+                Height="36"
+                MinWidth="40"
+                Padding="10,0"
+                Background="Transparent"
+                BorderThickness="0"
+                IsChecked="{Binding IsAutoPlayStopped}"
+                ToolTip.Tip="{Binding AutoPlayTooltip}">
+                <Panel>
+                    <c:AppIconView
+                        Icon="Play"
+                        IsVisible="{Binding IsAutoPlayStopped}"
+                        Size="20" />
+                    <c:AppIconView
+                        Icon="Pause"
+                        IsVisible="{Binding !IsAutoPlayStopped}"
+                        Size="20" />
+                </Panel>
+            </ToggleButton>
+            <Button
+                Classes="toolItem"
+                Command="{Binding RemoveCommand}"
+                ToolTip.Tip="{Binding RemoveTooltip}">
+                <c:AppIconView Icon="Dismiss" Size="20" />
+            </Button>
+            <TextBlock
+                Margin="6,0,0,0"
+                VerticalAlignment="Center"
+                FontSize="24"
+                FontWeight="SemiBold"
+                Text="{x:Static strings:Resources.S_FILE_OP_TOOLTIP}" />
+        </StackPanel>
+
+        <Separator
+            Margin="-20,0,-20,4"
+            DockPanel.Dock="Top" />
+
+        <!--  The columns scroll sideways together when the window is narrower than them, as the Windows app's grid  -->
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <DockPanel>
+                <!--  Column headers, as wide as the Windows app's defaults  -->
+                <Grid
+                    Height="32"
+                    ColumnDefinitions="50,250,180,200,200,70"
+                    DockPanel.Dock="Top">
+                    <c:AppIconView
+                        HorizontalAlignment="Center"
+                        Icon="Remote"
+                        Size="16"
+                        ToolTip.Tip="{x:Static strings:Resources.S_COLUMN_OP_TYPE}" />
+                    <TextBlock
+                        Grid.Column="1"
+                        Classes="header"
+                        Text="{x:Static strings:Resources.S_COLUMN_FILE_NAME}" />
+                    <TextBlock
+                        Grid.Column="2"
+                        Classes="header"
+                        Text="{x:Static strings:Resources.S_COLUMN_PROGRESS}" />
+                    <TextBlock
+                        Grid.Column="3"
+                        Classes="header"
+                        Text="{x:Static strings:Resources.S_COLUMN_SOURCE}" />
+                    <TextBlock
+                        Grid.Column="4"
+                        Classes="header"
+                        Text="{x:Static strings:Resources.S_COLUMN_DESTINATION}" />
+                    <TextBlock
+                        Grid.Column="5"
+                        Classes="header"
+                        Text="{x:Static strings:Resources.S_COLUMN_ADDED}" />
+                </Grid>
+
+                <ListBox
+                    x:Name="OperationList"
+                    Background="Transparent"
+                    ItemsSource="{Binding Shown}"
+                    SelectionChanged="OnSelectionChanged"
+                    SelectionMode="Multiple">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TransferOperation">
+                            <Grid ColumnDefinitions="50,250,180,200,200,70" ToolTip.Tip="{Binding Detail}">
+                                <StackPanel
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal"
+                                    Spacing="-4">
+                                    <c:AppIconView Icon="Phone" Size="18" />
+                                    <c:AppIconView
+                                        Classes="accentGlyph"
+                                        Icon="{Binding OperationName, Converter={x:Static views:OperationsView.DirectionIcon}}"
+                                        Size="14" />
+                                </StackPanel>
+                                <TextBlock
+                                    Grid.Column="1"
+                                    Classes="cell"
+                                    Text="{Binding Title}" />
+                                <StackPanel
+                                    Grid.Column="2"
+                                    Margin="4,0"
+                                    VerticalAlignment="Center"
+                                    Spacing="2">
+                                    <ProgressBar
+                                        IsVisible="{Binding IsRunning}"
+                                        Maximum="100"
+                                        Value="{Binding Percentage}" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Text="{Binding Detail}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock
+                                    Grid.Column="3"
+                                    Classes="cell"
+                                    Text="{Binding FilePath.FullPath}"
+                                    ToolTip.Tip="{Binding FilePath.FullPath}" />
+                                <TextBlock
+                                    Grid.Column="4"
+                                    Classes="cell"
+                                    Text="{Binding TargetPath.FullPath}"
+                                    ToolTip.Tip="{Binding TargetPath.FullPath}" />
+                                <TextBlock
+                                    Grid.Column="5"
+                                    Classes="cell"
+                                    Text="{Binding Time}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -179,7 +179,7 @@ public partial class OperationsViewModel : ObservableObject, INavigationAware
             return;
 
         _operationsSource.Source = Data.FileOpQ.Operations;
-        Operations.Filter = op => op is FileOperation fileOp && Data.Settings.FileOpFilters.Contains(fileOp.Filter);
+        Operations.Filter = op => op is FileOperation fileOp && FileOpFilters.Includes(fileOp.Filter);
 
         // Default list order: newest-added operation first.
         Operations.SortDescriptions.Add(new(nameof(FileOperation.TimeStamp), ListSortDirection.Descending));

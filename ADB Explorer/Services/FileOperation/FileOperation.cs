@@ -41,28 +41,6 @@ public abstract class FileOperation : FileOperationBase
 
     #region Read-only Properties
 
-    public string Time => TabularDateFormatter.Format(TimeOnly.FromDateTime(TimeStamp), Thread.CurrentThread.CurrentCulture);
-
-    public FileOpFilter.FilterType Filter
-    {
-        get
-        {
-            if (IsValidated) return FileOpFilter.FilterType.Validated;
-            if (IsPastOp) return FileOpFilter.FilterType.Previous;
-
-            return Status switch
-            {
-                OperationStatus.InProgress => FileOpFilter.FilterType.Running,
-                OperationStatus.Waiting or OperationStatus.None => FileOpFilter.FilterType.Pending,
-                OperationStatus.Completed => FileOpFilter.FilterType.Completed,
-                OperationStatus.Failed => FileOpFilter.FilterType.Failed,
-                OperationStatus.Canceled => FileOpFilter.FilterType.Canceled,
-                _ => throw new NotSupportedException(),
-            };
-        }
-    }
-
-
     private string ContainingFolder(FilePath path) => IsBatch ? path.FullPath : path.ParentPath;
 
     public string SourcePathString

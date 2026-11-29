@@ -130,6 +130,29 @@ public abstract class FileOperationBase : ObservableObject
 
     public DateTime TimeStamp { get; }
 
+    /// <summary>When it was added, as the Operations page's Added column shows it.</summary>
+    public string Time => TabularDateFormatter.Format(TimeOnly.FromDateTime(TimeStamp), Thread.CurrentThread.CurrentCulture);
+
+    /// <summary>Which of the Operations page's filters it falls under.</summary>
+    public FileOpFilter.FilterType Filter
+    {
+        get
+        {
+            if (IsValidated) return FileOpFilter.FilterType.Validated;
+            if (IsPastOp) return FileOpFilter.FilterType.Previous;
+
+            return Status switch
+            {
+                OperationStatus.InProgress => FileOpFilter.FilterType.Running,
+                OperationStatus.Waiting or OperationStatus.None => FileOpFilter.FilterType.Pending,
+                OperationStatus.Completed => FileOpFilter.FilterType.Completed,
+                OperationStatus.Failed => FileOpFilter.FilterType.Failed,
+                OperationStatus.Canceled => FileOpFilter.FilterType.Canceled,
+                _ => throw new NotSupportedException(),
+            };
+        }
+    }
+
     #endregion
 
     #region Read-only Properties

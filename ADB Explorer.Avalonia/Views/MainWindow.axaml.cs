@@ -167,6 +167,19 @@ public partial class MainWindow : Window, IUserPrompts
         return await dialog.ShowAsync(this) is FAContentDialogResult.Primary;
     }
 
+    public async Task ShowMessageAsync(string title, string message)
+    {
+        var dialog = new FAContentDialog
+        {
+            Title = title,
+            Content = new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 400 },
+            CloseButtonText = Strings.Resources.S_BUTTON_OK,
+            DefaultButton = FAContentDialogButton.Close,
+        };
+
+        await dialog.ShowAsync(this);
+    }
+
     private void OnColumnThumbDragDelta(object? sender, VectorEventArgs e)
     {
         SortColumn? column = null;

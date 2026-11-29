@@ -79,9 +79,16 @@ public sealed partial class MainViewModel : ObservableObject
         _polling = polling;
         _startPath = string.IsNullOrWhiteSpace(startPath) ? null : startPath;
 
+        // A path to start at opens the explorer instead of the Devices page
+        if (_startPath is not null)
+            ActivePage = Navigation.SpecialLocation.None;
+
         _devices.UIList.CollectionChanged += OnDeviceListChanged;
+        Terminal.AttachToDevices(_devices);
         _polling.DrivesChanged += SyncDrives;
-        actions.DeviceBrowseRequested += device => SelectedDevice = device;
+        actions.Prompts = () => Prompts;
+        actions.DeviceOpenRequested += device => SelectedDevice = device;
+        actions.DeviceBrowseRequested += OpenDevice;
         actions.DriveBrowseRequested += drive => Navigate(drive.Path);
         SelectedItems.CollectionChanged += (_, _) =>
         {
@@ -92,6 +99,10 @@ public sealed partial class MainViewModel : ObservableObject
         Tree = CreateTree();
         SyncDevices();
         UpdateStatus();
+
+        // The starting page is the property's initial value, so its change handler hasn't run
+        UpdateSidebar();
+        UpdateCrumbs();
     }
 
     private void OnDeviceListChanged(object? sender, NotifyCollectionChangedEventArgs e) => SyncDevices();
@@ -116,10 +127,19 @@ public sealed partial class MainViewModel : ObservableObject
 
         SelectedDevice ??= DeviceList.FirstOrDefault(d => d.Status is DeviceStatus.Ok);
 
+        if (SelectedDevice is not null && !_autoOpenDone)
+        {
+            _autoOpenDone = true;
+
+            if (CoreData.Settings.AutoOpen && ActivePage is Navigation.SpecialLocation.Devices)
+                ShowExplorer();
+        }
+
         if (SelectedDevice is null)
             UpdateStatus();
 
         SyncTree();
+        SyncDevicePage();
     }
 
     private void SyncDrives()
