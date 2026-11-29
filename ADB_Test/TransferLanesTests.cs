@@ -2,6 +2,8 @@ using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using AdvancedSharpAdbClient.Models;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace ADB_Test;
@@ -136,6 +138,73 @@ public class TransferLanesTests
 
         Assert.AreEqual(TakeResult.Taken, queue.TryTake(wifi, usb, out var file));
         Assert.AreEqual(10L << 20, file!.Size);
+    }
+
+    [TestMethod]
+    public void Queue_FileTooBigForWifi_UsbStartsItFirst()
+    {
+        var (usb, wifi) = Lanes();
+        var queue = new TransferQueue([.. Enumerable.Range(0, 100).Select(_ => File(10L << 20)), File(1L << 30)]);
+
+        Assert.AreEqual(TakeResult.Taken, queue.TryTake(usb, wifi, out var first));
+        Assert.AreEqual(1L << 30, first!.Size);
+        Assert.AreEqual(TakeResult.Taken, queue.TryTake(usb, wifi, out var next));
+        Assert.AreEqual(10L << 20, next!.Size);
+    }
+
+    [TestMethod]
+    public void Plan_SlowerPhoneFileRate_LowersTheGain()
+    {
+        var sizes = Repeat(1L << 20, 500);
+        var assumed = LanePlanner.Choose(sizes, Usb2, Wifi1200, null, 32, pushToSharedStorage: true);
+        var learned = LanePlanner.Choose(sizes, Usb2, Wifi1200, null, 32, pushToSharedStorage: true, sharedStorageFileRate: 66);
+
+        Assert.IsLessThan(assumed.Gain, learned.Gain);
+    }
+
+    [TestMethod]
+    public void SharedStorage_AppFoldersAreNotShared()
+    {
+        Assert.IsNull(MtpDevice.SharedRelativePath("/sdcard/Android/data/com.example/files/a"));
+        Assert.IsNull(MtpDevice.SharedRelativePath("/storage/emulated/0/Android/obb/"));
+        Assert.IsNull(MtpDevice.SharedRelativePath("/sdcard/android/DATA"));
+        Assert.AreEqual("Android/media/a", MtpDevice.SharedRelativePath("/sdcard/Android/media/a"));
+        Assert.AreEqual("Android/database", MtpDevice.SharedRelativePath("/sdcard/Android/database"));
+    }
+
+    [TestMethod]
+    public void SharedStorageRates_MeasureOnlyFileBoundPushes()
+    {
+        List<TransferLane> usb2 = [new(new DeviceData { Serial = "SERIALABC" }, true, Usb2, "USB")];
+
+        // A USB 2 phone measured at 65 files/s: 300 x 80 KiB in 4.6 s
+        Assert.AreEqual(65, SharedStorageRates.Measure(usb2, 32, 300, 300 * (80L << 10), TimeSpan.FromSeconds(300 / 65.0))!.Value, 0.01);
+
+        // One connection, large files, too few files, or the link's bandwidth in use
+        Assert.IsNull(SharedStorageRates.Measure(usb2, 1, 300, 300 * (80L << 10), TimeSpan.FromSeconds(15)));
+        Assert.IsNull(SharedStorageRates.Measure(usb2, 32, 100, 100 * (4L << 20), TimeSpan.FromSeconds(12)));
+        Assert.IsNull(SharedStorageRates.Measure(usb2, 32, 20, 20 * (80L << 10), TimeSpan.FromSeconds(1)));
+        Assert.IsNull(SharedStorageRates.Measure(usb2, 32, 1000, 1000 * (512L << 10), TimeSpan.FromSeconds(15)));
+    }
+
+    [TestMethod]
+    public void SharedStorageRates_AverageTheNewestWithTheLast()
+    {
+        var key = "SERIALABC-rate-test";
+        var rates = Data.Settings.SharedStorageFileRates;
+
+        try
+        {
+            SharedStorageRates.Store(key, 170);
+            Assert.AreEqual(170, rates[key]);
+
+            SharedStorageRates.Store(key, 66);
+            Assert.AreEqual(118, rates[key]);
+        }
+        finally
+        {
+            rates.Remove(key);
+        }
     }
 
     [TestMethod]

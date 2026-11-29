@@ -163,6 +163,7 @@ public partial class AppSettings : ObservableObject, IJsonOnDeserialized, IJsonO
         _locationSorting ??= [];
         SavedLocations ??= [];
         CustomDeviceNames ??= [];
+        SharedStorageFileRates ??= [];
 
         LocationThumbSize = _locationThumbSize;
         LocationSorting = _locationSorting;
@@ -219,6 +220,9 @@ public partial class AppSettings : ObservableObject, IJsonOnDeserialized, IJsonO
 
     /// <summary>User-defined device names, keyed by <see cref="LogicalDeviceViewModel.SavedLocationsKey"/>.</summary>
     public Dictionary<string, string> CustomDeviceNames { get; set; } = [];
+
+    /// <summary>Files per second each phone creates in shared storage, keyed like <see cref="CustomDeviceNames"/>; see <see cref="Services.SharedStorageRates"/>.</summary>
+    public Dictionary<string, double> SharedStorageFileRates { get; set; } = [];
 
     [ObservableProperty]
     public partial StorageDevice[] StorageDevices { get; set; }

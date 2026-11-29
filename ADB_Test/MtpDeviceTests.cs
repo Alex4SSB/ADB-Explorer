@@ -19,6 +19,7 @@ public class MtpDeviceTests
         Assert.AreEqual("DCIM/a.jpg", MtpDevice.SharedRelativePath("/sdcard/DCIM/a.jpg"));
         Assert.AreEqual("Download/b", MtpDevice.SharedRelativePath("/storage/emulated/0/Download/b"));
         Assert.IsNull(MtpDevice.SharedRelativePath("/data/local/tmp/c"));
+        Assert.IsNull(MtpDevice.SharedRelativePath("/sdcard/Android/data/com.example/d"));
         Assert.IsFalse(MtpDevice.CanReach("/sdcard/"));
     }
 

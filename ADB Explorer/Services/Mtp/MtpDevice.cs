@@ -81,16 +81,29 @@ internal sealed class MtpDevice : IDisposable
     }
 
     /// <summary>The path under shared storage, e.g. <c>DCIM/a.jpg</c> for <c>/sdcard/DCIM/a.jpg</c>; null if MTP can't reach it.</summary>
+    // App folders: not indexed by MediaProvider (no per-file cost, see LanePlanner.SharedStorageFileCap), and hidden from MTP since Android 11
+    private static readonly string[] AppFolders = ["Android/data", "Android/obb"];
+
+    /// <summary>The path under shared storage, or <see langword="null"/> when it's elsewhere (app folders under Android/ included).</summary>
     public static string? SharedRelativePath(string devicePath)
     {
         foreach (var root in SharedRoots)
         {
-            if (devicePath.StartsWith(root, StringComparison.Ordinal))
-                return devicePath[root.Length..].Trim('/');
+            if (!devicePath.StartsWith(root, StringComparison.Ordinal))
+                continue;
+
+            var relative = devicePath[root.Length..].Trim('/');
+
+            return AppFolders.Any(f => IsUnder(relative, f)) ? null : relative;
         }
 
         return null;
     }
+
+    // Shared storage is case-insensitive
+    private static bool IsUnder(string relative, string folder)
+        => relative.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
+            && (relative.Length == folder.Length || relative[folder.Length] == '/');
 
     public static bool CanReach(string devicePath) => SharedRelativePath(devicePath) is { Length: > 0 };
 

@@ -210,6 +210,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
             if (mtpPlan is var (count, mtpDevice))
                 mtp = new(count, lanes[0], item => TransferOverMtp(item, lanes[0], mtpDevice));
 
+            var running = Stopwatch.StartNew();
             try
             {
                 await TransferLanes.Run(lanes, queue, MaxThreads.Value, () => _isCanceled,
@@ -218,6 +219,14 @@ public class FileSyncOperation : AbstractSyncFileOperation
             finally
             {
                 lanes.ForEach(lane => lane.Release());
+            }
+
+            // A clean push into shared storage tells the phone's file rate there, for the next plan
+            var pushed = Files.Where(f => !f.IsDirectory).ToList();
+            if (OperationName is OperationType.Push && !_isCanceled && mtp is null && pushed.All(IsSyncFileCompleted)
+                && MtpDevice.SharedRelativePath(AndroidPath.FullPath.TrimEnd('/') + '/') is not null)
+            {
+                SharedStorageRates.Learn(Device, lanes, MaxThreads.Value, pushed.Count, pushed.Sum(f => f.Size ?? 0), running.Elapsed);
             }
 
         });
@@ -317,7 +326,8 @@ public class FileSyncOperation : AbstractSyncFileOperation
             mtpProfile = LaneProfile.Mtp(OperationName is OperationType.Push, usbProfile);
 
         var sizes = Files.Where(f => !f.IsDirectory).Select(f => f.Size ?? 0).ToList();
-        var plan = LanePlanner.Choose(sizes, usbProfile, wifiProfile, mtpProfile, maxThreads, OperationName is OperationType.Push && onSharedStorage);
+        var push = OperationName is OperationType.Push;
+        var plan = LanePlanner.Choose(sizes, usbProfile, wifiProfile, mtpProfile, maxThreads, push && onSharedStorage, SharedStorageRates.Get(Device));
 
         if (plan.MtpFiles > 0)
             mtp = (plan.MtpFiles, mtpDevice!);

@@ -84,19 +84,29 @@ internal static class LanePlanner
     public const double SharedStorageWriteCap = 300e6;
 
     /// <summary>
-    /// Files a phone creates in shared storage per second, from all lanes together (about 170 measured on a USB 2 phone);
-    /// one lane already reaches it with small files, so more lanes only add contention.
+    /// Files a phone creates in shared storage per second, from all lanes together, until <see cref="SharedStorageRates"/> learns
+    /// the phone's own (MediaProvider indexes each one; 170 and 66 measured on two phones). One lane already reaches it with
+    /// small files, so more lanes only add contention.
     /// </summary>
     public const double SharedStorageFileCap = 170;
 
     /// <param name="pushToSharedStorage">Writes go into shared storage, where Wi-Fi gets only the room <paramref name="usb"/> leaves under <see cref="SharedStorageWriteCap"/>.</param>
-    public static LanePlan Choose(IReadOnlyList<long> sizes, LaneProfile usb, LaneProfile? wifi, LaneProfile? mtp, int workers, bool pushToSharedStorage = false)
+    /// <param name="sharedStorageFileRate">The phone's file rate in shared storage, if known; <see cref="SharedStorageFileCap"/> otherwise.</param>
+    public static LanePlan Choose(
+        IReadOnlyList<long> sizes,
+        LaneProfile usb,
+        LaneProfile? wifi,
+        LaneProfile? mtp,
+        int workers,
+        bool pushToSharedStorage = false,
+        double? sharedStorageFileRate = null)
     {
         double fileFloor = 0;
         if (pushToSharedStorage)
         {
-            usb = usb with { FileRate = Math.Min(usb.FileRate, SharedStorageFileCap) };
-            fileFloor = sizes.Count / SharedStorageFileCap;
+            var fileCap = sharedStorageFileRate ?? SharedStorageFileCap;
+            usb = usb with { FileRate = Math.Min(usb.FileRate, fileCap) };
+            fileFloor = sizes.Count / fileCap;
 
             var room = SharedStorageWriteCap - usb.Bandwidth;
             if (wifi is not null)
@@ -384,8 +394,13 @@ internal sealed class TransferQueue
             while (_taken[_last])
                 _last--;
 
+            // A file the large end's lane won't take is this lane's anyway, so it starts now rather than alone at the end
+            var tooBigForOther = !lane.TakesLargest && other is { TakesLargest: true } && IsTooBigFor(other, lane, SizeAt(_last));
+
             int index;
-            if (!lane.TakesLargest)
+            if (tooBigForOther)
+                index = _last;
+            else if (!lane.TakesLargest)
                 index = _first;
             else if (other is null)
                 index = _last;
@@ -395,7 +410,7 @@ internal sealed class TransferQueue
                 return TakeResult.Empty;
 
             var size = SizeAt(index);
-            if (other is not null && !ShouldTake(lane, other, size))
+            if (other is not null && !tooBigForOther && !ShouldTake(lane, other, size))
                 return TakeResult.Wait;
 
             _taken[index] = true;
@@ -428,6 +443,10 @@ internal sealed class TransferQueue
 
         return null;
     }
+
+    /// <summary>Whether one connection of <paramref name="large"/> is too slow for a file, as <see cref="NextLargest"/> judges it.</summary>
+    private bool IsTooBigFor(TransferLane large, TransferLane other, long size)
+        => large.Profile.ConnectionSeconds(size) > Math.Max(EvenFinish(large, other), other.Finish(size));
 
     private double EvenFinish(TransferLane lane, TransferLane other)
         => (lane.InFlightBytes + other.InFlightBytes + _remainingBytes) / (lane.Rate() + other.Rate());
