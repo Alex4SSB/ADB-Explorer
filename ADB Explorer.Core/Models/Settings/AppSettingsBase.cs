@@ -125,6 +125,7 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
     {
         SavedLocations ??= [];
         CustomDeviceNames ??= [];
+        SharedStorageFileRates ??= [];
 
         OnDeserialized();
     }
@@ -143,6 +144,9 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
 
     /// <summary>User-defined device names, keyed by <see cref="LogicalDeviceViewModel.SavedLocationsKey"/>.</summary>
     public Dictionary<string, string> CustomDeviceNames { get; set; } = [];
+
+    /// <summary>Files per second each phone creates in shared storage, keyed like <see cref="CustomDeviceNames"/>; see <see cref="Services.SharedStorageRates"/>.</summary>
+    public Dictionary<string, double> SharedStorageFileRates { get; set; } = [];
 
     [ObservableProperty]
     public partial StorageDevice[] StorageDevices { get; set; } = [];

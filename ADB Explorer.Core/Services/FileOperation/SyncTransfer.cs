@@ -120,6 +120,7 @@ public sealed class SyncTransfer
         if (mtpPlan is var (count, transport))
             mtp = new(count, lanes[0], item => TransferOverMtp(item, lanes[0], transport));
 
+        var running = Stopwatch.StartNew();
         try
         {
             await SyncLanes.Run(lanes, queue, threads, () => _isCanceled, (item, lane, other) =>
@@ -131,6 +132,13 @@ public sealed class SyncTransfer
         finally
         {
             lanes.ForEach(lane => lane.Release());
+        }
+
+        // A clean push into shared storage tells the phone's file rate there, for the next plan
+        if (Direction is SyncDirection.Push && !_isCanceled && _failed == 0 && mtp is null
+            && SharedStorage.RelativePath(devicePath.TrimEnd('/') + '/') is not null)
+        {
+            SharedStorageRates.Learn(Device, lanes, threads, files.Count, sizes.Sum(), running.Elapsed);
         }
 
         RaiseProgress(force: true);
