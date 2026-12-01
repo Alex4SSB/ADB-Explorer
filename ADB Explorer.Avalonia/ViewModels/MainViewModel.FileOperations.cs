@@ -162,11 +162,18 @@ public sealed partial class MainViewModel
         if (Prompts is null)
             return;
 
+        // Read before the prompt, which the menu's scope may not outlast
+        var folder = ActionFolder;
         var asked = await Prompts.AskTextAsync(defaultName, defaultName, isFolder ? Strings.Resources.S_NEW_FOLDER : Strings.Resources.S_MENU_NEW);
-        if (ValidateNewName(asked, null) is not { } valid)
+        if (asked is null)
             return;
 
-        var target = ChildPath(ActionFolder, valid);
+        // The tree node's folder isn't listed; an existing name would be taken over silently (mkdir -p, touch)
+        var existing = await FolderNames(device, folder, null);
+        if (ValidateNewName(asked, null, existing) is not { } valid)
+            return;
+
+        var target = ChildPath(folder, valid);
         await RunAsync(() => isFolder ? DeviceFileCommands.MakeDirs(device.ID, [target]) : DeviceFileCommands.MakeFile(device.ID, target));
     }
 
@@ -212,7 +219,12 @@ public sealed partial class MainViewModel
             return;
 
         var name = await Prompts.AskTextAsync(Strings.Resources.S_MENU_RENAME, item.Name, Strings.Resources.S_MENU_RENAME);
-        if (name == item.Name || ValidateNewName(name, item) is not { } valid)
+        if (name is null || name == item.Name)
+            return;
+
+        // The tree node's parent isn't listed, and mv would replace a taken name (or move a folder into it)
+        var siblings = await FolderNames(device, ParentPath(item.FullPath) ?? CurrentPath, null);
+        if (ValidateNewName(name, item, siblings) is not { } valid)
             return;
 
         await RenameOnDevice(device, item, valid);
@@ -340,8 +352,13 @@ public sealed partial class MainViewModel
         if (inBin)
         {
             var indexers = items.Select(i => i.TrashIndex).OfType<TrashIndexer>();
-            await RunAsync(() => Check(RecycleBin.Delete(device.ID, paths, indexers, out var error), error));
-            UpdateTrashCount(device);
+            await RunAsync(() =>
+            {
+                var deleted = RecycleBin.Delete(device.ID, paths, indexers, out var error);
+                UpdateTrashCount(device);
+
+                return Check(deleted, error);
+            });
         }
         else
         {
@@ -422,18 +439,36 @@ public sealed partial class MainViewModel
             return;
 
         var isCut = CopyPaste.IsCut;
-        await TransferOnDevice(device, ClipboardItems, ActionFolder, isCut, ActionListing);
+        var succeeded = await TransferOnDevice(device, ClipboardItems, ActionFolder, isCut, ActionListing);
 
-        if (isCut)
+        // A failed or declined move keeps the items cut, to try again
+        if (isCut && succeeded)
             SetClipboard([], ClipboardEffect.None);
     }
 
-    /// <summary>Copies or moves items into a folder of the same device; copies get a new name when theirs is taken.</summary>
-    private Task TransferOnDevice(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, string folder, bool isCut, IEnumerable<FileItem> listing)
+    /// <summary>
+    /// Copies or moves items into a folder of the same device. Copies get a new name when theirs is taken;
+    /// a move onto a taken name asks first, then replaces it.
+    /// </summary>
+    /// <param name="listing">The folder's items, or null to read its names from the device.</param>
+    /// <returns>Whether every item was placed.</returns>
+    private async Task<bool> TransferOnDevice(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, string folder, bool isCut, IEnumerable<FileItem>? listing)
     {
-        var taken = listing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+        var taken = await FolderNames(device, folder, listing);
 
-        return RunAsync(() =>
+        HashSet<string> replaced = new(StringComparer.Ordinal);
+        if (isCut)
+        {
+            replaced = items
+                .Where(i => ParentPath(i.FullPath) != folder.TrimEnd('/') && taken.Contains(i.Name))
+                .Select(i => i.Name)
+                .ToHashSet(StringComparer.Ordinal);
+
+            if (replaced.Count > 0 && (Prompts is null || !await ConfirmReplace([.. replaced])))
+                return false;
+        }
+
+        return await RunAsync(() =>
         {
             List<string> errors = [];
             foreach (var item in items)
@@ -451,6 +486,13 @@ public sealed partial class MainViewModel
                 var name = isCut ? item.Name : UniqueName(item.Name, taken, keepExtension: !item.IsFolderLike);
                 taken.Add(name);
                 var target = ChildPath(folder, name);
+
+                // mv would put a folder inside the one it replaces, so what the user agreed to replace goes first
+                if (replaced.Contains(name) && !DeviceFileCommands.Delete(device.ID, [target], out var deleteError))
+                {
+                    errors.Add($"{item.Name}: {deleteError.Trim()}");
+                    continue;
+                }
 
                 string error;
                 bool done;
@@ -472,8 +514,31 @@ public sealed partial class MainViewModel
 
     private bool CanPaste() => Actions.PasteEnabled;
 
+    /// <summary>The names in a folder: from its listing when known, else read from the device off the UI thread.</summary>
+    private static async Task<HashSet<string>> FolderNames(LogicalDeviceViewModel device, string folder, IEnumerable<FileItem>? listing)
+    {
+        if (listing is not null)
+            return listing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+
+        return await Task.Run(() =>
+        {
+            try
+            {
+                return AdbService.SyncListDirectory(device.ID, folder, CancellationToken.None)
+                    .Select(s => s.FullName)
+                    .ToHashSet(StringComparer.Ordinal);
+            }
+            catch (Exception)
+            {
+                // An unreadable folder has nothing known to collide with
+                return new HashSet<string>(StringComparer.Ordinal);
+            }
+        });
+    }
+
     /// <summary>Runs a device command off the UI thread, then reloads the folder; failures go to the status bar.</summary>
-    private async Task RunAsync(Func<Task> operation)
+    /// <returns>Whether the command succeeded.</returns>
+    private async Task<bool> RunAsync(Func<Task> operation)
     {
         var path = CurrentPath;
         IsBusy = true;
@@ -496,6 +561,8 @@ public sealed partial class MainViewModel
 
         if (error is not null)
             _pendingError = error;
+
+        return error is null;
     }
 
     /// <summary>A failure shown once the reload that follows it has finished.</summary>
@@ -509,19 +576,26 @@ public sealed partial class MainViewModel
         return Task.CompletedTask;
     }
 
+    /// <param name="taken">The folder's names read from the device, for a folder that isn't listed; otherwise <see cref="ActionListing"/> is checked.</param>
     /// <returns>The trimmed name, or null (with the reason in the status bar) when it can't be used.</returns>
-    private string? ValidateNewName(string? name, FileItem? renaming)
+    private string? ValidateNewName(string? name, FileItem? renaming, IReadOnlySet<string>? taken = null)
     {
         if (name is null)
             return null;
 
         var trimmed = name.Trim();
+        bool exists;
+        if (taken is not null)
+            exists = trimmed != renaming?.Name && taken.Contains(trimmed);
+        else
+            exists = ActionListing?.Any(i => i != renaming && i.Name == trimmed) is true;
+
         string? problem = null;
         if (trimmed.Length == 0 || trimmed is "." or "..")
             problem = "That name can't be used.";
         else if (trimmed.Contains('/'))
             problem = "Names can't contain \"/\".";
-        else if (ActionListing.Any(i => i != renaming && i.Name == trimmed))
+        else if (exists)
             problem = $"\"{trimmed}\" already exists here.";
 
         if (problem is null)
@@ -532,7 +606,7 @@ public sealed partial class MainViewModel
         return null;
     }
 
-    private string UniqueName(string name) => UniqueName(name, ActionListing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal), keepExtension: false);
+    private string UniqueName(string name) => UniqueName(name, (ActionListing ?? []).Select(i => i.Name).ToHashSet(StringComparer.Ordinal), keepExtension: false);
 
     /// <summary>"name", else "name (2)", "name (3)"…, optionally keeping the extension last.</summary>
     private static string UniqueName(string name, HashSet<string> taken, bool keepExtension)

@@ -54,6 +54,32 @@ public class RecycleBinDeviceTests
     }
 
     [TestMethod]
+    public void Recycle_NameWithBackslashes_IndexKeepsThePath()
+    {
+        var device = Device();
+        var folder = $"/sdcard/adbx-recycle-{Guid.NewGuid():N}";
+        // The device's echo would end the line at \c and turn \n into a newline
+        var file = $@"{folder}/a\cb\nd.txt";
+        Shell(device, $"mkdir -p '{folder}' && printf 'hi' > '{file}'");
+
+        try
+        {
+            var indexer = RecycleBin.Recycle(device.Serial, file, out var error);
+            Assert.IsNotNull(indexer, error);
+
+            var read = RecycleBin.ReadIndex(device.Serial).Single(i => i.RecycleName == indexer.RecycleName);
+            Assert.AreEqual(file, read.OriginalPath);
+
+            Assert.IsTrue(RecycleBin.Restore(device.Serial, read, out error), error);
+            Assert.AreEqual("hi", Shell(device, $"cat '{file}'"));
+        }
+        finally
+        {
+            Shell(device, $"rm -rf '{folder}'");
+        }
+    }
+
+    [TestMethod]
     public void Delete_RemovesTheItemAndItsIndex()
     {
         var device = Device();

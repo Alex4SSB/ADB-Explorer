@@ -54,14 +54,15 @@ public static class RecycleBin
         return indexer;
     }
 
-    /// <summary>Appends the entry to its index file.</summary>
+    /// <summary>Appends the entry to its index file; printf, as the device's echo would interpret backslashes in the path.</summary>
     public static void WriteIndex(string deviceId, TrashIndexer indexer)
     {
         AdbService.ExecuteDeviceAdbShellCommand(deviceId,
-                                                "echo",
+                                                "printf",
                                                 out _,
                                                 out _,
                                                 CancellationToken.None,
+                                                """'%s\n'""",
                                                 AdbService.EscapeAdbShellString(indexer.ToString()),
                                                 ">>",
                                                 AdbService.EscapeAdbShellString(indexer.IndexerPath));

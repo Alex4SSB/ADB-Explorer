@@ -34,8 +34,8 @@ public sealed partial class MainViewModel
     /// <summary>The folder New, Paste and Push go into.</summary>
     public string ActionFolder => _scope?.Folder ?? CurrentPath;
 
-    /// <summary>Names already in <see cref="ActionFolder"/>, as far as they're known.</summary>
-    private IReadOnlyList<FileItem> ActionListing => _scope is null ? _listing : [];
+    /// <summary>Items already in <see cref="ActionFolder"/>, or null when they aren't listed (a tree node's folder).</summary>
+    private IReadOnlyList<FileItem>? ActionListing => _scope is null ? _listing : null;
 
     /// <summary>Makes the file actions apply to a tree node until <see cref="EndActionScope"/>.</summary>
     /// <returns>False for nodes with no file menu (devices, apps).</returns>

@@ -55,14 +55,18 @@ public static class SharedStorageRates
 
     internal static void Store(string key, double filesPerSecond)
     {
-        if (CoreData.Settings?.SharedStorageFileRates is not { } rates)
+        if (CoreData.Settings is not { SharedStorageFileRates: not null } settings)
             return;
 
         lock (RatesLock)
         {
-            rates[key] = rates.TryGetValue(key, out var old)
-                ? old + (filesPerSecond - old) * NewWeight
-                : filesPerSecond;
+            // A new dictionary each time: the settings may be serializing the current one on another thread
+            var rates = settings.SharedStorageFileRates;
+            var rate = filesPerSecond;
+            if (rates.TryGetValue(key, out var old))
+                rate = old + (filesPerSecond - old) * NewWeight;
+
+            settings.SharedStorageFileRates = new(rates) { [key] = rate };
         }
     }
 }

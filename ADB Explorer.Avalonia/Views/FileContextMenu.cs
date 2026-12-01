@@ -73,14 +73,18 @@ public static class FileContextMenu
         ];
 
         var toggleRoot = device.Root is RootStatus.Enabled ? R.S_BUTTON_DISABLE : R.S_BUTTON_ENABLE;
+        Entry? root = null;
+        if (canOpen)
+            root = new(string.Format(R.S_ROOT_STATUS_TITLE, device.RootString), AppIcon(Ic.Admin), null, Children: [.. new[] { Enabled(toggleRoot, null, device.ToggleRootCommand) }.OfType<Entry>().Select(e => (object)e)]);
+
+        Entry? reboot = null;
+        if (device.Status is DeviceStatus.Ok)
+            reboot = new(R.S_DEVICE_REBOOT_TITLE, AppIcon(Ic.ArrowCounterclockwise), null, Children: [.. device.RebootCommands.Select(c => Enabled(c.Description, null, c)).OfType<Entry>().Select(e => (object)e)]);
+
         List<Entry?> device_ =
         [
-            canOpen
-                ? new(string.Format(R.S_ROOT_STATUS_TITLE, device.RootString), AppIcon(Ic.Admin), null, Children: [.. new[] { Enabled(toggleRoot, null, device.ToggleRootCommand) }.OfType<Entry>().Select(e => (object)e)])
-                : null,
-            device.Status is DeviceStatus.Ok
-                ? new(R.S_DEVICE_REBOOT_TITLE, AppIcon(Ic.ArrowCounterclockwise), null, Children: [.. device.RebootCommands.Select(c => Enabled(c.Description, null, c)).OfType<Entry>().Select(e => (object)e)])
-                : null,
+            root,
+            reboot,
             Enabled(device.RemoveCommand.Description, AppIcon(Ic.Dismiss), device.RemoveCommand),
             Enabled(R.S_REBOOT_SIDELOAD, AppIcon(Ic.Firmware), device.SideloadCommand),
         ];

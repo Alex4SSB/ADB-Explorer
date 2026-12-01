@@ -115,12 +115,13 @@ public static partial class ShellFileOperation
     public static Task MakeFile(LogicalDeviceViewModel device, string fullPath)
         => DeviceFileCommands.MakeFile(device.ID, fullPath);
 
+    /// <summary>Appends a line; printf, as the device's echo would interpret backslashes in it.</summary>
     public static async void WriteLine(LogicalDeviceViewModel device, string fullPath, string newLine)
     {
         var result = await AdbService.ExecuteVoidShellCommand(device.ID,
                                                               CancellationToken.None,
-                                                              "echo",
-                                                              [newLine, ">>", AdbService.EscapeAdbShellString(fullPath)]);
+                                                              "printf",
+                                                              ["""'%s\n'""", newLine, ">>", AdbService.EscapeAdbShellString(fullPath)]);
 
         if (!string.IsNullOrEmpty(result))
         {

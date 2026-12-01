@@ -191,19 +191,22 @@ public class TransferLanesTests
     public void SharedStorageRates_AverageTheNewestWithTheLast()
     {
         var key = "SERIALABC-rate-test";
-        var rates = CoreData.Settings.SharedStorageFileRates;
+        var before = CoreData.Settings.SharedStorageFileRates;
 
         try
         {
             SharedStorageRates.Store(key, 170);
-            Assert.AreEqual(170, rates[key]);
+            Assert.AreEqual(170, CoreData.Settings.SharedStorageFileRates[key]);
 
             SharedStorageRates.Store(key, 66);
-            Assert.AreEqual(118, rates[key]);
+            Assert.AreEqual(118, CoreData.Settings.SharedStorageFileRates[key]);
+
+            // Each store swaps in a new dictionary, so a save already enumerating the old one isn't disturbed
+            Assert.IsFalse(before.ContainsKey(key));
         }
         finally
         {
-            rates.Remove(key);
+            CoreData.Settings.SharedStorageFileRates = before;
         }
     }
 

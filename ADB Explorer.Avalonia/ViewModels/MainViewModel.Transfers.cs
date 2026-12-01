@@ -63,10 +63,12 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Pushes local files or folders into a device folder, asking before replacing items it's known to have.</summary>
-    private async Task PushPaths(LogicalDeviceViewModel device, IReadOnlyList<string> paths, string folder, IReadOnlyList<FileItem> listing)
+    /// <param name="listing">The folder's items, or null to read its names from the device.</param>
+    private async Task PushPaths(LogicalDeviceViewModel device, IReadOnlyList<string> paths, string folder, IReadOnlyList<FileItem>? listing)
     {
         var names = paths.Select(Path.GetFileName).OfType<string>().ToList();
-        var taken = names.Where(name => listing.Any(i => i.Name == name)).ToList();
+        var existing = await FolderNames(device, folder, listing);
+        var taken = names.Where(existing.Contains).ToList();
         if (taken.Count > 0 && !await ConfirmReplace(taken))
             return;
 
@@ -113,11 +115,10 @@ public sealed partial class MainViewModel
     {
         Transfers.Insert(0, operation);
 
-        // The status bar keeps the running ones and the latest few that ended
+        // The status bar keeps the running ones and the latest few that ended; the queue keeps them all for the Operations page
         while (Transfers.Count > MaxShownTransfers && Transfers.LastOrDefault(t => !t.IsRunning) is { } ended)
         {
             Transfers.Remove(ended);
-            Queue.RemoveOperation(ended);
         }
 
         Queue.AddOperation(operation);

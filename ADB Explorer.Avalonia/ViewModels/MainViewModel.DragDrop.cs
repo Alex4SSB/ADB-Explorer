@@ -6,8 +6,8 @@ using ADB_Explorer.ViewModels;
 
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
 
-/// <summary>Where a drop lands: a folder of a device, and its items when they're known.</summary>
-public sealed record DropTarget(LogicalDeviceViewModel Device, string Folder, IReadOnlyList<FileItem> Listing);
+/// <summary>Where a drop lands: a folder of a device, and its items when they're known (null: read from the device).</summary>
+public sealed record DropTarget(LogicalDeviceViewModel Device, string Folder, IReadOnlyList<FileItem>? Listing);
 
 public sealed partial class MainViewModel
 {
@@ -35,7 +35,7 @@ public sealed partial class MainViewModel
             return null;
 
         if (row is { IsFolderLike: true } && !DraggedItems.Contains(row))
-            return Writable(new(device, row.FullPath, []));
+            return Writable(new(device, row.FullPath, null));
 
         return Writable(new(device, CurrentPath, _listing));
     }
@@ -46,7 +46,9 @@ public sealed partial class MainViewModel
         if (ScopeOf(node) is not { } scope || scope.IsRecycleBin || scope.ForbidPaste || !scope.CanWrite)
             return null;
 
-        var listing = scope.Folder == CurrentPath ? _listing : [];
+        IReadOnlyList<FileItem>? listing = null;
+        if (scope.Folder == CurrentPath)
+            listing = _listing;
 
         return new(scope.Device, scope.Folder, listing);
     }

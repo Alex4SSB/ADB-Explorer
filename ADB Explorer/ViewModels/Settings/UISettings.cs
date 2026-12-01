@@ -139,7 +139,7 @@ public class WpfSettingsCatalog : SettingsCatalog
     protected override List<AbstractSetting>? DrivesGroup()
     {
         var settings = base.DrivesGroup()!;
-        settings.Insert(3, new BoolSetting(() => Settings.EnableWsa, Strings.Resources.S_SETTINGS_WSA, icon: Icon(new BaseIcon(""))));
+        settings.Insert(3, new BoolSetting(() => Settings.EnableWsa, Strings.Resources.S_SETTINGS_WSA, icon: Icon(new BaseIcon("\uE78A"))));
 
         return settings;
     }
