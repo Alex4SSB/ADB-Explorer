@@ -629,18 +629,25 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
             _completions = _completions.ContinueWith(_ => InvokeOperationCompleted(hResult), TaskScheduler.Default);
     }
 
-    private void InvokeOperationCompleted(HRESULT hResult)
+    internal void InvokeOperationCompleted(HRESULT hResult)
     {
-        try
+        // Read when it runs, so a subscriber that unsubscribed in an earlier raise isn't called again
+        if (OperationCompleted is not { } handlers)
+            return;
+
+        // Each subscriber on its own, so one that throws doesn't skip the rest (e.g. deleting the other cut files)
+        foreach (var handler in handlers.GetInvocationList().Cast<EventHandler<HRESULT>>())
         {
-            // Read when it runs, so a subscriber that unsubscribed in an earlier raise isn't called again
-            OperationCompleted?.Invoke(this, hResult);
-        }
-        catch (Exception e)
-        {
+            try
+            {
+                handler(this, hResult);
+            }
+            catch (Exception e)
+            {
 #if !DEPLOY
-            DebugLog.PrintLine($"OperationCompleted handler failed: {e.Message}");
+                DebugLog.PrintLine($"OperationCompleted handler failed: {e.Message}");
 #endif
+            }
         }
     }
 
