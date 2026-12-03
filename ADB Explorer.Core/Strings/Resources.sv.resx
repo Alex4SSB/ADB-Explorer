@@ -1821,7 +1821,7 @@ Kontrollerna försöker hindra en ovetande användare från att starta en möjli
     <value>Substituera tecken som inte är tillåtna i filnamn</value>
   </data>
   <data name="S_SETTINGS_SUBSTITUTE_NAMES_INFO" xml:space="preserve">
-    <value>Gör att ett filnamn som målet inte tillåter får snarlika tecken i stället, så att filen inte avvisas eller döljs.
+    <value>Ersätter otillåtna tecken i filnamn med snarlika tecken i stället för att avvisa eller dölja filen.
 
 Gäller vid:
 • Kopiering från enheten till Windows
