@@ -231,6 +231,34 @@ public partial class NavigationTreeNode : ObservableObject
         return leftRelative == rightRelative;
     }
 
+    /// <summary>
+    /// The part of <paramref name="path"/> below <paramref name="parent"/> ("" when equal, else starting with '/'),
+    /// or null when it isn't inside it. Internal storage aliases (/sdcard, /storage/emulated/0) count as one.
+    /// </summary>
+    public static string? PathBelow(string path, string parent, string? deviceId = null)
+    {
+        if (PathsEqual(path, parent, deviceId))
+            return "";
+
+        var current = NormalizePath(path, deviceId);
+        var root = NormalizePath(parent, deviceId);
+        if (current.StartsWith($"{root}/", StringComparison.Ordinal))
+            return current[root.Length..];
+
+        var currentRelative = RelativeToInternalRoot(current);
+        var rootRelative = RelativeToInternalRoot(root);
+        if (currentRelative is null || rootRelative is null)
+            return null;
+
+        if (rootRelative == "")
+            return currentRelative == "" ? "" : $"/{currentRelative}";
+
+        if (currentRelative.StartsWith($"{rootRelative}/", StringComparison.Ordinal))
+            return currentRelative[rootRelative.Length..];
+
+        return null;
+    }
+
     public static string NormalizePath(string path, string? deviceId = null)
     {
         if (string.IsNullOrEmpty(path) || path == "/")

@@ -151,10 +151,7 @@ public partial class NavigationTreeViewModel
             if (deviceId != ActiveDevice?.ID || string.IsNullOrEmpty(CurrentPath))
                 return;
 
-            var current = NavigationTreeNode.NormalizePath(CurrentPath);
-            var deleted = NavigationTreeNode.NormalizePath(path);
-            var isCurrentOrChild = NavigationTreeNode.PathsEqual(current, deleted)
-                || current.StartsWith($"{deleted}/", StringComparison.Ordinal);
+            var isCurrentOrChild = NavigationTreeNode.PathBelow(CurrentPath, path, deviceId) is not null;
 
             if (isCurrentOrChild && !string.IsNullOrEmpty(parentPath))
                 Actions.Navigate(new(parentPath));
@@ -181,18 +178,8 @@ public partial class NavigationTreeViewModel
             if (deviceId != ActiveDevice?.ID || string.IsNullOrEmpty(CurrentPath))
                 return;
 
-            var current = NavigationTreeNode.NormalizePath(CurrentPath);
-            var oldNorm = NavigationTreeNode.NormalizePath(oldPath);
-            if (NavigationTreeNode.PathsEqual(current, oldNorm))
-            {
-                Actions.Navigate(new(newPath));
-                return;
-            }
-
-            if (!current.StartsWith($"{oldNorm}/", StringComparison.Ordinal))
-                return;
-
-            Actions.Navigate(new(newPath + current[oldNorm.Length..]));
+            if (NavigationTreeNode.PathBelow(CurrentPath, oldPath, deviceId) is { } below)
+                Actions.Navigate(new(newPath + below));
         });
     }
 
@@ -231,15 +218,10 @@ public partial class NavigationTreeViewModel
             UpdateSubtreePaths(child, oldPath, newPath);
     }
 
-    private static string RewritePath(string path, string oldPath, string newPath, string? deviceId = null)
+    internal static string RewritePath(string path, string oldPath, string newPath, string? deviceId = null)
     {
-        var current = NavigationTreeNode.NormalizePath(path, deviceId);
-        var oldNorm = NavigationTreeNode.NormalizePath(oldPath, deviceId);
-        if (NavigationTreeNode.PathsEqual(current, oldNorm))
-            return newPath;
-
-        if (current.StartsWith($"{oldNorm}/", StringComparison.Ordinal))
-            return newPath + current[oldNorm.Length..];
+        if (NavigationTreeNode.PathBelow(path, oldPath, deviceId) is { } below)
+            return newPath + below;
 
         return path;
     }
