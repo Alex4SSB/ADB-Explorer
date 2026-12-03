@@ -1820,4 +1820,32 @@ Kontrollerna försöker hindra en ovetande användare från att starta en möjli
   <data name="S_SETTINGS_SUBSTITUTE_NAMES" xml:space="preserve">
     <value>Substituera tecken som inte är tillåtna i filnamn</value>
   </data>
+  <data name="S_SETTINGS_SUBSTITUTE_NAMES_INFO" xml:space="preserve">
+    <value>Gör att ett filnamn som målet inte tillåter får snarlika tecken i stället, så att filen inte avvisas eller döljs.
+
+Gäller vid:
+• Kopiering från enheten till Windows
+• Kopiering till Androids användarlagring (intern lagring, SD-kort och USB-enheter), där följande tecken inte tillåts: \ : * ? " &lt; &gt; |
+• När enheten öppnas i Utforskaren utanför användarlagringen
+
+Otillåtna tecken ersätts med motsvarande fullbreddstecken (? blir ？), styrtecken ersätts med sina symboler och även en avslutande punkt eller ett blanksteg ersätts. I Windows-reserverade namn, till exempel CON och NUL, ersätts den första bokstaven med motsvarande fullbreddstecken.</value>
+  </data>
+  <data name="S_MENU_OPEN_IN_WINDOWS_EXPLORER" xml:space="preserve">
+    <value>Öppna i {0}</value>
+  </data>
+  <data name="S_MOUNT_FAILED_TITLE" xml:space="preserve">
+    <value>Det gick inte att visa enheten i {0}</value>
+  </data>
+  <data name="S_MOUNT_OPENING" xml:space="preserve">
+    <value>Öppnar i {0}…</value>
+  </data>
+  <data name="S_DRAG_OPEN_IN_NEW_TAB" xml:space="preserve">
+    <value>Öppna i en ny flik</value>
+  </data>
+  <data name="S_DRAG_OPEN_IN_EXPLORER" xml:space="preserve">
+    <value>Öppna i {0}</value>
+  </data>
+  <data name="S_FILE_EXPLORER" xml:space="preserve">
+    <value>Utforskaren</value>
+  </data>
 </root>
