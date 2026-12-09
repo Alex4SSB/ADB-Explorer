@@ -153,7 +153,8 @@ public partial class FileIconViewModel : FileViewModelBase
                     ApplyLoadedThumbnail(thumb, size);
                 }, DispatcherPriority.Background);
             }
-            else if (!requestedCustom)
+            // An entry with an ID but no image is being pulled; keep waiting for ThumbnailUpdated
+            else if (!requestedCustom && thumbnail is not { Info.IsInfoOnly: false })
             {
                 App.SafeBeginInvoke(() =>
                 {
