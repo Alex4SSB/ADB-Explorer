@@ -1,3 +1,4 @@
+using ADB_Explorer.AvaloniaUI.Controls;
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.Models;
@@ -258,6 +259,10 @@ public partial class MainWindow
     /// <summary>The Name column alone: a click there renames, as the Windows app's MouseUpOnName.</summary>
     private bool IsNameHit(PointerEventArgs e, ListBoxItem container)
     {
+        // Only Details has a Name column; renaming elsewhere is by F2 or the menu
+        if (ViewModel is { IsDetailsView: false })
+            return false;
+
         var x = e.GetPosition(container).X - container.Padding.Left;
 
         return ViewModel is { } viewModel && x >= DetailsColumns.IconWidth && x < DetailsColumns.IconWidth + viewModel.Columns.NameWidth;
@@ -266,6 +271,10 @@ public partial class MainWindow
     /// <summary>The icon or Name column of the row; the other columns start a rubber band on an unselected row.</summary>
     private bool IsIconOrNameHit(PointerEventArgs e, ListBoxItem container)
     {
+        // A Content row or an icon cell is all picture and name
+        if (ViewModel is { IsDetailsView: false })
+            return true;
+
         var x = e.GetPosition(container).X - container.Padding.Left;
 
         return ViewModel is { } viewModel && x < DetailsColumns.IconWidth + viewModel.Columns.NameWidth;
@@ -315,12 +324,15 @@ public partial class MainWindow
         var rowWidth = RowWidth;
         var toggle = e.KeyModifiers.HasFlag(KeyModifiers.Control);
 
+        // Icons sit in the panel's spaced cells, realized or not; the other views list one item per row
+        var iconPanel = viewModel.IsIconView ? content as AdbVirtualizingWrapPanel : null;
+
         FileList.Selection.BeginBatchUpdate();
         try
         {
             for (var i = 0; i < viewModel.Items.Count; i++)
             {
-                var row = new Rect(0, i * rowHeight, rowWidth, rowHeight);
+                var row = iconPanel?.CellRect(i) ?? new Rect(0, i * rowHeight, rowWidth, rowHeight);
                 var intersects = row.Intersects(band) && band.Width > 0 && band.Height > 0;
                 var wasSelected = _preBandSelection.Contains(i);
                 var select = toggle ? wasSelected ^ intersects : wasSelected || intersects;

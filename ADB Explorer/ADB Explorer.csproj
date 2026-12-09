@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ADB_Test" />
+    <InternalsVisibleTo Include="ADB_Test.Wpf" />
   </ItemGroup>
 
   <ItemGroup>

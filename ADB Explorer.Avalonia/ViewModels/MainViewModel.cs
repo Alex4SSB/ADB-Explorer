@@ -83,9 +83,16 @@ public sealed partial class MainViewModel : ObservableObject
         if (_startPath is not null)
             ActivePage = Navigation.SpecialLocation.None;
 
+        // The shared thumbnail cache and link resolution read the device this window shows
+        CoreData.GetActiveDevice = () => SelectedDevice;
+
         _devices.UIList.CollectionChanged += OnDeviceListChanged;
+        _devices.PropertyChanged += OnDevicesPropertyChanged;
         Terminal.AttachToDevices(_devices);
         _polling.DrivesChanged += SyncDrives;
+
+        // A package hides once its emulator is online and named: a property change, not a list change
+        _polling.EmulatorsChanged += SyncDevicePage;
         actions.Prompts = () => Prompts;
         actions.DeviceOpenRequested += device => SelectedDevice = device;
         actions.DeviceBrowseRequested += OpenDevice;
@@ -101,6 +108,7 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateStatus();
 
         // The starting page is the property's initial value, so its change handler hasn't run
+        _polling.PollServices = IsDevicesPage;
         UpdateSidebar();
         UpdateCrumbs();
     }
@@ -113,12 +121,16 @@ public sealed partial class MainViewModel : ObservableObject
 
         for (var i = DeviceList.Count - 1; i >= 0; i--)
         {
-            if (!current.Contains(DeviceList[i]))
-                DeviceList.RemoveAt(i);
+            if (current.Contains(DeviceList[i]))
+                continue;
+
+            DeviceList[i].PropertyChanged -= OnListedDevicePropertyChanged;
+            DeviceList.RemoveAt(i);
         }
 
         foreach (var device in current.Where(d => !DeviceList.Contains(d)))
         {
+            device.PropertyChanged += OnListedDevicePropertyChanged;
             DeviceList.Add(device);
         }
 
@@ -186,7 +198,11 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateFileActions();
     }
 
-    partial void OnCurrentPathChanged(string value) => UpdateFileActions();
+    partial void OnCurrentPathChanged(string value)
+    {
+        UpdateFileActions();
+        ApplyLocationThumbSize();
+    }
 
     private void OnSelectedDevicePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -209,6 +225,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         _ = _polling.PollDrivesAsync(value, CancellationToken.None);
+        ThumbnailLoader.Preload(value, AppSettingsBase.ThumbnailMode.OnConnect);
         Navigate(TakePendingPath() ?? _startPath ?? DrivesLocation);
     }
 
@@ -227,7 +244,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void GoBack()
     {
         if (_tab.History.GoBack(SelectedDevice) is { } location)
-            ShowLocation(PathOf(location));
+            ShowHistoryLocation(location);
     }
 
     private bool CanGoBack() => _tab.History.BackAvailable;
@@ -236,10 +253,18 @@ public sealed partial class MainViewModel : ObservableObject
     private void GoForward()
     {
         if (_tab.History.GoForward(SelectedDevice) is { } location)
-            ShowLocation(PathOf(location));
+            ShowHistoryLocation(location);
     }
 
     private bool CanGoForward() => _tab.History.ForwardAvailable;
+
+    private void ShowHistoryLocation(AdbLocation location)
+    {
+        if (location.Location is Navigation.SpecialLocation.SearchMode)
+            RestoreSearch(location);
+        else
+            ShowLocation(PathOf(location));
+    }
 
     private static AdbLocation LocationOf(string path)
         => path == DrivesLocation ? new(Navigation.SpecialLocation.DriveView) : new(path);
@@ -263,7 +288,9 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Refresh()
     {
-        if (IsDrivesView)
+        if (IsSearchMode)
+            StartSearch(SearchQueryText);
+        else if (IsDrivesView)
             _ = _polling.PollDrivesAsync(SelectedDevice, CancellationToken.None);
         else
             ShowLocation(CurrentPath);
@@ -344,6 +371,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void ShowLocation(string path)
     {
+        // A refresh of the same folder keeps the box's filter
+        ResetSearchOnNavigate(keepSearchText: path == CurrentPath);
         _lister?.Stop();
 
         CurrentPath = path;
@@ -394,7 +423,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void OnListerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (sender != _lister || _lister is null || IsDrivesView || _lister.CurrentPath != CurrentPath)
+        if (sender != _lister || _lister is null || IsDrivesView)
+            return;
+
+        var listedPath = IsSearchMode ? SearchLocation : CurrentPath;
+        if (_lister.CurrentPath != listedPath)
             return;
 
         // The location's access is probed after it opens; writability decides what can change here
@@ -406,9 +439,13 @@ public sealed partial class MainViewModel : ObservableObject
         if (!listingDone && !linksDone)
             return;
 
+        if (listingDone && !IsSearchMode && SelectedDevice is { } device && PathHelper.IsPhotoDir(_lister.FileList))
+            ThumbnailLoader.Preload(device, AppSettingsBase.ThumbnailMode.OnPhotoDir);
+
         List<FileItem> listing = [.. _lister.FileList
             .Where(f => f.FullName is not ("." or ".."))
-            .Select(FileItem.From)];
+            .Select(FileItem.From)
+            .Select(WithSearchPath)];
 
         if (_recycleIndex is { } index)
             _ = ShowRecycleListingAsync(listing, index, CurrentPath);
@@ -454,12 +491,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void ApplySort()
     {
+        var shown = _listing.Where(PassesFilter);
         IEnumerable<FileItem> sorted = SortColumn switch
         {
-            SortColumn.Size => Order(_listing, i => i.Size ?? -1),
-            SortColumn.Modified => Order(_listing, i => i.Modified ?? DateTime.MinValue),
-            SortColumn.Type => Order(_listing, i => i.TypeName, StringComparer.CurrentCultureIgnoreCase),
-            _ => Order(_listing, i => i.Name, NameComparer),
+            SortColumn.Size => Order(shown, i => i.Size ?? -1),
+            SortColumn.Modified => Order(shown, i => i.Modified ?? DateTime.MinValue),
+            SortColumn.Type => Order(shown, i => i.TypeName, StringComparer.CurrentCultureIgnoreCase),
+            _ => Order(shown, i => i.Name, NameComparer),
         };
 
         Items.Clear();
@@ -509,6 +547,10 @@ public sealed partial class MainViewModel : ObservableObject
             built = $"{built}/{part}";
             Crumbs.Add(new(part, built));
         }
+
+        // Search results end in a crumb naming the query, as the Windows app's title does
+        if (IsSearchMode && _searchOrigin is not null)
+            Crumbs.Add(new(AdbLocation.ForSearch(SearchQueryText, _searchOrigin).SearchTitle ?? "", "", IsPage: true));
     }
 
     private static bool IsUnder(string path, string root)

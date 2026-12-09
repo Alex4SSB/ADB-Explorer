@@ -87,6 +87,25 @@ public static class DrivePaths
     }
 
     /// <summary>
+    /// The path below a drive alias such as <c>/sdcard</c> written under the alias' target, as the device's
+    /// media database names it; other paths come back unchanged.
+    /// </summary>
+    public static string ToLinkTarget(string path, LogicalDeviceViewModel? device)
+    {
+        if (device is null || GetCurrentDrive(path, device) is not { LinkTargetPath: { Length: > 0 } target } drive)
+            return path;
+
+        var drivePath = drive.Path.TrimEnd('/');
+        if (path == drive.Path || path == drivePath)
+            return target;
+
+        if (path.StartsWith(drivePath + "/", StringComparison.Ordinal))
+            return PathHelper.ConcatPaths(target, path[(drivePath.Length + 1)..]);
+
+        return path;
+    }
+
+    /// <summary>
     /// Translate a drive alias such as <c>/sdcard</c> to the path <c>mount</c> actually lists.
     /// </summary>
     private static string GetMountLookupPath(string path, LogicalDeviceViewModel? device, DriveViewModel? drive)

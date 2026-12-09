@@ -69,6 +69,8 @@ public abstract class DeviceViewModel : ObservableObject
 
     public bool IsDeviceConnectionInProgress => CoreData.Devices?.DeviceToConnect?.Equals(this) is true;
 
+    public void NotifyConnectionProgress() => OnPropertyChanged(nameof(IsDeviceConnectionInProgress));
+
     #endregion
 
     public virtual string Tooltip { get; } = "";

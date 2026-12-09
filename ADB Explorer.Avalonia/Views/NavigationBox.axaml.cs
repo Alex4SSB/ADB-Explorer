@@ -178,8 +178,9 @@ public partial class NavigationBox : UserControl
 
     private static object CrumbContent(MainViewModel viewModel, Crumb crumb, int index)
     {
+        // A TextBlock, not the bare string: a string becomes access text, which hides a name's first underscore
         if (index != 0 || crumb.IsPage || viewModel.SelectedDevice?.Root is not RootStatus.Enabled)
-            return crumb.Name;
+            return new TextBlock { Text = crumb.Name, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
 
         var content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
         content.Children.Add(new AppIconView { Icon = AppIcon.Admin, Size = 14 });
@@ -277,7 +278,8 @@ public partial class NavigationBox : UserControl
     /// <summary>The entry on the way to the current location is bold, as in the Windows app.</summary>
     private static MenuItem CreateMenuItem(MainViewModel viewModel, DropDownEntry entry, string? nextPath)
     {
-        var item = new MenuItem { Header = entry.Name, Icon = entry.Icon };
+        // A TextBlock keeps underscores in folder names, which a string header takes as an access key
+        var item = new MenuItem { Header = new TextBlock { Text = entry.Name }, Icon = entry.Icon };
         if (nextPath is not null && PathsEqual(entry.Path, nextPath))
             item.FontWeight = FontWeight.SemiBold;
 

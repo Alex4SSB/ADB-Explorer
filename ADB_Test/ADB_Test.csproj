@@ -1,19 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Tests of the shared code (ADB Explorer.Core), run on Windows and Linux alike.
+       WPF tests are in ADB_Test.Wpf, Avalonia tests in ADB_Test.Avalonia. -->
   <PropertyGroup>
-	<TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
-
+    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
-
-    <Platforms>x64</Platforms>
-
-    <SupportedOSPlatformVersion>10.0.18362.0</SupportedOSPlatformVersion>
-
+    <Platforms>x64;ARM64</Platforms>
     <Configurations>Debug;Release;Deploy</Configurations>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
 
   <ItemGroup>
@@ -27,25 +20,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ADB Explorer\ADB Explorer.csproj" />
+    <ProjectReference Include="..\ADB Explorer.Core\ADB Explorer.Core.csproj" />
   </ItemGroup>
 
-  <!-- The app references AdvancedSharpAdbClient as a raw DLL (our fork), which, unlike
-       the NuGet package, doesn't flow to this project through the ProjectReference. -->
+  <!-- Core references AdvancedSharpAdbClient as a raw DLL (our fork), which doesn't flow through the ProjectReference -->
   <ItemGroup>
     <Reference Include="AdvancedSharpAdbClient">
       <HintPath>..\ADB Explorer\Libs\AdvancedSharpAdbClient\net10.0\AdvancedSharpAdbClient.dll</HintPath>
     </Reference>
-  </ItemGroup>
-
-  <ItemGroup Condition="Exists('..\ADB Explorer\FaroCollector.url')">
-    <Content Include="..\ADB Explorer\FaroCollector.url" Link="FaroCollector.url" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
-  <!-- Tests read the Android SDK folder from AndroidSdk.path (gitignored, per machine).
-       Create it by hand with the path of the folder that holds platform-tools_<version>. -->
-  <ItemGroup>
-    <AssemblyMetadata Include="AndroidSdkPathFile" Value="$(MSBuildProjectDirectory)\AndroidSdk.path" />
   </ItemGroup>
 
 </Project>

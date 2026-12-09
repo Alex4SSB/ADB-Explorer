@@ -1,19 +1,65 @@
-<UserControl
+﻿<UserControl
     x:Class="ADB_Explorer.AvaloniaUI.Views.DevicesView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:core="using:ADB_Explorer.ViewModels"
+    xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
     xmlns:strings="using:ADB_Explorer.Strings"
     xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
     xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
     x:DataType="vm:MainViewModel">
+    <UserControl.Styles>
+        <!--  The new-device and history cards, as DeviceCard's  -->
+        <Style Selector="Border.deviceCard">
+            <Setter Property="Background" Value="{DynamicResource AppRowHoverBackground}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+            <Setter Property="Padding" Value="12,8,12,12" />
+        </Style>
+        <Style Selector="Border.deviceCard:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AppDividerBrush}" />
+        </Style>
+        <Style Selector="Button.cardIcon">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
     <!--  As the Windows app's Devices page: a title, then a column of cards per kind, centered  -->
     <DockPanel Margin="0,10">
-        <TextBlock
-            HorizontalAlignment="Center"
-            DockPanel.Dock="Top"
-            FontSize="24"
-            FontWeight="SemiBold"
-            Text="{x:Static strings:Resources.S_BUTTON_DEVICES}" />
+        <!--  As the Windows app: a ring while devices are polled, else a button that lists them once  -->
+        <Panel HorizontalAlignment="Center" DockPanel.Dock="Top">
+            <TextBlock
+                FontSize="24"
+                FontWeight="SemiBold"
+                Text="{x:Static strings:Resources.S_BUTTON_DEVICES}" />
+            <Panel Margin="-40,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <c:ProgressRing
+                    Width="24"
+                    Height="24"
+                    Foreground="{DynamicResource AccentFillColorDefaultBrush}">
+                    <c:ProgressRing.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Settings.PollDevices" />
+                            <Binding Converter="{x:Static m:DeviceCardConverters.IsMdnsNotChecking}" Path="Mdns.State" />
+                        </MultiBinding>
+                    </c:ProgressRing.IsVisible>
+                </c:ProgressRing>
+                <Button
+                    Classes="cardIcon"
+                    Command="{Binding RefreshDevicesCommand}"
+                    IsVisible="{Binding !Settings.PollDevices}"
+                    ToolTip.Tip="{x:Static strings:Resources.S_REFRESH_DEVICES}">
+                    <c:AppIconView Icon="Refresh" Size="15" />
+                </Button>
+            </Panel>
+        </Panel>
 
         <ScrollViewer Margin="10" HorizontalScrollBarVisibility="Auto">
             <StackPanel
@@ -27,12 +73,43 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <ItemsControl IsVisible="{Binding HasEmulatorDevices}" ItemsSource="{Binding EmulatorDevices}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <views:DeviceCard />
+                <StackPanel IsVisible="{Binding HasEmulatorDevices}">
+                    <ItemsControl ItemsSource="{Binding EmulatorDevices}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <views:DeviceCard />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding EmulatorPackages}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <views:EmulatorPackageCard />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <!--  As the Windows app's last column: mDNS and the phones it finds, connect by address, saved devices  -->
+                <ItemsControl ItemsSource="{Binding SecondaryCards}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <c:MasonryPanel Columns="{Binding SecondaryColumns}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.DataTemplates>
+                        <DataTemplate DataType="vm:MainViewModel">
+                            <views:MdnsCard />
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="core:ServiceDeviceViewModel">
+                            <views:ServiceDeviceCard />
+                        </DataTemplate>
+                        <DataTemplate DataType="core:HistoryDeviceViewModel">
+                            <views:HistoryDeviceCard />
+                        </DataTemplate>
+                        <DataTemplate DataType="core:NewDeviceViewModel">
+                            <views:NewDeviceCard />
+                        </DataTemplate>
+                    </ItemsControl.DataTemplates>
                 </ItemsControl>
             </StackPanel>
         </ScrollViewer>

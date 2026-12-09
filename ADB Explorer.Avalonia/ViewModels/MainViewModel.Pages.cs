@@ -1,4 +1,5 @@
-using ADB_Explorer.Models;
+﻿using ADB_Explorer.Models;
+using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
 using ADB_Explorer.ViewModels.Pages;
 using System.Collections.ObjectModel;
@@ -45,7 +46,63 @@ public sealed partial class MainViewModel
     /// <summary>The Devices page's running emulators, in a column of their own.</summary>
     public ObservableCollection<LogicalDeviceViewModel> EmulatorDevices { get; } = [];
 
-    public bool HasEmulatorDevices => EmulatorDevices.Count > 0;
+    /// <summary>The SDK's AVDs that aren't running, to launch, under the running emulators.</summary>
+    public ObservableCollection<EmulatorPackageDeviceViewModel> EmulatorPackages { get; } = [];
+
+    public bool HasEmulatorDevices => EmulatorDevices.Count > 0 || EmulatorPackages.Count > 0;
+
+    /// <summary>The card to type an address into, to connect or pair over Wi-Fi.</summary>
+    public NewDeviceViewModel NewDevice => _devices.UIList.OfType<NewDeviceViewModel>().First(d => d is not HistoryDeviceViewModel);
+
+    /// <summary>adb's mDNS discovery and this PC's pairing QR code.</summary>
+    public MdnsService? Mdns
+    {
+        get;
+        init
+        {
+            // Set after the constructor's first sync, and with device polling off nothing syncs again
+            field = value;
+            SyncSecondaryCards();
+        }
+    }
+
+    /// <summary>Phones offering to pair by code, found by mDNS.</summary>
+    public ObservableCollection<ServiceDeviceViewModel> ServiceDevices { get; } = [];
+
+    /// <summary>Restarts adb so discovery is checked again; as the Windows app, it runs on the UI thread.</summary>
+    [RelayCommand]
+    private void RestartMdns() => Mdns?.Restart();
+
+    /// <summary>The app's settings, for the Devices page's polling ring and refresh button.</summary>
+    public AppSettingsBase Settings => CoreData.Settings;
+
+    /// <summary>Lists devices once, for when device polling is off.</summary>
+    [RelayCommand]
+    private Task RefreshDevicesAsync() => Task.Run(() => _polling.RefreshDevicesAsync(CancellationToken.None));
+
+    /// <summary>Saved Wi-Fi devices not connected now, under the new-device card.</summary>
+    public ObservableCollection<HistoryDeviceViewModel> HistoryDevices { get; } = [];
+
+    /// <summary>A manual connect or pair runs; the cards show progress and their buttons wait.</summary>
+    public bool IsManualConnectInProgress => _devices.IsManualPairingInProgress;
+
+    private void OnDevicesPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(Devices.IsManualPairingInProgress))
+            return;
+
+        OnPropertyChanged(nameof(IsManualConnectInProgress));
+
+        foreach (var device in _devices.UIList.OfType<NewDeviceViewModel>())
+            device.ConnectCommand.NotifyIsEnabledChanged();
+    }
+
+    // A saved device is hidden while a listed one has its IP, which is read after the device is listed
+    private void OnListedDevicePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DeviceViewModel.IpAddress))
+            SyncDevicePage();
+    }
 
     private void SyncDevicePage()
     {
@@ -53,10 +110,37 @@ public sealed partial class MainViewModel
         var shown = DeviceList.OrderBy(d => d.Type).ToList();
         SyncCards(PhoneDevices, [.. shown.Where(d => d.Type is not DeviceType.Emulator)]);
         SyncCards(EmulatorDevices, [.. shown.Where(d => d.Type is DeviceType.Emulator)]);
+        SyncCards(HistoryDevices, [.. _devices.HistoryDeviceViewModels.Where(d => Devices.IsShown(d, _devices))]);
+        SyncCards(ServiceDevices, [.. _devices.ServiceDeviceViewModels.Where(d => Devices.IsShown(d, _devices))]);
+        SyncCards(EmulatorPackages, [.. _devices.UIList.OfType<EmulatorPackageDeviceViewModel>().Where(d => Devices.IsShown(d, _devices))]);
         OnPropertyChanged(nameof(HasEmulatorDevices));
+        SyncSecondaryCards();
     }
 
-    private static void SyncCards(ObservableCollection<LogicalDeviceViewModel> cards, List<LogicalDeviceViewModel> wanted)
+    /// <summary>
+    /// The last column's cards in one list, as the Windows app's: mDNS (this view-model), its phones,
+    /// the new-device card, then saved devices.
+    /// </summary>
+    public ObservableCollection<object> SecondaryCards { get; } = [];
+
+    /// <summary>As the Windows app: the last column splits in two when no phone is connected, unless it holds one card.</summary>
+    public int SecondaryColumns => PhoneDevices.Count == 0 && SecondaryCards.Count != 1 ? 2 : 1;
+
+    private void SyncSecondaryCards()
+    {
+        List<object> wanted = [];
+        if (Mdns is not null)
+            wanted.Add(this);
+
+        wanted.AddRange(ServiceDevices);
+        wanted.Add(NewDevice);
+        wanted.AddRange(HistoryDevices);
+
+        SyncCards(SecondaryCards, wanted);
+        OnPropertyChanged(nameof(SecondaryColumns));
+    }
+
+    private static void SyncCards<T>(ObservableCollection<T> cards, List<T> wanted)
     {
         for (var i = cards.Count - 1; i >= 0; i--)
         {
@@ -101,6 +185,8 @@ public sealed partial class MainViewModel
 
     partial void OnActivePageChanged(Navigation.SpecialLocation value)
     {
+        _polling.PollServices = value is Navigation.SpecialLocation.Devices;
+
         // As the Windows app: the terminal picks the first online device each time it opens
         if (value is Navigation.SpecialLocation.Terminal)
             Terminal.SelectDefault();

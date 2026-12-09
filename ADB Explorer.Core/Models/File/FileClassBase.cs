@@ -134,6 +134,9 @@ public partial class FileClassBase : FilePath, IFileStat, IBrowserItem
 
     #region Read Only Properties
 
+    /// <summary>The path as the device's media database names it: the open drive's link target for its link path.</summary>
+    public virtual string ParsedFullPath => DrivePaths.ToLinkTarget(FullPath, CoreData.GetActiveDevice());
+
     public bool IsApk => AdbExplorerConst.APK_NAMES.Contains(Extension.ToUpper());
 
     public bool IsInstallApk => Array.IndexOf(AdbExplorerConst.INSTALL_APK, Extension.ToUpper()) > -1;

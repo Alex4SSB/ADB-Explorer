@@ -19,6 +19,9 @@ public class HistoryDeviceViewModel : NewDeviceViewModel
 
     public bool IsDeviceNameValid => !string.IsNullOrEmpty(DeviceName);
 
+    /// <summary>The saved IP address, or the host name when it isn't one.</summary>
+    public string DisplayAddress => IsIpAddressValid ? IpAddress : HostName;
+
     #endregion
 
     public DeviceAction RemoveCommand { get; }

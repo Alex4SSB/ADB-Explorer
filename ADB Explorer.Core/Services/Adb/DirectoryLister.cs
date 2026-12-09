@@ -94,7 +94,8 @@ public partial class DirectoryLister<T>(LogicalDeviceViewModel device, Func<File
     protected virtual void OnListChangedAfterComplete(T location) { }
 
     /// <summary>Archive entries whose names match <paramref name="query"/>, for a search that includes archives.</summary>
-    protected virtual IEnumerable<FileStat> SearchArchiveEntries(string rootPath, string query, CancellationToken cancellationToken) => [];
+    protected virtual IEnumerable<FileStat> SearchArchiveEntries(string rootPath, string query, CancellationToken cancellationToken)
+        => ArchiveSearch.SearchEntries(Device.ID, rootPath, query, CoreData.Settings.SearchCaseSensitive, cancellationToken);
 
     /// <summary>Tells the user a folder couldn't be listed; called on a background thread.</summary>
     protected virtual void ShowListingError(Exception e) { }

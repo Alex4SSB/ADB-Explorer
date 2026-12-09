@@ -54,7 +54,7 @@ public static partial class ThumbnailService
             return;
 
         // Immediate path: CSV + local files, so details/preview does not wait for icon view or photo-dir ForceLoad.
-        EnsureCsvCacheLoaded(device);
+        ThumbnailStore.EnsureCsvCacheLoaded(device);
         if (LoadThumbnail(device, file, size, scaleWithDpi) is Thumbnail { Image: not null } immediate)
         {
             ApplyPaneThumbnail(file, immediate, size);
@@ -104,7 +104,7 @@ public static partial class ThumbnailService
                 return;
 
             // Pane selection forces acquisition for IconViewOnly / OnPhotoDir even if folder preload never ran.
-            EnsureThumbnailsReady(device);
+            ThumbnailStore.EnsureThumbnailsReady(device);
 
             if (token.IsCancellationRequested)
                 return;
@@ -153,9 +153,9 @@ public static partial class ThumbnailService
             }
             else
             {
-                var waitingForPull = IsPendingCustomPull($"{serialNumber}|{path}")
+                var waitingForPull = IsPendingCustomPull(serialNumber, path)
                     || (!string.Equals(file.FullPath, path, StringComparison.Ordinal)
-                        && IsPendingCustomPull($"{serialNumber}|{file.FullPath}"));
+                        && IsPendingCustomPull(serialNumber, file.FullPath));
 
                 if (!waitingForPull)
                 {
@@ -187,40 +187,6 @@ public static partial class ThumbnailService
             CancelPaneThumbnailLoad(file);
             file.NotifyPaneThumbnailChanged();
         });
-    }
-
-    /// <summary>Loads <c>thumbnailInfo.csv</c> into memory without querying the device media DB (safe on UI thread).</summary>
-    private static void EnsureCsvCacheLoaded(LogicalDeviceViewModel device)
-    {
-        if (GetDeviceThumbsInfo(device.SerialNumber) is null)
-            return;
-
-        var deviceInfo = GetCachedDeviceInfo(device.SerialNumber);
-        if (deviceInfo.ThumbnailPathCache is not null)
-            return;
-
-        var cache = GetThumbsCacheFromCsv(deviceInfo);
-        if (cache.Count == 0)
-            return;
-
-        deviceInfo.ThumbnailPathCache = cache;
-        if (deviceInfo.HasThumbnailSupport)
-        {
-            deviceInfo = SetDeviceLocalDir(deviceInfo);
-            Task.Run(() => MergeDeviceWithLocalCache(deviceInfo));
-        }
-
-        UpdateCache(deviceInfo);
-    }
-
-    /// <summary>Ensures device thumbnail metadata is available, forcing load if pane selection needs it before folder preload.</summary>
-    private static void EnsureThumbnailsReady(LogicalDeviceViewModel device)
-    {
-        var info = GetCachedDeviceInfo(device.SerialNumber);
-        if (!string.IsNullOrEmpty(info.DeviceId) && info.ThumbnailPathCache is not null)
-            return;
-
-        ForceLoad(device);
     }
 
     private static void ClearPaneLoadToken(FileClass file, CancellationToken token)

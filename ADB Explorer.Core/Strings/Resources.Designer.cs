@@ -1730,6 +1730,15 @@ namespace ADB_Explorer.Strings {
                 return ResourceManager.GetString("S_FAILED_CONN_TITLE", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No response from {0}. Check that the device is on the same network and that the address is correct..
+        /// </summary>
+        public static string S_DEVICE_UNREACHABLE {
+            get {
+                return ResourceManager.GetString("S_DEVICE_UNREACHABLE", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Block Device.

@@ -153,6 +153,21 @@ public static class PathHelper
         && !file.IsLink
         && AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.InvariantCultureIgnoreCase);
 
+    /// <summary>A folder listing that is mostly photos, where thumbnails are worth loading up front.</summary>
+    public static bool IsPhotoDir(IEnumerable<FileClassBase> files)
+    {
+        var total = 0;
+        var photos = 0;
+        foreach (var file in files)
+        {
+            total++;
+            if (AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.InvariantCultureIgnoreCase))
+                photos++;
+        }
+
+        return total > 0 && (float)photos / total > AdbExplorerConst.PHOTO_DIR_THRESHOLD;
+    }
+
     /// <summary>Recycle-bin internals, and items the app hides through <see cref="CoreData.IsHiddenByFilter"/>.</summary>
     public static bool IsHiddenRecycleItem(FilePath file)
     {

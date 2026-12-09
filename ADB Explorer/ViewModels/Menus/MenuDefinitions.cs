@@ -184,7 +184,7 @@ file static class ContextSelectorMenus
                () => Instance.SortDirection = direction,
                () => Instance.SortDirection == direction);
 
-    private static SelectorSubMenu ViewSize(string name, ThumbnailService.ThumbnailSize size)
+    private static SelectorSubMenu ViewSize(string name, ThumbnailSize size)
         => new(name,
                () => new BaseIcon(() => ThumbsSizeSelector.CreateIcon(size), 16),
                ThumbsSizeSelector.ThumbSizeItem.IsThumbSizeChangeAllowed,
@@ -216,11 +216,11 @@ file static class ContextSelectorMenus
         AppActions.List.Find(a => a.Name is FileAction.FileActionType.ContextView),
         () => new BaseIcon(() => ThumbsSizeSelector.CreateIcon(Instance.CurrentThumbsSize), 16),
         [
-            ViewSize(Strings.Resources.S_THUMBSIZE_XL, ThumbnailService.ThumbnailSize.ExtraLarge),
-            ViewSize(Strings.Resources.S_THUMBSIZE_LARGE, ThumbnailService.ThumbnailSize.Large),
-            ViewSize(Strings.Resources.S_THUMBSIZE_MEDIUM, ThumbnailService.ThumbnailSize.Medium),
-            ViewSize(Strings.Resources.S_THUMBSIZE_DETAILS, ThumbnailService.ThumbnailSize.Disabled),
-            ViewSize(Strings.Resources.S_THUMBSIZE_CONTENT, ThumbnailService.ThumbnailSize.Content),
+            ViewSize(Strings.Resources.S_THUMBSIZE_XL, ThumbnailSize.ExtraLarge),
+            ViewSize(Strings.Resources.S_THUMBSIZE_LARGE, ThumbnailSize.Large),
+            ViewSize(Strings.Resources.S_THUMBSIZE_MEDIUM, ThumbnailSize.Medium),
+            ViewSize(Strings.Resources.S_THUMBSIZE_DETAILS, ThumbnailSize.Disabled),
+            ViewSize(Strings.Resources.S_THUMBSIZE_CONTENT, ThumbnailSize.Content),
         ]);
 }
 

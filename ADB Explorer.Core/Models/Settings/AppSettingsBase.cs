@@ -127,10 +127,31 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
         CustomDeviceNames ??= [];
         SharedStorageFileRates ??= [];
 
+        _locationThumbSize ??= [];
+        LocationThumbSize = _locationThumbSize;
+        LocationThumbSize.TryAdd(
+            AdbLocation.StringFromLocation(Navigation.SpecialLocation.SearchMode),
+            ThumbnailSize.Disabled);
+
         OnDeserialized();
     }
 
-    void IJsonOnSerializing.OnSerializing() => OnSerializing();
+    void IJsonOnSerializing.OnSerializing()
+    {
+        // Details is the default and Tiles is the drives view's own, so neither is worth saving
+        _locationThumbSize = LocationThumbSize.Where(kv =>
+            kv.Value is not ThumbnailSize.Disabled
+            and not ThumbnailSize.Tiles).ToDictionary();
+
+        OnSerializing();
+    }
+
+    /// <summary>The view size chosen for each folder, when <see cref="ThumbSizePerLocation"/> is on.</summary>
+    [JsonIgnore]
+    [ObservableProperty]
+    public partial Dictionary<string, ThumbnailSize> LocationThumbSize { get; set; } = [];
+
+    public Dictionary<string, ThumbnailSize> _locationThumbSize { get; set; } = [];
 
     /// <summary>Runs after the JSON is read, once the base collections are not null.</summary>
     protected virtual void OnDeserialized() { }
@@ -169,6 +190,10 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
 
     [ObservableProperty]
     public partial bool SearchCaseSensitive { get; set; } = false;
+
+    /// <summary>Whether the search box filters the open folder or searches it and every folder below.</summary>
+    [ObservableProperty]
+    public partial SearchBoxMode SearchBox { get; set; } = SearchBoxMode.CurrentFolder;
 
     [ObservableProperty]
     public partial bool SearchContents { get; set; } = false;
@@ -304,6 +329,20 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
     [JsonConverter(typeof(MaxSimultaneousOpsJsonConverter))]
     [ObservableProperty]
     public partial int MaxSimultaneousOps { get; set; } = MaxSimultaneousOpsDefault;
+
+    /// <summary>
+    /// Concurrent thumbnail pulls and APK icon loads: ⌈<see cref="MaxSimultaneousOps"/> / 6⌉.
+    /// Each of those jobs fans out into several adb processes, so the full ops limit is too high.
+    /// </summary>
+    [JsonIgnore]
+    public int ThumbAndIconConcurrency
+    {
+        get
+        {
+            var ops = Math.Clamp(MaxSimultaneousOps, MaxSimultaneousOpsMin, MaxSimultaneousOpsMax);
+            return Math.Max(1, (ops + 5) / 6);
+        }
+    }
 
     /// <summary>
     /// How many more times a file that failed to sync is tried before it is left failed (0 - never).

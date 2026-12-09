@@ -167,6 +167,8 @@ public partial class App
             oldPath = FileHelper.ConcatPaths(Data.AppDataPath, "App.txt", '\\');
         }
 
+        ThumbnailStore.Platform = new WpfThumbnailPlatform();
+
         var settings = Services.GetRequiredService<SettingsService>();
         settings.Load(settingsPath, oldPath);
 
@@ -177,6 +179,10 @@ public partial class App
 
 #if !DEPLOY
         DebugLogSetup.Init();
+#endif
+
+#if DEBUG
+        DebugControl.Start();
 #endif
 
         ClearFoldersInAppData();

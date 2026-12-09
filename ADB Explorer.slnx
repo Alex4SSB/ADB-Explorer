@@ -27,4 +27,11 @@
     <Platform Project="x64" />
     <Build Solution="*|ARM64" Project="false" />
   </Project>
+  <Project Path="ADB_Test.Wpf\ADB_Test.Wpf.csproj">
+    <Platform Project="x64" />
+    <Build Solution="*|ARM64" Project="false" />
+  </Project>
+  <Project Path="ADB_Test.Avalonia\ADB_Test.Avalonia.csproj">
+    <Build Solution="*|ARM64" Project="false" />
+  </Project>
 </Solution>

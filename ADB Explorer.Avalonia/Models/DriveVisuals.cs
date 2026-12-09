@@ -117,6 +117,25 @@ public static class DriveVisuals
         return new Image { Source = bitmap, Height = size, Stretch = Avalonia.Media.Stretch.Uniform };
     }
 
+    /// <summary>A picture file (PNG, SVG, ...) as an image <paramref name="size"/> high, or null when it can't be read.</summary>
+    public static Image? CreateFileImage(double size, string path)
+    {
+        if (!File.Exists(path))
+            return null;
+
+        try
+        {
+            if (LoadBitmap(path, (int)Math.Ceiling(size * 2)) is not { } bitmap)
+                return null;
+
+            return new Image { Source = bitmap, Height = size, Stretch = Avalonia.Media.Stretch.Uniform };
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Theme icon names per drive type, most specific first; mirrors the Windows app's DLL icons.</summary>
     private static string[] IconNames(DriveType type, bool trashEmpty) => type switch
     {

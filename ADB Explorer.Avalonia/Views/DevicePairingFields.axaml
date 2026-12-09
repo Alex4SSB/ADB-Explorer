@@ -1,0 +1,71 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.DevicePairingFields"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:core="using:ADB_Explorer.ViewModels"
+    xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    x:DataType="core:NewDeviceViewModel">
+    <!--  Port, connect button and pairing fields shared by the new and history device cards, as the Windows app's  -->
+    <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="Auto,*">
+            <c:AppIconView
+                Margin="0,0,8,0"
+                VerticalAlignment="Center"
+                Icon="Port"
+                Size="18"
+                ToolTip.Tip="{x:Static strings:Resources.S_PLACEHOLDER_PORT}" />
+            <TextBox
+                Grid.Column="1"
+                MaxLength="5"
+                Text="{Binding ConnectPort}"
+                Watermark="{x:Static strings:Resources.S_PLACEHOLDER_PORT}" />
+        </Grid>
+
+        <Grid ColumnDefinitions="*,Auto,*">
+            <Separator VerticalAlignment="Center" IsVisible="{Binding IsPairingEnabled}" />
+            <Button
+                Grid.Column="1"
+                Margin="4,0"
+                Classes="accent"
+                Command="{Binding ConnectCommand.Command}"
+                Content="{Binding IsPairingEnabled, Converter={x:Static m:DeviceCardConverters.ConnectText}}" />
+            <Separator
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                IsVisible="{Binding IsPairingEnabled}" />
+        </Grid>
+
+        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsPairingEnabled}">
+            <c:AppIconView
+                Margin="0,0,8,0"
+                VerticalAlignment="Center"
+                Icon="Apps"
+                Size="18"
+                ToolTip.Tip="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_CODE}" />
+            <TextBox
+                Grid.Column="1"
+                MaxLength="7"
+                Text="{Binding UIPairingCode}"
+                Watermark="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_CODE}" />
+        </Grid>
+
+        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsPairingEnabled}">
+            <Panel Margin="0,0,8,0" VerticalAlignment="Center" ToolTip.Tip="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_PORT}">
+                <c:AppIconView Icon="Port" Size="18" />
+                <c:AppIconView
+                    Margin="0,0,-6,-4"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Icon="AsteriskBadge"
+                    Size="10" />
+            </Panel>
+            <TextBox
+                Grid.Column="1"
+                MaxLength="5"
+                Text="{Binding PairingPort}"
+                Watermark="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_PORT}" />
+        </Grid>
+    </StackPanel>
+</UserControl>

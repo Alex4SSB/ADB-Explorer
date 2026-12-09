@@ -11,12 +11,12 @@ public partial class ThumbsSizeSelector : UserControl
     public ThumbsSizeSelector()
     {
         Items = [
-            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_XL, ThumbnailService.ThumbnailSize.ExtraLarge, this),
-            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_LARGE, ThumbnailService.ThumbnailSize.Large, this),
-            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_MEDIUM, ThumbnailService.ThumbnailSize.Medium, this),
-            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_DETAILS, ThumbnailService.ThumbnailSize.Disabled, this),
-            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_TILES, ThumbnailService.ThumbnailSize.Tiles, this, canSelect: false),
-            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_CONTENT, ThumbnailService.ThumbnailSize.Content, this),
+            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_XL, ThumbnailSize.ExtraLarge, this),
+            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_LARGE, ThumbnailSize.Large, this),
+            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_MEDIUM, ThumbnailSize.Medium, this),
+            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_DETAILS, ThumbnailSize.Disabled, this),
+            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_TILES, ThumbnailSize.Tiles, this, canSelect: false),
+            new ThumbSizeItem(Strings.Resources.S_THUMBSIZE_CONTENT, ThumbnailSize.Content, this),
             new Separator(),
             new SidePaneModeItem(Strings.Resources.S_THUMBSIZE_DETAILS, SidePaneMode.Details, Strings.Resources.S_DETAILS_PANE_INFO),
             new SidePaneModeItem(Strings.Resources.S_SIDE_PANE_PREVIEW, SidePaneMode.Preview, Strings.Resources.S_PREVIEW_PANE_INFO),
@@ -35,14 +35,14 @@ public partial class ThumbsSizeSelector : UserControl
     }
 
     /// <summary>A new icon element for the size - one element can't have two parents.</summary>
-    internal static UIElement CreateIcon(ThumbnailService.ThumbnailSize size) => size switch
+    internal static UIElement CreateIcon(ThumbnailSize size) => size switch
     {
-        ThumbnailService.ThumbnailSize.Content => (UIElement)new BaseIcon(AppIcon.AppsList, 16, rtlBehavior: RtlBehavior.FlipInRtl).IconContent,
-        ThumbnailService.ThumbnailSize.Tiles => new FluentPathIcon() { Data = FluentPathGeometries.AppsListDetail, Height = 16 },
-        ThumbnailService.ThumbnailSize.Disabled => new TextJustify() { Size = 16 },
-        ThumbnailService.ThumbnailSize.Medium => (UIElement)new BaseIcon(AppIcon.Grid, 16).IconContent,
-        ThumbnailService.ThumbnailSize.Large => new LargeThumbsIcon() { SubFontSize = 8 },
-        ThumbnailService.ThumbnailSize.ExtraLarge => (UIElement)new BaseIcon(AppIcon.ImageLine, 16, rtlBehavior: RtlBehavior.FlipInRtl).IconContent,
+        ThumbnailSize.Content => (UIElement)new BaseIcon(AppIcon.AppsList, 16, rtlBehavior: RtlBehavior.FlipInRtl).IconContent,
+        ThumbnailSize.Tiles => new FluentPathIcon() { Data = FluentPathGeometries.AppsListDetail, Height = 16 },
+        ThumbnailSize.Disabled => new TextJustify() { Size = 16 },
+        ThumbnailSize.Medium => (UIElement)new BaseIcon(AppIcon.Grid, 16).IconContent,
+        ThumbnailSize.Large => new LargeThumbsIcon() { SubFontSize = 8 },
+        ThumbnailSize.ExtraLarge => (UIElement)new BaseIcon(AppIcon.ImageLine, 16, rtlBehavior: RtlBehavior.FlipInRtl).IconContent,
         _ => throw new ArgumentOutOfRangeException(nameof(size)),
     };
 
@@ -66,20 +66,20 @@ public partial class ThumbsSizeSelector : UserControl
 
     public UIElement SelectedIcon => CreateIcon(ThumbnailSize);
 
-    public void SetThumbnailSize(ThumbnailService.ThumbnailSize size)
+    public void SetThumbnailSize(ThumbnailSize size)
     {
         ThumbnailSize = size;
     }
 
-    public ThumbnailService.ThumbnailSize ThumbnailSize
+    public ThumbnailSize ThumbnailSize
     {
-        get => (ThumbnailService.ThumbnailSize)GetValue(ThumbnailSizeProperty);
+        get => (ThumbnailSize)GetValue(ThumbnailSizeProperty);
         set => SetValue(ThumbnailSizeProperty, value);
     }
 
     public static readonly DependencyProperty ThumbnailSizeProperty =
-        DependencyProperty.Register(nameof(ThumbnailSize), typeof(ThumbnailService.ThumbnailSize),
-          typeof(ThumbsSizeSelector), new PropertyMetadata(ThumbnailService.ThumbnailSize.Disabled, OnThumbnailSizePropertyChanged));
+        DependencyProperty.Register(nameof(ThumbnailSize), typeof(ThumbnailSize),
+          typeof(ThumbsSizeSelector), new PropertyMetadata(ThumbnailSize.Disabled, OnThumbnailSizePropertyChanged));
 
     private static void OnThumbnailSizePropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -122,7 +122,7 @@ public partial class ThumbsSizeSelector : UserControl
 
     public class ThumbSizeItem : SelectorItem
     {
-        public ThumbSizeItem(string name, ThumbnailService.ThumbnailSize size, ThumbsSizeSelector selector, bool canSelect = true)
+        public ThumbSizeItem(string name, ThumbnailSize size, ThumbsSizeSelector selector, bool canSelect = true)
         {
             Name = name;
             Icon = CreateIcon(size);

@@ -8,7 +8,7 @@ public partial class FileClass : FileClassBase
 {
     #region Notify Properties
 
-    public string ParsedFullPath => Data.CurrentDrive?.LinkTargetPath is null
+    public override string ParsedFullPath => Data.CurrentDrive?.LinkTargetPath is null
         ? FullPath
         : FullPath.Replace(Data.CurrentDrive.Path, Data.CurrentDrive.LinkTargetPath);
 
@@ -92,7 +92,7 @@ public partial class FileClass : FileClassBase
     public ThumbnailService.Thumbnail? CacheThumbnail => ThumbnailService.GetPaneThumbnail(this);
 
     public void BeginLoadCacheThumbnail() =>
-        ThumbnailService.BeginPaneThumbnailLoad(this, ThumbnailService.ThumbnailSize.Drag, scaleWithDpi: false);
+        ThumbnailService.BeginPaneThumbnailLoad(this, ThumbnailSize.Drag, scaleWithDpi: false);
 
     public void CancelCacheThumbnailLoading() => ThumbnailService.CancelPaneThumbnailLoad(this);
 

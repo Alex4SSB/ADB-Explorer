@@ -14,23 +14,12 @@ public class SearchHighlightRangesConverter : IMultiValueConverter
     {
         if (values[0] is not string name
             || values[1] is not string query
-            || values[2] is not bool caseSensitive
-            || string.IsNullOrEmpty(name)
-            || string.IsNullOrEmpty(query))
+            || values[2] is not bool caseSensitive)
         {
             return Array.Empty<(int Start, int Length)>();
         }
 
-        if (FileHelper.ContainsWildcard(query))
-            return FileHelper.GetWildcardHighlightRanges(name, query, caseSensitive);
-
-        var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-        var ranges = new List<(int Start, int Length)>();
-
-        for (int i = 0; (i = name.IndexOf(query, i, comparison)) >= 0; i += query.Length)
-            ranges.Add((i, query.Length));
-
-        return ranges;
+        return SearchQuery.HighlightRanges(name, query, caseSensitive);
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)

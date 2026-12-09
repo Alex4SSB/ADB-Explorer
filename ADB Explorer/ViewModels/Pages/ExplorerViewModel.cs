@@ -223,14 +223,14 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
         ApplySortToView();
     }
 
-    private void OnCurrentThumbsSizeChanged(ThumbnailService.ThumbnailSize value)
+    private void OnCurrentThumbsSizeChanged(ThumbnailSize value)
     {
         Instance.IsIconView = ThumbnailService.IsIconLayout(value);
-        Instance.IsContentView = value is ThumbnailService.ThumbnailSize.Content;
+        Instance.IsContentView = value is ThumbnailSize.Content;
 
         // Device without unzip: force details view without clobbering saved sizes.
         // Tiles is drive-view only and must not overwrite the last explorer size.
-        if (value is ThumbnailService.ThumbnailSize.Tiles
+        if (value is ThumbnailSize.Tiles
             || Data.FileActions.IsDriveViewVisible
             || Data.FileActions.IsAppDriveThumbsLocked)
             return;
@@ -328,9 +328,9 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
         if (!isPaneSwitch)
         {
             Instance.IsIconView = ThumbnailService.IsIconLayout(Instance.CurrentThumbsSize);
-            Instance.IsContentView = Instance.CurrentThumbsSize is ThumbnailService.ThumbnailSize.Content;
+            Instance.IsContentView = Instance.CurrentThumbsSize is ThumbnailSize.Content;
 
-            if (Instance.CurrentThumbsSize is not ThumbnailService.ThumbnailSize.Tiles
+            if (Instance.CurrentThumbsSize is not ThumbnailSize.Tiles
                 && Data.RuntimeSettings.ThumbsSize != Instance.CurrentThumbsSize)
                 Data.RuntimeSettings.ThumbsSize = Instance.CurrentThumbsSize;
         }
@@ -554,9 +554,9 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
                 break;
 
             case nameof(AppSettings.SearchBox):
-                if (Data.Settings.SearchBox is SearchBox.SearchBoxMode.CurrentFolder && Data.FileActions.IsSearchMode)
+                if (Data.Settings.SearchBox is SearchBoxMode.CurrentFolder && Data.FileActions.IsSearchMode)
                     Data.RaiseExitSearchMode();
-                else if (Data.Settings.SearchBox is SearchBox.SearchBoxMode.AllSubfolders
+                else if (Data.Settings.SearchBox is SearchBoxMode.AllSubfolders
                          && !string.IsNullOrEmpty(Data.FileActions.ExplorerFilter))
                     Data.RaiseRunExplorerSearch();
 
@@ -567,7 +567,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
                 if (string.IsNullOrEmpty(Data.FileActions.ExplorerFilter))
                     break;
 
-                if (Data.Settings.SearchBox is SearchBox.SearchBoxMode.AllSubfolders)
+                if (Data.Settings.SearchBox is SearchBoxMode.AllSubfolders)
                     Data.RaiseRunExplorerSearch();
                 else
                     RefreshExplorerFilter();
@@ -577,7 +577,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
 
             case nameof(AppSettings.SearchContents):
             case nameof(AppSettings.SearchArchives):
-                if (Data.Settings.SearchBox is SearchBox.SearchBoxMode.AllSubfolders
+                if (Data.Settings.SearchBox is SearchBoxMode.AllSubfolders
                     && !string.IsNullOrEmpty(Data.FileActions.ExplorerFilter))
                     Data.RaiseRunExplorerSearch();
                 else
@@ -595,7 +595,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
         {
             case nameof(AppRuntimeSettings.ThumbsSize):
                 Instance.IsIconView = ThumbnailService.IsIconLayout(Data.RuntimeSettings.ThumbsSize);
-                Instance.IsContentView = Data.RuntimeSettings.ThumbsSize is ThumbnailService.ThumbnailSize.Content;
+                Instance.IsContentView = Data.RuntimeSettings.ThumbsSize is ThumbnailSize.Content;
                 break;
 
             default:
@@ -651,7 +651,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
                 break;
 
             case nameof(FileActionsEnable.ExplorerFilter):
-                if (Data.Settings.SearchBox is SearchBox.SearchBoxMode.AllSubfolders)
+                if (Data.Settings.SearchBox is SearchBoxMode.AllSubfolders)
                 {
                     Data.RaiseRunExplorerSearch();
                     break;
@@ -687,7 +687,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
         var query = Data.FileActions.ExplorerFilter?.Trim();
 
         if (!Data.Settings.SearchContents
-            || Data.Settings.SearchBox is not SearchBox.SearchBoxMode.CurrentFolder
+            || Data.Settings.SearchBox is not SearchBoxMode.CurrentFolder
             || string.IsNullOrEmpty(query)
             || EffectiveDevice is not { } device)
         {

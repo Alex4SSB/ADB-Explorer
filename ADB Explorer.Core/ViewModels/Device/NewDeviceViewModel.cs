@@ -88,6 +88,10 @@ public class NewDeviceViewModel : PairingDeviceViewModel
     {
         if (e.PropertyName == nameof(IpAddress))
             HostName = IsIpAddressValid ? null : IpAddress;
+
+        // Apps without a command requery (Avalonia) refresh the buttons from here
+        ConnectCommand.NotifyIsEnabledChanged();
+        ClearCommand.NotifyIsEnabledChanged();
     }
 
     public void ClearDevice()

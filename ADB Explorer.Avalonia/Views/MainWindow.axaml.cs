@@ -22,6 +22,8 @@ public partial class MainWindow : Window, IUserPrompts
         InitializeFileListMouse();
         InitializeRename();
         InitializeDragDrop();
+        InitializeSearch();
+        InitializeKeyGuard();
 
         // List items mark the right-button release handled while selecting, so the menu never opens on its own
         FileList.AddHandler(PointerPressedEvent, OnFileListPointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -65,6 +67,7 @@ public partial class MainWindow : Window, IUserPrompts
         base.OnDataContextChanged(e);
 
         AttachSidebar(ViewModel);
+        AttachViews(ViewModel);
         OnViewModelForRename(_renameViewModel, ViewModel);
         _renameViewModel = ViewModel;
 

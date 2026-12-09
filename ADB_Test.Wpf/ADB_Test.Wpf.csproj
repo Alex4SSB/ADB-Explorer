@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests of the WPF app and of code still in it, including the device and emulator tests and the UI tests
+       (Debug build on a hidden desktop, driven through its debug pipe). Shared-code tests are in ADB_Test. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Platforms>x64</Platforms>
+    <SupportedOSPlatformVersion>10.0.18362.0</SupportedOSPlatformVersion>
+    <Configurations>Debug;Release;Deploy</Configurations>
+    <RootNamespace>ADB_Test</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="4.0.2" />
+    <PackageReference Include="MSTest.TestFramework" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ADB Explorer\ADB Explorer.csproj" />
+  </ItemGroup>
+
+  <!-- The app references AdvancedSharpAdbClient as a raw DLL (our fork), which doesn't flow through the ProjectReference -->
+  <ItemGroup>
+    <Reference Include="AdvancedSharpAdbClient">
+      <HintPath>..\ADB Explorer\Libs\AdvancedSharpAdbClient\net10.0\AdvancedSharpAdbClient.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('..\ADB Explorer\FaroCollector.url')">
+    <Content Include="..\ADB Explorer\FaroCollector.url" Link="FaroCollector.url" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Tests read the Android SDK folder from AndroidSdk.path (gitignored, per machine).
+       Create it by hand with the path of the folder that holds platform-tools_<version>. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="AndroidSdkPathFile" Value="$(MSBuildProjectDirectory)\AndroidSdk.path" />
+  </ItemGroup>
+
+</Project>

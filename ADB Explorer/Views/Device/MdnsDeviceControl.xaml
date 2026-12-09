@@ -136,7 +136,7 @@
                 <Image
                     Margin="6"
                     RenderOptions.EdgeMode="Aliased"
-                    Source="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=QrClass.Image}" />
+                    Source="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=QrClass.PairingString, Converter={x:Static converters:QrImageConverter.Instance}}" />
             </Border>
             <controls:SimpleStackPanel
                 Margin="14,16"

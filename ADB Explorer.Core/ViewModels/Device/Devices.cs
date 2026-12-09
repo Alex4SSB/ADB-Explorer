@@ -1,4 +1,4 @@
-namespace ADB_Explorer.ViewModels;
+﻿namespace ADB_Explorer.ViewModels;
 
 public partial class Devices : ObservableObject
 {
@@ -19,6 +19,12 @@ public partial class Devices : ObservableObject
 
     [ObservableProperty]
     public partial NewDeviceViewModel? DeviceToConnect { get; set; }
+    partial void OnDeviceToConnectChanged(NewDeviceViewModel? oldValue, NewDeviceViewModel? newValue)
+    {
+        oldValue?.NotifyConnectionProgress();
+        newValue?.NotifyConnectionProgress();
+    }
+
     partial void OnDeviceToConnectChanged(NewDeviceViewModel? value)
     {
         if (value is not null)
@@ -554,8 +560,8 @@ public static bool IsShown(DeviceViewModel device, Devices? devicesObject)
         if (device is HistoryDeviceViewModel hist)
         {
             // if there's any device with the IP of a history device - hide the history device
-            return CoreData.Settings.SaveDevices && !devicesObject.LogicalDeviceViewModels.Any(logical => logical.IpAddress == hist.IpAddress || logical.IpAddress == hist.HostName)
-                    && !devicesObject.ServiceDeviceViewModels.Any(service => service.IpAddress == hist.IpAddress || service.IpAddress == hist.HostName);
+            return CoreData.Settings.SaveDevices && !devicesObject.LogicalDeviceViewModels.Any(logical => IsHistoryAddress(hist, logical.IpAddress))
+                    && !devicesObject.ServiceDeviceViewModels.Any(service => IsHistoryAddress(hist, service.IpAddress));
         }
 
         if (device is ServiceDeviceViewModel service)
@@ -614,6 +620,10 @@ public static bool IsShown(DeviceViewModel device, Devices? devicesObject)
         return true;
     }
 
+
+    /// <summary>A device whose IP isn't read yet (empty) doesn't match a saved device with no host name.</summary>
+    internal static bool IsHistoryAddress(HistoryDeviceViewModel hist, string? address)
+        => !string.IsNullOrEmpty(address) && (address == hist.IpAddress || address == hist.HostName);
 
     public static bool EmulatorMatchesPackage(LogicalDeviceViewModel logical, EmulatorPackageDeviceViewModel emuPkg)
     {

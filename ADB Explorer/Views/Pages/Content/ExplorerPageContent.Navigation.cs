@@ -455,6 +455,6 @@ public partial class ExplorerPageContent
         RuntimeSettings.SelectedDrive = ExplorerList.DriveListView.SelectedItem as DriveViewModel;
         FileActionLogic.UpdateFileActions();
 
-        Instance.CurrentThumbsSize = ThumbnailService.ThumbnailSize.Tiles;
+        Instance.CurrentThumbsSize = ThumbnailSize.Tiles;
     }
 }

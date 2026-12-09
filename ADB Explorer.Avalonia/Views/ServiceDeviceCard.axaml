@@ -1,0 +1,67 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.ServiceDeviceCard"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:core="using:ADB_Explorer.ViewModels"
+    xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    Width="250"
+    Margin="5"
+    x:DataType="core:ServiceDeviceViewModel">
+    <!--  A phone found by mDNS that offers to pair: its Wireless debugging pairing code is typed here  -->
+    <Border Classes="deviceCard">
+        <StackPanel>
+            <Grid Margin="0,2" ColumnDefinitions="Auto,*">
+                <ContentControl
+                    Width="28"
+                    Height="28"
+                    ToolTip.Tip="{Binding Tooltip}">
+                    <ContentControl.Content>
+                        <MultiBinding Converter="{x:Static m:DeviceCardConverters.TypeIcon}">
+                            <Binding Path="Type" />
+                            <Binding Path="TypeIcon" />
+                        </MultiBinding>
+                    </ContentControl.Content>
+                </ContentControl>
+                <TextBlock
+                    Grid.Column="1"
+                    Margin="8,0"
+                    VerticalAlignment="Center"
+                    Text="{Binding IpAddress}"
+                    TextWrapping="Wrap" />
+            </Grid>
+
+            <Panel Margin="0,6,0,10">
+                <Separator Margin="0" IsVisible="{Binding !IsPairingInProgress}" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsPairingInProgress}" />
+            </Panel>
+
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="Auto,*">
+                    <c:AppIconView
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        Icon="Apps"
+                        Size="18"
+                        ToolTip.Tip="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_CODE}" />
+                    <TextBox
+                        Grid.Column="1"
+                        MaxLength="7"
+                        Text="{Binding UIPairingCode}"
+                        Watermark="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_CODE}" />
+                </Grid>
+                <Button
+                    HorizontalAlignment="Center"
+                    Classes="accent"
+                    Command="{Binding PairCommand.Command}"
+                    Content="{x:Static strings:Resources.S_BUTTON_PAIR}" />
+                <TextBlock
+                    Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                    IsVisible="{Binding HasPairingError}"
+                    Text="{Binding PairingError}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

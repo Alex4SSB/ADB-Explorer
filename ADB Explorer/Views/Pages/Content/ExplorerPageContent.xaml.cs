@@ -123,7 +123,7 @@ public partial class ExplorerPageContent : UserControl
             if (!IsActiveInstance || _isRestoringSearch)
                 return;
 
-            if (Settings.SearchBox is SearchBox.SearchBoxMode.AllSubfolders)
+            if (Settings.SearchBox is SearchBoxMode.AllSubfolders)
             {
                 _searchDebounceTimer.Stop();
                 _searchDebounceTimer.Start();

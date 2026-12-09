@@ -54,6 +54,9 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
         return new(file.FullName, file.FullPath, kind, file.Type, file.Size, file.ModifiedTime) { File = file };
     }
 
+    /// <summary>A search result's folder, shown under its name; null outside search results.</summary>
+    public string? SearchFolder { get; init; }
+
     /// <summary>The listed file this row shows, which the shared file action rules read.</summary>
     public FileClassBase? File { get; init; }
 
@@ -65,6 +68,9 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
 
     /// <summary>Whether the name is being edited inline. A reference, so copies made with <c>with</c> share it.</summary>
     public RenameState Rename { get; init; } = new();
+
+    /// <summary>The row's thumbnail in the Content and icon views, shared by copies made with <c>with</c>.</summary>
+    public ThumbnailSlot Thumb { get; init; } = new();
 
     /// <summary>Folders, and links that may point at one (/sdcard is a link); opening them lists them.</summary>
     public bool IsFolderLike => Kind is FileKind.Folder or FileKind.Link;

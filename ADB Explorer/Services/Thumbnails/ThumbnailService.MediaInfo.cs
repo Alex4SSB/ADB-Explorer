@@ -37,7 +37,7 @@ public static partial class ThumbnailService
                 }
 
                 if (pushed.Count > 0)
-                    RecordMediaInfo(serialNumber, pushed);
+                    ThumbnailStore.RecordMediaInfo(serialNumber, pushed);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -151,7 +151,7 @@ public static partial class ThumbnailService
                 height = positive(Ole32.PROPERTYKEY.System.Image.VerticalSize);
             }
 
-            Size? resolution = null;
+            MediaResolution? resolution = null;
             if (width is { } x && height is { } y)
                 resolution = new(x, y);
 
@@ -175,41 +175,5 @@ public static partial class ThumbnailService
         {
             return null;
         }
-    }
-
-    /// <summary>
-    /// Adds the data of the pushed files to their cache entries (the pushed file's data wins), or keeps it in entries
-    /// of its own until the device's media database or a custom thumbnail gives them a thumbnail.
-    /// </summary>
-    private static void RecordMediaInfo(string serialNumber, List<(string Path, ThumbnailInfo Info)> pushed)
-    {
-        if (GetDeviceThumbsInfo(serialNumber) is not DeviceThumbnailInfo deviceInfo)
-            return;
-
-        UpdateDeviceCache(deviceInfo);
-
-        deviceInfo = GetCachedDeviceInfo(serialNumber);
-        if (string.IsNullOrEmpty(deviceInfo.DeviceId))
-            return;
-
-        lock (GetDeviceCsvLock(deviceInfo.DeviceId))
-        {
-            deviceInfo = GetCachedDeviceInfo(serialNumber);
-            if (deviceInfo.ThumbnailPathCache is null)
-                return;
-
-            foreach (var (path, info) in pushed)
-            {
-                deviceInfo.ThumbnailPathCache[path] = deviceInfo.ThumbnailPathCache.TryGetValue(path, out var existing) && !existing.IsInfoOnly
-                    ? existing.WithMediaInfo(info)
-                    : info;
-            }
-
-            UpdateCache(deviceInfo);
-            WriteThumbsCacheToCsvFile(deviceInfo.DeviceId, deviceInfo.ThumbnailPathCache);
-        }
-
-        foreach (var (path, _) in pushed)
-            ThumbnailUpdated?.Invoke(serialNumber, path);
     }
 }

@@ -1,12 +1,10 @@
-﻿namespace ADB_Explorer.Services;
+using QRCoder;
 
+namespace ADB_Explorer.Services;
+
+/// <summary>Whether adb's mDNS discovery runs, and the QR code phones scan to pair with this PC.</summary>
 public class MdnsService : ObservableObject
 {
-    public MdnsService()
-    {
-        _state = MdnsState.Disabled;
-    }
-
     public enum MdnsState
     {
         Disabled,
@@ -15,7 +13,7 @@ public class MdnsService : ObservableObject
         Running,
     }
 
-    private MdnsState _state;
+    private MdnsState _state = MdnsState.Disabled;
     public MdnsState State
     {
         get => _state;
@@ -84,7 +82,7 @@ public class MdnsService : ObservableObject
     public void Restart()
     {
         AdbService.KillAdbServer();
-        if (AdbHelper.CurrentAdbState.Status is not AdbStatus.Valid)
+        if (AdbState.Current.Status is not AdbStatus.Valid)
             return;
 
         State = MdnsState.Disabled;
@@ -112,13 +110,13 @@ public class MdnsService : ObservableObject
                 }
             }
 
-            App.SafeInvoke(() => State = newState);
+            PlatformServices.Dispatcher.Invoke(() => State = newState);
         });
         Task.Run(async () =>
         {
             while (State is MdnsState.InProgress)
             {
-                App.SafeInvoke(UpdateProgress);
+                PlatformServices.Dispatcher.Invoke(UpdateProgress);
                 await Task.Delay(AdbExplorerConst.MDNS_STATUS_UPDATE_INTERVAL);
             }
         });
@@ -136,23 +134,38 @@ public class MdnsService : ObservableObject
         }
     }
 
+    /// <summary>A pairing service name and password, as the QR code phones scan; each app draws <see cref="Modules"/> itself.</summary>
     public class PairingQrClass
     {
-        public string ServiceName { get; }
-        public string Password { get; }
-        public SolidColorBrush Background { get; }
-        public SolidColorBrush Foreground { get; }
+        public string ServiceName { get; } = AdbExplorerConst.PAIRING_SERVICE_PREFIX + RandomString.GetUniqueKey(10);
 
-        public DrawingImage Image => string.IsNullOrEmpty(PairingString) ? null : QrGenerator.GenerateQR(PairingString, Background, Foreground);
+        public string Password { get; } = RandomString.GetUniqueKey(12);
+
         public string PairingString => WiFiPairingService.CreatePairingString(ServiceName, Password);
 
-        public PairingQrClass()
-        {
-            ServiceName = AdbExplorerConst.PAIRING_SERVICE_PREFIX + RandomString.GetUniqueKey(10);
-            Password = RandomString.GetUniqueKey(12);
+        private bool[,]? _modules;
 
-            Background = (SolidColorBrush)App.Current.FindResource("QrBackgroundBrush");
-            Foreground = (SolidColorBrush)App.Current.FindResource("QrForegroundBrush");
+        /// <summary>The QR code's dark modules, [row, column], including its quiet zone.</summary>
+        public bool[,] Modules => _modules ??= CreateModules(PairingString);
+
+        public static QRCodeData CreateData(string text)
+        {
+            using QRCodeGenerator generator = new();
+            return generator.CreateQrCode(text, QRCodeGenerator.ECCLevel.Q);
+        }
+
+        private static bool[,] CreateModules(string text)
+        {
+            var rows = CreateData(text).ModuleMatrix;
+            var modules = new bool[rows.Count, rows.Count];
+
+            for (int y = 0; y < rows.Count; y++)
+            {
+                for (int x = 0; x < rows.Count; x++)
+                    modules[y, x] = rows[y][x];
+            }
+
+            return modules;
         }
     }
 }

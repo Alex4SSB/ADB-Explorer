@@ -566,6 +566,19 @@ public static class AppActions
 
 }
 
+/// <summary>
+/// A file action's shortcut, which a text box, the preview editor or a password box keeps to itself:
+/// Alt+Up or Ctrl+R typed while renaming or searching must not navigate or refresh.
+/// </summary>
+public class FileActionGesture(KeyGesture gesture) : KeyGesture(gesture.Key, gesture.Modifiers, gesture.DisplayString)
+{
+    public override bool Matches(object targetElement, InputEventArgs inputEventArgs)
+        => base.Matches(targetElement, inputEventArgs) && !IsTextEditor(Keyboard.FocusedElement);
+
+    public static bool IsTextEditor(IInputElement? element)
+        => element is System.Windows.Controls.Primitives.TextBoxBase or PasswordBox or ICSharpCode.AvalonEdit.Editing.TextArea;
+}
+
 public class FileAction : ObservableObject
 {
     public enum FileActionType
@@ -679,7 +692,7 @@ public class FileAction : ObservableObject
     /// <summary>Additional shortcuts for the same command; listed in the tooltip.</summary>
     public KeyGesture[] ExtraGestures { get; init; } = [];
 
-    public IEnumerable<KeyBinding> ExtraKeyBindings => ExtraGestures.Select(gesture => new KeyBinding(Command.Command, gesture));
+    public IEnumerable<KeyBinding> ExtraKeyBindings => ExtraGestures.Select(gesture => new KeyBinding(Command.Command, new FileActionGesture(gesture)));
 
     public string GestureString => Gesture is null ? null : FormatGesture(Gesture);
 
@@ -711,7 +724,7 @@ public class FileAction : ObservableObject
         Info = info;
 
         if (gesture is not null)
-            KeyBinding = new(Command.Command, gesture);
+            KeyBinding = new(Command.Command, new FileActionGesture(gesture));
 
         UseForGesture = useForGesture;
 

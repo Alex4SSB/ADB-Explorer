@@ -58,7 +58,7 @@ public partial class ExplorerPageContent
 
         // A restored search brings its own settings, folder and view along, so none of these can rule it out.
         if (restore is null
-            && (Settings.SearchBox is not SearchBox.SearchBoxMode.AllSubfolders
+            && (Settings.SearchBox is not SearchBoxMode.AllSubfolders
                 || !Instance.FileList.Actions.IsExplorerVisible
                 || Instance.FileList.Actions.IsAppDrive
                 || Instance.FileList.Actions.IsRecycleBin))

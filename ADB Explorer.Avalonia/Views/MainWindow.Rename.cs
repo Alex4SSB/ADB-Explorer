@@ -88,7 +88,7 @@ public partial class MainWindow
         if (ViewModel is not { } viewModel)
             return;
 
-        // The list's F2 key binding doesn't fire once a row is focused
+        // F2 has no key binding: Avalonia runs bindings even for a handled key, which would end the rename it starts
         if (RenameItemOf(e.Source, out var box) is not { } item)
         {
             if (e.Key is Key.F2 && e.KeyModifiers is KeyModifiers.None && viewModel.RenameCommand.CanExecute(null))
@@ -116,6 +116,10 @@ public partial class MainWindow
             case Key.F2:
                 viewModel.CommitRename(item, box!.Text ?? "");
                 FocusList();
+                e.Handled = true;
+                break;
+            // The box has no use for Alt+arrows, and the list would take them to move focus out of the edit
+            case Key.Up or Key.Down or Key.Left or Key.Right when e.KeyModifiers.HasFlag(KeyModifiers.Alt):
                 e.Handled = true;
                 break;
         }

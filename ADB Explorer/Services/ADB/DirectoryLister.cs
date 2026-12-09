@@ -9,9 +9,6 @@ public class DirectoryLister(LogicalDeviceViewModel device, Func<FileClass, File
     protected override FileClass BuildLocation(string path, LocationInfo? info, FileClass? source, ShellIdentity? identity, DriveRestrictions restrictions)
         => FileClass.BuildCurrentLocation(path, info, source, identity, restrictions, Device.ID);
 
-    protected override IEnumerable<FileStat> SearchArchiveEntries(string rootPath, string query, CancellationToken cancellationToken)
-        => ArchiveHelper.SearchArchiveEntries(Device.ID, rootPath, query, cancellationToken);
-
     protected override void OnLocationResolved(FileClass location, string path, bool listingComplete)
     {
         if (ArchivePath.IsArchivePath(path, Device.ID)

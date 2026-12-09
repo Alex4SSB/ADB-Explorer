@@ -201,6 +201,19 @@
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_SEARCH_WEB}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.GlobeSearch}" Size="18" />
         </Button>
+        <!--  View size, as the Windows app's ThumbsSizeSelector; items are built when it opens  -->
+        <Button
+            Classes="toolItem"
+            IsEnabled="{Binding CanChangeViewSize}"
+            ToolTip.Tip="{x:Static strings:Resources.S_THUMBSIZE_TITLE}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:AppIconView Icon="Grid" Size="18" />
+                <c:AppIconView Icon="ChevronDown" Size="12" />
+            </StackPanel>
+            <Button.Flyout>
+                <MenuFlyout Opening="OnViewSizeOpening" Placement="BottomEdgeAlignedLeft" />
+            </Button.Flyout>
+        </Button>
         <Button Classes="toolItem" ToolTip.Tip="{x:Static strings:Resources.S_MENU_MORE}">
             <c:AppIconView Icon="More" Size="20" />
             <Button.Flyout>

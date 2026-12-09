@@ -1,6 +1,6 @@
 ﻿namespace ADB_Explorer.Services;
 
-public static partial class ThumbnailService
+public static partial class ThumbnailStore
 {
     private const string CSV_CACHE_FILE = "thumbnailInfo.csv";
 
@@ -49,21 +49,39 @@ public static partial class ThumbnailService
         if (thumbnailPathCache.Count == 0)
             return;
 
-        var deviceDir = Path.Combine(Data.AppDataPath, deviceId);
+        var deviceDir = Path.Combine(Platform.AppDataPath, deviceId);
         if (!Directory.Exists(deviceDir))
             Directory.CreateDirectory(deviceDir);
 
-        var csvLines = thumbnailPathCache.ToArray().Select(kvp => $"{kvp.Key}|{kvp.Value.ToCsv()}");
-        var csvContent = string.Join(Environment.NewLine, csvLines);
-        var savePath = Path.Combine(deviceDir, CSV_CACHE_FILE);
+        WriteThumbsCsv(Path.Combine(deviceDir, CSV_CACHE_FILE), thumbnailPathCache);
+    }
 
-        File.WriteAllText(savePath, csvContent, CsvEncoding);
+    internal static void WriteThumbsCsv(string savePath, Dictionary<string, ThumbnailInfo> thumbnailPathCache)
+    {
+        // Written line by line: this runs after every custom pull, and the whole file as one string
+        // put a large object heap string (and its builder's buffers) in memory each time
+        using var writer = new StreamWriter(savePath, false, CsvEncoding);
+        var first = true;
+        foreach (var (key, info) in thumbnailPathCache.ToArray())
+        {
+            if (!first)
+                writer.Write(Environment.NewLine);
+
+            first = false;
+            writer.Write(key);
+            writer.Write('|');
+            writer.Write(info.ToCsv());
+        }
     }
 
     private static Dictionary<string, ThumbnailInfo> ReadThumbsCacheFromCsvFile(string deviceId)
     {
+        return ReadThumbsCsv(Path.Combine(Platform.AppDataPath, deviceId, CSV_CACHE_FILE));
+    }
+
+    internal static Dictionary<string, ThumbnailInfo> ReadThumbsCsv(string csvPath)
+    {
         var cache = new Dictionary<string, ThumbnailInfo>();
-        var csvPath = Path.Combine(Data.AppDataPath, deviceId, CSV_CACHE_FILE);
         if (!File.Exists(csvPath))
             return cache;
 
@@ -102,7 +120,7 @@ public static partial class ThumbnailService
     {
         try
         {
-            var path = Path.Combine(Data.AppDataPath, deviceId, MEDIA_SYNC_FILE);
+            var path = Path.Combine(Platform.AppDataPath, deviceId, MEDIA_SYNC_FILE);
             return File.Exists(path) && long.TryParse(File.ReadAllText(path).Trim(), out var time) ? time : null;
         }
         catch
@@ -118,7 +136,7 @@ public static partial class ThumbnailService
 
         try
         {
-            var deviceDir = Path.Combine(Data.AppDataPath, deviceId);
+            var deviceDir = Path.Combine(Platform.AppDataPath, deviceId);
             Directory.CreateDirectory(deviceDir);
             File.WriteAllText(Path.Combine(deviceDir, MEDIA_SYNC_FILE), time.ToString());
         }
@@ -132,7 +150,7 @@ public static partial class ThumbnailService
 
         try
         {
-            File.Delete(Path.Combine(Data.AppDataPath, deviceId, MEDIA_SYNC_FILE));
+            File.Delete(Path.Combine(Platform.AppDataPath, deviceId, MEDIA_SYNC_FILE));
         }
         catch
         { }
@@ -234,7 +252,7 @@ public static partial class ThumbnailService
         var picsResponse = GetThumbsFromDevice(deviceInfo, MediaType.images, since, ct);
         var thumbnailMap = ParseThumbnailMap(picsResponse, MediaType.images);
 
-        string moviesResponse = Data.Settings.MovieThumbsEnabled
+        string moviesResponse = CoreData.Settings.MovieThumbsEnabled
             ? GetThumbsFromDevice(deviceInfo, MediaType.video, since, ct)
             : "";
 
@@ -246,7 +264,7 @@ public static partial class ThumbnailService
         return entries.ToDictionary();
     }
 
-    private static void UpdateThumbnailInfo(string serialNumber, string id, Size? resolution = null, long? fileSize = null)
+    private static void UpdateThumbnailInfo(string serialNumber, string id, MediaResolution? resolution = null, long? fileSize = null)
     {
         var deviceInfo = GetCachedDeviceInfo(serialNumber);
         if (string.IsNullOrEmpty(deviceInfo.DeviceId) || deviceInfo.ThumbnailPathCache is null)
@@ -289,7 +307,7 @@ public static partial class ThumbnailService
     private static string? GetLocalThumbDirectory(DeviceThumbnailInfo deviceInfo, ThumbnailInfo info)
         => string.IsNullOrEmpty(info.LocalFolder)
             ? deviceInfo.LocalThumbnailDir
-            : Path.Combine(Data.AppDataPath, deviceInfo.DeviceId, info.LocalFolder);
+            : Path.Combine(Platform.AppDataPath, deviceInfo.DeviceId, info.LocalFolder);
 
     private static string? GetLocalThumbFilePath(DeviceThumbnailInfo deviceInfo, ThumbnailInfo info)
     {
@@ -340,30 +358,32 @@ public static partial class ThumbnailService
 
         Directory.CreateDirectory(localDir);
 
-        var androidPath = FileHelper.ConcatPaths(androidDir, info.Id);
+        var androidPath = PathHelper.ConcatPaths(androidDir, info.Id);
         var localPath = Path.Combine(localDir, info.Id);
-        var source = new SyncFile(androidPath, AbstractFile.FileType.File);
-        var target = SyncFile.MergeToWindowsPath(source, localDir);
-        target.UpdatePath(localPath);
         var id = info.Id;
 
-        var op = FileSyncOperation.PullFile(source, target, device, App.AppDispatcher);
-        op.WhenCompleted(() =>
+        Platform.PullFile(device, androidPath, localPath, completed =>
         {
+            if (!completed)
+                return;
+
+            // Still empty on the device: dropped, so the photo pulled in its place isn't overwritten next time
+            if (File.Exists(localPath) && new FileInfo(localPath).Length == 0)
+            {
+                File.Delete(localPath);
+                return;
+            }
+
             long? size = File.Exists(localPath) ? new FileInfo(localPath).Length : null;
             UpdateThumbnailInfo(device.SerialNumber, id, fileSize: size);
         });
-
-        op.Start();
     }
 
-    private static Size? ReadImageResolution(string filePath)
+    private static MediaResolution? ReadImageResolution(string filePath)
     {
         try
         {
-            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var frame = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
-            return new Size(frame.PixelWidth, frame.PixelHeight);
+            return Platform.ReadImageSize(filePath);
         }
         catch
         {
@@ -394,7 +414,7 @@ public static partial class ThumbnailService
 
     private static DeviceThumbnailInfo SetDeviceLocalDir(DeviceThumbnailInfo deviceInfo)
     {
-        var deviceDir = Path.Combine(Data.AppDataPath, deviceInfo.DeviceId);
+        var deviceDir = Path.Combine(Platform.AppDataPath, deviceInfo.DeviceId);
         deviceInfo.LocalThumbnailDir = Path.Combine(deviceDir, Path.GetFileName(deviceInfo.DevicePicturesThumbnailDir));
 
         return deviceInfo;
@@ -406,8 +426,7 @@ public static partial class ThumbnailService
         if (!deviceInfo.HasThumbnailSupport)
             return;
 
-        var device = Data.DevicesObject.LogicalDeviceViewModels.FirstOrDefault(d => d.SerialNumber == deviceInfo.DeviceId);
-        if (device is null)
+        if (FindDevice(deviceInfo.DeviceId) is not { } device)
             return;
 
         ThumbnailProgressChanged?.Invoke(ThumbnailStep.CheckingUpdates, true);
@@ -416,7 +435,7 @@ public static partial class ThumbnailService
 
         if (Directory.Exists(deviceInfo.LocalThumbnailDir) && deviceInfo.ThumbnailPathCache is { Count: > 1 } cache)
         {
-            var parent = FileHelper.GetParentPath(deviceInfo.LocalThumbnailDir);
+            var parent = PathHelper.GetParentPath(deviceInfo.LocalThumbnailDir);
             filesToReplace = [.. cache.Where(kvp => kvp.Value.LastUpdate != DateTime.MinValue && kvp.Value.IsOverdue).Select(thumb => Path.Combine(parent, thumb.Value.Id))];
         }
         else
@@ -431,91 +450,74 @@ public static partial class ThumbnailService
         if (filesToReplace.Count > 0)
             modifiedAfter = null;
 
-        FileClass pics = deviceInfo.DeviceImageThumbnailDirs.Length > 0
-            ? new("", deviceInfo.DeviceImageThumbnailDirs[0], AbstractFile.FileType.Folder)
-            : new("", deviceInfo.DevicePicturesThumbnailDir, AbstractFile.FileType.Folder);
+        List<string> folders;
+        if (deviceInfo.DeviceImageThumbnailDirs.Length > 0)
+            folders = [.. deviceInfo.DeviceImageThumbnailDirs];
+        else
+            folders = [deviceInfo.DevicePicturesThumbnailDir];
 
-        IEnumerable<FileClass> picFolders = deviceInfo.DeviceImageThumbnailDirs.Length > 0
-            ? deviceInfo.DeviceImageThumbnailDirs.Select(dir => new FileClass("", dir, AbstractFile.FileType.Folder))
-            : [pics];
+        if (deviceInfo.DeviceMoviesThumbnailDir is not null)
+            folders.Add(deviceInfo.DeviceMoviesThumbnailDir);
 
-        FileClass movies = deviceInfo.DeviceMoviesThumbnailDir is null
-            ? new("", "", AbstractFile.FileType.Unknown)
-            : new("", deviceInfo.DeviceMoviesThumbnailDir, AbstractFile.FileType.Folder);
+        folders.RemoveAll(string.IsNullOrEmpty);
 
-        var deviceDir = FileHelper.GetParentPath(deviceInfo.LocalThumbnailDir);
+        var deviceDir = PathHelper.GetParentPath(deviceInfo.LocalThumbnailDir);
 
         Task.Run(() =>
         {
-            var token = Data.DeviceCts.Token;
+            var token = CoreData.GetDeviceToken();
             if (token.IsCancellationRequested)
             {
                 ThumbnailProgressChanged?.Invoke(ThumbnailStep.CheckingUpdates, false);
                 return;
             }
 
-            var opsList = FileActionLogic.SilentPullFiles(device, deviceDir, Data.Settings.ThumbAndIconConcurrency, filesToReplace, modifiedAfter, [.. picFolders, movies]).ToList();
+            int completedFiles = 0;
+            int totalFiles = 0;
+
+            void started(int total)
+            {
+                Volatile.Write(ref totalFiles, total);
+                ThumbnailProgressChanged?.Invoke(ThumbnailStep.CheckingUpdates, false);
+                ThumbnailProgressChanged?.Invoke(ThumbnailStep.Pulling, true);
+                ThumbnailPullingProgressUpdated?.Invoke(0, total);
+            }
+
+            void fileDone(string androidPath)
+            {
+                UpdateThumbnailInfo(deviceInfo.DeviceId, PathHelper.GetFullName(androidPath));
+                ThumbnailPullingProgressUpdated?.Invoke(Interlocked.Increment(ref completedFiles), Volatile.Read(ref totalFiles));
+            }
+
+            // Called however the pulls end, so one failure doesn't leave the progress showing
+            void finished(bool allCompleted)
+            {
+                ThumbnailProgressChanged?.Invoke(ThumbnailStep.Pulling, false);
+
+                // A failed pull would be skipped by the next listing, which starts at the sync time
+                if (allCompleted)
+                    CommitMediaSync(deviceInfo.DeviceId);
+            }
+
+            var count = Platform.PullFolders(device, deviceDir, filesToReplace, modifiedAfter, folders, started, fileDone, finished);
 
             ThumbnailProgressChanged?.Invoke(ThumbnailStep.CheckingUpdates, false);
 
             // A navigation cut the listing short - it may have missed thumbnails, so the sync time stays
-            if (token.IsCancellationRequested)
+            if (count < 0 || token.IsCancellationRequested)
                 return;
 
-            if (opsList.Count == 0)
+            if (count == 0)
             {
                 CommitMediaSync(deviceInfo.DeviceId);
                 return;
-            }
-
-            ThumbnailProgressChanged?.Invoke(ThumbnailStep.Pulling, true);
-
-            int totalFiles = opsList.Sum(op => op.FilePath.Children.Count);
-            int completedFiles = 0;
-            int completedOps = 0;
-            int failedOps = 0;
-            int totalOps = opsList.Count;
-
-            ThumbnailPullingProgressUpdated?.Invoke(0, totalFiles);
-
-            foreach (var operation in opsList)
-            {
-                NotifyCollectionChangedEventHandler collectionChangedHandler = (sender, e) =>
-                {
-                    e.NewItems?.OfType<AdbSyncProgressInfo>().Where(u => u.CurrentFilePercentage == 100).ForEach(update =>
-                    {
-                        UpdateThumbnailInfo(deviceInfo.DeviceId, FileHelper.GetFullName(update.AndroidPath));
-                        int newCompleted = Interlocked.Increment(ref completedFiles);
-                        ThumbnailPullingProgressUpdated?.Invoke(newCompleted, totalFiles);
-                    });
-                };
-
-                operation.ProgressUpdates.CollectionChanged += collectionChangedHandler;
-
-                // Counted however each pull ends, so one failure doesn't leave the progress showing.
-                operation.WhenFinished(status =>
-                {
-                    operation.ProgressUpdates.CollectionChanged -= collectionChangedHandler;
-
-                    if (status is not FileOperation.OperationStatus.Completed)
-                        Interlocked.Increment(ref failedOps);
-
-                    if (Interlocked.Increment(ref completedOps) != totalOps)
-                        return;
-
-                    ThumbnailProgressChanged?.Invoke(ThumbnailStep.Pulling, false);
-
-                    // A failed pull would be skipped by the next listing, which starts at the sync time
-                    if (Volatile.Read(ref failedOps) == 0)
-                        CommitMediaSync(deviceInfo.DeviceId);
-                });
             }
 
             DeviceThumbsToCsv(GetDeviceThumbsInfo(deviceInfo.DeviceId));
         });
     }
 
-    private static IEnumerable<KeyValuePair<string, ThumbnailInfo>> ParseThumbnailMap(string stdout, MediaType type)
+    internal static IEnumerable<KeyValuePair<string, ThumbnailInfo>> ParseThumbnailMap(string stdout, MediaType type)
     {
         Regex re = type switch
         {
@@ -533,7 +535,7 @@ public static partial class ThumbnailService
             var resX = match.Groups["ResX"];
             var resY = match.Groups["ResY"];
             
-            Size? resolution = null;
+            MediaResolution? resolution = null;
             if (resX.Success && resY.Success)
             {
                 resolution = new(double.Parse(resX.Value), double.Parse(resY.Value));

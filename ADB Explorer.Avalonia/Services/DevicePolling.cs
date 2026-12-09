@@ -1,4 +1,4 @@
-using ADB_Explorer.Models;
+﻿using ADB_Explorer.Models;
 using ADB_Explorer.Platform;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
@@ -19,6 +19,14 @@ public sealed class DevicePolling(Devices devices)
     /// <summary>Raised on the UI thread after the open device's drives changed.</summary>
     public event Action? DrivesChanged;
 
+    public MdnsService? Mdns { get; init; }
+
+    /// <summary>Raised on the UI thread after emulators and AVD packages were updated, which can change what the page shows.</summary>
+    public event Action? EmulatorsChanged;
+
+    /// <summary>Set while the Devices page shows: only it lists the pairing services mDNS finds.</summary>
+    public bool PollServices { get; set; }
+
     public void Start(CancellationToken cancellationToken) => _ = Task.Run(() => RunAsync(cancellationToken), cancellationToken);
 
     private async Task RunAsync(CancellationToken cancellationToken)
@@ -27,14 +35,17 @@ public sealed class DevicePolling(Devices devices)
         {
             try
             {
-                PollDevices(cancellationToken);
+                // As the Windows app: with device polling off, the Devices page's refresh button lists them
+                if (CoreData.Settings.PollDevices)
+                    await RefreshDevicesAsync(cancellationToken);
 
                 if (_tick++ % SlowPollEvery == 0)
                 {
                     if (CoreData.Settings.PollBattery)
                         PollBattery(cancellationToken);
 
-                    await PollDrivesAsync(devices.Current, cancellationToken);
+                    if (CoreData.Settings.PollDrives)
+                        await PollDrivesAsync(devices.Current, cancellationToken);
                 }
             }
             catch (OperationCanceledException)
@@ -58,16 +69,43 @@ public sealed class DevicePolling(Devices devices)
         }
     }
 
-    private void PollDevices(CancellationToken cancellationToken)
+    /// <summary>Lists devices, emulators and, on the Devices page, pairing services; once from the refresh button.</summary>
+    public async Task RefreshDevicesAsync(CancellationToken cancellationToken)
+    {
+        var snapshots = PollDevices(cancellationToken);
+        PollEmulators(snapshots, cancellationToken);
+
+        if (PollServices && Mdns is { State: MdnsService.MdnsState.Running } mdns)
+            await ServicePairing.ListServicesAsync(devices, mdns, WiFiPairingService.GetServices(cancellationToken), cancellationToken);
+    }
+
+    private List<DeviceSnapshot> PollDevices(CancellationToken cancellationToken)
     {
         var snapshots = AdbService.GetDevices(cancellationToken).ToList();
         var serialsResolved = AdbService.ResolveRemoteSerials(snapshots, cancellationToken);
         snapshots = AdbService.ApplyLockStates(snapshots, cancellationToken);
         if (!serialsResolved && !devices.DevicesChanged(snapshots))
-            return;
+            return snapshots;
 
         PlatformServices.Dispatcher.Invoke(() =>
             devices.UpdateDevices([.. snapshots.Select(s => new LogicalDeviceViewModel(LogicalDevice.From(s)))]));
+
+        return snapshots;
+    }
+
+    /// <summary>As the Windows app: running emulators every poll, the SDK's AVDs only while the Devices page shows.</summary>
+    private void PollEmulators(List<DeviceSnapshot> snapshots, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        EmulatorDiscovery.HandlePostPoll(devices, snapshots);
+
+        if (PollServices)
+        {
+            EmulatorDiscovery.UpdatePackages(devices);
+            EmulatorDiscovery.UpdatePackageStatus(devices);
+        }
+
+        Dispatcher.UIThread.Post(() => EmulatorsChanged?.Invoke());
     }
 
     private void PollBattery(CancellationToken cancellationToken)
@@ -92,6 +130,11 @@ public sealed class DevicePolling(Devices devices)
         {
             if (await device.UpdateDrives(poll.Drives))
                 DrivesChanged?.Invoke();
+
+            // As the Windows app's InitDevice: maps /sdcard paths to the media database's, which thumbnails need
+            if (device.Drives.FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Internal)?.Drive is LogicalDrive internalDrive
+                && string.IsNullOrEmpty(internalDrive.LinkTargetPath))
+                internalDrive.UpdateInternalStorage(device.ID);
         });
     }
 }

@@ -306,7 +306,7 @@ public partial class ExplorerInstance : ExplorerTabState
     public partial bool IsSearchBoxFiltered { get; set; }
 
     [ObservableProperty]
-    public partial ThumbnailService.ThumbnailSize CurrentThumbsSize { get; set; }
+    public partial ThumbnailSize CurrentThumbsSize { get; set; }
 
     public int FirstSelectedIndex { get; set; } = -1;
 

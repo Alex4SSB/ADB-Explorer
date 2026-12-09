@@ -32,12 +32,6 @@ public partial class SearchBox : UserControl
         }
     }
 
-    public enum SearchBoxMode
-    {
-        CurrentFolder,
-        AllSubfolders
-    }
-
     public SearchBox()
     {
         InitializeComponent();

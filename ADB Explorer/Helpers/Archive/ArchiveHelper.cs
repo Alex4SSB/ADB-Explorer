@@ -212,51 +212,6 @@ public static class ArchiveHelper
 
     public static bool IsNavigableArchive(string fileName, string deviceId) => ArchiveFormats.IsNavigableArchive(fileName, deviceId);
 
-    /// <summary>Archive-entry names matching <paramref name="query"/>, across archives found under <paramref name="path"/>.
-    /// Filenames only - never reads entry contents.</summary>
-    public static IEnumerable<FileStat> SearchArchiveEntries(string deviceId, string path, string query, CancellationToken cancellationToken)
-    {
-        var archiveFiles = AdbService.FindFilesRecursive(deviceId, path, ArchiveExcludeGlobs, cancellationToken);
-
-        foreach (var archivePath in archiveFiles)
-        {
-            if (cancellationToken.IsCancellationRequested)
-                yield break;
-
-            if (!IsNavigableArchive(FileHelper.GetFullName(archivePath), deviceId))
-                continue;
-
-            ArchiveToc toc;
-            try
-            {
-                toc = ArchiveListing.GetOrFetchToc(deviceId, archivePath, cancellationToken);
-            }
-            catch
-            {
-                continue;
-            }
-
-            foreach (var entry in toc.Entries)
-            {
-                if (cancellationToken.IsCancellationRequested)
-                    yield break;
-
-                var entryName = FileHelper.GetFullName(entry.Path);
-                if (!FileHelper.MatchesSearchQuery(entryName, query))
-                    continue;
-
-                yield return new FileStat(
-                    entryName,
-                    ArchivePath.Join(archivePath, entry.Path),
-                    entry.IsDirectory ? AbstractFile.FileType.Folder : AbstractFile.FileType.File,
-                    false,
-                    entry.IsDirectory ? null : entry.Size,
-                    entry.Modified,
-                    entry.Permissions);
-            }
-        }
-    }
-
     public static bool CanNavigateIntoArchive(string fileFullPath, string fileName, string deviceId, bool isInsideArchive)
         => ArchiveFormats.CanNavigateIntoArchive(fileFullPath, fileName, deviceId, isInsideArchive);
 

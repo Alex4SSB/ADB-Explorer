@@ -266,13 +266,13 @@ public partial class ExplorerPageContent
     {
         if (Instance.FileList.Actions.IsDriveViewVisible)
         {
-            Instance.CurrentThumbsSize = ThumbnailService.ThumbnailSize.Tiles;
+            Instance.CurrentThumbsSize = ThumbnailSize.Tiles;
             return;
         }
 
         if (Instance.FileList.Actions.IsSearchMode)
         {
-            Instance.CurrentThumbsSize = ThumbnailService.ThumbnailSize.Content;
+            Instance.CurrentThumbsSize = ThumbnailSize.Content;
             return;
         }
 
@@ -281,13 +281,13 @@ public partial class ExplorerPageContent
 
         if (Instance.FileList.Actions.IsAppDriveThumbsLocked)
         {
-            Instance.CurrentThumbsSize = ThumbnailService.ThumbnailSize.Disabled;
+            Instance.CurrentThumbsSize = ThumbnailSize.Disabled;
             return;
         }
 
         if (Settings.ThumbSizePerLocation)
         {
-            ThumbnailService.ThumbnailSize size = ThumbnailService.ThumbnailSize.Disabled;
+            ThumbnailSize size = ThumbnailSize.Disabled;
             Settings.LocationThumbSize.TryGetValue(Instance.FileList.Path, out size);
             Instance.CurrentThumbsSize = size;
         }

@@ -8,6 +8,8 @@
             <SolidColorBrush x:Key="AppContentBackground" Color="#272727" />
             <SolidColorBrush x:Key="AppDividerBrush" Color="#1AFFFFFF" />
             <SolidColorBrush x:Key="AppRowHoverBackground" Color="#0FFFFFFF" />
+            <!--  Search matches in names, as the Windows app's SearchHighlight  -->
+            <SolidColorBrush x:Key="AppSearchHighlightBrush" Color="#FFFDFB00" />
             <SolidColorBrush x:Key="AppRowActiveBackground" Color="#15FFFFFF" />
             <SolidColorBrush x:Key="AppHeaderButtonBackground" Color="Transparent" />
             <SolidColorBrush x:Key="AppHeaderButtonHoverBackground" Color="#15FFFFFF" />
@@ -26,6 +28,7 @@
             <SolidColorBrush x:Key="AppContentBackground" Color="#FAFAFA" />
             <SolidColorBrush x:Key="AppDividerBrush" Color="#14000000" />
             <SolidColorBrush x:Key="AppRowHoverBackground" Color="#09000000" />
+            <SolidColorBrush x:Key="AppSearchHighlightBrush" Color="#FFFFFD00" />
             <SolidColorBrush x:Key="AppRowActiveBackground" Color="#0F000000" />
             <SolidColorBrush x:Key="AppHeaderButtonBackground" Color="Transparent" />
             <SolidColorBrush x:Key="AppHeaderButtonHoverBackground" Color="#0F000000" />

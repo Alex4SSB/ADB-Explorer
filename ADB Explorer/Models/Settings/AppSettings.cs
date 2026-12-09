@@ -5,55 +5,22 @@ namespace ADB_Explorer.Models;
 /// <summary>The Windows app's settings: the shared ones plus thumbnails, layout, theme and vault-backed values.</summary>
 public partial class AppSettings : AppSettingsBase
 {
-    /// <summary>
-    /// Concurrent thumbnail pulls and APK icon loads: ⌈<see cref="MaxSimultaneousOps"/> / 6⌉.
-    /// Each of those jobs fans out into several adb processes, so the full ops limit is too high.
-    /// </summary>
-    [JsonIgnore]
-    public int ThumbAndIconConcurrency
-    {
-        get
-        {
-            var ops = Math.Clamp(MaxSimultaneousOps, MaxSimultaneousOpsMin, MaxSimultaneousOpsMax);
-            return Math.Max(1, (ops + 5) / 6);
-        }
-    }
-
     protected override void OnDeserialized()
     {
-        _locationThumbSize ??= [];
         _locationSorting ??= [];
-
-        LocationThumbSize = _locationThumbSize;
         LocationSorting = _locationSorting;
-
-        LocationThumbSize.TryAdd(
-            AdbLocation.StringFromLocation(Navigation.SpecialLocation.SearchMode),
-            ThumbnailService.ThumbnailSize.Disabled);
     }
 
     protected override void OnSerializing()
     {
-        _locationThumbSize = LocationThumbSize.Where(kv =>
-            kv.Value is not ThumbnailService.ThumbnailSize.Disabled
-            and not ThumbnailService.ThumbnailSize.Tiles).ToDictionary();
         _locationSorting = LocationSorting.Where(kv => kv.Value.Property != SortingSelector.SortingProperty.Name || kv.Value.Direction != ListSortDirection.Ascending).ToDictionary();
     }
-
-    [JsonIgnore]
-    [ObservableProperty]
-    public partial Dictionary<string, ThumbnailService.ThumbnailSize> LocationThumbSize { get; set; } = [];
-
-    public Dictionary<string, ThumbnailService.ThumbnailSize> _locationThumbSize { get; set; } = [];
 
     [JsonIgnore]
     [ObservableProperty]
     public partial Dictionary<string, SortingSelector.DirSortingOption> LocationSorting { get; set; } = [];
 
     public Dictionary<string, SortingSelector.DirSortingOption> _locationSorting { get; set; } = [];
-
-    [ObservableProperty]
-    public partial SearchBox.SearchBoxMode SearchBox { get; set; } = Controls.SearchBox.SearchBoxMode.CurrentFolder;
 
     [ObservableProperty]
     public partial SidePaneMode SidePane { get; set; } = SidePaneMode.Details;

@@ -1,4 +1,4 @@
-using System.Net.Sockets;
+﻿using System.Net.Sockets;
 
 namespace ADB_Explorer.Helpers;
 
@@ -12,8 +12,22 @@ public static class EmulatorHelper
         if (!string.IsNullOrEmpty(env) && Directory.Exists(env))
             return env;
 
-        var defaultPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk");
+        var defaultPath = DefaultSdkPath();
         return Directory.Exists(defaultPath) ? defaultPath : null;
+    }
+
+    /// <summary>Where Android Studio installs the SDK on each platform.</summary>
+    private static string DefaultSdkPath()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        if (OperatingSystem.IsWindows())
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk");
+
+        if (OperatingSystem.IsMacOS())
+            return Path.Combine(home, "Library", "Android", "sdk");
+
+        return Path.Combine(home, "Android", "Sdk");
     }
 
     public static string? EmulatorPath
@@ -25,7 +39,7 @@ public static class EmulatorHelper
                 var sdk = TryGetSdkPath();
                 if (sdk is not null)
                 {
-                    var path = Path.Combine(sdk, "emulator", "emulator.exe");
+                    var path = Path.Combine(sdk, "emulator", OperatingSystem.IsWindows() ? "emulator.exe" : "emulator");
                     if (File.Exists(path))
                         field = path;
                 }
@@ -54,11 +68,12 @@ public static class EmulatorHelper
         var emulatorPath = EmulatorPath
             ?? throw new FileNotFoundException(Strings.Resources.S_EMULATOR_SDK_NOT_FOUND);
 
+        // Elsewhere the shell would hand the binary to the file manager (xdg-open) instead of running it
         Process.Start(new ProcessStartInfo
         {
             FileName = emulatorPath,
             Arguments = $"-avd {AdbService.EscapeAdbString(avdName)}",
-            UseShellExecute = true,
+            UseShellExecute = OperatingSystem.IsWindows(),
         });
 
         Task.Run(PowerOnAfterLaunch);
@@ -82,8 +97,8 @@ public static class EmulatorHelper
             foreach (var port in Enumerable.Range(5554, 12))
                 TryPowerOnConsole(port);
 
-            if (Data.DevicesObject.LogicalDeviceViewModels.Any(d =>
-                    d.Type is DeviceType.Emulator && d.Status is DeviceStatus.Ok))
+            if (CoreData.Devices?.LogicalDeviceViewModels.Any(d =>
+                    d.Type is DeviceType.Emulator && d.Status is DeviceStatus.Ok) is true)
                 return;
 
             Thread.Sleep(1000);

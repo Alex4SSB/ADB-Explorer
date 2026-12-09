@@ -1,4 +1,4 @@
-using ADB_Explorer.Helpers;
+﻿using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
@@ -30,16 +30,80 @@ public sealed class AppDeviceActions : DeviceUiActions
     public override void ApplyMountInfo(LogicalDeviceViewModel device)
         => _ = Task.Run(() => DriveMounts.Apply(device, CancellationToken.None));
 
-    /// <summary>An emulator is killed, a Wi-Fi device disconnected; USB and mDNS connections stay, as adb holds them.</summary>
+    public MdnsService? Mdns { get; set; }
+
+    public override Task<bool> PairService(ServiceDeviceViewModel service, CancellationToken cancellationToken)
+        => ServicePairing.PairAsync(service, Mdns?.QrClass?.Password, cancellationToken);
+
+    public override DeviceAction LaunchEmulatorCommand(EmulatorPackageDeviceViewModel device) => new(
+        () => device.Status is DeviceStatus.Ok,
+        () => _ = LaunchEmulatorAsync(device));
+
+    private async Task LaunchEmulatorAsync(EmulatorPackageDeviceViewModel device)
+    {
+        device.SetLastLaunch();
+        device.SetStatus(DeviceStatus.Unauthorized);
+
+        try
+        {
+            EmulatorHelper.LaunchAvd(device.AvdName);
+        }
+        catch (Exception e)
+        {
+            device.SetStatus(DeviceStatus.Ok);
+
+            if (Prompts() is { } prompts)
+                await prompts.ShowMessageAsync(Strings.Resources.S_EMULATOR_DIALOG_TITLE, e.Message);
+        }
+    }
+
+    public override DeviceAction ConnectDeviceCommand(NewDeviceViewModel device) => new(
+        () => ManualDeviceConnect.CanConnect(device) && CoreData.Devices?.IsManualPairingInProgress is not true,
+        () => CoreData.Devices.DeviceToConnect = device);
+
+    /// <summary>Runs from <see cref="Devices.DeviceToConnect"/>; device polling then lists the connected device.</summary>
+    public override void ConnectDevice(NewDeviceViewModel device) => _ = ConnectDeviceAsync(device);
+
+    private async Task ConnectDeviceAsync(NewDeviceViewModel device)
+    {
+        var result = await ManualDeviceConnect.RunAsync(CoreData.Devices, device);
+
+        if (result.ErrorTitle is { } title && Prompts() is { } prompts)
+            await prompts.ShowMessageAsync(title, result.Error ?? "");
+    }
+
+    /// <summary>
+    /// An emulator is killed, a Wi-Fi device disconnected, a saved device forgotten;
+    /// USB and mDNS connections stay, as adb holds them.
+    /// </summary>
     public override DeviceAction RemoveDeviceCommand(DeviceViewModel device) => new(
-        () => device.Type is DeviceType.Emulator
+        () => device.Type is DeviceType.Emulator or DeviceType.History
             || device is LogicalDeviceViewModel logical && logical.Connections.Any(c => c.Type is DeviceType.Remote),
         () => _ = RemoveDeviceAsync(device),
-        device.Type is DeviceType.Emulator ? Strings.Resources.S_REM_EMU : Strings.Resources.S_REM_DEV);
+        RemoveDescription(device.Type));
+
+    private static string RemoveDescription(DeviceType type) => type switch
+    {
+        DeviceType.Emulator => Strings.Resources.S_REM_EMU,
+        DeviceType.History => Strings.Resources.S_REM_HIST_DEV,
+        _ => Strings.Resources.S_REM_DEV,
+    };
 
     private async Task RemoveDeviceAsync(DeviceViewModel device)
     {
-        if (device is not LogicalDeviceViewModel logical || Prompts() is not { } prompts)
+        if (Prompts() is not { } prompts)
+            return;
+
+        if (device is HistoryDeviceViewModel history)
+        {
+            var name = history.IsDeviceNameValid ? history.DeviceName : history.DisplayAddress;
+            if (await prompts.ConfirmAsync(string.Format(Strings.Resources.S_REM_DEVICE_TITLE, name), Strings.Resources.S_REM_DEVICE, Strings.Resources.S_REM_HIST_DEV))
+                CoreData.Devices.RemoveHistoryDevice(history);
+
+            return;
+        }
+
+        if (device is not LogicalDeviceViewModel logical)
             return;
 
         var emulator = device.Type is DeviceType.Emulator;

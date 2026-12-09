@@ -74,7 +74,7 @@ internal static partial class FileActionLogic
             return;
         }
 
-        var maxDimension = (int)ThumbnailService.ThumbnailSize.Drag * 2;
+        var maxDimension = (int)ThumbnailSize.Drag * 2;
         PendingClipboardImageThumbnail = ThumbnailService.CreateScaledPreview(image, maxDimension);
         PendingClipboardImageStagingPath = stagingPath;
         PendingClipboardImageTemp = null;

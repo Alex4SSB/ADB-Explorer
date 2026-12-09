@@ -1,0 +1,462 @@
+#if DEBUG
+using System.IO;
+using System.IO.Pipes;
+using System.Reflection;
+using System.Runtime.InteropServices;
+
+namespace ADB_Explorer.Services;
+
+/// <summary>
+/// Debug builds only: a named pipe (<c>adbx-debug-&lt;pid&gt;</c>) through which an agent drives the app without the mouse.
+/// One command per line; each gets one reply line, <c>ok</c> or <c>error: ...</c>.
+/// </summary>
+public static class DebugControl
+{
+    public static void Start() => _ = Task.Run(ServeAsync);
+
+    private static async Task ServeAsync()
+    {
+        var name = $"adbx-debug-{Environment.ProcessId}";
+
+        while (true)
+        {
+            try
+            {
+                using var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                await pipe.WaitForConnectionAsync();
+
+                using var reader = new StreamReader(pipe);
+                using var writer = new StreamWriter(pipe) { AutoFlush = true };
+
+                while (await reader.ReadLineAsync() is { } line)
+                {
+                    await writer.WriteLineAsync(Run(line));
+                }
+            }
+            catch (IOException)
+            {
+                // The client went away mid-reply
+            }
+        }
+    }
+
+    private static string Run(string line)
+    {
+        var split = line.IndexOf(' ');
+        var command = split < 0 ? line : line[..split];
+        var arg = split < 0 ? "" : line[(split + 1)..];
+
+        try
+        {
+            string result = "ok";
+            App.SafeInvoke(() => result = command switch
+            {
+                // Opens a device by its shown name or ID, as its navigation tree node does
+                "device" => OpenDevice(arg),
+                // Navigates the focused pane, as a breadcrumb does, from any view
+                "path" => Navigate(arg),
+                // The focused pane's device, location and listed item count
+                "state" => State(),
+                // Sets the focused pane's view size by ThumbnailSize name, as the View menu does
+                "view" => SetView(arg),
+                // How many listed files show a device thumbnail
+                // The thumbnail cache's entry for a listed file, by name
+                "thumb" => DescribeThumbnail(arg),
+                "thumbs" => (Data.ActiveExplorerInstance.FileList.DirList?.FileList.Count(f => f.IconViewModel.HasThumbnail) ?? 0).ToString(),
+                // Renders the main window to a PNG, since WPF doesn't paint an off-screen window for PrintWindow
+                "shot" => Shot(arg),
+                // back, forward or up, as the navigation buttons
+                "nav" => Step(arg),
+                // Selects listed items by name, separated by |, as clicking them would
+                "select" => Select(arg),
+                // The names of the focused pane's file action flags that are on
+                "actions" => EnabledActions(Data.ActiveExplorerInstance.FileList.Actions),
+                // Searches all subfolders of the current folder, as typing in the search box
+                "search" => Search(arg),
+                // Pulls the selection into a local folder, as Pull after picking that folder
+                "pull" => Pull(arg),
+                // Each device as name=its connection types
+                "devices" => DescribeDevices(),
+                // Gives keyboard focus to list, search, path or preview (the details pane's text editor)
+                "focus" => Focus(arg),
+                // Presses a gesture such as Ctrl+A at the keyboard focus; replies handled or unhandled
+                "key" => PressKey(arg),
+                // Opens the side pane in a SidePaneMode (details or preview), or closes it
+                "pane" => SetPane(arg),
+                // The open content dialog's title, or none
+                "dialog" => DescribeDialog(),
+                // Where keyboard focus is: dialog, rename, preview, search, path, list, or the focused element's type
+                "focused" => DescribeFocus(),
+                _ => $"error: unknown command {command}",
+            });
+
+            // One line per reply, whatever a name or message holds
+            return result.ReplaceLineEndings(" ");
+        }
+        catch (Exception e)
+        {
+            return $"error: {e.Message}";
+        }
+    }
+
+    private static string OpenDevice(string name)
+    {
+        var device = CoreData.Devices?.LogicalDeviceViewModels?.FirstOrDefault(d => d.Name == name || d.ID == name);
+        if (device is null)
+            return $"error: no device named {name}";
+
+        DeviceHelper.OpenDevice(device);
+
+        return "ok";
+    }
+
+    private static string State()
+    {
+        var instance = Data.ActiveExplorerInstance;
+        var actions = instance.FileList.Actions;
+        var focused = App.Services.GetService<ExplorerTabsViewModel>()?.EnsureFocusedPane();
+
+        return $"focusedIsActive={ReferenceEquals(focused, instance)} device={instance.EffectiveDevice?.Name} "
+            + $"drives={instance.EffectiveDevice?.Drives.Count} location={instance.History.Current?.Location}:{instance.History.Current?.Path} "
+            + $"driveView={actions.IsDriveViewVisible} explorer={actions.IsExplorerVisible} search={actions.IsSearchMode} listing={actions.ListingInProgress} "
+            + $"selected={actions.SelectedItemsCount} items={instance.FileList.DirList?.FileList.Count} "
+            + $"drive={instance.FileList.CurrentDrive?.Path}>{instance.FileList.CurrentDrive?.LinkTargetPath} "
+            + $"first={instance.FileList.DirList?.FileList.FirstOrDefault()?.ParsedFullPath}";
+    }
+
+    private static string DescribeThumbnail(string name)
+    {
+        var instance = Data.ActiveExplorerInstance;
+        var file = instance.FileList.DirList?.FileList.FirstOrDefault(f => f.FullName == name);
+        if (file is null || instance.EffectiveDevice is not { } device)
+            return $"error: no listed file {name}";
+
+        var found = ThumbnailStore.Find(device, file);
+
+        return $"initialized={ThumbnailStore.IsInitialized(device.SerialNumber)} id={found?.Info.Id} "
+            + $"infoOnly={found?.Info.IsInfoOnly} local={found?.LocalFile} shown={file.IconViewModel.HasThumbnail}";
+    }
+
+    private static string SetView(string name)
+    {
+        if (!Enum.TryParse<ThumbnailSize>(name, true, out var size))
+            return $"error: no view size {name}";
+
+        if (!ThumbsSizeSelector.ThumbSizeItem.IsThumbSizeChangeAllowed())
+            return "error: the view size can't change here";
+
+        Data.ActiveExplorerInstance.CurrentThumbsSize = size;
+
+        return "ok";
+    }
+
+    private static string Shot(string file)
+    {
+        var window = App.Current.MainWindow;
+        window.UpdateLayout();
+
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+            (int)(window.ActualWidth * dpi.DpiScaleX), (int)(window.ActualHeight * dpi.DpiScaleY),
+            dpi.PixelsPerInchX, dpi.PixelsPerInchY, System.Windows.Media.PixelFormats.Pbgra32);
+
+        bitmap.Render(window);
+
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+
+        using var stream = File.Create(file);
+        encoder.Save(stream);
+
+        return "ok";
+    }
+
+    private static string Step(string direction)
+    {
+        if (!Enum.TryParse<Navigation.SpecialLocation>(direction, true, out var location)
+            || location is not (Navigation.SpecialLocation.Back or Navigation.SpecialLocation.Forward or Navigation.SpecialLocation.Up))
+            return $"error: no step {direction}";
+
+        Data.RequestNavigation(new AdbLocation(location));
+
+        return "ok";
+    }
+
+    private static string Select(string names)
+    {
+        var files = Data.ActiveExplorerInstance.FileList;
+        if (files.DirList?.FileList is not { } list)
+            return "error: nothing listed";
+
+        var wanted = names.Split('|', StringSplitOptions.RemoveEmptyEntries);
+        var missing = wanted.Except(list.Select(f => f.FullName)).ToList();
+        if (missing.Count > 0)
+            return $"error: not listed: {string.Join('|', missing)}";
+
+        foreach (var file in list)
+        {
+            file.IsSelected = wanted.Contains(file.FullName);
+        }
+
+        // The view's own selection too, which rename and the row keys read
+        if (ActivePage()?.ExplorerList.ActiveView is { } view)
+        {
+            var chosen = list.Where(f => f.IsSelected).ToList();
+
+            if (view is System.Windows.Controls.Primitives.MultiSelector grid)
+            {
+                grid.UnselectAll();
+                chosen.ForEach(f => grid.SelectedItems.Add(f));
+            }
+            else if (view is ListBox box)
+            {
+                box.UnselectAll();
+                chosen.ForEach(f => box.SelectedItems.Add(f));
+            }
+        }
+
+        files.SelectedFiles = list.Where(f => f.IsSelected).ToList();
+        files.Actions.SelectedItemsCount = files.SelectedFiles.Count();
+        FileActionLogic.UpdateFileActions(files);
+
+        return "ok";
+    }
+
+    internal static string EnabledActions(FileActionsEnableBase actions)
+        => string.Join(' ', typeof(FileActionsEnableBase).GetProperties()
+            .Where(p => p.PropertyType == typeof(bool) && p.GetValue(actions) is true)
+            .Select(p => p.Name)
+            .Order());
+
+    private static string Search(string text)
+    {
+        Data.Settings.SearchBox = SearchBoxMode.AllSubfolders;
+        Data.ActiveExplorerInstance.FileList.Actions.ExplorerFilter = text;
+        Data.RaiseRunExplorerSearch();
+
+        return "ok";
+    }
+
+    private static string Pull(string folder)
+    {
+        if (!Directory.Exists(folder))
+            return $"error: no folder {folder}";
+
+        if (!Data.SelectedFiles.Any())
+            return "error: nothing selected";
+
+        FileActionLogic.PullFiles(folder);
+
+        return "ok";
+    }
+
+    private static string DescribeDevices()
+        => string.Join(';', CoreData.Devices?.LogicalDeviceViewModels?
+            .Select(d => $"{d.Name}={string.Join(',', d.Connections.Select(c => $"{c.Type}:{c.Status}").Order())}") ?? []);
+
+    private static Views.Pages.ExplorerPageContent? ActivePage()
+        => Descendants(App.Current.MainWindow).OfType<Views.Pages.ExplorerPageContent>()
+            .FirstOrDefault(p => p.IsVisible && ReferenceEquals(p.Instance, Data.ActiveExplorerInstance));
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            yield return child;
+
+            foreach (var below in Descendants(child))
+                yield return below;
+        }
+    }
+
+    // Debug only: the page keeps these private
+    private static object? Member(object owner, string name)
+        => owner.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(owner)
+            ?? owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(owner);
+
+    private static string Focus(string target)
+    {
+        if (ActivePage() is not { } page)
+            return "error: no explorer page";
+
+        object? element = target switch
+        {
+            "list" => Member(page.ExplorerList, "ActiveView"),
+            "search" => Member(page, "SearchBox"),
+            "path" => Member(page, "NavigationBox"),
+            "preview" => Member(page.DetailsPaneControl, "EditorTextBox"),
+            _ => null,
+        };
+
+        if (element is not UIElement control)
+            return $"error: no focus target {target}";
+
+        // Tests run the app on a desktop of its own, where activating it takes nothing from the user
+        App.Current.MainWindow.Activate();
+
+        // A click on the selected item puts focus in its row, where the row keys are handled;
+        // in the editor a click puts it in the text area
+        if (target == "list" && control is System.Windows.Controls.Primitives.Selector { SelectedItem: { } selected } view
+            && view.ItemContainerGenerator.ContainerFromItem(selected) is UIElement container)
+        {
+            control = Descendants(container).OfType<UIElement>().FirstOrDefault(c => c.Focusable && c.IsVisible) ?? container;
+        }
+        else if (target == "preview")
+        {
+            if (Member(control, "EditorTextBox") is not ICSharpCode.AvalonEdit.TextEditor { TextArea: { IsVisible: true } area })
+                return "error: the preview editor isn't shown";
+
+            control = area;
+        }
+        else if (control is Control { IsTabStop: false } || !control.Focusable)
+            control = Descendants(control).OfType<UIElement>().FirstOrDefault(c => c.Focusable && c.IsVisible) ?? control;
+
+        Keyboard.Focus(control);
+
+        return control.IsKeyboardFocusWithin
+            ? "ok"
+            : $"error: {target} didn't take focus ({Keyboard.FocusedElement?.GetType().Name}; window active={App.Current.MainWindow.IsActive})";
+    }
+
+    private static string PressKey(string gesture)
+    {
+        var parts = gesture.Split('+');
+        if (!Enum.TryParse<Key>(parts[^1], true, out var key))
+            return $"error: no key {parts[^1]}";
+
+        var state = new byte[256];
+        GetKeyboardState(state);
+        var pressed = (byte[])state.Clone();
+
+        foreach (var modifier in parts[..^1])
+        {
+            int[] keys = modifier.ToLowerInvariant() switch
+            {
+                "ctrl" => [0x11, 0xA2],
+                "alt" => [0x12, 0xA4],
+                "shift" => [0x10, 0xA0],
+                _ => [],
+            };
+
+            if (keys.Length == 0)
+                return $"error: no modifier {modifier}";
+
+            foreach (var vk in keys)
+            {
+                pressed[vk] = 0x80;
+            }
+        }
+
+        var target = Keyboard.FocusedElement as UIElement ?? App.Current.MainWindow;
+        var source = PresentationSource.FromVisual(App.Current.MainWindow);
+        var isAlt = parts[..^1].Any(m => m.Equals("alt", StringComparison.OrdinalIgnoreCase));
+
+        // Only this thread's key state changes: Keyboard.Modifiers reads it, the user's keyboard is untouched
+        SetKeyboardState(pressed);
+
+        try
+        {
+            // Through the input pipeline, as a real key: it raises KeyDown after the preview, and runs access keys and command bindings
+            var preview = KeyArgs(source, key, isAlt, Keyboard.PreviewKeyDownEvent, target);
+            InputManager.Current.ProcessInput(preview);
+
+            return $"sent at={target.GetType().Name}";
+        }
+        finally
+        {
+            SetKeyboardState(state);
+        }
+    }
+
+    /// <summary>A key event as WPF raises it from Win32; with Alt it's a system key, as WM_SYSKEYDOWN makes it.</summary>
+    private static KeyEventArgs KeyArgs(PresentationSource source, Key key, bool isAlt, RoutedEvent routedEvent, UIElement target)
+    {
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key) { RoutedEvent = routedEvent, Source = target };
+
+        if (isAlt)
+            typeof(KeyEventArgs).GetMethod("MarkSystem", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(args, null);
+
+        return args;
+    }
+
+    private static Wpf.Ui.Controls.ContentDialog? OpenDialog()
+        => App.Services.GetRequiredService<Wpf.Ui.IContentDialogService>().GetDialogHostEx()?.Content as Wpf.Ui.Controls.ContentDialog
+            ?? Descendants(App.Current.MainWindow).OfType<Wpf.Ui.Controls.ContentDialog>().FirstOrDefault(d => d.IsVisible);
+
+    private static string SetPane(string state)
+    {
+        if (ActivePage() is not { } page)
+            return "error: no explorer page";
+
+        if (state == "close")
+        {
+            page.DetailsPaneControl.IsOpen = false;
+            return "ok";
+        }
+
+        if (!Enum.TryParse<SidePaneMode>(state, true, out var mode))
+            return $"error: no pane mode {state}";
+
+        page.DetailsPaneControl.Mode = mode;
+        page.DetailsPaneControl.IsOpen = true;
+
+        return "ok";
+    }
+
+    private static string DescribeFocus()
+    {
+        if (Keyboard.FocusedElement is not DependencyObject focused)
+            return "none";
+
+        bool Within(object? owner) => owner is DependencyObject root && (ReferenceEquals(root, focused) || Descendants(root).Contains(focused));
+
+        var page = ActivePage();
+        if (OpenDialog() is { } dialog && Within(dialog))
+            return "dialog";
+
+        if (page is null)
+            return focused.GetType().Name;
+
+        if (focused is TextBox && Within(page.ExplorerList))
+            return "rename";
+
+        if (Within(Member(page.DetailsPaneControl, "EditorTextBox")))
+            return "preview";
+
+        if (Within(Member(page, "SearchBox")))
+            return "search";
+
+        if (Within(Member(page, "NavigationBox")))
+            return "path";
+
+        return Within(page.ExplorerList) ? "list" : focused.GetType().Name;
+    }
+
+    private static string DescribeDialog()
+    {
+        var dialog = OpenDialog();
+
+        return dialog is null ? "none" : $"{dialog.Title}";
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetKeyboardState(byte[] state);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetKeyboardState(byte[] state);
+
+    private static string Navigate(string path)
+    {
+        // The explorer drops a path that fails this check without a word
+        if (FolderHelper.FolderExists(path, Data.ActiveExplorerInstance.EffectiveDevice) is null)
+            return $"error: {path} isn't a folder on {Data.ActiveExplorerInstance.EffectiveDevice?.ID}";
+
+        Data.RequestNavigation(new AdbLocation(path));
+
+        return "ok";
+    }
+}
+#endif

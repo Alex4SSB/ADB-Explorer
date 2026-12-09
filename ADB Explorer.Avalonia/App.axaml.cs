@@ -30,6 +30,7 @@ public partial class App : Application
         }
 
         var settingsPath = Program.SettingsPath;
+        ThumbnailStore.Platform = new AvaloniaThumbnailPlatform();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -37,6 +38,9 @@ public partial class App : Application
             {
                 LinuxLook.Stop();
                 SettingsStore.Write(settingsPath, CoreData.Settings);
+
+                // Resolutions read while browsing only reach the thumbnail index here, as in the Windows app
+                ThumbnailStore.SaveAllThumbsToCsv();
             };
 
             var args = desktop.Args ?? [];
@@ -46,8 +50,11 @@ public partial class App : Application
             var devices = new Devices();
             CoreData.Devices = devices;
 
-            var polling = new DevicePolling(devices);
-            var viewModel = new MainViewModel(devices, polling, actions, Argument(args, "--open"));
+            var mdns = new MdnsService();
+            actions.Mdns = mdns;
+
+            var polling = new DevicePolling(devices) { Mdns = mdns };
+            var viewModel = new MainViewModel(devices, polling, actions, Argument(args, "--open")) { Mdns = mdns };
             var window = new MainWindow { DataContext = viewModel };
 
             // Developer aid: start on a page, such as --page Settings
@@ -56,13 +63,20 @@ public partial class App : Application
 
             // Developer aid: open a settings group, such as --settings-group About
             if (Argument(args, "--settings-group") is { } groupName)
+            {
                 viewModel.SettingsPage.SelectedGroup = viewModel.SettingsPage.Groups.FirstOrDefault(g => g.Name.Equals(groupName, StringComparison.OrdinalIgnoreCase));
+                viewModel.ActivePage = Navigation.SpecialLocation.Settings;
+            }
 
             desktop.MainWindow = window;
 
+#if DEBUG
+            DebugControl.Start(window, viewModel);
+#endif
+
             var shutdown = new CancellationTokenSource();
             desktop.ShutdownRequested += (_, _) => shutdown.Cancel();
-            _ = Task.Run(() => StartAdb(polling, shutdown.Token));
+            _ = Task.Run(() => StartAdb(polling, mdns, shutdown.Token));
 
             if (Argument(args, "--snapshot") is { } snapshot)
                 window.Opened += (_, _) => SaveSnapshotThenExit(window, desktop, snapshot);
@@ -72,7 +86,7 @@ public partial class App : Application
     }
 
     /// <summary>Checks adb and starts its server off the UI thread, then begins polling devices.</summary>
-    private static void StartAdb(DevicePolling polling, CancellationToken cancellationToken)
+    private static void StartAdb(DevicePolling polling, MdnsService mdns, CancellationToken cancellationToken)
     {
         AdbService.VerifyAdbVersion(AdbLocator.Find() ?? "");
         if (AdbState.Current.Status is not AdbStatus.Valid)
@@ -82,6 +96,11 @@ public partial class App : Application
         }
 
         AdbService.ExecuteAdbCommand("start-server", out _, out _, cancellationToken);
+
+        // As the Windows app: discovery is checked once adb runs, unless the user turned it off for adb
+        if (!AdbService.IsMdnsDisabledByUser)
+            Dispatcher.UIThread.Post(mdns.Enable);
+
         polling.Start(cancellationToken);
     }
 

@@ -17,8 +17,13 @@ public class ServiceDeviceViewModel : PairingDeviceViewModel
         get => _uiPairingCode;
         set
         {
-            if (SetProperty(ref _uiPairingCode, value))
-                SetPairingCode(_uiPairingCode?.Replace("-", ""));
+            if (!SetProperty(ref _uiPairingCode, value))
+                return;
+
+            SetPairingCode(_uiPairingCode?.Replace("-", ""));
+
+            // Apps without a command requery (Avalonia) refresh the button from here
+            PairCommand.NotifyIsEnabledChanged();
         }
     }
 
@@ -100,12 +105,14 @@ public class ServiceDeviceViewModel : PairingDeviceViewModel
     {
         PairingError = "";
         IsPairingInProgress = true;
+        OnPropertyChanged(nameof(IsPairingInProgress));
         PairCommand.NotifyIsEnabledChanged();
     }
 
     public void EndPairing(bool success, string? error = null)
     {
         IsPairingInProgress = false;
+        OnPropertyChanged(nameof(IsPairingInProgress));
 
         if (!success && !string.IsNullOrEmpty(error))
             PairingError = error;

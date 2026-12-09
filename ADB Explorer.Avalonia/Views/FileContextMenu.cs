@@ -4,6 +4,7 @@ using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Models.Icons;
+using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -116,7 +117,8 @@ public static class FileContextMenu
         Entry SortBy(string name, SortColumn column) => new(name, null, () => vm.SortByColumn(column, vm.SortDescending), IsChecked: vm.SortColumn == column);
         Entry SortIn(string name, bool descending) => new(name, null, () => vm.SortByColumn(vm.SortColumn, descending), IsChecked: vm.SortDescending == descending);
 
-        Entry SizeOf(string name, bool isCurrent) => new(name, null, isCurrent ? null : static () => { }, IsChecked: isCurrent);
+        Entry SizeOf(string name, ThumbnailSize size)
+            => new(name, null, vm.CanChangeViewSize ? () => vm.SetViewSizeCommand.Execute(size) : null, IsChecked: vm.ThumbsSize == size);
 
         return
         [
@@ -130,14 +132,13 @@ public static class FileContextMenu
                 SortIn(R.S_SORT_ASCENDING, false),
                 SortIn(R.S_SORT_DESCENDING, true),
             ]),
-            // Icon sizes: only the details layout exists here yet
             new(R.S_THUMBSIZE_TITLE, AppIcon(Ic.Grid), null, Children:
             [
-                SizeOf(R.S_THUMBSIZE_XL, false),
-                SizeOf(R.S_THUMBSIZE_LARGE, false),
-                SizeOf(R.S_THUMBSIZE_MEDIUM, false),
-                SizeOf(R.S_THUMBSIZE_DETAILS, true),
-                SizeOf(R.S_THUMBSIZE_CONTENT, false),
+                SizeOf(R.S_THUMBSIZE_XL, ThumbnailSize.ExtraLarge),
+                SizeOf(R.S_THUMBSIZE_LARGE, ThumbnailSize.Large),
+                SizeOf(R.S_THUMBSIZE_MEDIUM, ThumbnailSize.Medium),
+                SizeOf(R.S_THUMBSIZE_DETAILS, ThumbnailSize.Disabled),
+                SizeOf(R.S_THUMBSIZE_CONTENT, ThumbnailSize.Content),
             ]),
         ];
     }

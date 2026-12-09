@@ -17,28 +17,35 @@ public static class FileIcons
 
     private const int FolderArtworkPixels = 48;
 
-    public static Control? For(FileItem item)
+    public static Control? For(FileItem item) => For(item, IconSize);
+
+    /// <summary>The item's theme icon at <paramref name="size"/>, as the Content and icon views show it.</summary>
+    public static Control For(FileItem item, double size)
     {
         var names = IconNames(item);
         var image = names[0].StartsWith("folder", StringComparison.Ordinal)
-            ? DriveVisuals.CreateThemeImage(IconSize, FolderArtworkPixels, names)
-            : DriveVisuals.CreateThemeImage(IconSize, names);
+            ? DriveVisuals.CreateThemeImage(size, FolderArtworkPixels, names)
+            : DriveVisuals.CreateThemeImage(size, names);
 
-        Control icon = (Control?)image ?? new Border { Width = IconSize, Height = IconSize };
+        Control icon = (Control?)image ?? new Border { Width = size, Height = size };
         if (item.Kind is not FileKind.Link || item.Type is AbstractFile.FileType.BrokenLink)
             return icon;
 
-        var grid = new Grid { Width = IconSize, Height = IconSize };
+        var grid = new Grid { Width = size, Height = size };
         grid.Children.Add(icon);
 
-        if (DriveVisuals.CreateThemeImage(EmblemSize, "emblem-symbolic-link") is { } emblem)
+        // The link emblem grows with the icon, keeping its share of it
+        var scale = size / IconSize;
+        var plateSize = EmblemPlateSize * scale;
+
+        if (DriveVisuals.CreateThemeImage(EmblemSize * scale, "emblem-symbolic-link") is { } emblem)
         {
             // A plate in the list's color cuts the emblem out of the icon; Yaru's orange emblem vanishes on its orange folder
             var plate = new Border
             {
-                Width = EmblemPlateSize,
-                Height = EmblemPlateSize,
-                CornerRadius = new CornerRadius(EmblemPlateSize / 2),
+                Width = plateSize,
+                Height = plateSize,
+                CornerRadius = new CornerRadius(plateSize / 2),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(0, 0, -1, -1),
@@ -49,6 +56,26 @@ public static class FileIcons
         }
 
         return grid;
+    }
+
+    /// <summary>
+    /// The icon of the app that opens the item's type, which marks video thumbnails as the Windows app does;
+    /// the type's own icon when no app or icon is set.
+    /// </summary>
+    public static Control DefaultAppIcon(FileItem item, double size)
+    {
+        if (DefaultAppIcons.Current.IconFor(MimeIcons.System.MimeTypeOf(item.Name)) is { } icon)
+        {
+            // Icon= is a theme name, or an absolute path to the picture
+            var image = Path.IsPathRooted(icon)
+                ? DriveVisuals.CreateFileImage(size, icon)
+                : DriveVisuals.CreateThemeImage(size, icon);
+
+            if (image is not null)
+                return image;
+        }
+
+        return For(item, size);
     }
 
     /// <summary>

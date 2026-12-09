@@ -31,8 +31,8 @@ public partial class SearchOptionsControl : UserControl
     public SearchOptionsControl()
     {
         Items = [
-            new SearchBoxModeItem(Strings.Resources.S_SEARCH_ALL_SUBFOLDERS, SearchBox.SearchBoxMode.AllSubfolders),
-            new SearchBoxModeItem(Strings.Resources.S_SEARCH_CURRENT_FOLDER, SearchBox.SearchBoxMode.CurrentFolder),
+            new SearchBoxModeItem(Strings.Resources.S_SEARCH_ALL_SUBFOLDERS, SearchBoxMode.AllSubfolders),
+            new SearchBoxModeItem(Strings.Resources.S_SEARCH_CURRENT_FOLDER, SearchBoxMode.CurrentFolder),
             new Separator(),
             new SettingToggleItem(
                 Strings.Resources.S_SEARCH_CASE_SENSITIVE,
@@ -97,15 +97,15 @@ public partial class SearchOptionsControl : UserControl
 
     private static UIElement Icon(UserControl icon) => (UIElement)new BaseIcon(icon, 16).IconContent;
 
-    static Dictionary<SearchBox.SearchBoxMode, UIElement> SearchBoxModeIcons => new()
+    static Dictionary<SearchBoxMode, UIElement> SearchBoxModeIcons => new()
     {
-        { SearchBox.SearchBoxMode.CurrentFolder, Icon(new FolderSearchIcon()) },
-        { SearchBox.SearchBoxMode.AllSubfolders, Icon(new FolderMultipleIcon()) },
+        { SearchBoxMode.CurrentFolder, Icon(new FolderSearchIcon()) },
+        { SearchBoxMode.AllSubfolders, Icon(new FolderMultipleIcon()) },
     };
 
     public class SearchBoxModeItem : SelectorItem
     {
-        public SearchBoxModeItem(string name, SearchBox.SearchBoxMode mode)
+        public SearchBoxModeItem(string name, SearchBoxMode mode)
         {
             Name = name;
             Mode = mode;
@@ -135,7 +135,7 @@ public partial class SearchOptionsControl : UserControl
         {
             // App list is flat — recursive subfolder search does not apply.
             if (Data.FileActions.IsAppDrive)
-                return Mode == SearchBox.SearchBoxMode.CurrentFolder;
+                return Mode == SearchBoxMode.CurrentFolder;
 
             return true;
         }
@@ -144,12 +144,12 @@ public partial class SearchOptionsControl : UserControl
         {
             IsChecked = Mode switch
             {
-                SearchBox.SearchBoxMode.CurrentFolder when Data.FileActions.IsAppDrive => true,
-                SearchBox.SearchBoxMode.AllSubfolders when Data.FileActions.IsAppDrive => false,
+                SearchBoxMode.CurrentFolder when Data.FileActions.IsAppDrive => true,
+                SearchBoxMode.AllSubfolders when Data.FileActions.IsAppDrive => false,
                 _ => Data.Settings.SearchBox == Mode,
             };
         }
 
-        private SearchBox.SearchBoxMode Mode { get; }
+        private SearchBoxMode Mode { get; }
     }
 }

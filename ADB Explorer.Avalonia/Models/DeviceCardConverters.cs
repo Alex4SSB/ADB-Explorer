@@ -1,5 +1,6 @@
-using ADB_Explorer.Models;
+﻿using ADB_Explorer.Models;
 using ADB_Explorer.Models.Icons;
+using ADB_Explorer.Services;
 using Avalonia.Data.Converters;
 
 namespace ADB_Explorer.AvaloniaUI.Models;
@@ -12,6 +13,9 @@ public static class DeviceCardConverters
     public static readonly FuncValueConverter<DeviceStatus, bool> IsUnauthorized = new(s => s is DeviceStatus.Unauthorized);
 
     public static readonly FuncValueConverter<DeviceStatus, bool> IsOffline = new(s => s is DeviceStatus.Offline);
+
+    /// <summary>An AVD package is launching while its status is Unauthorized, as in the Windows app.</summary>
+    public static readonly FuncValueConverter<DeviceStatus, bool> IsLaunching = new(s => s is DeviceStatus.Unauthorized);
 
     public static readonly FuncValueConverter<DeviceStatus, bool> IsLocked = new(s => s is DeviceStatus.Locked);
 
@@ -68,6 +72,55 @@ public static class DeviceCardConverters
         values.ToList() is [DeviceStatus.Ok, Battery.ChargingState state] && state is not Battery.ChargingState.Unknown
         && CoreData.Settings.PollBattery);
 
+    /// <summary>A saved device's title: its name, else its address, as the Windows app's history card.</summary>
+    public static readonly FuncMultiValueConverter<object?, string> HistoryTitle = new(values =>
+    {
+        var list = values.ToList();
+        if (list.ElementAtOrDefault(0) is string { Length: > 0 } name)
+            return name;
+
+        return list.ElementAtOrDefault(1) as string ?? "";
+    });
+
+    public static readonly FuncValueConverter<bool, string> ConnectText = new(pairing => pairing
+        ? Strings.Resources.S_BUTTON_PAIR_CONNECT
+        : Strings.Resources.S_BUTTON_CONNECT);
+
+    public static readonly FuncValueConverter<MdnsService.MdnsState, bool> IsMdnsChecking = new(s => s is MdnsService.MdnsState.InProgress);
+
+    /// <summary>The Devices page's polling ring hides while mDNS is checked, which shows its own progress.</summary>
+    public static readonly FuncValueConverter<MdnsService.MdnsState, bool> IsMdnsNotChecking = new(s => s is not MdnsService.MdnsState.InProgress);
+
+    public static readonly FuncValueConverter<MdnsService.MdnsState, bool> IsMdnsDown = new(s => s is MdnsService.MdnsState.NotRunning);
+
+    public static readonly FuncValueConverter<MdnsService.MdnsState, bool> IsMdnsRunning = new(s => s is MdnsService.MdnsState.Running);
+
+    /// <summary>The mDNS card's badge glyph, as the Windows app's: checking, down or running.</summary>
+    public static readonly FuncValueConverter<MdnsService.MdnsState, AppIcon> MdnsIcon = new(s => s switch
+    {
+        MdnsService.MdnsState.Running => AppIcon.Checkmark,
+        MdnsService.MdnsState.NotRunning => AppIcon.Dismiss,
+        _ => AppIcon.Question,
+    });
+
+    public static readonly FuncValueConverter<MdnsService.MdnsState, Avalonia.Media.IBrush> MdnsBrush = new(s => s switch
+    {
+        MdnsService.MdnsState.Running => SuccessBrush,
+        MdnsService.MdnsState.NotRunning => CriticalBrush,
+        _ => CautionBrush,
+    });
+
+    public static readonly FuncValueConverter<MdnsService.MdnsState, string> MdnsText = new(s => s switch
+    {
+        MdnsService.MdnsState.Running => Strings.Resources.S_MDNS_ON,
+        MdnsService.MdnsState.NotRunning => Strings.Resources.S_SERVER_DOWN,
+        _ => Strings.Resources.S_MDNS_IN_PROGRESS,
+    });
+
+    public static readonly FuncValueConverter<string?, string> AwaitingResponse = new(time => string.IsNullOrEmpty(time)
+        ? ""
+        : string.Format(Strings.Resources.S_AWAITING_RESPONSE, time));
+
     public static readonly FuncValueConverter<string?, string> AndroidTooltip = new(v => $"Android {v}");
 
     public static readonly FuncMultiValueConverter<object?, bool> AndroidShown = new(values =>
@@ -91,11 +144,21 @@ public static class DeviceCardConverters
             DeviceType.Local => new Controls.VectorIconView { Icon = VectorIcons.UsbDevice, Size = size },
             DeviceType.Remote => new Controls.VectorIconView { Icon = VectorIcons.Wifi, Size = size },
             DeviceType.Emulator => new Controls.VectorIconView { Icon = VectorIcons.Bot, Size = size },
+            DeviceType.EmulatorPackage => new Controls.VectorIconView { Icon = VectorIcons.BotFilled, Size = size },
             DeviceType.Service => new Controls.ComposedIconView { Icon = ComposedIcons.WifiSearch, Size = size },
+            DeviceType.New => new Controls.ComposedIconView { Icon = ComposedIcons.PhoneAdd, Size = size },
+            DeviceType.History => new Controls.ComposedIconView { Icon = ComposedIcons.PhoneSave, Size = size },
             _ when list.ElementAtOrDefault(1) is AppIcon icon => new Controls.AppIconView { Icon = icon, Size = size },
             _ => null,
         };
     });
+
+    // Fluent's success, caution and critical badge colors
+    private static readonly Avalonia.Media.IBrush SuccessBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(0x0F, 0x7B, 0x0F));
+
+    private static readonly Avalonia.Media.IBrush CautionBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(0x9D, 0x5D, 0x00));
+
+    private static readonly Avalonia.Media.IBrush CriticalBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(0xC4, 0x2B, 0x1C));
 
     private static readonly Avalonia.Media.IBrush FullBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(0x10, 0x7C, 0x0F));
 
