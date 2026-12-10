@@ -124,6 +124,9 @@ internal static partial class FileActionLogic
         public bool IsAppDrive { get; }
         public bool IsRecycleBin { get; }
         public bool IsSearchMode { get; }
+
+        /// <summary>A search of the listed folder: a search mode whose results are all in that folder.</summary>
+        public bool IsFolderFilter { get; }
         public bool IsExplorerVisible { get; }
         public bool IsDriveViewVisible { get; }
         public bool IsTreeList { get; }
@@ -164,7 +167,8 @@ internal static partial class FileActionLogic
 
             IsAppDrive = Actions.IsAppDrive;
             IsRecycleBin = Actions.IsRecycleBin;
-            IsSearchMode = Actions.IsSearchMode;
+            IsFolderFilter = Actions.IsFolderFilter;
+            IsSearchMode = Actions.IsSearchMode || IsFolderFilter;
             IsExplorerVisible = Actions.IsExplorerVisible;
             IsDriveViewVisible = Actions.IsDriveViewVisible;
             IsTreeList = !ReferenceEquals(list, Data.Files);
@@ -198,7 +202,7 @@ internal static partial class FileActionLogic
                 IsWritable = canWrite;
             else if (Restrictions.ReadOnly is true)
                 IsWritable = false;
-            else if (IsSearchMode)
+            else if (IsSearchMode && !IsFolderFilter)
                 IsWritable = Data.SearchOriginCanWrite;
             else
                 IsWritable = list.DirList?.CurrentLocation?.CanWriteLocation == true;
@@ -249,7 +253,7 @@ internal static partial class FileActionLogic
         actions.IsRegularItem = c.IsRegularItem;
         actions.IsSingleFolder = !c.IsRecycleBin && c.SelectedFile is not null && CanEnterSelection(c.SelectedFile);
         actions.IsFollowLinkEnabled = c.IsFollowLinkEnabled;
-        actions.IsOpenItemLocationEnabled = !c.IsRecycleBin && c.IsSearchMode && c.SelectedFile is not null;
+        actions.IsOpenItemLocationEnabled = !c.IsRecycleBin && c.IsSearchMode && !c.IsFolderFilter && c.SelectedFile is not null;
         actions.IsArchive = c.IsArchive;
 
         // With a single folder selected, paste targets that folder rather than the listing.

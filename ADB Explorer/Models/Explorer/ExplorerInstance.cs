@@ -127,6 +127,10 @@ public partial class ExplorerInstance : ObservableObject
             if (location.SearchTitle is { } searchTitle)
                 return searchTitle;
 
+            // The folder's search is named as a search of all subfolders is
+            if (FileList.Actions.IsFolderFilter && AdbLocation.ForSearch(FileList.Actions.ExplorerFilter.Trim(), location.Path ?? "").SearchTitle is { } filterTitle)
+                return filterTitle;
+
             if (location.Location is Navigation.SpecialLocation.DriveView)
                 return EffectiveDevice?.Name ?? location.GetHistoryName(EffectiveDevice);
 

@@ -328,13 +328,19 @@ public partial class NavigationBox : UserControl
     List<double> _itemWidths = [];
     double _excessButtonWidth;
 
+    /// <summary>A search shown in place of the path's crumbs, as a folder's search ("Search results in" it); null shows the path.</summary>
+    public Func<AdbLocation?>? SearchOverride { get; set; }
+
     private void PopulateButtons(string path)
     {
         if (string.IsNullOrEmpty(path))
             return;
 
         var device = OwnerDevice;
-        _locations = AdbLocation.SeparatePath(path, device).ToList();
+        if (SearchOverride?.Invoke() is { } search)
+            _locations = [search];
+        else
+            _locations = AdbLocation.SeparatePath(path, device).ToList();
         _breadcrumbs = [.. _locations.Select(item => item.GetNameSubMenu(device))];
 
         if (_breadcrumbs.Count == 0)

@@ -241,6 +241,17 @@ public partial class FileActionsEnable : ObservableObject
         set => SetProperty(ref _explorerFilter, value);
     }
 
+    /// <summary>
+    /// The listed folder filtered by the search box, its current-folder scope. A search mode too, for the menus
+    /// and the Content view, though the listing and paths stay the folder's.
+    /// </summary>
+    public bool IsFolderFilter => !IsSearchMode
+        && Data.Settings.SearchBox is Controls.SearchBox.SearchBoxMode.CurrentFolder
+        && !string.IsNullOrWhiteSpace(ExplorerFilter)
+        && IsExplorerVisible
+        && !IsDriveViewVisible
+        && !IsRecycleBin;
+
     private bool _isExplorerEditing = false;
     public bool IsExplorerEditing
     {

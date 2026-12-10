@@ -135,6 +135,37 @@ public partial class ExplorerPageContent
             DetailsPaneControl.RefreshSelection();
     }
 
+    private bool _wasFolderFilter;
+
+    /// <summary>The folder's search, for the box's single "Search results in" crumb, as a search of all subfolders shows.</summary>
+    private AdbLocation? FolderSearchLocation()
+    {
+        if (!Instance.FileList.Actions.IsFolderFilter || string.IsNullOrEmpty(Instance.FileList.Path))
+            return null;
+
+        return AdbLocation.ForSearch(Instance.FileList.Actions.ExplorerFilter.Trim(), Instance.FileList.Path);
+    }
+
+    /// <summary>A start or end of the folder's search: its Content view, menus and tab label, as a search of all subfolders.</summary>
+    private void RefreshFolderFilter()
+    {
+        var filter = Instance.FileList.Actions.IsFolderFilter;
+        if (filter == _wasFolderFilter)
+        {
+            // The tab names the query, which changes as it's typed
+            if (filter)
+                Instance.NotifyTabChanged();
+
+            return;
+        }
+
+        _wasFolderFilter = filter;
+        NavigationBox.Refresh();
+        ApplyLocationThumbSize();
+        FileActionLogic.UpdateFileActions();
+        Instance.NotifyTabChanged();
+    }
+
     private void ExitSearchMode()
     {
         if (!Instance.FileList.Actions.IsSearchMode)

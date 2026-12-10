@@ -687,6 +687,7 @@
                     <ui:ListView
                         x:Name="SettingsGroupList"
                         Margin="6,3"
+                        helpers:FlyingPill.IsEnabled="True"
                         ItemsSource="{Binding SettingsList}"
                         SelectedItem="{Binding SelectedGroup, Mode=TwoWay}">
                         <ui:ListView.ItemContainerStyle>

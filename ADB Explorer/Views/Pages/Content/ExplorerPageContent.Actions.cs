@@ -270,7 +270,7 @@ public partial class ExplorerPageContent
             return;
         }
 
-        if (Instance.FileList.Actions.IsSearchMode)
+        if (Instance.FileList.Actions.IsSearchMode || Instance.FileList.Actions.IsFolderFilter)
         {
             Instance.CurrentThumbsSize = ThumbnailService.ThumbnailSize.Content;
             return;
