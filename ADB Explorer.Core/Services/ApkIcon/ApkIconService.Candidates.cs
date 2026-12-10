@@ -1,7 +1,6 @@
 using AlphaOmega.Debug;
 using AlphaOmega.Debug.Manifest;
 using SkiaSharp;
-using Wpf.Ui.Appearance;
 
 namespace ADB_Explorer.Services;
 

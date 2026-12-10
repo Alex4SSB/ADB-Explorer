@@ -122,7 +122,18 @@ public sealed class DevicePolling(Devices devices)
         if (device is not { Status: DeviceStatus.Ok })
             return;
 
-        var result = await Task.Run(() => AdbService.GetDrives(device.ID, device.Type, cancellationToken), cancellationToken);
+        // The virtual drives' counts, as the Windows app reads them with the drives
+        var settings = CoreData.Settings;
+        var counts = device.Type is not DeviceType.Recovery;
+        var countRecycle = counts && settings.EnableRecycle;
+        var countPackages = counts && settings.EnableApk;
+        var result = await Task.Run(() => AdbService.GetDrives(device.ID,
+                                                               device.Type,
+                                                               cancellationToken,
+                                                               countRecycle,
+                                                               countPackages,
+                                                               countPackages,
+                                                               settings.ShowSystemPackages), cancellationToken);
         if (result is not { } poll)
             return;
 
@@ -130,6 +141,8 @@ public sealed class DevicePolling(Devices devices)
         {
             if (await device.UpdateDrives(poll.Drives))
                 DrivesChanged?.Invoke();
+
+            AdbService.ApplyVirtualDriveCounts(device, poll);
 
             // As the Windows app's InitDevice: maps /sdcard paths to the media database's, which thumbnails need
             if (device.Drives.FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Internal)?.Drive is LogicalDrive internalDrive

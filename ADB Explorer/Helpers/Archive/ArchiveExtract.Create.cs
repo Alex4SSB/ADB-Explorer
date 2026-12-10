@@ -10,35 +10,8 @@ public static partial class ArchiveExtract
     /// extension (e.g. <c>-z</c> for <c>.tar.gz</c>). When <paramref name="sourceFullPaths"/> is empty,
     /// creates an empty archive. All sources must share the same parent directory.
     /// </summary>
-    public static string BuildCreateTarArchiveScript(
-        string archivePath,
-        IReadOnlyList<string> sourceFullPaths,
-        bool verbose = false)
-    {
-        var tar = ShellCommands.TranslateCommand("tar");
-        var archiveEsc = AdbService.EscapeAdbShellString(archivePath);
-        var verboseFlag = verbose ? " -v" : "";
-        var compression = ArchiveHelper.GetTarCreateCompressionOption(archivePath);
-
-        if (sourceFullPaths.Count == 0)
-            return $"{tar} -cf {archiveEsc}{compression}{verboseFlag} -T /dev/null";
-
-        var parent = FileHelper.GetParentPath(sourceFullPaths[0]);
-        foreach (var path in sourceFullPaths)
-        {
-            if (!string.Equals(FileHelper.GetParentPath(path), parent, StringComparison.Ordinal))
-                throw new InvalidOperationException("All items to compress must be in the same folder.");
-        }
-
-        var parentEsc = AdbService.EscapeAdbShellString(parent);
-        var printfArgs = string.Join(
-            " ",
-            sourceFullPaths.Select(p => AdbService.EscapeAdbShellString(FileHelper.GetFullName(p))));
-
-        // Pack named members via -T so names with spaces survive; avoid "./name" members.
-        // -v and the compression option are their own tokens so tests can still match `tar -cf`.
-        return $"cd {parentEsc} && printf '%s\\n' {printfArgs} | {tar} -cf {archiveEsc}{compression}{verboseFlag} -T -";
-    }
+    public static string BuildCreateTarArchiveScript(string archivePath, IReadOnlyList<string> sourceFullPaths, bool verbose = false)
+        => ArchiveEditing.BuildCreateTarArchiveScript(archivePath, sourceFullPaths, verbose);
 
     /// <summary>
     /// Creates a new tar-family archive at <paramref name="archivePath"/>.

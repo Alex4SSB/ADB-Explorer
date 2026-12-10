@@ -20,7 +20,7 @@ public partial class FileIconViewModel : FileViewModelBase
             if (_file.IsApk)
             {
                 if (_file.ApkIcon is null)
-                    ApkIconService.BeginLoadForFile(_file);
+                    ApkFileIcons.BeginLoadForFile(_file);
 
                 return _file.ApkIcon ?? LargeFileIcon;
             }

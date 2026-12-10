@@ -54,6 +54,17 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
         return new(file.FullName, file.FullPath, kind, file.Type, file.Size, file.ModifiedTime) { File = file };
     }
 
+    /// <summary>An Apps drive row: its name is the app's, its path the package id, its file the installed APK.</summary>
+    public static FileItem From(PackageBase package)
+    {
+        var apk = new FileClassBase(PathHelper.GetFullName(package.Path), package.Path, AbstractFile.FileType.File);
+
+        return new(package.DisplayName, package.Name, FileKind.File, AbstractFile.FileType.File, null, null) { File = apk, Package = package };
+    }
+
+    /// <summary>The app an Apps drive row shows; null for files.</summary>
+    public PackageBase? Package { get; init; }
+
     /// <summary>A search result's folder, shown under its name; null outside search results.</summary>
     public string? SearchFolder { get; init; }
 
@@ -79,12 +90,15 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
     public Control? Icon => FileIcons.For(this);
 
     /// <summary>Sizes show for files only, as in the Windows app.</summary>
-    public string SizeText => Type is AbstractFile.FileType.File && Size is long size ? UnitFormatter.BytesToSize(size) : "";
+    public string SizeText => Package?.VersionText ?? (Type is AbstractFile.FileType.File && Size is long size ? UnitFormatter.BytesToSize(size) : "");
 
-    public string ModifiedText => TabularDateFormatter.Format(Modified, CoreData.Settings.ActualFormatCulture);
+    /// <summary>The date column; an app's package type, the Windows app's second Apps column.</summary>
+    public string ModifiedText => Package is { } package
+        ? $"{package.Type}"
+        : TabularDateFormatter.Format(Modified, CoreData.Settings.ActualFormatCulture);
 
     /// <summary>The Type column in the system's words: shared-mime-info descriptions, and GNOME Files' link wording.</summary>
-    public string TypeName => _typeName ??= GetTypeName();
+    public string TypeName => _typeName ??= Package is { } package ? $"{package.Uid}" : GetTypeName();
 
     private string? _typeName;
 

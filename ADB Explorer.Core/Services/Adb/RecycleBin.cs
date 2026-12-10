@@ -68,15 +68,38 @@ public static class RecycleBin
                                                 AdbService.EscapeAdbShellString(indexer.IndexerPath));
     }
 
+    /// <summary>Items whose original path is taken: by an existing item, or by an earlier item restored to the same path.</summary>
+    /// <returns>The conflicting items, and whether any is a folder (so the choice is merge, not replace).</returns>
+    public static (IReadOnlyList<T> Conflicting, bool Merge) FindRestoreConflicts<T>(string deviceId, IReadOnlyList<T> items, Func<T, TrashIndexer> index, Func<T, bool> isFolder)
+    {
+        var existing = AdbService.PathsExist(deviceId, items.Select(item => index(item).OriginalPath).Distinct()).ToHashSet();
+        HashSet<string> claimed = [];
+        List<T> conflicting = [];
+
+        foreach (var item in items)
+        {
+            var original = index(item).OriginalPath;
+            if (existing.Contains(original) || !claimed.Add(original))
+                conflicting.Add(item);
+        }
+
+        return (conflicting, conflicting.Any(isFolder));
+    }
+
     /// <summary>Moves an item back where it was deleted from, recreating that folder, and drops its index entry.</summary>
+    /// <remarks>A folder restored over an existing one is merged into it, its files replacing those with the same name.</remarks>
     public static bool Restore(string deviceId, TrashIndexer indexer, out string error)
     {
         var parent = indexer.ParentPath;
         if (!string.IsNullOrEmpty(parent))
             DeviceFileCommands.MakeDirs(deviceId, [parent]).GetAwaiter().GetResult();
 
-        var source = PathHelper.ConcatPaths(AdbExplorerConst.RECYCLE_PATH, PathHelper.GetFullName(indexer.RecycleName));
-        if (!DeviceFileCommands.Move(deviceId, source, indexer.OriginalPath, out error))
+        var source = AdbService.EscapeAdbShellString(PathHelper.ConcatPaths(AdbExplorerConst.RECYCLE_PATH, PathHelper.GetFullName(indexer.RecycleName)));
+        var target = AdbService.EscapeAdbShellString(indexer.OriginalPath);
+
+        // mv would put a folder inside an existing one of the same name
+        var script = $"if [ -d {source} ] && [ -d {target} ]; then cp -af {source}/. {target}/ && rm -rf {source}; else mv -f {source} {target}; fi";
+        if (AdbService.ExecuteDeviceAdbShellCommand(deviceId, script, out _, out error, CancellationToken.None) != 0)
             return false;
 
         DeviceFileCommands.Delete(deviceId, [indexer.IndexerPath], out _);

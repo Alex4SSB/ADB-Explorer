@@ -1,4 +1,4 @@
-using ADB_Explorer.AvaloniaUI.Models;
+﻿using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.Models;
@@ -99,6 +99,7 @@ public partial class ExplorerPaneView : UserControl
             ("Ctrl+X", pane.CutCommand),
             ("Ctrl+V", pane.PasteCommand),
             ("Ctrl+Shift+C", pane.CopyItemPathCommand),
+            ("Shift+F10", pane.InstallPackagesCommand),
         ];
 
         FileList.KeyBindings.Clear();

@@ -1,4 +1,4 @@
-using ADB_Explorer.Models;
+﻿using ADB_Explorer.Models;
 ﻿using ADB_Explorer.Platform.Linux;
 using Avalonia;
 using Avalonia.Controls;
@@ -22,6 +22,9 @@ public static class FileIcons
     /// <summary>The item's theme icon at <paramref name="size"/>, as the Content and icon views show it.</summary>
     public static Control For(FileItem item, double size)
     {
+        if (item.Package is { } package)
+            return new Controls.PackageIconView(package, size);
+
         var names = IconNames(item);
         var image = names[0].StartsWith("folder", StringComparison.Ordinal)
             ? DriveVisuals.CreateThemeImage(size, FolderArtworkPixels, names)
@@ -84,6 +87,9 @@ public static class FileIcons
     /// </summary>
     public static string[] IconNames(FileItem item)
     {
+        if (item.Package is not null)
+            return ["application-vnd.android.package-archive", "application-x-executable"];
+
         // Like the Windows app's broken link icon, it replaces the item's own icon
         if (item.Type is AbstractFile.FileType.BrokenLink)
             return ["inode-symlink", "emblem-symbolic-link", "text-x-generic"];

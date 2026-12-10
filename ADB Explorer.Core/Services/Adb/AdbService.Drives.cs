@@ -77,6 +77,21 @@ public partial class AdbService
         return ParseDrivePollOutput(stdout, deviceType, countRecycle, countPackages, countInstallers);
     }
 
+    /// <summary>Gives the trash, installers and Apps drives the counts the poll read.</summary>
+    public static void ApplyVirtualDriveCounts(LogicalDeviceViewModel device, DrivePollResult result)
+    {
+        var drives = device.Drives.OfType<VirtualDriveViewModel>().ToList();
+
+        if (result.RecycleCount is long recycleCount)
+            drives.FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Trash)?.SetItemsCount(recycleCount);
+
+        if (result.InstallersCount is ulong installersCount)
+            drives.FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Temp)?.SetItemsCount((long)installersCount);
+
+        if (result.PackagesCount is ulong packagesCount)
+            drives.FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Package)?.SetItemsCount((long)packagesCount);
+    }
+
     private static string BuildDrivePollScript(bool countRecycle, bool countPackages, bool countInstallers, bool includeSystemPackages)
     {
         List<(string Mark, string Command)> sections =

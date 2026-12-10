@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Tests of the WPF app and of code still in it, including the device and emulator tests and the UI tests
        (Debug build on a hidden desktop, driven through its debug pipe). Shared-code tests are in ADB_Test. -->
@@ -19,6 +19,10 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageReference Include="MSTest.TestAdapter" Version="4.0.2" />
     <PackageReference Include="MSTest.TestFramework" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\ADB_Test\ApkIconRenderTests.cs" Link="ApkIconRenderTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

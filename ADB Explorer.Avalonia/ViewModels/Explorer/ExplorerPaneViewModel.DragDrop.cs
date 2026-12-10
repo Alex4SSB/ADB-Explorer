@@ -40,6 +40,11 @@ public sealed partial class ExplorerPaneViewModel
         if (row is { IsFolderLike: true } && !DraggedItems.Contains(row))
             return Writable(new(device, row.FullPath, null));
 
+        // A tar that can be changed takes the drop at its top level
+        if (row is { Kind: FileKind.File } && !DraggedItems.Contains(row) && ArchiveFormats.GetFamily(row.Name) is ArchiveFamily.Tar
+            && !ArchivePath.IsArchivePath(row.FullPath, device.ID) && ArchiveEditing.CanEditInside(ArchivePath.Join(row.FullPath, ""), device.ID))
+            return Writable(new(device, ArchivePath.Join(row.FullPath, ""), null));
+
         return Writable(new(device, CurrentPath, _listing));
     }
 
@@ -56,8 +61,20 @@ public sealed partial class ExplorerPaneViewModel
         return new(scope.Device, scope.Folder, listing);
     }
 
+    /// <summary>The target, unless its drive is read-only or it's inside an archive that can't be changed.</summary>
     private static DropTarget? Writable(DropTarget target)
-        => DrivePaths.GetRestrictions(target.Folder, target.Device).ReadOnly is true ? null : target;
+    {
+        var folder = target.Folder;
+        if (ArchivePath.TryParse(folder, out var archive, out _, target.Device.ID))
+        {
+            if (!ArchiveEditing.CanEditInside(folder, target.Device.ID))
+                return null;
+
+            folder = archive;
+        }
+
+        return DrivePaths.GetRestrictions(folder, target.Device).ReadOnly ? null : target;
+    }
 
     /// <summary>
     /// What a drop does, as in the Windows app: within a device a move, Ctrl copies; local files are pushed.

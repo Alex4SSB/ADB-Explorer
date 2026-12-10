@@ -3,46 +3,6 @@ namespace ADB_Explorer.Helpers;
 public static partial class ArchiveExtract
 {
     /// <summary>
-    /// Replaces a zip archive member from a file under <paramref name="contentRoot"/> whose
-    /// relative path is <paramref name="internalPath"/> (<c>cd contentRoot &amp;&amp; zip -uq archive member</c>).
-    /// </summary>
-    public static void UpdateZipMember(
-        string deviceId,
-        string archivePath,
-        string internalPath,
-        string contentRoot,
-        CancellationToken cancellationToken = default)
-    {
-        internalPath = ArchivePath.NormalizeInternal(internalPath);
-        if (string.IsNullOrEmpty(internalPath))
-            throw new InvalidOperationException("Cannot update the archive root.");
-
-        if (ArchiveHelper.GetFamily(archivePath) is not ArchiveFamily.Zip)
-            throw new InvalidOperationException($"Cannot update member in non-zip archive: {archivePath}");
-
-        if (!ArchiveHelper.CanModify(FileHelper.GetFullName(archivePath), deviceId))
-            throw new InvalidOperationException($"Archive is read-only: {archivePath}");
-
-        var zip = ShellCommands.TranslateCommand("zip");
-        var archiveEsc = AdbService.EscapeAdbShellString(archivePath);
-        var rootEsc = AdbService.EscapeAdbShellString(contentRoot);
-        var memberEsc = AdbService.EscapeAdbShellString(internalPath);
-
-        // Info-ZIP: update (or add) member from a file whose path relative to cwd matches the archive path.
-        var script = $"cd {rootEsc} && {zip} -uq {archiveEsc} {memberEsc}";
-        var exitCode = AdbService.ExecuteDeviceAdbShellCommand(
-            deviceId,
-            "sh",
-            out var stdout,
-            out var stderr,
-            cancellationToken,
-            "-c",
-            AdbService.EscapeAdbShellString(script));
-
-        AdbService.ThrowIfFailed(exitCode, stdout, stderr);
-    }
-
-    /// <summary>
     /// Extracts the entire tar archive into <paramref name="contentRoot"/>, then recreates it
     /// from that tree (preserving compression via the temp filename extension).
     /// Incoming members must already exist under <paramref name="contentRoot"/> at their archive-relative paths

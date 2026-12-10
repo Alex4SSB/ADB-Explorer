@@ -64,23 +64,5 @@ internal static partial class FileActionLogic
     }
 
     private static void ApplyVirtualDriveCounts(LogicalDeviceViewModel device, DrivePollResult result)
-    {
-        if (result.RecycleCount is long recycleCount)
-        {
-            var trash = device.Drives.Find(d => d.Type is AbstractDrive.DriveType.Trash);
-            ((VirtualDriveViewModel)trash)?.SetItemsCount(recycleCount);
-        }
-
-        if (result.InstallersCount is ulong installersCount)
-        {
-            var temp = device.Drives.Find(d => d.Type is AbstractDrive.DriveType.Temp);
-            ((VirtualDriveViewModel)temp)?.SetItemsCount((long)installersCount);
-        }
-
-        if (result.PackagesCount is ulong packagesCount)
-        {
-            var package = device.Drives.Find(d => d.Type is AbstractDrive.DriveType.Package);
-            ((VirtualDriveViewModel)package)?.SetItemsCount((int)packagesCount);
-        }
-    }
+        => AdbService.ApplyVirtualDriveCounts(device, result);
 }

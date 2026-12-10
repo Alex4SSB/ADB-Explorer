@@ -1,7 +1,6 @@
 using AlphaOmega.Debug;
 using AlphaOmega.Debug.Manifest;
 using SkiaSharp;
-using Wpf.Ui.Appearance;
 
 namespace ADB_Explorer.Services;
 
@@ -26,7 +25,7 @@ public static partial class ApkIconService
         LogicalDeviceViewModel Device,
         string ApkPath,
         string? PackageName,
-        Action<BitmapSource?>? OnReady,
+        Action<SKBitmap?>? OnReady,
         bool LabelOnly = false,
         ApkLoadPriority Priority = ApkLoadPriority.Background,
         bool Quiet = false)
@@ -35,7 +34,7 @@ public static partial class ApkIconService
         public LogicalDeviceViewModel Device { get; } = Device;
         public string ApkPath { get; } = ApkPath;
         public string? PackageName { get; set; } = PackageName;
-        public Action<BitmapSource?>? OnReady { get; set; } = OnReady;
+        public Action<SKBitmap?>? OnReady { get; set; } = OnReady;
         public bool LabelOnly { get; set; } = LabelOnly;
         public ApkLoadPriority Priority { get; set; } = Priority;
         public bool Quiet { get; } = Quiet;
@@ -47,13 +46,13 @@ public static partial class ApkIconService
     /// then everything else. Also kicks loads for selected/visible items that are not yet cached.
     /// </summary>
     public static void UpdatePackageLoadPriorities(
-        IEnumerable<Package>? selected,
-        IEnumerable<Package>? visible)
+        IEnumerable<PackageBase>? selected,
+        IEnumerable<PackageBase>? visible)
     {
         if (IsLoadingStopped)
             return;
 
-        if (!IsEnabled || Data.ActiveDevice is not { } device || !CanLoadOnDevice(device.ID))
+        if (!IsEnabled || Platform.ActiveDevice is not { } device || !CanLoadOnDevice(device.ID))
             return;
 
         var selectedList = selected?.Where(static p => p is not null).Distinct().ToList() ?? [];
@@ -104,7 +103,7 @@ public static partial class ApkIconService
         LogicalDeviceViewModel device,
         string apkPath,
         string? packageName,
-        Action<BitmapSource?>? onReady,
+        Action<SKBitmap?>? onReady,
         ApkLoadPriority priority
         , ApkLoadTiming? timing = null
         )
@@ -170,7 +169,7 @@ public static partial class ApkIconService
         , priority);
     }
 
-    private static void AttachOnReady(string pullKey, string? packageName, Action<BitmapSource?>? onReady, ApkLoadPriority priority)
+    private static void AttachOnReady(string pullKey, string? packageName, Action<SKBitmap?>? onReady, ApkLoadPriority priority)
     {
         if (onReady is null && priority == ApkLoadPriority.Background)
             return;
@@ -222,7 +221,7 @@ public static partial class ApkIconService
                 return;
 
             ApkIconUpdated -= Handler;
-            var device = Data.ActiveDevice;
+            var device = Platform.ActiveDevice;
             if (device is null || device.SerialNumber != serial)
             {
                 onReady(null);
@@ -281,13 +280,13 @@ public static partial class ApkIconService
     {
         WorkerRunning = true;
         var generation = WorkerGeneration;
-        WorkerCts = CancellationTokenSource.CreateLinkedTokenSource(Data.DeviceCts.Token);
+        WorkerCts = CancellationTokenSource.CreateLinkedTokenSource(CoreData.GetDeviceToken());
         var token = WorkerCts.Token;
         _ = Task.Run(() => ProcessQueueAsync(generation, token), token);
     }
 
     private static int GetMaxConcurrentLoads()
-        => Data.Settings.ThumbAndIconConcurrency;
+        => CoreData.Settings.ThumbAndIconConcurrency;
 
     private static async Task ProcessQueueAsync(int generation, CancellationToken workerToken)
     {
@@ -375,7 +374,7 @@ public static partial class ApkIconService
                 if (generation == WorkerGeneration)
                 {
                     WorkerRunning = false;
-                    if (LoadQueue.Count > 0 && !Data.DeviceCts.IsCancellationRequested)
+                    if (LoadQueue.Count > 0 && !CoreData.GetDeviceToken().IsCancellationRequested)
                         StartWorker_NoLock();
                     else
                         queueIdle = true;
@@ -402,11 +401,11 @@ public static partial class ApkIconService
         if (timing is not null)
             CurrentTiming.Value = timing;
 
-        BitmapSource? result = null;
+        SKBitmap? result = null;
         string? resolvedPackageName = request.PackageName;
         try
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(workerToken, Data.DeviceCts.Token);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(workerToken, CoreData.GetDeviceToken());
             if (request.LabelOnly)
             {
                 Mark(timing, "LoadLabelAsync start");
@@ -456,7 +455,7 @@ public static partial class ApkIconService
 
         if (generation != WorkerGeneration
             || workerToken.IsCancellationRequested
-            || Data.DeviceCts.IsCancellationRequested)
+            || CoreData.GetDeviceToken().IsCancellationRequested)
         {
             Mark(timing, "discarded (generation/cancel)");
             return;
@@ -472,6 +471,6 @@ public static partial class ApkIconService
         var onReady = request.OnReady;
         var bitmap = result;
         Mark(timing, "dispatch OnReady to UI");
-        App.SafeBeginInvoke(() => onReady?.Invoke(bitmap));
+        Platform.Post(() => onReady?.Invoke(bitmap));
     }
 }

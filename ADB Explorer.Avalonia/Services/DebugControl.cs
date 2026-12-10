@@ -1,4 +1,4 @@
-#if DEBUG
+﻿#if DEBUG
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.AvaloniaUI.Views;
@@ -26,6 +26,33 @@ public static class DebugControl
     private static MainViewModel _viewModel = null!;
     private static string _lastKey = "none";
     private static string _lastPress = "none";
+
+    private static string DescribeAppIcons()
+    {
+        var packages = _viewModel.Pane.ListedPackages;
+        return $"{packages.Count(p => p.IconBitmap is not null)} {packages.Count(p => p.IconLoadCompleted)} {packages.Count(p => !string.IsNullOrEmpty(p.Label))} {packages.Count}"
+            + $" {packages.Count(p => p.Type is PackageBase.PackageType.User && p.IconBitmap is not null)} {packages.Count(p => p.Type is PackageBase.PackageType.User)}";
+    }
+
+    private static Task<string> ReloadAppIcon(string name)
+    {
+        if (_viewModel.Pane.ListedPackages.FirstOrDefault(p => p.Name == name) is not { } package)
+            return Task.FromResult($"not listed: {name}");
+
+        var done = new TaskCompletionSource<string>();
+        ApkIconService.ForceReloadPackage(package, text => done.SetResult(text.ReplaceLineEndings(" ¦ ")));
+        return done.Task;
+    }
+
+    private static string SetThumbsMode(string arg)
+    {
+        var previous = CoreData.Settings.ThumbsMode;
+        if (!Enum.TryParse<AppSettingsBase.ThumbnailMode>(arg, out var mode))
+            return $"unknown mode {arg}";
+
+        CoreData.Settings.ThumbsMode = mode;
+        return $"{previous}";
+    }
 
     public static void Start(MainWindow window, MainViewModel viewModel)
     {
@@ -90,12 +117,22 @@ public static class DebugControl
                 "nav" => Task.FromResult(Step(arg)),
                 // Selects listed items by name, separated by |, as clicking them would
                 "select" => Task.FromResult(Select(arg)),
+                // Opens the row of that name, as a double-click does
+                "activate" => Task.FromResult(Activate(arg)),
+                // Compress to (with "sel") or New > Archive: "<extension> sel|new"
+                "compress" => Task.FromResult(Compress(arg)),
+                // Ends the inline edit with this name, as Enter in its box does
+                "commitname" => Task.FromResult(CommitName(arg)),
                 // The names of the file action flags that are on
                 "actions" => Task.FromResult(EnabledActions()),
                 // Searches all subfolders of the current folder, as typing in the search box
                 "search" => Task.FromResult(Search(arg)),
                 // Pulls the selection into a local folder, as Pull after picking that folder
                 "pull" => PullAsync(arg),
+                // Pushes one local file into the open folder, as Push files with it picked
+                "push" => PushAsync(arg),
+                // The Operations queue, newest last, as type:status:title separated by |
+                "operations" => Task.FromResult(string.Join('|', _viewModel.Queue.Operations.OfType<TransferOperation>().Select(o => $"{o.OperationName}:{o.Status}:{o.Title}"))),
                 // Each device as name=its connection types
                 "devices" => Task.FromResult(DescribeDevices()),
                 // Gives keyboard focus to list, search or path
@@ -106,6 +143,10 @@ public static class DebugControl
                 "searchopen" => Task.FromResult(_window.SearchToggle.IsChecked is true ? "open" : "closed"),
                 // The open content dialog's title, or none
                 "dialog" => Task.FromResult(DescribeDialog()),
+                // Answers the open dialog with its primary button
+                "dialogaccept" => Task.FromResult(AcceptDialog()),
+                // Runs the focused pane's <name>Command, as its toolbar button or menu item does
+                "command" => Task.FromResult(RunCommand(arg)),
                 // The breadcrumb texts as drawn, separated by |
                 "crumbs" => Task.FromResult(DescribeCrumbs()),
                 // The tab headers' shown text, as drawn
@@ -120,6 +161,12 @@ public static class DebugControl
                 "pane" => Pane(arg),
                 // The list's view size by name (ExtraLarge, Large, Medium, Content, Disabled), as the View menu
                 "view" => Task.FromResult(SetView(arg)),
+                // Listed apps as "<with icon> <finished> <named> <total> <user apps with icon> <user apps>", named meaning a label read from the APK
+                "appicons" => Task.FromResult(arg == "missing" ? string.Join(' ', _viewModel.Pane.ListedPackages.Where(p => p.Type is PackageBase.PackageType.User && p.IconBitmap is null).Select(p => p.Name)) : DescribeAppIcons()),
+                // Reloads one listed app's icon from its APK and answers the loader's timed steps
+                "appicon" => ReloadAppIcon(arg),
+                // Sets the thumbnail mode (Off, OnPhotoDir, Always, OnConnect) and answers the previous one
+                "thumbsmode" => Task.FromResult(SetThumbsMode(arg)),
                 // How many listed items have their thumbnail decoded
                 "thumbs" => Task.FromResult($"{_viewModel.Pane.Items.Count(i => i.Thumb.Image is not null)}"),
                 // The tabs as count, active index, then each tab's label and location; or: new, close, next, prev, dup, select <n>
@@ -425,6 +472,19 @@ public static class DebugControl
         return "ok";
     }
 
+    private static string RunCommand(string name)
+    {
+        if (typeof(ExplorerPaneViewModel).GetProperty($"{name}Command")?.GetValue(_viewModel.Pane) is not System.Windows.Input.ICommand command)
+            return $"error: no command {name}";
+
+        if (!command.CanExecute(null))
+            return $"error: {name} isn't available";
+
+        command.Execute(null);
+
+        return "ok";
+    }
+
     private static string State()
     {
         var vm = _viewModel;
@@ -433,6 +493,35 @@ public static class DebugControl
             + $"search={vm.Pane.IsSearchMode} viewSize={vm.Pane.ThumbsSize} listing={vm.Pane.IsBusy} selected={vm.Pane.SelectedItems.Count} items={vm.Pane.Items.Count} "
             + $"renaming={vm.Pane.Items.Any(i => i.Rename.IsActive)} status={vm.Pane.Status.Replace(' ', '_')} "
             + $"first={vm.Pane.Items.FirstOrDefault()?.FullPath}";
+    }
+
+    private static string Activate(string name)
+    {
+        if (_viewModel.Pane.Items.FirstOrDefault(i => i.Name == name) is not { } item)
+            return $"error: no item {name}";
+
+        _viewModel.Pane.Open(item);
+
+        return "ok";
+    }
+
+    private static string Compress(string arg)
+    {
+        var parts = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2 || !_viewModel.Pane.CanCompress || !_viewModel.Pane.CanCreateArchive(parts[0]))
+            return "error: can't compress here";
+
+        _viewModel.Pane.BeginCompress(parts[0], parts[1] == "sel");
+
+        return "ok";
+    }
+
+    private static string CommitName(string name)
+    {
+        if (_viewModel.Pane.Items.FirstOrDefault(i => i.Rename.IsActive) is not { } item)
+            return "error: nothing is being named";
+
+        return _viewModel.Pane.CommitRename(item, name) ? "ok" : $"error: {_viewModel.Pane.Status}";
     }
 
     private static string Step(string direction)
@@ -511,6 +600,31 @@ public static class DebugControl
         try
         {
             await _viewModel.Pane.PullCommand.ExecuteAsync(null);
+        }
+        finally
+        {
+            _viewModel.Prompts = prompts;
+        }
+
+        return "ok";
+    }
+
+    private static async Task<string> PushAsync(string path)
+    {
+        if (!File.Exists(path))
+            return $"error: no file {path}";
+
+        if (_viewModel.Prompts is not { } prompts)
+            return "error: no prompts";
+
+        if (!_viewModel.Pane.PushFilesCommand.CanExecute(null))
+            return "error: push isn't available";
+
+        _viewModel.Prompts = new FixedFolderPrompts(prompts, path);
+
+        try
+        {
+            await _viewModel.Pane.PushFilesCommand.ExecuteAsync(null);
         }
         finally
         {
@@ -622,21 +736,33 @@ public static class DebugControl
 
     private static IInputElement? FocusedElement() => TopLevel.GetTopLevel(_window)?.FocusManager?.GetFocusedElement();
 
+    private static string AcceptDialog()
+    {
+        if (OpenDialog() is not { } dialog)
+            return "error: no dialog";
+
+        dialog.Hide(FAContentDialogResult.Primary);
+
+        return "ok";
+    }
+
     private static FAContentDialog? OpenDialog()
         => _window.GetVisualDescendants().OfType<FAContentDialog>().FirstOrDefault(d => d.IsEffectivelyVisible);
 
-    /// <summary>The window's prompts, except that a folder picker answers with <paramref name="folder"/> at once.</summary>
+    /// <summary>The window's prompts, except that a picker answers with <paramref name="folder"/> (a folder, or one file) at once.</summary>
     private sealed class FixedFolderPrompts(IUserPrompts inner, string folder) : IUserPrompts
     {
         public Task<string?> AskTextAsync(string title, string initialText, string confirmText) => inner.AskTextAsync(title, initialText, confirmText);
 
         public Task<bool> ConfirmAsync(string title, string message, string confirmText) => inner.ConfirmAsync(title, message, confirmText);
 
+        public Task<PromptChoice> ChooseAsync(string title, string message, string primaryText, string? secondaryText) => inner.ChooseAsync(title, message, primaryText, secondaryText);
+
         public Task ShowMessageAsync(string title, string message) => inner.ShowMessageAsync(title, message);
 
         public Task<string?> PickPathAsync(string title, bool file) => Task.FromResult<string?>(folder);
 
-        public Task<IReadOnlyList<string>> PickPathsAsync(string title, bool files) => inner.PickPathsAsync(title, files);
+        public Task<IReadOnlyList<string>> PickPathsAsync(string title, bool files) => Task.FromResult<IReadOnlyList<string>>([folder]);
 
         public Task CopyTextAsync(string text) => inner.CopyTextAsync(text);
 

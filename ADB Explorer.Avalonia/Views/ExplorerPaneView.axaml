@@ -1,4 +1,4 @@
-<UserControl
+﻿<UserControl
     x:Class="ADB_Explorer.AvaloniaUI.Views.ExplorerPaneView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -282,7 +282,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock
                             HorizontalAlignment="Left"
-                            Text="{x:Static strings:Resources.S_COLUMN_DATE_MODIFIED}"
+                            Text="{Binding DateColumnHeader}"
                             TextTrimming="CharacterEllipsis" />
                         <c:AppIconView
                             Grid.Column="1"
@@ -309,7 +309,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock
                             HorizontalAlignment="Left"
-                            Text="{x:Static strings:Resources.S_COLUMN_TYPE}"
+                            Text="{Binding TypeColumnHeader}"
                             TextTrimming="CharacterEllipsis" />
                         <c:AppIconView
                             Grid.Column="1"
@@ -336,7 +336,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock
                             HorizontalAlignment="Left"
-                            Text="{x:Static strings:Resources.S_COLUMN_SIZE}"
+                            Text="{Binding SizeColumnHeader}"
                             TextTrimming="CharacterEllipsis" />
                         <c:AppIconView
                             Grid.Column="1"

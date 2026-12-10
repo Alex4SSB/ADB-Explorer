@@ -1,5 +1,4 @@
-using SkiaSharp;
-using Wpf.Ui.Appearance;
+﻿using SkiaSharp;
 
 namespace ADB_Explorer.Services;
 
@@ -12,7 +11,7 @@ public static partial class ApkIconService
             return;
 
         _themeContrastHooked = true;
-        ApplicationThemeManager.Changed += (_, _) => App.SafeBeginInvoke(OnAppThemeChanged);
+        Platform.ThemeChanged += () => Platform.Post(OnAppThemeChanged);
     }
 
     /// <summary>
@@ -20,20 +19,20 @@ public static partial class ApkIconService
     /// </summary>
     private static void OnAppThemeChanged()
     {
-        if (Data.Packages is null || Data.Packages.Count == 0)
+        if (Platform.Packages is null || Platform.Packages.Count == 0)
             return;
 
-        if (Data.ActiveDevice is not { } device)
+        if (Platform.ActiveDevice is not { } device)
             return;
 
-        foreach (var package in Data.Packages)
+        foreach (var package in Platform.Packages)
         {
-            if (package.Icon is null || string.IsNullOrEmpty(package.Name))
+            if (package.IconBitmap is null || string.IsNullOrEmpty(package.Name))
                 continue;
 
             var refreshed = TryGetStoredIcon(device, package.Name);
             if (refreshed is not null)
-                package.Icon = refreshed;
+                package.IconBitmap = refreshed;
         }
     }
 
@@ -42,7 +41,7 @@ public static partial class ApkIconService
     /// prevalent ink is too close to the icon-view background, and compact knockout marks.
     /// Disk cache keeps true alpha so theme switches stay correct.
     /// </summary>
-    private static BitmapSource? ForDisplay(BitmapSource? source)
+    private static SKBitmap? ForDisplay(SKBitmap? source)
     {
         if (source is null)
             return null;
@@ -63,9 +62,9 @@ public static partial class ApkIconService
         return source;
     }
 
-    private static BitmapSource? TryApplyThemeContrastPlate(SKBitmap sk, bool isDarkInk)
+    private static SKBitmap? TryApplyThemeContrastPlate(SKBitmap sk, bool isDarkInk)
     {
-        var appIsDark = AdbThemeService.IsDarkChrome();
+        var appIsDark = Platform.IsDarkTheme;
         SKColor? plate = null;
         if (isDarkInk && appIsDark)
             plate = SKColors.White;
@@ -79,7 +78,7 @@ public static partial class ApkIconService
         using var canvas = new SKCanvas(canvasBitmap);
         canvas.Clear(plate.Value);
         canvas.DrawBitmap(sk, 0, 0, PixelCopySampling);
-        return ApkVectorIconRenderer.ToBitmapSource(canvasBitmap);
+        return ApkVectorIconRenderer.Detach(canvasBitmap);
     }
 
     /// <summary>
@@ -164,7 +163,7 @@ public static partial class ApkIconService
         if (veil > clear)
             return false;
 
-        var appIsDark = AdbThemeService.IsDarkChrome();
+        var appIsDark = Platform.IsDarkTheme;
         var viewBg = GetIconViewBackground();
         if (appIsDark)
         {
@@ -672,45 +671,15 @@ public static partial class ApkIconService
         return false;
     }
 
-    private static SKBitmap? BitmapSourceToSkBitmap(BitmapSource source)
-    {
-        try
-        {
-            BitmapSource bgra = source;
-            if (source.Format != PixelFormats.Bgra32)
-                bgra = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
-
-            var width = bgra.PixelWidth;
-            var height = bgra.PixelHeight;
-            if (width <= 0 || height <= 0)
-                return null;
-
-            var stride = width * 4;
-            var pixels = new byte[stride * height];
-            bgra.CopyPixels(pixels, stride, 0);
-
-            var sk = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
-            System.Runtime.InteropServices.Marshal.Copy(pixels, 0, sk.GetPixels(), pixels.Length);
-            return sk;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private static SKBitmap? BitmapSourceToSkBitmap(SKBitmap source)
+        => source.Width > 0 && source.Height > 0 ? source.Copy(SKColorType.Bgra8888) : null;
 
     private static SKColor GetIconViewBackground()
     {
-        if (ApplicationThemeManager.GetAppTheme() == ApplicationTheme.HighContrast)
-        {
-            if (Application.Current?.TryFindResource("ApplicationBackgroundColor") is Color window)
-                return new SKColor(window.R, window.G, window.B);
+        if (Platform.IsHighContrast && Platform.HighContrastBackground is { } window)
+            return window;
 
-            var sys = SystemColors.WindowColor;
-            return new SKColor(sys.R, sys.G, sys.B);
-        }
-
-        if (AdbThemeService.IsDarkChrome())
+        if (Platform.IsDarkTheme)
             return IconViewBackgroundDark;
 
         return IconViewBackgroundLight;

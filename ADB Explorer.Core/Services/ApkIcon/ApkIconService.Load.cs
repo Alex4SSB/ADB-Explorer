@@ -1,7 +1,6 @@
-using AlphaOmega.Debug;
+﻿using AlphaOmega.Debug;
 using AlphaOmega.Debug.Manifest;
 using SkiaSharp;
-using Wpf.Ui.Appearance;
 
 namespace ADB_Explorer.Services;
 
@@ -60,7 +59,7 @@ public static partial class ApkIconService
         return packageName;
     }
 
-    private static async Task<(BitmapSource? Icon, string? PackageName)> LoadIconAsync(
+    private static async Task<(SKBitmap? Icon, string? PackageName)> LoadIconAsync(
         LogicalDeviceViewModel device,
         string apkPath,
         string? packageName,
@@ -385,7 +384,7 @@ public static partial class ApkIconService
 
         Mark(timing, $"icon bytes ready ({memberBytes.Length}B, xml={iconMember.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)})");
 
-        BitmapSource? bitmap = null;
+        SKBitmap? bitmap = null;
         string iconExt;
         var writeRawRaster = false;
         var resourcesForIcon = effectiveResources;
@@ -441,11 +440,11 @@ public static partial class ApkIconService
                     if (IsCornerBiasedIcon(rendered))
                     {
                         using var centered = RecenterOpaqueContent(rendered);
-                        bitmap = ApkVectorIconRenderer.ToBitmapSource(centered ?? rendered);
+                        bitmap = ApkVectorIconRenderer.Detach(centered ?? rendered);
                     }
                     else
                     {
-                        bitmap = ApkVectorIconRenderer.ToBitmapSource(rendered);
+                        bitmap = ApkVectorIconRenderer.Detach(rendered);
                     }
                     Mark(timing, "vector render ok");
                 }
@@ -701,7 +700,7 @@ public static partial class ApkIconService
                     {
                         try
                         {
-                            bitmap = ApkVectorIconRenderer.ToBitmapSource(upscaled);
+                            bitmap = ApkVectorIconRenderer.Detach(upscaled);
                             var pngPath = GetLocalIconPath(serial, packageName, ".png");
                             await SaveBitmapAsPngAsync(bitmap, pngPath, cancellationToken).ConfigureAwait(false);
                             if (!string.Equals(pngPath, localFile, StringComparison.OrdinalIgnoreCase)
@@ -836,7 +835,7 @@ public static partial class ApkIconService
             Mark(timing, "ExtractZipMembersToStaging(manifest+arsc) start");
             var extractSw = Stopwatch.StartNew();
             var (root, contentRoot) = await Task.Run(
-                () => ArchiveExtract.ExtractZipMembersToStaging(
+                () => ArchiveStaging.ExtractZipMembersToStaging(
                     device.ID, apkPath, [MANIFEST, RESOURCES], cancellationToken),
                 cancellationToken).ConfigureAwait(false);
             stagingRoot = root;
@@ -844,10 +843,10 @@ public static partial class ApkIconService
 
             Mark(timing, "ReadFileAsStreamAsync manifest + resources start");
             var readSw = Stopwatch.StartNew();
-            var manifestTask = AdbHelper.ReadFileAsStreamAsync(
-                device, FileHelper.ConcatPaths(contentRoot, MANIFEST), cancellationToken);
-            var resourcesTask = AdbHelper.ReadFileAsStreamAsync(
-                device, FileHelper.ConcatPaths(contentRoot, RESOURCES), cancellationToken);
+            var manifestTask = DeviceFileContent.ReadAsync(
+                device, PathHelper.ConcatPaths(contentRoot, MANIFEST), cancellationToken);
+            var resourcesTask = DeviceFileContent.ReadAsync(
+                device, PathHelper.ConcatPaths(contentRoot, RESOURCES), cancellationToken);
 
             await Task.WhenAll(manifestTask, resourcesTask).ConfigureAwait(false);
             Mark(timing, $"ReadFileAsStreamAsync manifest+resources done in {readSw.ElapsedMilliseconds} ms"
@@ -873,7 +872,7 @@ public static partial class ApkIconService
             if (stagingRoot is not null)
             {
                 Mark(timing, "CleanupStaging start");
-                ArchiveExtract.CleanupStaging(device.ID, stagingRoot, CancellationToken.None);
+                ArchiveStaging.CleanupStaging(device.ID, stagingRoot, CancellationToken.None);
                 Mark(timing, "CleanupStaging done");
             }
         }
@@ -889,7 +888,7 @@ public static partial class ApkIconService
         var result = new List<string> { apkPath };
         try
         {
-            var parent = FileHelper.GetParentPath(apkPath);
+            var parent = PathHelper.GetParentPath(apkPath);
             if (string.IsNullOrEmpty(parent))
                 return result;
 
@@ -904,7 +903,7 @@ public static partial class ApkIconService
                     continue;
 
                 var full = string.IsNullOrEmpty(entry.FullPath)
-                    ? FileHelper.ConcatPaths(parent, name)
+                    ? PathHelper.ConcatPaths(parent, name)
                     : entry.FullPath;
                 siblings.Add((name, full));
             }
@@ -949,12 +948,11 @@ public static partial class ApkIconService
     /// </summary>
     private const float AdaptiveIconViewportDp = 72f;
 
-    private static async Task SaveBitmapAsPngAsync(BitmapSource bitmap, string path, CancellationToken cancellationToken)
+    private static async Task SaveBitmapAsPngAsync(SKBitmap bitmap, string path, CancellationToken cancellationToken)
     {
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
         await using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
-        encoder.Save(fs);
+        data.SaveTo(fs);
         await fs.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 

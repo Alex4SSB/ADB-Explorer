@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!-- UI-free code shared by the WPF app and future non-Windows UIs.
        Must not reference WPF, WinRT, Vanara or other Windows-only APIs. -->
@@ -36,6 +36,9 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="QRCoder" Version="1.8.1" />
+    <PackageReference Include="AlphaOmega.ApkReader" Version="2.0.10" />
+    <!-- Avalonia 12's version; the Windows app references a newer one, which wins there -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
   </ItemGroup>
 
   <!-- Count-dependent strings (Strings.Plurals), translated in Weblate as i18next v4 JSON.

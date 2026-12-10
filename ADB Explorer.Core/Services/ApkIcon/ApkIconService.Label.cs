@@ -28,7 +28,7 @@ public static partial class ApkIconService
 
             // Sparse-aware resolver — AlphaOmega ResourceMap is unreliable for many APKs.
             var resolved = ArscResourceResolver.ResolveString(
-                resourcesBytes, resourceId, Data.Settings.ActualUICulture);
+                resourcesBytes, resourceId, CoreData.Settings.ActualUICulture);
             if (!string.IsNullOrWhiteSpace(resolved) && IsPlausibleAppLabel(resolved))
                 return resolved;
 

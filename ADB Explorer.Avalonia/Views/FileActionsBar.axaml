@@ -1,4 +1,4 @@
-<UserControl
+﻿<UserControl
     x:Class="ADB_Explorer.AvaloniaUI.Views.FileActionsBar"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -81,7 +81,7 @@
                         </MenuItem.Icon>
                     </MenuItem>
                     <Separator />
-                    <MenuItem Header="{x:Static strings:Resources.S_PUSH_PKG}" IsEnabled="False">
+                    <MenuItem Command="{Binding Pane.PushPackagesCommand}" Header="{x:Static strings:Resources.S_PUSH_PKG}">
                         <MenuItem.Icon>
                             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Install}" />
                         </MenuItem.Icon>
@@ -247,7 +247,7 @@
                                 <MenuItem Header=".tar.zst" IsEnabled="False" />
                         </MenuItem>
                     </MenuItem>
-                    <MenuItem Header="{x:Static strings:Resources.S_MENU_PACKAGE}" IsVisible="False">
+                    <MenuItem Header="{x:Static strings:Resources.S_MENU_PACKAGE}" IsVisible="{Binding Pane.Actions.PackageActionsEnabled}">
                         <MenuItem.Icon>
                             <c:VectorIconView Icon="{x:Static icons:VectorIcons.Box}" Size="16" />
                         </MenuItem.Icon>
@@ -256,12 +256,12 @@
                                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Zip}" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="{x:Static strings:Resources.S_MENU_INSTALL}" IsEnabled="False" InputGesture="Shift+F10">
+                        <MenuItem Command="{Binding Pane.InstallPackagesCommand}" Header="{x:Static strings:Resources.S_MENU_INSTALL}" InputGesture="Shift+F10">
                             <MenuItem.Icon>
                                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Install}" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="{x:Static strings:Resources.S_UNINSTALL}" IsEnabled="False">
+                        <MenuItem Command="{Binding Pane.UninstallPackagesCommand}" Header="{x:Static strings:Resources.S_UNINSTALL}">
                             <MenuItem.Icon>
                                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Uninstall}" />
                             </MenuItem.Icon>

@@ -93,7 +93,7 @@ public class WpfSettingsCatalog : SettingsCatalog
             new LinkSetting(Strings.Resources.S_GITHUB_REPO, Resources.Links.ADB_EXPLORER_GITHUB, Icon(new BaseIcon(GitHubGeometry))),
             new LinkSetting(Strings.Resources.S_GOTO_WEBLATE, Resources.Links.WEBLATE, Icon(new BaseIcon(BrandImage(BrandIcons.Weblate)))),
             new LinkSetting(Strings.Resources.S_PRIVACY_POLICY, Resources.Links.ADB_EXPLORER_PRIVACY, Icon(new BaseIcon(AppIcon.Lock))),
-            new LinkSetting(RuntimeSettings.IsAppPackaged ? Strings.Resources.S_ADB_LEARN_MORE : Strings.Resources.S_ADB_DOWNLOAD, Resources.Links.L_ADB_PAGE, Icon(new BaseIcon(AndroidRobotHeadIcon.Render(64), 16, Stretch.Uniform))),
+            new LinkSetting(RuntimeSettings.IsAppPackaged ? Strings.Resources.S_ADB_LEARN_MORE : Strings.Resources.S_ADB_DOWNLOAD, Resources.Links.L_ADB_PAGE, Icon(new BaseIcon(AndroidRobotHeadIcon.Render(64).ToBitmapSource(), 16, Stretch.Uniform))),
         };
 
         if (!RuntimeSettings.IsAppPackaged)

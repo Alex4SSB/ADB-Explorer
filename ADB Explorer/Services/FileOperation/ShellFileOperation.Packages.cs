@@ -5,21 +5,7 @@ namespace ADB_Explorer.Services;
 public static partial class ShellFileOperation
 {
     public static string GetPackageName(LogicalDeviceViewModel device, string fullPath)
-    {
-        AdbService.ExecuteDeviceAdbShellCommand(device.ID,
-                                                "pm",
-                                                out string stdout,
-                                                out _,
-                                                CancellationToken.None,
-                                                "install",
-                                                "-R",
-                                                "--pkg",
-                                                "''",
-                                                AdbService.EscapeAdbShellString(fullPath));
-
-        var match = AdbRegEx.RE_PACKAGE_NAME().Match(stdout);
-        return match.Success ? match.Groups["package"].Value : fullPath[..fullPath.LastIndexOf('.')][(fullPath.LastIndexOf('/') + 1)..];
-    }
+        => PackageCommands.GetPackageName(device.ID, fullPath);
 
     public static void InstallPackages(LogicalDeviceViewModel device, IEnumerable<FileClass> items, Dispatcher dispatcher)
     {
@@ -141,77 +127,13 @@ public static partial class ShellFileOperation
     }
 
     public static ulong? GetPackagesCount(LogicalDeviceViewModel device, bool includeSystem = true)
+        => PackageCommands.CountPackages(device.ID, includeSystem);
+
+    public static ObservableList<Package> GetPackages(LogicalDeviceViewModel device, bool includeSystem = true)
     {
-        string[] args = includeSystem
-            ? ["list", "packages", "|", "wc", "-l"]
-            : ["list", "packages", "-3", "|", "wc", "-l"];
-
-        var result = AdbService.ExecuteDeviceAdbShellCommand(device.ID, "pm", out string stdout, out _, CancellationToken.None, args);
-        if (result != 0 || !ulong.TryParse(stdout, out ulong value))
-            return null;
-
-        return value;
-    }
-
-    private static readonly string PKG_LIST_SYSTEM = $"{AdbExplorerConst.ADB_UNIT_SEP}SYS{AdbExplorerConst.ADB_UNIT_SEP}";
-
-    private static readonly string PKG_LIST_USER = $"{AdbExplorerConst.ADB_UNIT_SEP}USER{AdbExplorerConst.ADB_UNIT_SEP}";
-
-    public static ObservableList<Package> GetPackages(LogicalDeviceViewModel device, bool includeSystem = true, bool optionalParams = true)
-    {
-        // More package-specific info can be acquired using dumpsys package [package_name]
-
-        var optional = optionalParams ? " -U --show-versioncode" : "";
-        var userCmd = $"pm list packages -3 -f{optional}";
-        var script = includeSystem
-            ? string.Join("; ",
-                $"echo {PKG_LIST_SYSTEM}",
-                $"pm list packages -s -f{optional}",
-                $"echo {AdbExplorerConst.ADB_FIELD_SEP}",
-                $"echo {PKG_LIST_USER}",
-                userCmd,
-                $"echo {AdbExplorerConst.ADB_FIELD_SEP}")
-            : userCmd;
-
-        var exitCode = AdbService.ExecuteDeviceAdbShellCommand(device.ID, script, out string stdout, out _, CancellationToken.None);
-        if (exitCode != 0 || string.IsNullOrWhiteSpace(stdout))
-            return [];
-
         ObservableList<Package> packages = [];
-
-        if (includeSystem)
-        {
-            packages.AddRange(ParsePackageSection(ExtractPackageListSection(stdout, PKG_LIST_SYSTEM), Package.PackageType.System, device.SerialNumber));
-            packages.AddRange(ParsePackageSection(ExtractPackageListSection(stdout, PKG_LIST_USER), Package.PackageType.User, device.SerialNumber));
-        }
-        else
-        {
-            packages.AddRange(ParsePackageSection(stdout, Package.PackageType.User, device.SerialNumber));
-        }
+        packages.AddRange(PackageCommands.ListPackages(device, includeSystem, (name, type, uid, version, path) => new Package(name, type, uid, version, path)));
 
         return packages;
-    }
-
-    private static IEnumerable<Package> ParsePackageSection(string section, Package.PackageType type, string serialNumber)
-        => section.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries)
-                  .Select(pkg => Package.New(pkg, type))
-                  .OfType<Package>()
-                  .Select(pkg =>
-                  {
-                      pkg.DeviceSerial = serialNumber;
-                      return pkg;
-                  });
-
-    private static string ExtractPackageListSection(string stdout, string label)
-    {
-        var start = stdout.IndexOf(label, StringComparison.Ordinal);
-        if (start < 0)
-            return "";
-
-        var end = stdout.IndexOf(AdbExplorerConst.ADB_FIELD_SEP, start + label.Length);
-        if (end < 0)
-            end = stdout.Length;
-
-        return stdout[(start + label.Length)..end].Trim(AdbExplorerConst.ADB_FIELD_SEP, ' ', '\r', '\n');
     }
 }

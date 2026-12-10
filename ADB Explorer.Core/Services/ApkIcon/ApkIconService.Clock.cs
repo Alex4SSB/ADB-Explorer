@@ -1,4 +1,4 @@
-using SkiaSharp;
+﻿using SkiaSharp;
 
 namespace ADB_Explorer.Services;
 
@@ -13,7 +13,7 @@ public static partial class ApkIconService
     /// not on this getter.
     /// </summary>
     [return: NotNullIfNotNull(nameof(source))]
-    public static BitmapSource? ForIconView(BitmapSource? source, string? packageName, string? deviceSerial)
+    public static SKBitmap? ForIconView(SKBitmap? source, string? packageName, string? deviceSerial)
     {
         if (source is null)
             return null;
@@ -38,7 +38,7 @@ public static partial class ApkIconService
         using var canvas = new SKCanvas(canvasBitmap);
         canvas.DrawBitmap(sk, 0, 0, PixelCopySampling);
         DrawClockHands(canvas, sk, DateTime.Now);
-        return ApkVectorIconRenderer.ToBitmapSource(canvasBitmap);
+        return ApkVectorIconRenderer.Detach(canvasBitmap);
     }
 
     private static bool IsDeskclockPackage(string? packageName)
@@ -338,7 +338,7 @@ public static partial class ApkIconService
         }
     }
 
-    private static string? InspectClockHandsField(string? packageName, BitmapSource? bitmap)
+    private static string? InspectClockHandsField(string? packageName, SKBitmap? bitmap)
     {
         if (!IsDeskclockPackage(packageName) || bitmap is null)
             return null;
@@ -353,7 +353,7 @@ public static partial class ApkIconService
     /// <summary>
     /// Legacy cache rows without field 6: inspect off the UI thread and persist.
     /// </summary>
-    private static void BeginPersistClockHands(string serial, string packageName, BitmapSource source)
+    private static void BeginPersistClockHands(string serial, string packageName, SKBitmap source)
     {
         var key = serial + "|" + packageName;
         if (!ClockHandsPersistInFlight.TryAdd(key, 0))
@@ -388,12 +388,12 @@ public static partial class ApkIconService
                     WriteCache(serial, cache);
                 }
 
-                App.SafeBeginInvoke(() =>
+                Platform.Post(() =>
                 {
-                    var pkg = Data.Packages?.FirstOrDefault(p =>
+                    var pkg = Platform.Packages?.FirstOrDefault(p =>
                         p.Name == packageName
                         && (string.IsNullOrEmpty(p.DeviceSerial) || p.DeviceSerial == serial));
-                    pkg?.IconViewModel.InvalidateDisplayedIcon();
+                    pkg?.InvalidateDisplayedIcon();
                 });
             }
             catch

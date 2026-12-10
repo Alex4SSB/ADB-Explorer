@@ -1,4 +1,4 @@
-using ADB_Explorer.AvaloniaUI.Controls;
+﻿using ADB_Explorer.AvaloniaUI.Controls;
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.Helpers;
@@ -188,8 +188,9 @@ public static class FileContextMenu
             [
                 new Entry(R.S_MENU_FOLDER, AppIcon(Ic.Folder), () => vm.Pane.NewFolderCommand.Execute(null)),
                 new Entry(R.S_MENU_FILE, AppIcon(Ic.Document), () => vm.Pane.NewFileCommand.Execute(null)),
-                new Separator(),
-                new Entry(R.S_MENU_ARCHIVE, Composed(ComposedIcons.Zip), null, Children: TarFormats()),
+                .. (IEnumerable<object>)(vm.Pane.CanCompress
+                    ? [new Separator(), new Entry(R.S_MENU_ARCHIVE, Composed(ComposedIcons.Zip), null, Children: TarFormats(vm, withSelection: false))]
+                    : []),
             ]),
         ];
     }
@@ -229,14 +230,15 @@ public static class FileContextMenu
         List<Entry> entries = [];
         var selection = vm.Pane.ActionItems.ToList();
 
-        if (selection is [{ Kind: FileKind.File } archive] && vm.Pane.ActionDevice is { } device && ArchiveFormats.CanBrowse(archive.Name, device.ID))
+        if (vm.Pane.SelectedArchive is not null)
         {
-            entries.Add(new(R.S_MENU_COPY_CONTENTS, Composed(ComposedIcons.CopyArrowRight), static () => { }));
-            entries.Add(new(R.S_MENU_EXTRACT_HERE, Composed(ComposedIcons.FolderArrowRight), static () => { }));
+            entries.Add(new(R.S_MENU_COPY_CONTENTS, Composed(ComposedIcons.CopyArrowRight), () => vm.Pane.CopyArchiveContentsCommand.Execute(null)));
+            if (!DrivePaths.GetRestrictions(vm.Pane.ActionFolder, vm.Pane.ActionDevice).ReadOnly)
+                entries.Add(new(R.S_MENU_EXTRACT_HERE, Composed(ComposedIcons.FolderArrowRight), () => vm.Pane.ExtractArchiveHereCommand.Execute(null)));
         }
 
-        if (selection.Count > 0)
-            entries.Add(new(R.S_MENU_COMPRESS_TO, Composed(ComposedIcons.Zip), null, Children: TarFormats()));
+        if (selection.Count > 0 && vm.Pane.CanCompress)
+            entries.Add(new(R.S_MENU_COMPRESS_TO, Composed(ComposedIcons.Zip), null, Children: TarFormats(vm, withSelection: true)));
 
         return entries;
     }
@@ -256,8 +258,13 @@ public static class FileContextMenu
         if (vm.Pane.Actions.IsFollowLinkEnabled)
             entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), static () => { }, "Shift+Enter"));
 
+        if (vm.Pane.OpenApkLocationCommand.CanExecute(null))
+            entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), () => vm.Pane.OpenApkLocationCommand.Execute(null), "Enter"));
+
+        // In the Apps drive this copies the package id, named by the shared rules
+        var copyPathHeader = vm.Pane.IsAppDrive ? vm.Pane.Actions.CopyPathDescription.Value : R.S_COPY_PATH;
         if (vm.Pane.Actions.IsCopyItemPathEnabled)
-            entries.Add(new(R.S_COPY_PATH, Composed(PlatformIcons.ItemPath), () => vm.Pane.CopyItemPathCommand.Execute(null), "Ctrl+Shift+C"));
+            entries.Add(new(copyPathHeader, Composed(PlatformIcons.ItemPath), () => vm.Pane.CopyItemPathCommand.Execute(null), "Ctrl+Shift+C"));
 
         if (selection is [{ IsFolderLike: true } folder] && vm.Pane.ActionDevice is { } device)
         {
@@ -277,16 +284,32 @@ public static class FileContextMenu
 
     private static List<Entry> Package(MainViewModel vm)
     {
+        // The Apps drive's own: uninstall the selected apps, or install more when none is selected
+        if (vm.Pane.IsAppDrive)
+        {
+            if (vm.Pane.Actions.UninstallPackageEnabled)
+                return [new(R.S_UNINSTALL, Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null))];
+
+            if (vm.Pane.Actions.ContextPushPackagesEnabled)
+                return [new(R.S_PUSH_PKG, Composed(ComposedIcons.Install), () => vm.Pane.PushPackagesCommand.Execute(null))];
+
+            return [];
+        }
+
         if (!vm.Pane.Actions.PackageActionsEnabled)
             return [];
 
-        return
-        [
-            new(R.S_MENU_PACKAGE, new VectorIconView { Icon = VectorIcons.Box, Size = IconSize }, null, Children:
-            [
-                new Entry(R.S_MENU_INSTALL, Composed(ComposedIcons.Install), static () => { }, "Shift+F10"),
-            ]),
-        ];
+        List<Entry> children = [];
+        if (vm.Pane.InstallPackagesCommand.CanExecute(null))
+            children.Add(new(R.S_MENU_INSTALL, Composed(ComposedIcons.Install), () => vm.Pane.InstallPackagesCommand.Execute(null), "Shift+F10"));
+
+        if (vm.Pane.UninstallPackagesCommand.CanExecute(null))
+            children.Add(new(R.S_UNINSTALL, Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null)));
+
+        if (children.Count == 0)
+            return [];
+
+        return [new(R.S_MENU_PACKAGE, new VectorIconView { Icon = VectorIcons.Box, Size = IconSize }, null, Children: children)];
     }
 
     private static List<Entry> Deleting(MainViewModel vm)
@@ -301,8 +324,11 @@ public static class FileContextMenu
         return entries;
     }
 
-    private static IReadOnlyList<object> TarFormats()
-        => [.. new[] { ".tar", ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst" }.Select(ext => (object)new Entry(ext, null, static () => { }))];
+    /// <summary>The tar formats the device can write, each starting a new archive row.</summary>
+    private static IReadOnlyList<object> TarFormats(MainViewModel vm, bool withSelection)
+        => [.. new[] { ".tar", ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst" }
+            .Where(vm.Pane.CanCreateArchive)
+            .Select(ext => (object)new Entry(ext, null, () => vm.Pane.BeginCompress(ext, withSelection)))];
 
     private static MenuItem Item(Entry entry)
     {

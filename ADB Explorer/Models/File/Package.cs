@@ -1,43 +1,48 @@
 ﻿namespace ADB_Explorer.Models;
 
-public partial class Package : ObservableObject, IBrowserItem
+public partial class Package : PackageBase, IBrowserItem
 {
-    public enum PackageType
+    public Package(string name, PackageType type, long? uid, long? version, string path)
+        : base(name, type, uid, version, path)
     {
-        System,
-        User,
     }
 
-    [ObservableProperty]
-    public partial string Name { get; set; }
-
-    [ObservableProperty]
-    public partial string Path { get; set; }
-
-    /// <summary>Serial of the device this package was listed from (clock-hand cache, icon loads).</summary>
-    public string? DeviceSerial { get; set; }
-
-    /// <summary>Localized application label when known; otherwise the package id.</summary>
-    public string DisplayName => string.IsNullOrWhiteSpace(Label) ? Name : Label!;
-
-    [ObservableProperty]
-    public partial string? Label { get; set; }
-
-    partial void OnLabelChanged(string? value)
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
-        OnPropertyChanged(nameof(DisplayName));
-        OnPropertyChanged(nameof(NameFlowDirection));
-        _iconViewModel?.OnDisplayNameChanged();
-        NeedsLiveSortCatchUp = true;
+        base.OnPropertyChanged(e);
+
+        if (e.PropertyName is nameof(IconBitmap))
+            OnPropertyChanged(nameof(Icon));
+
+        if (e.PropertyName is nameof(IconBitmap) or nameof(IconLoadCompleted))
+            _iconViewModel?.OnIconChanged();
+
+        switch (e.PropertyName)
+        {
+            case nameof(Label):
+                OnPropertyChanged(nameof(NameFlowDirection));
+                _iconViewModel?.OnDisplayNameChanged();
+                NeedsLiveSortCatchUp = true;
+                break;
+            case nameof(Type):
+                OnPropertyChanged(nameof(ContentViewTypeText));
+                break;
+            case nameof(Version) or nameof(VersionName):
+                OnPropertyChanged(nameof(ContentViewVersionText));
+                break;
+            case nameof(LastUpdateTime):
+                OnPropertyChanged(nameof(ContentViewModifiedTimeText));
+                break;
+        }
     }
 
     /// <summary>
-    /// Set when <see cref="Label"/> changes; cleared after a live-sort catch-up nudge.
+    /// Set when <see cref="PackageBase.Label"/> changes; cleared after a live-sort catch-up nudge.
     /// </summary>
     public bool NeedsLiveSortCatchUp { get; private set; }
 
     /// <summary>
-    /// Re-raises <see cref="DisplayName"/> so <see cref="ListCollectionView"/> live sorting can
+    /// Re-raises <see cref="PackageBase.DisplayName"/> so <see cref="ListCollectionView"/> live sorting can
     /// catch up after it was paused (label updates during the pause do not reorder).
     /// </summary>
     public void NotifyDisplayNameForSort()
@@ -66,25 +71,6 @@ public partial class Package : ObservableObject, IBrowserItem
     public FlowDirection NameFlowDirection =>
         TextHelper.ContainsRtl(DisplayName) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ContentViewTypeText))]
-    public partial PackageType Type { get; set; }
-
-    [ObservableProperty]
-    public partial long? Uid { get; set; } = null;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ContentViewVersionText))]
-    public partial long? Version { get; set; } = null;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ContentViewVersionText))]
-    public partial string VersionName { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ContentViewModifiedTimeText))]
-    public partial DateTime? LastUpdateTime { get; set; }
-
     /// <summary>Set once the version name and update time were asked for by a Content view row, so it asks only once.</summary>
     public bool IsInfoRequested { get; set; }
 
@@ -98,62 +84,13 @@ public partial class Package : ObservableObject, IBrowserItem
         false);
 
     /// <summary>"Version: {VersionName}", or the version code until the name is known.</summary>
-    public string ContentViewVersionText
-    {
-        get
-        {
-            var version = string.IsNullOrEmpty(VersionName) ? $"{Version}" : VersionName;
-
-            return FileViewModelBase.FormatLabeledValue(Strings.Resources.S_COLUMN_VERSION, version, false);
-        }
-    }
+    public string ContentViewVersionText => FileViewModelBase.FormatLabeledValue(Strings.Resources.S_COLUMN_VERSION, VersionText, false);
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
-    [ObservableProperty]
-    public partial BitmapSource? Icon { get; set; }
+    /// <summary>The launcher icon for WPF bindings.</summary>
+    public BitmapSource? Icon => IconBitmap?.ToBitmapSource();
 
-    /// <summary>
-    /// True after an icon fetch finished (success or fail). While false and <see cref="Icon"/> is null,
-    /// icon view shows the grayscale Bugdroid placeholder.
-    /// </summary>
-    [ObservableProperty]
-    public partial bool IconLoadCompleted { get; set; }
-
-    partial void OnIconChanged(BitmapSource? value)
-    {
-        if (value is not null)
-            IconLoadCompleted = true;
-        _iconViewModel?.OnIconChanged();
-    }
-
-    partial void OnIconLoadCompletedChanged(bool value) => _iconViewModel?.OnIconChanged();
-
-    public static Package New(string package, PackageType type)
-    {
-        var match = AdbRegEx.RE_PACKAGE_LISTING().Match(package);
-        if (!match.Success)
-            return null;
-
-        return new Package(match.Groups["Name"].Value, type, match.Groups["Uid"].Value, match.Groups["Version"].Value, match.Groups["Path"].Value);
-    }
-
-    public Package(string name, PackageType type, string uid, string version, string path)
-    {
-        Name = name;
-        Type = type;
-        Path = path;
-
-        if (long.TryParse(uid, out long resU))
-            Uid = resU;
-
-        if (long.TryParse(version, out long resV))
-            Version = resV;
-    }
-
-    public override string ToString()
-    {
-        return $"{Name}\n{Type}\n{Uid}\n{Version}\n{Path}";
-    }
+    public override void InvalidateDisplayedIcon() => _iconViewModel?.InvalidateDisplayedIcon();
 }

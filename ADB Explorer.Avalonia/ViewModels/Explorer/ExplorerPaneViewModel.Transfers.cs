@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using ADB_Explorer.AvaloniaUI.Models;
+using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.ViewModels;
 using ADB_Explorer.Services;
@@ -30,8 +31,34 @@ public sealed partial class ExplorerPaneViewModel
             return;
 
         var parent = items[0].ParentPath;
-        Enqueue(new(FileOperationBase.OperationType.Pull, device, Title(Strings.Resources.S_PULL_ACTION, items.Count, items[0].FullName), parent, folder,
-            token => BatchRoot(parent, FilePathType.Android, items.Select(i => SyncTransfer.DeviceTree(device.ID, i, token)))));
+        var title = Title(Strings.Resources.S_PULL_ACTION, items.Count, items[0].FullName);
+        if (!items.Any(i => ArchivePath.IsArchivePath(i.FullPath, device.ID)))
+        {
+            Enqueue(new(FileOperationBase.OperationType.Pull, device, title, parent, folder,
+                token => BatchRoot(parent, FilePathType.Android, items.Select(i => SyncTransfer.DeviceTree(device.ID, i, token)))));
+
+            return;
+        }
+
+        // Archive members are extracted to a staging folder first, keeping their names, and pulled from there
+        var stagingRoot = ArchiveStaging.CreateStagingRoot(device.ID);
+        Enqueue(new(FileOperationBase.OperationType.Pull, device, title, parent, folder,
+            token => BatchRoot(stagingRoot, FilePathType.Android, items.Select(i => SyncTransfer.DeviceTree(device.ID, StageMember(device, i, stagingRoot, token), token))))
+        {
+            Cleanup = () => ArchiveStaging.CleanupStaging(device.ID, stagingRoot),
+        });
+    }
+
+    /// <summary>An archive member extracted into <paramref name="stagingRoot"/> under its own name; other items as they are.</summary>
+    private static FileClassBase StageMember(LogicalDeviceViewModel device, FileClassBase item, string stagingRoot, CancellationToken token)
+    {
+        if (!ArchivePath.TryParse(item.FullPath, out var archive, out var member, device.ID) || member.Length == 0)
+            return item;
+
+        var staged = $"{stagingRoot}/{item.FullName}";
+        ArchiveExtraction.ExtractSelection(device.ID, archive, member, item.IsDirectory, staged, token);
+
+        return new(item.FullName, staged, item.Type, size: item.Size, modifiedTime: item.ModifiedTime);
     }
 
     [RelayCommand(CanExecute = nameof(CanPush))]
@@ -65,8 +92,30 @@ public sealed partial class ExplorerPaneViewModel
             return;
 
         var parent = Path.GetDirectoryName(paths[0]) ?? "";
-        TransferOperation operation = new(FileOperationBase.OperationType.Push, device, Title(Strings.Resources.S_BUTTON_PUSH, paths.Count, names[0]), parent, folder,
-            _ => BatchRoot(parent, FilePathType.Windows, paths.Select(SyncFile.FromLocal)));
+        var title = Title(Strings.Resources.S_BUTTON_PUSH, paths.Count, names[0]);
+        TransferOperation operation;
+        if (ArchivePath.TryParse(folder, out var archive, out var inside, device.ID))
+        {
+            // Into a tar: pushed to a staging folder, then moved into the extracted archive, which is repacked
+            var stagingRoot = ArchiveStaging.CreateStagingRoot(device.ID);
+            var incoming = $"{stagingRoot}/incoming";
+            operation = new(FileOperationBase.OperationType.Push, device, title, parent, folder, _ =>
+            {
+                DeviceFileCommands.MakeDirs(device.ID, [incoming]).GetAwaiter().GetResult();
+
+                return BatchRoot(parent, FilePathType.Windows, paths.Select(SyncFile.FromLocal));
+            })
+            {
+                TransferTarget = incoming,
+                AfterTransfer = token => ArchiveEditing.AddTarMembers(device.ID, archive, inside, dest => MoveInto(device, incoming, dest, names, token), token),
+                Cleanup = () => ArchiveStaging.CleanupStaging(device.ID, stagingRoot),
+            };
+        }
+        else
+        {
+            operation = new(FileOperationBase.OperationType.Push, device, title, parent, folder,
+                _ => BatchRoot(parent, FilePathType.Windows, paths.Select(SyncFile.FromLocal)));
+        }
 
         // The open folder shows what was pushed into it
         operation.WhenFinished(_ =>
@@ -76,6 +125,20 @@ public sealed partial class ExplorerPaneViewModel
         });
 
         Enqueue(operation);
+    }
+
+    /// <summary>Moves the named items from one device folder into another, replacing what's there.</summary>
+    private static void MoveInto(LogicalDeviceViewModel device, string from, string to, IEnumerable<string> names, CancellationToken token)
+    {
+        foreach (var name in names)
+        {
+            token.ThrowIfCancellationRequested();
+            var target = $"{to}/{name}";
+            ArchiveStaging.RemoveDeviceTree(device.ID, target);
+
+            if (!DeviceFileCommands.Move(device.ID, $"{from}/{name}", target, out var error))
+                throw new IOException($"{name}: {error.Trim()}");
+        }
     }
 
     private Task<bool> ConfirmReplace(List<string> names)

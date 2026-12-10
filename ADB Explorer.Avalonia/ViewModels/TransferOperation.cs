@@ -9,12 +9,14 @@ using static ADB_Explorer.Models.AbstractFile;
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
 
 /// <summary>
-/// A pull or push in the shared queue, run by the shared <see cref="SyncTransfer"/> engine.
-/// Its source and target are the items' parent folders, as the Windows app's batches are.
+/// A pull or push in the shared queue, run by the shared <see cref="SyncTransfer"/> engine,
+/// or a device task such as an archive change. Its source and target are the items' parent folders.
 /// </summary>
 public sealed partial class TransferOperation : FileOperationBase
 {
-    private readonly Func<CancellationToken, SyncFile> _createSource;
+    private readonly Func<CancellationToken, SyncFile>? _createSource;
+
+    private readonly Action<CancellationToken>? _work;
     private SyncFile? _source;
 
     /// <param name="createSource">Lists what to transfer, off the UI thread, when the operation starts.</param>
@@ -29,7 +31,29 @@ public sealed partial class TransferOperation : FileOperationBase
         TargetPath = new SyncFile(targetFolder, FileType.Folder) { PathType = targetType };
     }
 
+    /// <summary>A device task: it runs <paramref name="work"/> off the UI thread, which fails the operation by throwing.</summary>
+    public TransferOperation(OperationType type, LogicalDeviceViewModel device, string title, string sourceFolder, string targetFolder, Action<CancellationToken> work)
+        : base(new SyncFile(sourceFolder, FileType.Folder), device)
+    {
+        OperationName = type;
+        Title = title;
+        _work = work;
+        TargetPath = new SyncFile(targetFolder, FileType.Folder) { PathType = FilePathType.Android };
+    }
+
     public string Title { get; }
+
+    /// <summary>A device task reports no progress while it runs.</summary>
+    public bool IsIndeterminate => _work is not null && IsRunning;
+
+    /// <summary>The device folder the items are really pushed to, when it isn't the target shown (an archive's staging folder).</summary>
+    public string? TransferTarget { get; init; }
+
+    /// <summary>Runs off the UI thread once every item was transferred; throwing fails the operation.</summary>
+    public Action<CancellationToken>? AfterTransfer { get; init; }
+
+    /// <summary>Runs off the UI thread when the operation ends, however it ends.</summary>
+    public Action? Cleanup { get; init; }
 
     public double Percentage
     {
@@ -63,6 +87,7 @@ public sealed partial class TransferOperation : FileOperationBase
         if (e.PropertyName is nameof(Status))
         {
             OnPropertyChanged(nameof(IsRunning));
+            OnPropertyChanged(nameof(IsIndeterminate));
             OnPropertyChanged(nameof(HasFailed));
             CancelCommand.NotifyCanExecuteChanged();
         }
@@ -76,25 +101,70 @@ public sealed partial class TransferOperation : FileOperationBase
         Status = OperationStatus.InProgress;
         var token = CancelTokenSource!.Token;
 
+        if (_work is { } work)
+        {
+            Task.Run(() => RunWork(work, token));
+            return;
+        }
+
         Task.Run(async () =>
         {
             SyncTransferResult result;
             try
             {
-                _source = _createSource(token);
+                _source = _createSource!(token);
                 var direction = OperationName is OperationType.Pull ? SyncDirection.Pull : SyncDirection.Push;
-                var transfer = new SyncTransfer(direction, Device, _source, TargetPath.FullPath);
+                var transfer = new SyncTransfer(direction, Device, _source, TransferTarget ?? TargetPath.FullPath);
                 transfer.ProgressChanged += (_, _) => PlatformServices.Dispatcher.Post(() => Update(transfer));
 
                 result = await transfer.RunAsync(token);
+
+                if (!result.Canceled && result.Failed == 0 && result.FirstError is null && AfterTransfer is { } after)
+                {
+                    try
+                    {
+                        after(token);
+                    }
+                    catch (Exception e)
+                    {
+                        result = result with { Failed = 1, Canceled = token.IsCancellationRequested, FirstError = e.Message };
+                    }
+                }
             }
             catch (Exception e)
             {
                 result = new(0, 0, 0, TimeSpan.Zero, token.IsCancellationRequested, e.Message);
             }
+            finally
+            {
+                try
+                {
+                    Cleanup?.Invoke();
+                }
+                catch (Exception)
+                {
+                    // Cleanup is best effort; the transfer's own result stands
+                }
+            }
 
             PlatformServices.Dispatcher.Post(() => Finish(result));
         });
+    }
+
+    private void RunWork(Action<CancellationToken> work, CancellationToken token)
+    {
+        SyncTransferResult result;
+        try
+        {
+            work(token);
+            result = new(1, 0, 0, TimeSpan.Zero, false, null);
+        }
+        catch (Exception e)
+        {
+            result = new(0, 1, 0, TimeSpan.Zero, token.IsCancellationRequested, e.Message.Trim());
+        }
+
+        PlatformServices.Dispatcher.Post(() => Finish(result));
     }
 
     private void Update(SyncTransfer transfer)
@@ -120,7 +190,7 @@ public sealed partial class TransferOperation : FileOperationBase
         }
         else
         {
-            Detail = $"{Strings.Resources.S_FILEOP_COMPLETED} · {result.Bytes.BytesToSize()}";
+            Detail = _work is null ? $"{Strings.Resources.S_FILEOP_COMPLETED} · {result.Bytes.BytesToSize()}" : Strings.Resources.S_FILEOP_COMPLETED;
             Status = OperationStatus.Completed;
         }
     }

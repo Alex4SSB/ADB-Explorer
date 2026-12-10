@@ -9,7 +9,7 @@ namespace ADB_Explorer.Services;
 /// <see href="https://github.com/android/adaptive-apps-samples">android/adaptive-apps-samples</see>
 /// (Apache-2.0).
 /// </summary>
-internal static class DefaultAndroidPackageIcon
+public static class DefaultAndroidPackageIcon
 {
     private const float LayerSize = 108f;
 
@@ -36,27 +36,27 @@ internal static class DefaultAndroidPackageIcon
     private const string HeadPathData =
         "M65.3,45.828l3.8,-6.6c0.2,-0.4 0.1,-0.9 -0.3,-1.1c-0.4,-0.2 -0.9,-0.1 -1.1,0.3l-3.9,6.7c-6.3,-2.8 -13.4,-2.8 -19.7,0l-3.9,-6.7c-0.2,-0.4 -0.7,-0.5 -1.1,-0.3C38.8,38.328 38.7,38.828 38.9,39.228l3.8,6.6C36.2,49.428 31.7,56.028 31,63.928h46C76.3,56.028 71.8,49.428 65.3,45.828zM43.4,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2c-0.3,-0.7 -0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C45.3,56.528 44.5,57.328 43.4,57.328L43.4,57.328zM64.6,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2s-0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C66.5,56.528 65.6,57.328 64.6,57.328L64.6,57.328z";
 
-    private static readonly Lazy<BitmapSource> LazyBitmap =
+    private static readonly Lazy<SKBitmap> LazyBitmap =
         new(() => Render(DefaultSize), LazyThreadSafetyMode.ExecutionAndPublication);
 
-    private static readonly Lazy<BitmapSource> LazyGrayscaleBitmap =
+    private static readonly Lazy<SKBitmap> LazyGrayscaleBitmap =
         new(CreateGrayscaleBitmap, LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>Cached 512×512 adaptive-template icon for UI bindings.</summary>
-    public static BitmapSource Bitmap => LazyBitmap.Value;
+    public static SKBitmap Bitmap => LazyBitmap.Value;
 
     /// <summary>Desaturated copy of <see cref="Bitmap"/> — package icon-view placeholder while loading.</summary>
-    public static BitmapSource GrayscaleBitmap => LazyGrayscaleBitmap.Value;
+    public static SKBitmap GrayscaleBitmap => LazyGrayscaleBitmap.Value;
 
-    public static BitmapSource Render(int size = DefaultSize)
+    public static SKBitmap Render(int size = DefaultSize)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(size, 1);
 
         using var sk = RenderToSkBitmap(size);
-        return ApkVectorIconRenderer.ToBitmapSource(sk);
+        return ApkVectorIconRenderer.Detach(sk);
     }
 
-    private static BitmapSource CreateGrayscaleBitmap()
+    private static SKBitmap CreateGrayscaleBitmap()
     {
         using var color = RenderToSkBitmap(DefaultSize);
         using var gray = new SKBitmap(color.Width, color.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
@@ -77,7 +77,7 @@ internal static class DefaultAndroidPackageIcon
             ColorFilter = SKColorFilter.CreateColorMatrix(matrix),
         };
         canvas.DrawBitmap(color, 0, 0, new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None), paint);
-        return ApkVectorIconRenderer.ToBitmapSource(gray);
+        return ApkVectorIconRenderer.Detach(gray);
     }
 
     public static SKBitmap RenderToSkBitmap(int size = DefaultSize)

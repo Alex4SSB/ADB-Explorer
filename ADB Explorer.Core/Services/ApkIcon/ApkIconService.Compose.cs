@@ -217,7 +217,7 @@ public static partial class ApkIconService
         return null;
     }
 
-    private static async Task<BitmapSource?> TryComposeAdaptiveIconAsync(
+    private static async Task<SKBitmap?> TryComposeAdaptiveIconAsync(
         LogicalDeviceViewModel device,
         IReadOnlyList<string> apkFiles,
         byte[] adaptiveXmlBytes,
@@ -246,7 +246,7 @@ public static partial class ApkIconService
         }
     }
 
-    private static async Task<BitmapSource?> TryComposeAdaptiveIconCoreAsync(
+    private static async Task<SKBitmap?> TryComposeAdaptiveIconCoreAsync(
         LogicalDeviceViewModel device,
         IReadOnlyList<string> apkFiles,
         byte[] adaptiveXmlBytes,
@@ -447,7 +447,7 @@ public static partial class ApkIconService
         if (IsDegenerateIcon(canvasBitmap))
             return null;
 
-        return ApkVectorIconRenderer.ToBitmapSource(canvasBitmap);
+        return ApkVectorIconRenderer.Detach(canvasBitmap);
     }
 
     /// <summary>
@@ -533,7 +533,7 @@ public static partial class ApkIconService
         canvas.DrawBitmap(layer, src, new SKRect(0, 0, outputSize, outputSize), ScaleSampling);
     }
 
-    private static BitmapSource? CompositeOnOpaqueBackground(SKBitmap foreground, int size, SKColor background)
+    private static SKBitmap? CompositeOnOpaqueBackground(SKBitmap foreground, int size, SKColor background)
     {
         using var canvasBitmap = new SKBitmap(size, size, SKColorType.Bgra8888, SKAlphaType.Unpremul);
         using var canvas = new SKCanvas(canvasBitmap);
@@ -541,7 +541,7 @@ public static partial class ApkIconService
         canvas.DrawBitmap(foreground, new SKRect(0, 0, size, size), ScaleSampling);
         if (IsDegenerateIcon(canvasBitmap))
             return null;
-        return ApkVectorIconRenderer.ToBitmapSource(canvasBitmap);
+        return ApkVectorIconRenderer.Detach(canvasBitmap);
     }
 
     private static async Task<SKBitmap?> LoadAdaptiveLayerStackAsync(

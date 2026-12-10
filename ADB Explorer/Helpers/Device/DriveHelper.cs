@@ -36,15 +36,6 @@ internal class DriveHelper
         return ArchiveHelper.IsModificationAllowedAt(path, deviceId);
     }
 
-    public static bool RequiresTempForApkInstall(string path)
-    {
-        if (path == AdbExplorerConst.TEMP_PATH
-            || path.StartsWith($"{AdbExplorerConst.TEMP_PATH}/", StringComparison.Ordinal))
-            return false;
-
-        return GetRestrictions(path).NoApkInstall;
-    }
-
     /// <summary>
     /// Whether <paramref name="path"/> is on a filesystem that can persist unix mode/owner/group.
     /// FUSE/FAT volumes and archives expose synthetic rwx bits that chmod/chown cannot change.

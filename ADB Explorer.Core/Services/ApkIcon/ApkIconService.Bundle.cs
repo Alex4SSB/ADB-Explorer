@@ -209,13 +209,13 @@ public static partial class ApkIconService
         {
             Mark(timing, $"ExtractZipMembersToStaging(resources) {Path.GetFileName(apkPath)}");
             var (root, contentRoot) = await Task.Run(
-                () => ArchiveExtract.ExtractZipMembersToStaging(
+                () => ArchiveStaging.ExtractZipMembersToStaging(
                     device.ID, apkPath, [RESOURCES], cancellationToken),
                 cancellationToken).ConfigureAwait(false);
             stagingRoot = root;
 
-            await using var stream = await AdbHelper.ReadFileAsStreamAsync(
-                device, FileHelper.ConcatPaths(contentRoot, RESOURCES), cancellationToken).ConfigureAwait(false);
+            await using var stream = await DeviceFileContent.ReadAsync(
+                device, PathHelper.ConcatPaths(contentRoot, RESOURCES), cancellationToken).ConfigureAwait(false);
             var bytes = ToByteArray(stream);
             Mark(timing, $"PullResourcesOnlyAsync done ({bytes?.Length ?? 0}B)");
             return bytes;
@@ -232,7 +232,7 @@ public static partial class ApkIconService
         finally
         {
             if (stagingRoot is not null)
-                ArchiveExtract.CleanupStaging(device.ID, stagingRoot, CancellationToken.None);
+                ArchiveStaging.CleanupStaging(device.ID, stagingRoot, CancellationToken.None);
         }
     }
 

@@ -40,7 +40,6 @@ public class ArchiveCapabilityTests
     private static DeviceShellCommands MakeCommands(
         bool tarExists = false,
         bool unzipExists = false,
-        bool zipExists = false,
         bool tarAppendSupported = false,
         bool tarToCommandSupported = false,
         bool tarToStdoutSupported = false,
@@ -52,7 +51,6 @@ public class ArchiveCapabilityTests
         TarReadCompressions = (tarCompressions ?? AllTarCompressions).ToHashSet(),
         TarCreateCompressions = (tarCompressions ?? AllTarCompressions).ToHashSet(),
         UnzipExists = unzipExists,
-        ZipExists = zipExists,
         TarAppendSupported = tarAppendSupported,
         TarToCommandSupported = tarToCommandSupported,
         TarToStdoutSupported = tarToStdoutSupported,
@@ -112,13 +110,11 @@ public class ArchiveCapabilityTests
     }
 
     [TestMethod]
-    public void CanModify_ZipRequiresZipAndUnzip()
+    public void CanModify_ZipIsNeverModified()
     {
-        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(unzipExists: true);
+        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(tarExists: true, unzipExists: true);
         Assert.IsFalse(ArchiveHelper.CanModify("archive.zip", DeviceId));
-
-        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(unzipExists: true, zipExists: true);
-        Assert.IsTrue(ArchiveHelper.CanModify("archive.zip", DeviceId));
+        Assert.IsFalse(ArchiveHelper.CanModify("app.apk", DeviceId));
     }
 
     [TestMethod]
@@ -139,7 +135,7 @@ public class ArchiveCapabilityTests
     [TestMethod]
     public void CanPasteIntoArchive_TarOnly_NotZip()
     {
-        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(tarExists: true, unzipExists: true, zipExists: true);
+        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(tarExists: true, unzipExists: true);
 
         Assert.IsTrue(ArchiveHelper.CanPasteIntoArchive(ArchivePath.Join("/sdcard/backup.tar", "docs"), DeviceId));
         Assert.IsTrue(ArchiveHelper.CanPasteIntoArchive(ArchivePath.Join("/sdcard/backup.tgz", ""), DeviceId));
@@ -151,13 +147,10 @@ public class ArchiveCapabilityTests
     }
 
     [TestMethod]
-    public void GetArchiveModificationTooltip_ZipDependsOnZipCommand()
+    public void GetArchiveModificationTooltip_ZipIsReadOnly()
     {
-        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(unzipExists: true);
+        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(tarExists: true, unzipExists: true);
         Assert.AreEqual(Resources.S_ARCHIVE_READ_ONLY, ArchiveHelper.GetArchiveModificationTooltip("archive.zip", DeviceId));
-
-        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(unzipExists: true, zipExists: true);
-        Assert.AreEqual(Resources.S_ARCHIVE_CAN_MODIFY, ArchiveHelper.GetArchiveModificationTooltip("archive.zip", DeviceId));
     }
 
     [TestMethod]
@@ -169,13 +162,9 @@ public class ArchiveCapabilityTests
 
         Assert.IsFalse(ArchiveHelper.IsMemberPreviewReadOnly("/sdcard/readme.txt", DeviceId));
 
-        // Zip without zip tool → archive RO → preview RO
-        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(unzipExists: true);
+        // Zip is never modified, so its members preview read-only
+        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(tarExists: true, unzipExists: true);
         Assert.IsTrue(ArchiveHelper.IsMemberPreviewReadOnly(zipMember, DeviceId));
-
-        // Zip with zip+unzip → editable preview
-        ShellCommands.DeviceCommands[DeviceId] = MakeCommands(unzipExists: true, zipExists: true);
-        Assert.IsFalse(ArchiveHelper.IsMemberPreviewReadOnly(zipMember, DeviceId));
 
         // Tar with tar → editable preview (extract+repack)
         ShellCommands.DeviceCommands[DeviceId] = MakeCommands(tarExists: true);
@@ -243,13 +232,12 @@ public class ArchiveCapabilityTests
     {
         var us = AdbExplorerConst.ADB_UNIT_SEP;
         var fs = AdbExplorerConst.ADB_FIELD_SEP;
-        var stdout = $"{us}TAR{us}  -r, --append              append files to the end of an archive\n  --to-command=COMMAND{fs}{us}UNZIP{us}{fs}{us}ZIP{us}Copyright (c) 1990-2008 Info-ZIP";
+        var stdout = $"{us}TAR{us}  -r, --append              append files to the end of an archive\n  --to-command=COMMAND{fs}{us}UNZIP{us}";
 
         var result = ShellCommands.ParseArchiveProbeOutput(stdout);
 
         Assert.IsTrue(result.TarExists);
         Assert.IsFalse(result.UnzipExists);
-        Assert.IsTrue(result.ZipExists);
         Assert.IsTrue(result.TarAppendSupported);
         Assert.IsTrue(result.TarToCommandSupported);
         Assert.IsFalse(result.TarToStdoutSupported);

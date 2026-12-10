@@ -1,4 +1,4 @@
-using ADB_Explorer.AvaloniaUI.Controls;
+﻿using ADB_Explorer.AvaloniaUI.Controls;
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.AvaloniaUI.Views;
@@ -57,6 +57,7 @@ public partial class App : Application
 
             var polling = new DevicePolling(devices) { Mdns = mdns };
             var viewModel = new MainViewModel(devices, polling, actions, Argument(args, "--open")) { Mdns = mdns };
+            ApkIconService.Platform = new AvaloniaApkIconPlatform(() => viewModel.Pane);
             var window = new MainWindow { DataContext = viewModel };
 
             // Developer aid: start on a page, such as --page Settings

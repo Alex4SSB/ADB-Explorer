@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
@@ -163,6 +163,17 @@ public sealed partial class MainViewModel : ObservableObject
         if (e.PropertyName is nameof(AppSettingsBase.EnableLog))
         {
             UpdateSidebar();
+            return;
+        }
+
+        // An open Apps drive lists the system apps, or stops listing them, at once
+        if (e.PropertyName is nameof(AppSettingsBase.ShowSystemPackages))
+        {
+            foreach (var pane in Tabs.AllInstances.Where(p => p.IsAppDrive).ToList())
+            {
+                pane.RefreshCommand.Execute(null);
+            }
+
             return;
         }
 

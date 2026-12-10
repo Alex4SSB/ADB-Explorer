@@ -99,7 +99,7 @@ public static partial class ApkIconService
 
             var stagingRoot = EnsureStagingRoot(cancellationToken);
             await Task.Run(
-                () => ArchiveExtract.ExtractZipMembersInto(
+                () => ArchiveStaging.ExtractZipMembersInto(
                     device.ID,
                     apkPath,
                     stagingRoot,
@@ -122,8 +122,8 @@ public static partial class ApkIconService
                     continue;
                 }
 
-                var devicePath = FileHelper.ConcatPaths(stagingRoot, member);
-                await using var stream = await AdbHelper.ReadFileAsStreamAsync(
+                var devicePath = PathHelper.ConcatPaths(stagingRoot, member);
+                await using var stream = await DeviceFileContent.ReadAsync(
                     device, devicePath, cancellationToken).ConfigureAwait(false);
                 var bytes = ToByteArray(stream);
                 if (bytes is { Length: > 0 })
@@ -187,7 +187,7 @@ public static partial class ApkIconService
             if (_stagingRoot is not null)
             {
                 MarkLoadStep($"ApkIconExtractSession dispose: {_stagingRoot}");
-                try { ArchiveExtract.CleanupStaging(device.ID, _stagingRoot, CancellationToken.None); }
+                try { ArchiveStaging.CleanupStaging(device.ID, _stagingRoot, CancellationToken.None); }
                 catch { /* best-effort */ }
                 _stagingRoot = null;
             }
@@ -202,9 +202,9 @@ public static partial class ApkIconService
             if (_stagingRoot is not null)
                 return _stagingRoot;
 
-            _stagingRoot = ArchiveExtract.CreateStagingRoot(device.ID, cancellationToken);
+            _stagingRoot = ArchiveStaging.CreateStagingRoot(device.ID, cancellationToken);
             // Single mkdir for the package; unzip -d writes members under this root.
-            ShellFileOperation.MakeDirs(device.ID, [_stagingRoot]).GetAwaiter().GetResult();
+            DeviceFileCommands.MakeDirs(device.ID, [_stagingRoot]).GetAwaiter().GetResult();
             MarkLoadStep($"package staging created: {_stagingRoot}");
             return _stagingRoot;
         }

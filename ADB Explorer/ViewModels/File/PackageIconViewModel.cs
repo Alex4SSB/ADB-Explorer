@@ -5,12 +5,12 @@ namespace ADB_Explorer.ViewModels;
 /// </summary>
 public partial class PackageIconViewModel : ObservableObject
 {
-    private static readonly BitmapSource LoadingPlaceholder = DefaultAndroidPackageIcon.GrayscaleBitmap;
-    private static readonly BitmapSource MissingIconPlaceholder = DefaultAndroidPackageIcon.Bitmap;
+    private static readonly BitmapSource LoadingPlaceholder = DefaultAndroidPackageIcon.GrayscaleBitmap.ToBitmapSource();
+    private static readonly BitmapSource MissingIconPlaceholder = DefaultAndroidPackageIcon.Bitmap.ToBitmapSource();
 
     private readonly Package _package;
     private BitmapSource? _displayedIcon;
-    private BitmapSource? _displayedFace;
+    private SkiaSharp.SKBitmap? _displayedFace;
 
     public PackageIconViewModel(Package package)
     {
@@ -24,7 +24,7 @@ public partial class PackageIconViewModel : ObservableObject
             // Binding re-reads this on every recycle/scroll. Only kick a load when needed.
             // Skip while force-reload / stop has blocked the queue — keep grayscale placeholder.
             // A finished miss (green Bugdroid) must not enqueue another device pull.
-            if (_package.Icon is null)
+            if (_package.IconBitmap is null)
             {
                 if (!ApkIconService.IsLoadingStopped && !_package.IconLoadCompleted)
                     ApkIconService.BeginLoadForPackage(_package, ApkIconService.ApkLoadPriority.Visible);
@@ -34,13 +34,13 @@ public partial class PackageIconViewModel : ObservableObject
                 ApkIconService.BeginEnsureLabelForPackage(_package, ApkIconService.ApkLoadPriority.Visible);
             }
 
-            if (_package.Icon is not null)
+            if (_package.IconBitmap is not null)
             {
-                if (ReferenceEquals(_displayedFace, _package.Icon) && _displayedIcon is not null)
+                if (ReferenceEquals(_displayedFace, _package.IconBitmap) && _displayedIcon is not null)
                     return _displayedIcon;
 
-                _displayedFace = _package.Icon;
-                _displayedIcon = ApkIconService.ForIconView(_package.Icon, _package.Name, _package.DeviceSerial);
+                _displayedFace = _package.IconBitmap;
+                _displayedIcon = ApkIconService.ForIconView(_package.IconBitmap, _package.Name, _package.DeviceSerial)?.ToBitmapSource();
                 return _displayedIcon;
             }
 
@@ -64,12 +64,12 @@ public partial class PackageIconViewModel : ObservableObject
 
     public void OnIconChanged()
     {
-        if (_package.Icon is null && !_package.IconLoadCompleted)
+        if (_package.IconBitmap is null && !_package.IconLoadCompleted)
         {
             _displayedFace = null;
             _displayedIcon = null;
         }
-        else if (_package.Icon is not null && !ReferenceEquals(_displayedFace, _package.Icon))
+        else if (_package.IconBitmap is not null && !ReferenceEquals(_displayedFace, _package.IconBitmap))
         {
             _displayedFace = null;
             _displayedIcon = null;

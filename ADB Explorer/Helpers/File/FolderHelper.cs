@@ -13,38 +13,7 @@ public static class FolderHelper
         if (device is null)
             return;
 
-        var deviceId = device.ID;
-        var driveView = AdbLocation.StringFromLocation(Navigation.SpecialLocation.DriveView);
-
-        Data.CurrentDisplayNames[(deviceId, driveView)] = device.Name;
-
-        // Index USB/OTG drives only while more than one is connected, so DisplayName can tell them apart.
-        var externalDrives = device.Drives.OfType<LogicalDriveViewModel>().Where(d => d.Type is AbstractDrive.DriveType.External).ToList();
-        for (var i = 0; i < externalDrives.Count; i++)
-            externalDrives[i].SetDriveIndex(externalDrives.Count > 1 ? i + 1 : null);
-
-        foreach (var drive in device.Drives.OfType<LogicalDriveViewModel>().Where(d => d.Type
-            is not AbstractDrive.DriveType.Root
-            and not AbstractDrive.DriveType.Internal))
-        {
-            Data.CurrentDisplayNames[(deviceId, drive.Path)] = drive.DisplayName;
-        }
-
-        foreach (var item in AdbExplorerConst.DRIVE_TYPES.Where(d => d.Value is AbstractDrive.DriveType.Root or AbstractDrive.DriveType.Internal))
-        {
-            Data.CurrentDisplayNames.TryAdd((deviceId, item.Key), AbstractDrive.GetDriveDisplayName(item.Value));
-        }
-
-        foreach (var item in AdbExplorerConst.DRIVE_TYPES)
-        {
-            var names = Enum.GetValues<AbstractDrive.DriveType>().Where(n => n == item.Value && item.Value
-                is not AbstractDrive.DriveType.Root
-                and not AbstractDrive.DriveType.Internal)
-                .Select(AbstractDrive.GetDriveDisplayName);
-
-            if (names.Any())
-                Data.CurrentDisplayNames.TryAdd((deviceId, item.Key), names.First());
-        }
+        DisplayNames.Combine(device);
     }
 
     public static string FolderExists(string path, LogicalDeviceViewModel? device = null)

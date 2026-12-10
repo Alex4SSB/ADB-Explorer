@@ -9,7 +9,7 @@ namespace ADB_Explorer.Services;
 /// brand assets as an SVG path (originally <c>Assets/Android_robot_head.svg</c>) and kept as code so
 /// it renders sharp at any requested pixel size instead of being scaled from a stored raster/vector asset.
 /// </summary>
-internal static class AndroidRobotHeadIcon
+public static class AndroidRobotHeadIcon
 {
     private const float ViewboxWidth = 918.6f;
     private const float ViewboxHeight = 515.1f;
@@ -28,7 +28,7 @@ internal static class AndroidRobotHeadIcon
     /// <summary>
     /// Renders the head at <paramref name="width"/> pixels wide; height is derived from <see cref="AspectRatio"/> so it can never be distorted.
     /// </summary>
-    public static BitmapSource Render(int width)
+    public static SKBitmap Render(int width)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
 
@@ -55,6 +55,6 @@ internal static class AndroidRobotHeadIcon
         paint.Color = EyeColor;
         canvas.DrawPath(eyePath, paint);
 
-        return ApkVectorIconRenderer.ToBitmapSource(bitmap);
+        return ApkVectorIconRenderer.Detach(bitmap);
     }
 }

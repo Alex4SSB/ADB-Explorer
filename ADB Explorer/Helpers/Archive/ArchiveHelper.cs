@@ -73,19 +73,10 @@ public static class ArchiveHelper
     /// Explicit <c>tar -c</c> compression option (with a leading space) for <paramref name="fileName"/>,
     /// so a <c>tar</c> that doesn't know the suffix fails instead of writing a mislabeled archive.
     /// </summary>
-    public static string GetTarCreateCompressionOption(string fileName) => GetTarCompression(fileName) switch
-    {
-        TarCompression.Gzip => " -z",
-        TarCompression.Bzip2 => " -j",
-        TarCompression.Xz => " -J",
-        // -Z is LZW compress in GNU/busybox tar; the long form is unambiguous.
-        TarCompression.Zstd => " --zstd",
-        _ => "",
-    };
+    public static string GetTarCreateCompressionOption(string fileName) => ArchiveEditing.TarCreateCompressionOption(fileName);
 
     /// <summary>Whether the device can create a tar archive named <paramref name="fileName"/> (Compress to).</summary>
-    public static bool CanCreateTar(string fileName, string deviceId)
-        => ShellCommands.CanCreateTar(deviceId, GetTarCompression(fileName));
+    public static bool CanCreateTar(string fileName, string deviceId) => ArchiveEditing.CanCreateTar(fileName, deviceId);
 
     public static bool IsCompressedTar(string fileName)
     {
@@ -111,14 +102,7 @@ public static class ArchiveHelper
 
     public static bool CanBrowse(string fileName, string deviceId) => ArchiveFormats.CanBrowse(fileName, deviceId);
 
-    public static bool CanModify(string fileName, string deviceId) => GetFamily(fileName) switch
-    {
-        ArchiveFamily.Zip => ShellCommands.ZipExists(deviceId) && ShellCommands.UnzipExists(deviceId),
-        // Tar (including compressed) uses extract+repack, so it needs both directions of its compression.
-        ArchiveFamily.Tar => ShellCommands.CanReadTar(deviceId, GetTarCompression(fileName))
-            && CanCreateTar(fileName, deviceId),
-        _ => false,
-    };
+    public static bool CanModify(string fileName, string deviceId) => ArchiveEditing.CanModify(fileName, deviceId);
 
     /// <summary>
     /// Throws if <paramref name="archivePath"/> is not a tar-family archive that this device can modify
@@ -139,17 +123,10 @@ public static class ArchiveHelper
 
     /// <summary>
     /// Whether paste/drop/push into <paramref name="path"/> is supported.
-    /// Currently tar-family only (extract+repack); zip stays blocked even when <see cref="CanModify"/> is true.
+    /// Tar-family only (extract+repack); zip is never modified.
     /// Accepts composite archive paths (<c>archive/</c> or <c>archive/member</c>).
     /// </summary>
-    public static bool CanPasteIntoArchive(string path, string deviceId)
-    {
-        if (!ArchivePath.TryParse(path, out var archivePath, out _, deviceId))
-            return false;
-
-        return GetFamily(archivePath) is ArchiveFamily.Tar
-            && CanModify(FileHelper.GetFullName(archivePath), deviceId);
-    }
+    public static bool CanPasteIntoArchive(string path, string deviceId) => ArchiveEditing.CanEditInside(path, deviceId);
 
     /// <summary>
     /// Whether <paramref name="path"/> is a tar archive <em>file</em> (not a composite member path)

@@ -1,4 +1,4 @@
-using AlphaOmega.Debug;
+﻿using AlphaOmega.Debug;
 using SkiaSharp;
 
 namespace ADB_Explorer.Services;
@@ -179,16 +179,12 @@ internal static partial class ApkVectorIconRenderer
         return ids.Distinct().ToList();
     }
 
-    public static BitmapSource ToBitmapSource(SKBitmap bitmap)
+    /// <summary>A finished, immutable copy of <paramref name="bitmap"/> that UI threads may share.</summary>
+    public static SKBitmap Detach(SKBitmap bitmap)
     {
-        var stride = bitmap.RowBytes;
-        var buffer = new byte[stride * bitmap.Height];
-        Marshal.Copy(bitmap.GetPixels(), buffer, 0, buffer.Length);
-
-        var writeable = new WriteableBitmap(bitmap.Width, bitmap.Height, 96, 96, PixelFormats.Bgra32, null);
-        writeable.WritePixels(new Int32Rect(0, 0, bitmap.Width, bitmap.Height), buffer, stride, 0);
-        writeable.Freeze();
-        return writeable;
+        var copy = bitmap.Copy(SKColorType.Bgra8888) ?? bitmap.Copy();
+        copy.SetImmutable();
+        return copy;
     }
 
     /// <summary>Common <c>android.R.color.*</c> values referenced from adaptive icons (package 0x01).</summary>

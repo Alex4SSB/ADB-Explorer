@@ -581,6 +581,7 @@
                                         Orientation="Horizontal"
                                         Spacing="8"
                                         ToolTip.Tip="{Binding Detail}">
+                                        <ContentControl VerticalAlignment="Center" Content="{Binding OperationName, Converter={x:Static c:OperationIcons.Converter}}" />
                                         <TextBlock
                                             MaxWidth="200"
                                             VerticalAlignment="Center"
@@ -589,6 +590,7 @@
                                         <ProgressBar
                                             Width="100"
                                             VerticalAlignment="Center"
+                                            IsIndeterminate="{Binding IsIndeterminate}"
                                             IsVisible="{Binding IsRunning}"
                                             Maximum="100"
                                             Value="{Binding Percentage}" />

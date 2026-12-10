@@ -202,7 +202,7 @@ public class FileIconProvider
                 ? SmallRootDriveBadgeSize
                 : (int)Math.Round(size * RootDriveBadgeSizeRatio);
 
-            var badge = AndroidRobotHeadIcon.Render(badgeWidth);
+            var badge = AndroidRobotHeadIcon.Render(badgeWidth).ToBitmapSource();
 
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
@@ -267,7 +267,7 @@ public class FileIconProvider
     public static BitmapSource GetDriveIcon(AbstractDrive.DriveType type, int size, bool trashEmpty = false)
     {
         if (type is AbstractDrive.DriveType.Package)
-            return DefaultAndroidPackageIcon.Bitmap;
+            return DefaultAndroidPackageIcon.Bitmap.ToBitmapSource();
 
         if (type is AbstractDrive.DriveType.Trash)
             return trashEmpty

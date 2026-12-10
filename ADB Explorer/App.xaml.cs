@@ -168,6 +168,7 @@ public partial class App
         }
 
         ThumbnailStore.Platform = new WpfThumbnailPlatform();
+        ApkIconService.Platform = new WpfApkIconPlatform();
 
         var settings = Services.GetRequiredService<SettingsService>();
         settings.Load(settingsPath, oldPath);

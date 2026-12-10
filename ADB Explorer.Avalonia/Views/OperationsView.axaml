@@ -131,17 +131,11 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:TransferOperation">
                             <Grid ColumnDefinitions="50,250,180,200,200,70" ToolTip.Tip="{Binding Detail}">
-                                <StackPanel
+                                <!--  The operation type's icon, as the Windows app's OpIcon  -->
+                                <ContentControl
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
-                                    Orientation="Horizontal"
-                                    Spacing="-4">
-                                    <c:AppIconView Icon="Phone" Size="18" />
-                                    <c:AppIconView
-                                        Classes="accentGlyph"
-                                        Icon="{Binding OperationName, Converter={x:Static views:OperationsView.DirectionIcon}}"
-                                        Size="14" />
-                                </StackPanel>
+                                    Content="{Binding OperationName, Converter={x:Static c:OperationIcons.Converter}}" />
                                 <TextBlock
                                     Grid.Column="1"
                                     Classes="cell"
@@ -152,6 +146,7 @@
                                     VerticalAlignment="Center"
                                     Spacing="2">
                                     <ProgressBar
+                                        IsIndeterminate="{Binding IsIndeterminate}"
                                         IsVisible="{Binding IsRunning}"
                                         Maximum="100"
                                         Value="{Binding Percentage}" />

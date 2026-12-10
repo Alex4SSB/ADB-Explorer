@@ -509,7 +509,10 @@ public sealed partial class DetailsPaneViewModel : ObservableObject
             return;
 
         PreviewExtension = file.Extension;
-        IsEditorReadOnly = DrivePaths.GetRestrictions(file.FullPath, device.ID).ReadOnly;
+        // A member of a tar is saved by repacking it; other archives are read-only
+        var inArchive = ArchivePath.IsArchivePath(file.FullPath, device.ID);
+        IsEditorReadOnly = (inArchive && !ArchiveEditing.CanEditInside(file.FullPath, device.ID))
+            || DrivePaths.GetRestrictions(inArchive ? ArchivePath.GetArchivePath(file.FullPath, device.ID) : file.FullPath, device.ID).ReadOnly;
         _previewFile = file;
 
         var cts = new CancellationTokenSource();

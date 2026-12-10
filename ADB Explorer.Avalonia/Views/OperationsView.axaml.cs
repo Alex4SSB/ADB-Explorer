@@ -11,11 +11,6 @@ namespace ADB_Explorer.AvaloniaUI.Views;
 
 public partial class OperationsView : UserControl
 {
-    /// <summary>The arrow beside the phone: out of it for a pull, into it for a push, as the toolbar's buttons.</summary>
-    public static readonly FuncValueConverter<OperationType, AppIcon> DirectionIcon = new(type => type is OperationType.Push
-        ? AppIcon.ChevronLeft
-        : AppIcon.ChevronRight);
-
     // Filled before it opens: a menu filled in its Opening event keeps its empty size on X11
     private readonly MenuFlyout _filterMenu = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
 

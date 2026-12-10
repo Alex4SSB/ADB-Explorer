@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Helpers;
@@ -19,6 +19,9 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
 {
     /// <summary>The location of the drives view.</summary>
     public const string DrivesLocation = "";
+
+    /// <summary>The location of the Apps drive, which lists the device's packages.</summary>
+    public static readonly string AppsLocation = Navigation.StringFromLocation(Navigation.SpecialLocation.PackageDrive);
 
     private readonly MainViewModel _host;
 
@@ -42,6 +45,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDrivesView))]
     [NotifyPropertyChangedFor(nameof(IsRecycleBin))]
+    [NotifyPropertyChangedFor(nameof(IsAppDrive))]
     [NotifyCanExecuteChangedFor(nameof(GoUpCommand))]
     public partial string CurrentPath { get; set; } = DrivesLocation;
 
@@ -49,6 +53,9 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
 
     /// <summary>The app's recycle bin, whose items show their original names and can be restored.</summary>
     public bool IsRecycleBin => CurrentPath == AdbExplorerConst.RECYCLE_PATH;
+
+    /// <summary>The Apps drive: its rows are the device's packages.</summary>
+    public bool IsAppDrive => CurrentPath == AppsLocation;
 
     [ObservableProperty]
     public partial string PathText { get; set; } = "";
@@ -167,8 +174,10 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
 
     partial void OnCurrentPathChanged(string value)
     {
+        OnAppsPathChanged();
         UpdateFileActions();
         ApplyLocationThumbSize();
+        NotifyColumnHeaders();
     }
 
     private void OnSelectedDevicePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -287,8 +296,12 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     internal static AdbLocation LocationOf(string path)
         => path == DrivesLocation ? new(Navigation.SpecialLocation.DriveView) : new(path);
 
-    internal static string PathOf(AdbLocation location)
-        => location.Location is Navigation.SpecialLocation.DriveView ? DrivesLocation : location.Path;
+    internal static string PathOf(AdbLocation location) => location.Location switch
+    {
+        Navigation.SpecialLocation.DriveView => DrivesLocation,
+        Navigation.SpecialLocation.PackageDrive => AppsLocation,
+        _ => location.Path,
+    };
 
     /// <summary>Up from a drive's root leads to the drives view.</summary>
     [RelayCommand(CanExecute = nameof(CanGoUp))]
@@ -336,11 +349,16 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         ApplySort();
     }
 
-    /// <summary>Opens a folder or a link to one; files have nothing to open yet.</summary>
+    /// <summary>Opens a folder, a link to one, or an archive that can be browsed; other files have nothing to open yet.</summary>
     public void Open(FileItem? item)
     {
         if (item is { IsFolderLike: true })
             Navigate(item.FullPath);
+        else if (item is { Kind: FileKind.File } && SelectedDevice is { } device
+            && ArchiveFormats.CanNavigateIntoArchive(item.FullPath, item.Name, device.ID, ArchivePath.IsArchivePath(CurrentPath, device.ID)))
+            Navigate(ArchivePath.Join(item.FullPath, ""));
+        else if (item?.Package is { } package && ParentPath(package.Path) is { } folder)
+            Navigate(folder); // as the Windows app's Enter on an app
     }
 
     public void OpenDrive(DriveViewModel? drive)
@@ -355,7 +373,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         var current = History.Current;
         foreach (var location in Enumerable.Reverse(History.PathHistory).Distinct())
         {
-            if (location.Location is not (Navigation.SpecialLocation.None or Navigation.SpecialLocation.DriveView))
+            if (location.Location is not (Navigation.SpecialLocation.None or Navigation.SpecialLocation.DriveView or Navigation.SpecialLocation.PackageDrive))
                 continue;
 
             var path = PathOf(location);
@@ -389,8 +407,8 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
             return;
         }
 
-        // Apps and search have no view here yet
-        if (location.Location is not (Navigation.SpecialLocation.None or Navigation.SpecialLocation.DriveView))
+        // Search has no location of its own here
+        if (location.Location is not (Navigation.SpecialLocation.None or Navigation.SpecialLocation.DriveView or Navigation.SpecialLocation.PackageDrive))
             return;
 
         Navigate(PathOf(location));
@@ -466,6 +484,12 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
 
     private void List(LogicalDeviceViewModel device, string path)
     {
+        if (path == AppsLocation)
+        {
+            _ = ListPackagesAsync(device, path);
+            return;
+        }
+
         if (_lister?.Device != device)
             SetLister(device);
 
@@ -557,6 +581,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         var shown = _listing.Where(PassesFilter);
         IEnumerable<FileItem> sorted = SortColumn switch
         {
+            _ when IsAppDrive => SortPackages(shown),
             SortColumn.Size => Order(shown, i => i.Size ?? -1),
             SortColumn.Modified => Order(shown, i => i.Modified ?? DateTime.MinValue),
             SortColumn.Type => Order(shown, i => i.TypeName, StringComparer.CurrentCultureIgnoreCase),
@@ -612,19 +637,15 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         if (IsDrivesView)
             return;
 
-        // Start from the deepest drive containing the path, shown by its name
-        var drive = Drives.Where(d => IsUnder(CurrentPath, d.Path)).MaxBy(d => d.Path.Length);
-        var prefix = drive?.Path.TrimEnd('/') ?? "";
-        if (drive is not null)
-            Crumbs.Add(new(drive.DisplayName, drive.Path));
-        else
-            Crumbs.Add(new("/", "/"));
-
-        var built = prefix;
-        foreach (var part in CurrentPath[prefix.Length..].Split('/', StringSplitOptions.RemoveEmptyEntries))
+        // The Windows app's split: deepest named drive, then folders and archive levels
+        DisplayNames.Combine(SelectedDevice);
+        var driveView = Navigation.StringFromLocation(Navigation.SpecialLocation.DriveView);
+        foreach (var location in AdbLocation.SeparatePath($"{driveView}{CurrentPath}", SelectedDevice))
         {
-            built = $"{built}/{part}";
-            Crumbs.Add(new(part, built));
+            if (location.Location is Navigation.SpecialLocation.DriveView)
+                continue;
+
+            Crumbs.Add(new(location.GetNavigationName(SelectedDevice), location.StringFromLocation()));
         }
     }
 

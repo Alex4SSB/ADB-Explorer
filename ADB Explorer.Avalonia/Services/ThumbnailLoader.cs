@@ -1,4 +1,4 @@
-using ADB_Explorer.AvaloniaUI.Models;
+﻿using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
@@ -34,7 +34,8 @@ public static class ThumbnailLoader
     public static void Request(FileItem item, ThumbnailSize size)
     {
         var slot = item.Thumb;
-        if (!IsEnabled || item.File is not { Type: AbstractFile.FileType.File } file || item.IsTemp)
+        // An app's icon comes from its APK (PackageIconView), not from device thumbnails
+        if (!IsEnabled || item.Package is not null || item.File is not { Type: AbstractFile.FileType.File } file || item.IsTemp)
             return;
 
         if (slot.Image is not null && slot.LoadedSize >= size)

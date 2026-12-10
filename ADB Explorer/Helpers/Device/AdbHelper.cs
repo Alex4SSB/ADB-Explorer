@@ -242,10 +242,7 @@ public static class AdbHelper
                 SyncTransferTracker.AddPushBytes(content.Length);
             }
 
-            if (ArchiveHelper.GetFamily(archivePath) is ArchiveFamily.Tar)
-                ArchiveExtract.UpdateTarMember(device.ID, archivePath, internalPath, contentRoot, cancellationToken);
-            else
-                ArchiveExtract.UpdateZipMember(device.ID, archivePath, internalPath, contentRoot, cancellationToken);
+            ArchiveExtract.UpdateTarMember(device.ID, archivePath, internalPath, contentRoot, cancellationToken);
 
             ArchiveListing.InvalidateToc(archivePath);
         }

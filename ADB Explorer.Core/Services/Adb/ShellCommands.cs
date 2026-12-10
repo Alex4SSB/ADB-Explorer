@@ -1,4 +1,4 @@
-﻿namespace ADB_Explorer.Services;
+namespace ADB_Explorer.Services;
 
 public enum ValidationHashMode
 {
@@ -22,8 +22,6 @@ public sealed class DeviceShellCommands
     public bool TarExists { get; init; }
 
     public bool UnzipExists { get; init; }
-
-    public bool ZipExists { get; init; }
 
     /// <summary>Compressions <c>tar</c> can list/extract (option known and a decompressor present).</summary>
     public IReadOnlySet<TarCompression> TarReadCompressions { get; init; } = new HashSet<TarCompression>();
@@ -78,7 +76,6 @@ public static class ShellCommands
         touch,
         unzip,
         whoami,
-        zip,
     }
 
     public static string[] Commands => Enum.GetNames<ShellCmd>();
@@ -102,9 +99,6 @@ public static class ShellCommands
 
     public static bool UnzipExists(string deviceId)
         => DeviceCommands.TryGetValue(deviceId, out var commands) && commands.UnzipExists;
-
-    public static bool ZipExists(string deviceId)
-        => DeviceCommands.TryGetValue(deviceId, out var commands) && commands.ZipExists;
 
     /// <summary>Plain and unrecognized-suffix tar only need <c>tar</c>; known compressions need probed support.</summary>
     public static bool CanReadTar(string deviceId, TarCompression compression)
@@ -319,7 +313,6 @@ public static class ShellCommands
             StatExists = deviceDict.ContainsKey(ShellCmd.stat),
             TarExists = archiveProbe.TarExists,
             UnzipExists = archiveProbe.UnzipExists,
-            ZipExists = archiveProbe.ZipExists,
             TarReadCompressions = archiveProbe.TarReadCompressions,
             TarCreateCompressions = archiveProbe.TarCreateCompressions,
             TarAppendSupported = archiveProbe.TarAppendSupported,
@@ -360,7 +353,6 @@ public static class ShellCommands
             StatExists = statExists,
             TarExists = archiveProbe.TarExists,
             UnzipExists = archiveProbe.UnzipExists,
-            ZipExists = archiveProbe.ZipExists,
             TarReadCompressions = archiveProbe.TarReadCompressions,
             TarCreateCompressions = archiveProbe.TarCreateCompressions,
             TarAppendSupported = archiveProbe.TarAppendSupported,
@@ -458,7 +450,6 @@ public static class ShellCommands
 
     private static readonly string TAR_MARK = $"{AdbExplorerConst.ADB_UNIT_SEP}TAR{AdbExplorerConst.ADB_UNIT_SEP}";
     private static readonly string UNZIP_MARK = $"{AdbExplorerConst.ADB_UNIT_SEP}UNZIP{AdbExplorerConst.ADB_UNIT_SEP}";
-    private static readonly string ZIP_MARK = $"{AdbExplorerConst.ADB_UNIT_SEP}ZIP{AdbExplorerConst.ADB_UNIT_SEP}";
     private static readonly string COMPRESSORS_MARK = $"{AdbExplorerConst.ADB_UNIT_SEP}COMPRESSORS{AdbExplorerConst.ADB_UNIT_SEP}";
 
     private static string BuildArchiveProbeScript(bool busyBoxExists)
@@ -466,7 +457,6 @@ public static class ShellCommands
         // Single echo + $() substitution; markers use ADB_UNIT_SEP, sections use ADB_FIELD_SEP.
         var tar = busyBoxExists ? "busybox tar" : "tar";
         var unzip = busyBoxExists ? "busybox unzip" : "unzip";
-        var zip = busyBoxExists ? "busybox zip" : "zip";
         var fs = AdbExplorerConst.ADB_FIELD_SEP;
         var tools = string.Join(' ', TarCompressionTools.SelectMany(t => new[] { t.Compressor, t.Decompressor }));
 
@@ -478,8 +468,6 @@ public static class ShellCommands
                "$(" + tar + " --help 2>/dev/null)" +
                fs + UNZIP_MARK +
                "$(" + unzip + " --help 2>/dev/null)" +
-               fs + ZIP_MARK +
-               "$(" + zip + " --help 2>/dev/null)" +
                fs + COMPRESSORS_MARK +
                "$(command -v " + tools + " 2>/dev/null)" + busyBoxApplets;
     }
@@ -489,7 +477,6 @@ public static class ShellCommands
         // No early return on empty output: the compression sets must never be null.
         var tarHelp = ExtractProbeSection(stdout, TAR_MARK);
         var unzipHelp = ExtractProbeSection(stdout, UNZIP_MARK);
-        var zipHelp = ExtractProbeSection(stdout, ZIP_MARK);
         var compressors = ExtractProbeSection(stdout, COMPRESSORS_MARK);
 
         var tarExists = !string.IsNullOrWhiteSpace(tarHelp);
@@ -502,7 +489,6 @@ public static class ShellCommands
         return new(
             tarExists,
             !string.IsNullOrWhiteSpace(unzipHelp),
-            !string.IsNullOrWhiteSpace(zipHelp),
             tarExists && TarHelpSupportsAppend(tarHelp),
             tarExists && TarHelpSupportsToCommand(tarHelp),
             tarExists && TarHelpSupportsToStdout(tarHelp),
@@ -602,7 +588,6 @@ public static class ShellCommands
 internal readonly record struct ArchiveProbeResult(
     bool TarExists,
     bool UnzipExists,
-    bool ZipExists,
     bool TarAppendSupported,
     bool TarToCommandSupported,
     bool TarToStdoutSupported,

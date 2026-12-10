@@ -1,4 +1,4 @@
-using ADB_Explorer.AvaloniaUI.Models;
+﻿using ADB_Explorer.AvaloniaUI.Models;
 namespace ADB_Explorer.AvaloniaUI.Services;
 
 /// <summary>Questions the view-model asks the user; the window shows them as dialogs.</summary>
@@ -8,6 +8,9 @@ public interface IUserPrompts
     Task<string?> AskTextAsync(string title, string initialText, string confirmText);
 
     Task<bool> ConfirmAsync(string title, string message, string confirmText);
+
+    /// <summary>A confirmation with a second choice; no <paramref name="secondaryText"/> shows only the first.</summary>
+    Task<PromptChoice> ChooseAsync(string title, string message, string primaryText, string? secondaryText);
 
     Task ShowMessageAsync(string title, string message);
 
@@ -24,6 +27,13 @@ public interface IUserPrompts
 
     /// <summary>Selects just this row of the file list.</summary>
     void SelectOnly(FileItem item);
+}
+
+public enum PromptChoice
+{
+    Cancel,
+    Primary,
+    Secondary,
 }
 
 public enum SelectionChange

@@ -1,4 +1,4 @@
-using AlphaOmega.Debug;
+﻿using AlphaOmega.Debug;
 using AlphaOmega.Debug.Manifest;
 using SkiaSharp;
 
@@ -27,17 +27,17 @@ public static partial class ApkIconService
     }
 
     /// <param name="packageName">Android package id used as the CSV / local-file cache key.</param>
-    public static BitmapSource? TryGetCachedIcon(LogicalDeviceViewModel device, string packageName)
+    public static SKBitmap? TryGetCachedIcon(LogicalDeviceViewModel device, string packageName)
         => TryGetCachedIconCore(device, packageName, requireToday: true);
 
     /// <summary>
     /// Last successful icon on disk, including a previous day's entry. Used to keep the tile
     /// populated while a date-rollover re-check runs.
     /// </summary>
-    private static BitmapSource? TryGetStoredIcon(LogicalDeviceViewModel device, string packageName)
+    private static SKBitmap? TryGetStoredIcon(LogicalDeviceViewModel device, string packageName)
         => TryGetCachedIconCore(device, packageName, requireToday: false);
 
-    private static BitmapSource? TryGetCachedIconCore(
+    private static SKBitmap? TryGetCachedIconCore(
         LogicalDeviceViewModel device,
         string packageName,
         bool requireToday)
@@ -106,7 +106,7 @@ public static partial class ApkIconService
         }
     }
 
-    private static void ApplyCachedLabel(LogicalDeviceViewModel device, Package package)
+    private static void ApplyCachedLabel(LogicalDeviceViewModel device, PackageBase package)
     {
         if (string.IsNullOrEmpty(package.Name))
             return;
@@ -120,12 +120,12 @@ public static partial class ApkIconService
     /// Restores launcher icons and labels from the on-disk cache without pulling APKs.
     /// Used when the package list is re-read (F5) — membership may change, the apps themselves do not.
     /// </summary>
-    public static void ApplyCacheToPackages(IEnumerable<Package> packages)
+    public static void ApplyCacheToPackages(IEnumerable<PackageBase> packages)
     {
         if (packages is null || !IsEnabled)
             return;
 
-        if (Data.ActiveDevice is not { } device)
+        if (Platform.ActiveDevice is not { } device)
             return;
 
         foreach (var package in packages)
@@ -136,13 +136,13 @@ public static partial class ApkIconService
             package.DeviceSerial ??= device.SerialNumber;
             ApplyCachedLabel(device, package);
 
-            if (package.Icon is not null)
+            if (package.IconBitmap is not null)
                 continue;
 
             var cached = TryGetStoredIcon(device, package.Name);
             if (cached is not null)
             {
-                package.Icon = cached;
+                package.IconBitmap = cached;
                 continue;
             }
 
@@ -259,14 +259,14 @@ public static partial class ApkIconService
 
     /// <summary>
     /// Stable CSV key for the current app UI language (<c>fr</c>, <c>he</c>, <c>en</c>, …).
-    /// Uses <see cref="AppSettings.ActualUICulture"/> so an unset (invariant) preference
+    /// Uses <see cref="AppSettingsBase.ActualUICulture"/> so an unset (invariant) preference
     /// resolves to the real OS UI language — never <c>*</c> or invariant <c>iv</c>.
     /// </summary>
     private static string GetAppLocaleKey()
     {
-        var culture = Data.Settings.ActualUICulture;
+        var culture = CoreData.Settings.ActualUICulture;
         if (culture.Equals(CultureInfo.InvariantCulture))
-            culture = Data.Settings.OriginalUICulture;
+            culture = CoreData.Settings.OriginalUICulture;
 
         var lang = culture.TwoLetterISOLanguageName;
         if (string.IsNullOrEmpty(lang) || lang.Equals("iv", StringComparison.OrdinalIgnoreCase))
@@ -404,7 +404,7 @@ public static partial class ApkIconService
             return exact;
 
         // Android legacy aliases (stored under he while resources used iw — we store app keys only).
-        foreach (var tag in ArscResourceResolver.AndroidLanguageTagsFor(Data.Settings.ActualUICulture))
+        foreach (var tag in ArscResourceResolver.AndroidLanguageTagsFor(CoreData.Settings.ActualUICulture))
         {
             var lang = tag.Contains('-', StringComparison.Ordinal) ? tag.Split('-')[0] : tag;
             // Map android iw → app he for lookup if somehow stored that way.
@@ -431,24 +431,24 @@ public static partial class ApkIconService
             return;
 
         _uiLanguageHooked = true;
-        Data.Settings.PropertyChanged += (_, e) =>
+        CoreData.Settings.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is not (nameof(AppSettings.UILanguage) or nameof(AppSettings.UICulture)))
+            if (e.PropertyName is not (nameof(AppSettingsBase.UILanguage) or nameof(AppSettingsBase.UICulture)))
                 return;
 
-            App.SafeBeginInvoke(OnUiLanguageChanged);
+            Platform.Post(OnUiLanguageChanged);
         };
     }
 
     private static void OnUiLanguageChanged()
     {
-        if (Data.Packages is null || Data.Packages.Count == 0)
+        if (Platform.Packages is null || Platform.Packages.Count == 0)
             return;
 
-        if (Data.ActiveDevice is not { } device)
+        if (Platform.ActiveDevice is not { } device)
             return;
 
-        foreach (var package in Data.Packages)
+        foreach (var package in Platform.Packages)
         {
             ApplyCachedLabel(device, package);
             BeginEnsureLabelForPackage(package, ApkLoadPriority.Background);
@@ -478,7 +478,7 @@ public static partial class ApkIconService
         => crc.Trim().ToUpperInvariant();
 
     private static string GetLocalIconDirectory(string serialNumber)
-        => Path.Combine(Data.AppDataPath, serialNumber, ICONS_SUBFOLDER);
+        => Path.Combine(Platform.AppDataPath, serialNumber, ICONS_SUBFOLDER);
 
     private static string GetLocalIconPath(string serialNumber, string packageName, string iconExt)
     {
@@ -488,7 +488,7 @@ public static partial class ApkIconService
         return Path.Combine(GetLocalIconDirectory(serialNumber), fileName + iconExt);
     }
 
-    private static BitmapSource? TryDecodeExistingIconFile(string serialNumber, string packageName)
+    private static SKBitmap? TryDecodeExistingIconFile(string serialNumber, string packageName)
     {
         foreach (var path in EnumerateLocalIconCandidatePaths(serialNumber, packageName))
         {
@@ -535,7 +535,7 @@ public static partial class ApkIconService
     private static Dictionary<string, ApkIconCacheEntry> ReadCache(string serialNumber)
     {
         var result = new Dictionary<string, ApkIconCacheEntry>(StringComparer.Ordinal);
-        var csvPath = Path.Combine(Data.AppDataPath, serialNumber, CSV_FILE);
+        var csvPath = Path.Combine(Platform.AppDataPath, serialNumber, CSV_FILE);
         if (!File.Exists(csvPath))
             return result;
 
@@ -653,7 +653,7 @@ public static partial class ApkIconService
 
     private static void WriteCache(string serialNumber, Dictionary<string, ApkIconCacheEntry> cache)
     {
-        var deviceDir = Path.Combine(Data.AppDataPath, serialNumber);
+        var deviceDir = Path.Combine(Platform.AppDataPath, serialNumber);
         Directory.CreateDirectory(deviceDir);
         var csvPath = Path.Combine(deviceDir, CSV_FILE);
         var lines = cache.Select(kvp =>
@@ -668,7 +668,7 @@ public static partial class ApkIconService
         File.WriteAllText(csvPath, string.Join(Environment.NewLine, lines), CsvEncoding);
     }
 
-    private static BitmapSource? DecodeBitmap(string localPath)
+    private static SKBitmap? DecodeBitmap(string localPath)
     {
         try
         {
@@ -687,39 +687,22 @@ public static partial class ApkIconService
         }
     }
 
-    private static BitmapSource? DecodeBitmapWithWic(string localPath)
+    private static SKBitmap? DecodeBitmapWithWic(string localPath)
     {
-        using var stream = new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var bitmap = new BitmapImage();
-        bitmap.BeginInit();
-        bitmap.StreamSource = stream;
-        bitmap.CacheOption = BitmapCacheOption.OnLoad;
-        bitmap.EndInit();
-        bitmap.Freeze();
-        return bitmap;
+        using var decoded = SKBitmap.Decode(localPath);
+        if (decoded is null || decoded.Width <= 0 || decoded.Height <= 0)
+            return null;
+
+        return ApkVectorIconRenderer.Detach(decoded);
     }
 
-    private static BitmapSource? DecodeWebpWithAlpha(string localPath)
+    private static SKBitmap? DecodeWebpWithAlpha(string localPath)
     {
         using var skBitmap = SKBitmap.Decode(localPath);
         if (skBitmap is null || skBitmap.Width <= 0 || skBitmap.Height <= 0)
             return null;
 
-        using var bgra = skBitmap.ColorType == SKColorType.Bgra8888 && skBitmap.AlphaType != SKAlphaType.Opaque
-            ? null
-            : skBitmap.Copy(SKColorType.Bgra8888);
-
-        var source = bgra ?? skBitmap;
-        var stride = source.RowBytes;
-        var height = source.Height;
-        var width = source.Width;
-        var buffer = new byte[stride * height];
-        Marshal.Copy(source.GetPixels(), buffer, 0, buffer.Length);
-
-        var writeable = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgra32, null);
-        writeable.WritePixels(new Int32Rect(0, 0, width, height), buffer, stride, 0);
-        writeable.Freeze();
-        return writeable;
+        return ApkVectorIconRenderer.Detach(skBitmap);
     }
 
     private static bool FileLooksLikeWebp(string localPath)

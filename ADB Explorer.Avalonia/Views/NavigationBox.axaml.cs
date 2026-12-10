@@ -1,4 +1,4 @@
-using System.Collections.Specialized;
+﻿using System.Collections.Specialized;
 using System.ComponentModel;
 using ADB_Explorer.AvaloniaUI.Controls;
 using ADB_Explorer.AvaloniaUI.Models;
@@ -196,13 +196,15 @@ public partial class NavigationBox : UserControl
             ToolTip.SetTip(button, Strings.Resources.S_ROOT_ENABLED);
         }
 
-        var panel = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
+        // Background so the margins around the split button keep the crumb hovered
+        var panel = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Background = Brushes.Transparent };
+        panel.Classes.Add("crumbPanel");
         panel.Children.Add(button);
 
         if (hasDropDown)
         {
             var nextPath = isLast ? null : crumbs[index + 1].Path;
-            panel.Children.Add(CreateChevron(viewModel, crumb, isLast, nextPath));
+            panel.Children.Add(CreateChevron(viewModel, crumb, isLast, nextPath, panel));
         }
 
         return panel;
@@ -233,7 +235,7 @@ public partial class NavigationBox : UserControl
         return !isLast || viewModel.Pane.Items.Any(item => item.IsFolderLike);
     }
 
-    private Button CreateChevron(MainViewModel viewModel, Crumb crumb, bool isLast, string? nextPath)
+    private Button CreateChevron(MainViewModel viewModel, Crumb crumb, bool isLast, string? nextPath, StackPanel panel)
     {
         var icon = new AppIconView { Icon = AppIcon.ChevronRight, Size = 12 };
         icon.Classes.Add("chevron");
@@ -241,10 +243,17 @@ public partial class NavigationBox : UserControl
         chevron.Classes.Add("chevron");
 
         var flyout = CreateDropDown();
-        flyout.Opened += (_, _) => icon.Classes.Add("open");
+        flyout.Opened += (_, _) =>
+        {
+            icon.Classes.Add("open");
+            chevron.Classes.Add("open");
+            panel.Classes.Add("open");
+        };
         flyout.Closed += (_, _) =>
         {
             icon.Classes.Remove("open");
+            chevron.Classes.Remove("open");
+            panel.Classes.Remove("open");
             _closedDropDown = (flyout, DateTime.UtcNow);
         };
 

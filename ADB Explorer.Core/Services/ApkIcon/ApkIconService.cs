@@ -1,7 +1,6 @@
-using AlphaOmega.Debug;
+﻿using AlphaOmega.Debug;
 using AlphaOmega.Debug.Manifest;
 using SkiaSharp;
-using Wpf.Ui.Appearance;
 
 namespace ADB_Explorer.Services;
 
@@ -11,14 +10,17 @@ namespace ADB_Explorer.Services;
 /// (including adaptive-icon XML → foreground/background rasters).
 /// Cache is keyed by Android package name (shared across app-drive and file paths);
 /// invalidation uses the AndroidManifest CRC-32 and a date-only CSV stamp
-/// (not <see cref="AppSettings.ThumbsAge"/>).
+/// (not <see cref="AppSettingsBase.ThumbsAge"/>).
 /// Loads respect <see cref="Data.DeviceCts"/> and are cleared by <see cref="CancelPending"/>.
-/// Concurrency is <see cref="AppSettings.ThumbAndIconConcurrency"/> (⌈MaxSimultaneousOps / 6⌉)
+/// Concurrency is <see cref="AppSettingsBase.ThumbAndIconConcurrency"/> (⌈MaxSimultaneousOps / 6⌉)
 /// because each load fans out into several adb processes.
 /// Queue order is <see cref="ApkLoadPriority"/>: Selected → Visible → Background.
 /// </summary>
 public static partial class ApkIconService
 {
+    /// <summary>The app's side: its listed apps, open drive, theme, cache folder and UI thread.</summary>
+    public static ApkIconPlatform Platform { get; set; } = new();
+
     private const string CSV_FILE = "apkIconInfo.csv";
     private const string ICONS_SUBFOLDER = "ApkIcons";
     private const string MANIFEST = "AndroidManifest.xml";
@@ -85,25 +87,25 @@ public static partial class ApkIconService
     }
 
     /// <summary>
-    /// <see cref="AppSettings.ThumbnailMode.OnConnect"/> is treated as
-    /// <see cref="AppSettings.ThumbnailMode.OnPhotoDir"/> for APK icons
+    /// <see cref="AppSettingsBase.ThumbnailMode.OnConnect"/> is treated as
+    /// <see cref="AppSettingsBase.ThumbnailMode.OnPhotoDir"/> for APK icons
     /// (preload on app-drive open only — never on device connect).
     /// </summary>
-    public static AppSettings.ThumbnailMode EffectiveThumbsMode
+    public static AppSettingsBase.ThumbnailMode EffectiveThumbsMode
     {
         get
         {
-            var mode = Data.Settings.ThumbsMode;
-            return mode is AppSettings.ThumbnailMode.OnConnect
-                ? AppSettings.ThumbnailMode.OnPhotoDir
+            var mode = CoreData.Settings.ThumbsMode;
+            return mode is AppSettingsBase.ThumbnailMode.OnConnect
+                ? AppSettingsBase.ThumbnailMode.OnPhotoDir
                 : mode;
         }
     }
 
-    public static bool IsEnabled => EffectiveThumbsMode is not AppSettings.ThumbnailMode.Off;
+    public static bool IsEnabled => EffectiveThumbsMode is not AppSettingsBase.ThumbnailMode.Off;
 
     public static bool ShouldPreloadOnAppDrive =>
-        EffectiveThumbsMode is AppSettings.ThumbnailMode.OnPhotoDir;
+        EffectiveThumbsMode is AppSettingsBase.ThumbnailMode.OnPhotoDir;
 
     public static bool CanLoadOnDevice(string deviceId)
         => IsEnabled && ShellCommands.UnzipExists(deviceId);
@@ -150,7 +152,7 @@ public static partial class ApkIconService
         LogicalDeviceViewModel device,
         string apkPath,
         string? packageName = null,
-        Action<BitmapSource?>? onReady = null,
+        Action<SKBitmap?>? onReady = null,
         ApkLoadPriority priority = ApkLoadPriority.Background,
         bool quiet = false)
         => BeginLoadCore(device, apkPath, packageName, onReady, priority, quiet);
@@ -159,7 +161,7 @@ public static partial class ApkIconService
         LogicalDeviceViewModel device,
         string apkPath,
         string? packageName,
-        Action<BitmapSource?>? onReady,
+        Action<SKBitmap?>? onReady,
         ApkLoadPriority priority,
         bool quiet = false
         , ApkLoadTiming? timing = null
@@ -172,7 +174,7 @@ public static partial class ApkIconService
             return;
         }
 
-        if (Data.DeviceCts.IsCancellationRequested)
+        if (CoreData.GetDeviceToken().IsCancellationRequested)
         {
             Mark(timing, "BeginLoad aborted (cancelled)");
             onReady?.Invoke(null);
@@ -190,7 +192,7 @@ public static partial class ApkIconService
         if (!IsListedPackageApk(packageName, apkPath))
         {
             Mark(timing, "BeginLoad aborted (not listed package APK)");
-            BitmapSource? cached = null;
+            SKBitmap? cached = null;
             if (!string.IsNullOrEmpty(packageName))
                 cached = TryGetStoredIcon(device, packageName);
 
@@ -256,25 +258,7 @@ public static partial class ApkIconService
         Enqueue(request, priority);
     }
 
-    public static void BeginLoadForFile(FileClass file, ApkLoadPriority priority = ApkLoadPriority.Background)
-    {
-        if (file is null || !file.IsApk || file.ApkIcon is not null || !IsEnabled)
-            return;
-
-        var package = TryResolvePackage(file.FullPath);
-        var icon = package?.Icon;
-        if (icon is null)
-            return;
-
-        // Icon bindings call this from a getter — apply after the current layout pass.
-        App.SafeBeginInvoke(() =>
-        {
-            if (file.ApkIcon is null)
-                file.ApplyApkIcon(icon);
-        });
-    }
-
-    public static void BeginLoadForPackage(Package package, ApkLoadPriority priority = ApkLoadPriority.Background)
+    public static void BeginLoadForPackage(PackageBase package, ApkLoadPriority priority = ApkLoadPriority.Background)
     {
         if (package is null || string.IsNullOrEmpty(package.Path) || !IsEnabled)
         {
@@ -283,7 +267,7 @@ public static partial class ApkIconService
             return;
         }
 
-        if (Data.ActiveDevice is not { } device)
+        if (Platform.ActiveDevice is not { } device)
         {
             package.IconLoadCompleted = true;
             return;
@@ -291,7 +275,7 @@ public static partial class ApkIconService
 
         package.DeviceSerial ??= device.SerialNumber;
 
-        if (!Data.FileActions.IsAppDrive)
+        if (!Platform.IsAppDrive)
         {
             ApplyCacheToPackages([package]);
             return;
@@ -310,7 +294,7 @@ public static partial class ApkIconService
 
         ApplyCachedLabel(device, package);
 
-        var alreadyHasIcon = package.Icon is not null;
+        var alreadyHasIcon = package.IconBitmap is not null;
 
         if (alreadyHasIcon)
         {
@@ -329,14 +313,14 @@ public static partial class ApkIconService
             var cached = TryGetCachedIcon(device, package.Name);
             if (cached is not null)
             {
-                package.Icon = cached;
+                package.IconBitmap = cached;
                 BeginEnsureLabelForPackage(package, priority);
                 return;
             }
 
             var stored = TryGetStoredIcon(device, package.Name);
             if (stored is not null)
-                package.Icon = stored;
+                package.IconBitmap = stored;
 
             if (HasSettledIconMiss(device, package.Name))
             {
@@ -349,12 +333,12 @@ public static partial class ApkIconService
         // Full icon pull also writes the label — do not enqueue a separate label-only job.
         BeginLoad(device, package.Path, package.Name, bmp =>
         {
-            if (Data.ActiveDevice?.SerialNumber != device.SerialNumber)
+            if (Platform.ActiveDevice?.SerialNumber != device.SerialNumber)
                 return;
 
             ApplyCachedLabel(device, package);
             if (bmp is not null)
-                package.Icon = bmp;
+                package.IconBitmap = bmp;
             else if (!IsLoadingStopped)
                 package.IconLoadCompleted = true;
         }, priority, quiet: alreadyHasIcon);
@@ -365,7 +349,7 @@ public static partial class ApkIconService
     /// When the icon still needs loading, delegates to <see cref="BeginLoadForPackage"/> so
     /// manifest/resources are pulled only once for both icon and name.
     /// </summary>
-    public static void BeginEnsureLabelForPackage(Package package, ApkLoadPriority priority = ApkLoadPriority.Background)
+    public static void BeginEnsureLabelForPackage(PackageBase package, ApkLoadPriority priority = ApkLoadPriority.Background)
     {
         if (package is null || string.IsNullOrEmpty(package.Path) || string.IsNullOrEmpty(package.Name))
             return;
@@ -373,18 +357,18 @@ public static partial class ApkIconService
         if (IsLoadingStopped)
             return;
 
-        if (Data.ActiveDevice is not { } device)
+        if (Platform.ActiveDevice is not { } device)
             return;
 
         ApplyCachedLabel(device, package);
-        if (!Data.FileActions.IsAppDrive || !CanLoadOnDevice(device.ID))
+        if (!Platform.IsAppDrive || !CanLoadOnDevice(device.ID))
             return;
         // Missing locale for the current UI language must re-fetch even if another locale is cached.
         if (!NeedsLabelFetch(device, package.Name))
             return;
 
         // Icon load already pulls the label — piggy-back instead of a second pull.
-        if (package.Icon is null && !HasSettledIconMiss(device, package.Name))
+        if (package.IconBitmap is null && !HasSettledIconMiss(device, package.Name))
         {
             var iconKey = $"{device.SerialNumber}|{package.Name}";
             lock (PendingLock)
@@ -393,7 +377,7 @@ public static partial class ApkIconService
                 {
                     AttachOnReady(iconKey, package.Name, _ =>
                     {
-                        if (Data.ActiveDevice?.SerialNumber != device.SerialNumber)
+                        if (Platform.ActiveDevice?.SerialNumber != device.SerialNumber)
                             return;
                         ApplyCachedLabel(device, package);
                     }, priority);
@@ -412,7 +396,7 @@ public static partial class ApkIconService
             {
                 AttachOnReady(pullKey, package.Name, _ =>
                 {
-                    if (Data.ActiveDevice?.SerialNumber != device.SerialNumber)
+                    if (Platform.ActiveDevice?.SerialNumber != device.SerialNumber)
                         return;
                     ApplyCachedLabel(device, package);
                 }, priority);
@@ -422,7 +406,7 @@ public static partial class ApkIconService
 
         Enqueue(new LoadRequest(pullKey, device, package.Path, package.Name, _ =>
         {
-            if (Data.ActiveDevice?.SerialNumber != device.SerialNumber)
+            if (Platform.ActiveDevice?.SerialNumber != device.SerialNumber)
                 return;
             ApplyCachedLabel(device, package);
         }, LabelOnly: true, priority), priority);
@@ -432,12 +416,12 @@ public static partial class ApkIconService
     /// Queues loads for packages not yet requested. Visible tiles and selection raise priority
     /// via <see cref="UpdatePackageLoadPriorities"/> / <see cref="PackageIconViewModel"/>.
     /// </summary>
-    public static void BeginPreloadPackages(IEnumerable<Package> packages)
+    public static void BeginPreloadPackages(IEnumerable<PackageBase> packages)
     {
         if (packages is null || !IsEnabled || IsLoadingStopped)
             return;
 
-        if (Data.ActiveDevice is not { } device || !CanLoadOnDevice(device.ID))
+        if (Platform.ActiveDevice is not { } device || !CanLoadOnDevice(device.ID))
             return;
 
         // Single path per package: icon load fetches the label; label-only only when icon is done.
@@ -462,7 +446,7 @@ public static partial class ApkIconService
     /// starve or re-warm the cache before measurement). Every nested ADB/file call is timed via
     /// <see cref="MarkLoadStep"/>.
     /// </summary>
-    public static void ForceReloadPackage(Package package, Action<string>? onCompleted = null)
+    public static void ForceReloadPackage(PackageBase package, Action<string>? onCompleted = null)
     {
         if (package is null || string.IsNullOrEmpty(package.Path) || string.IsNullOrEmpty(package.Name))
         {
@@ -470,7 +454,7 @@ public static partial class ApkIconService
             return;
         }
 
-        if (Data.ActiveDevice is not { } device || !CanLoadOnDevice(device.ID))
+        if (Platform.ActiveDevice is not { } device || !CanLoadOnDevice(device.ID))
         {
             onCompleted?.Invoke("Device unavailable or APK icons disabled");
             return;
@@ -494,7 +478,7 @@ public static partial class ApkIconService
         InvalidatePackageCache(device, packageName);
         // Clear completed first so the Icon=null notify already binds the grayscale placeholder.
         package.IconLoadCompleted = false;
-        package.Icon = null;
+        package.IconBitmap = null;
         package.Label = null;
 
         _ = Task.Factory.StartNew(async () =>
@@ -502,22 +486,22 @@ public static partial class ApkIconService
             CurrentTiming.Value = timing;
             try
             {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(Data.DeviceCts.Token);
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(CoreData.GetDeviceToken());
                 timing.Mark("LoadIconAsync start (direct, no queue)");
                 var (bmp, _) = await LoadIconAsync(device, apkPath, packageName, cts.Token, timing)
                     .ConfigureAwait(false);
 
                 timing.Mark(bmp is null ? "LoadIconAsync done (no icon)" : "LoadIconAsync done");
 
-                App.SafeBeginInvoke(() =>
+                Platform.Post(() =>
                 {
                     try
                     {
-                        if (Data.ActiveDevice?.SerialNumber == device.SerialNumber)
+                        if (Platform.ActiveDevice?.SerialNumber == device.SerialNumber)
                         {
                             ApplyCachedLabel(device, package);
                             if (bmp is not null)
-                                package.Icon = bmp;
+                                package.IconBitmap = bmp;
                             else
                                 package.IconLoadCompleted = true;
                         }
@@ -535,9 +519,9 @@ public static partial class ApkIconService
             catch (Exception e)
             {
                 timing.Mark($"ForceReload exception: {e.GetType().Name}: {e.Message}");
-                App.SafeBeginInvoke(() =>
+                Platform.Post(() =>
                 {
-                    if (Data.ActiveDevice?.SerialNumber == device.SerialNumber)
+                    if (Platform.ActiveDevice?.SerialNumber == device.SerialNumber)
                     {
                         ApplyCachedLabel(device, package);
                         package.IconLoadCompleted = true;
@@ -574,19 +558,19 @@ public static partial class ApkIconService
     /// <summary>
     /// Looks up an installed package for <paramref name="apkPath"/>: the listed base APK,
     /// or another APK in the same install directory (split configs).
-    /// Uses a string parent (not <see cref="FileHelper.GetParentPath"/>) so <c>.apk</c>
+    /// Uses a string parent (not <see cref="PathHelper.GetParentPath"/>) so <c>.apk</c>
     /// archive detection cannot issue a device <c>stat</c> on the UI thread.
     /// </summary>
     public static string? TryResolvePackageName(string apkPath)
         => TryResolvePackage(apkPath)?.Name;
 
-    private static Package? TryResolvePackage(string apkPath)
+    public static PackageBase? TryResolvePackage(string apkPath)
     {
-        if (string.IsNullOrEmpty(apkPath) || Data.Packages is null || Data.Packages.Count == 0)
+        if (string.IsNullOrEmpty(apkPath) || Platform.Packages is null || Platform.Packages.Count == 0)
             return null;
 
         var parent = GetUnixParentPath(apkPath);
-        foreach (var package in Data.Packages)
+        foreach (var package in Platform.Packages)
         {
             if (string.IsNullOrEmpty(package.Path))
                 continue;
@@ -623,10 +607,10 @@ public static partial class ApkIconService
     /// </summary>
     private static bool IsListedPackageApk(string? packageName, string apkPath)
     {
-        if (string.IsNullOrEmpty(packageName) || string.IsNullOrEmpty(apkPath) || Data.Packages is not { Count: > 0 })
+        if (string.IsNullOrEmpty(packageName) || string.IsNullOrEmpty(apkPath) || Platform.Packages is not { Count: > 0 })
             return false;
 
-        foreach (var package in Data.Packages)
+        foreach (var package in Platform.Packages)
         {
             if (string.Equals(package.Name, packageName, StringComparison.Ordinal)
                 && string.Equals(package.Path, apkPath, StringComparison.Ordinal))

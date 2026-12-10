@@ -1,4 +1,4 @@
-using ADB_Explorer.AvaloniaUI.Models;
+﻿using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.ViewModels;
@@ -128,6 +128,26 @@ public partial class MainWindow : Window, IUserPrompts
         };
 
         return await dialog.ShowAsync(this) is FAContentDialogResult.Primary;
+    }
+
+    public async Task<PromptChoice> ChooseAsync(string title, string message, string primaryText, string? secondaryText)
+    {
+        var dialog = new FAContentDialog
+        {
+            Title = title,
+            Content = new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 400 },
+            PrimaryButtonText = primaryText,
+            SecondaryButtonText = secondaryText ?? "",
+            CloseButtonText = Strings.Resources.S_CANCEL,
+            DefaultButton = FAContentDialogButton.Close,
+        };
+
+        return await dialog.ShowAsync(this) switch
+        {
+            FAContentDialogResult.Primary => PromptChoice.Primary,
+            FAContentDialogResult.Secondary => PromptChoice.Secondary,
+            _ => PromptChoice.Cancel,
+        };
     }
 
     public async Task ShowMessageAsync(string title, string message)
