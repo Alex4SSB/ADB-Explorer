@@ -19,11 +19,15 @@ public class AppIconView : Control
     public static readonly StyledProperty<IBrush?> ForegroundProperty =
         TextElement.ForegroundProperty.AddOwner<AppIconView>();
 
+    /// <summary>Thickens the outline, as a bold weight does to a font glyph.</summary>
+    public static readonly StyledProperty<bool> IsBoldProperty =
+        AvaloniaProperty.Register<AppIconView, bool>(nameof(IsBold));
+
     private static readonly Dictionary<string, Geometry> Geometries = [];
 
     static AppIconView()
     {
-        AffectsRender<AppIconView>(IconProperty, ForegroundProperty, IsEffectivelyEnabledProperty);
+        AffectsRender<AppIconView>(IconProperty, IsBoldProperty, ForegroundProperty, IsEffectivelyEnabledProperty);
         AffectsMeasure<AppIconView>(SizeProperty);
         VerticalAlignmentProperty.OverrideDefaultValue<AppIconView>(Avalonia.Layout.VerticalAlignment.Center);
     }
@@ -32,6 +36,12 @@ public class AppIconView : Control
     {
         get => GetValue(IconProperty);
         set => SetValue(IconProperty, value);
+    }
+
+    public bool IsBold
+    {
+        get => GetValue(IsBoldProperty);
+        set => SetValue(IsBoldProperty, value);
     }
 
     public double Size
@@ -61,7 +71,8 @@ public class AppIconView : Control
             foreach (var layer in AppIconPaths.Get(icon))
             {
                 var brush = layer.Role is IconLayerRole.Accent ? accent : Foreground;
-                context.DrawGeometry(brush, null, GeometryOf(layer.Data));
+                IPen? pen = IsBold ? new Pen(brush, 1.2, lineJoin: PenLineJoin.Round, lineCap: PenLineCap.Round) : null;
+                context.DrawGeometry(brush, pen, GeometryOf(layer.Data));
             }
         }
     }

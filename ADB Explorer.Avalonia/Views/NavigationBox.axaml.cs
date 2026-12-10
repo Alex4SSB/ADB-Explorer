@@ -10,9 +10,11 @@ using ADB_Explorer.ViewModels;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace ADB_Explorer.AvaloniaUI.Views;
 
@@ -35,6 +37,18 @@ public partial class NavigationBox : UserControl
     {
         InitializeComponent();
         CrumbHost.SizeChanged += (_, _) => ApplyOverflow();
+        _crumbMenu = CreateCrumbMenu();
+
+        // Opened by hand at the pointer, as the list's menu: the crumbs are buttons that take the release
+        CrumbHost.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (e.InitialPressMouseButton is not MouseButton.Right)
+                return;
+
+            e.Handled = true;
+            _crumbMenuOpening?.Invoke();
+            _crumbMenu.ShowAt(CrumbHost, showAtPointer: true);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         CoreData.Settings.SavedLocations.CollectionChanged += (_, _) => UpdateSavedLocations();
     }
 
@@ -44,8 +58,8 @@ public partial class NavigationBox : UserControl
 
         if (_viewModel is not null)
         {
-            _viewModel.Crumbs.CollectionChanged -= OnCrumbsChanged;
-            _viewModel.Items.CollectionChanged -= OnCrumbsChanged;
+            OnPaneChanged(_viewModel.Pane, null);
+            _viewModel.PaneChanged -= OnPaneChanged;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
 
@@ -53,9 +67,27 @@ public partial class NavigationBox : UserControl
 
         if (_viewModel is not null)
         {
-            _viewModel.Crumbs.CollectionChanged += OnCrumbsChanged;
-            _viewModel.Items.CollectionChanged += OnCrumbsChanged;
+            OnPaneChanged(null, _viewModel.Pane);
+            _viewModel.PaneChanged += OnPaneChanged;
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        }
+
+        QueueRebuild();
+    }
+
+    /// <summary>The box shows the focused pane's location.</summary>
+    private void OnPaneChanged(ExplorerPaneViewModel? old, ExplorerPaneViewModel? current)
+    {
+        if (old is not null)
+        {
+            old.Crumbs.CollectionChanged -= OnCrumbsChanged;
+            old.Items.CollectionChanged -= OnCrumbsChanged;
+        }
+
+        if (current is not null)
+        {
+            current.Crumbs.CollectionChanged += OnCrumbsChanged;
+            current.Items.CollectionChanged += OnCrumbsChanged;
         }
 
         QueueRebuild();
@@ -136,7 +168,7 @@ public partial class NavigationBox : UserControl
         if (_viewModel is not { } viewModel)
             return;
 
-        var crumbs = viewModel.Crumbs.ToList();
+        var crumbs = viewModel.Pane.Crumbs.ToList();
         for (var i = 0; i < crumbs.Count; i++)
         {
             CrumbPanel.Children.Add(CreateCrumb(viewModel, crumbs, i));
@@ -155,7 +187,7 @@ public partial class NavigationBox : UserControl
         button.Classes.Add("crumb");
         button.Classes.Set("joined", hasDropDown);
         if (!crumb.IsPage)
-            button.Click += (_, _) => viewModel.NavigateToPath(crumb.Path);
+            button.Click += (_, _) => viewModel.Pane.NavigateToPath(crumb.Path);
 
         // The device's crumb warns while root is on, as in the Windows app
         if (index == 0 && !crumb.IsPage && viewModel.SelectedDevice?.Root is RootStatus.Enabled)
@@ -198,34 +230,88 @@ public partial class NavigationBox : UserControl
         if (crumb.Path == MainViewModel.DrivesLocation)
             return true;
 
-        return !isLast || viewModel.Items.Any(item => item.IsFolderLike);
+        return !isLast || viewModel.Pane.Items.Any(item => item.IsFolderLike);
     }
 
     private Button CreateChevron(MainViewModel viewModel, Crumb crumb, bool isLast, string? nextPath)
     {
-        var icon = new AppIconView { Icon = AppIcon.ChevronRight, Size = 12, RenderTransformOrigin = RelativePoint.Center };
+        var icon = new AppIconView { Icon = AppIcon.ChevronRight, Size = 12 };
+        icon.Classes.Add("chevron");
         var chevron = new Button { Content = icon };
         chevron.Classes.Add("chevron");
 
-        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        flyout.Opened += (_, _) => icon.RenderTransform = new RotateTransform(90);
-        flyout.Closed += (_, _) => icon.RenderTransform = null;
-        chevron.Flyout = flyout;
+        var flyout = CreateDropDown();
+        flyout.Opened += (_, _) => icon.Classes.Add("open");
+        flyout.Closed += (_, _) =>
+        {
+            icon.Classes.Remove("open");
+            _closedDropDown = (flyout, DateTime.UtcNow);
+        };
 
+        // Filled before it opens: a menu with no items yet doesn't open at all
         chevron.Click += async (_, _) =>
         {
+            // A click on an open dropdown's chevron closes it, as in the Windows app, also when the press already did
+            if (flyout.IsOpen)
+            {
+                flyout.Hide();
+                return;
+            }
+
+            if (ReferenceEquals(_closedDropDown.Flyout, flyout) && DateTime.UtcNow - _closedDropDown.At < ReopenGuard)
+                return;
+
+            CloseDropDowns();
+
             var entries = await LoadDropDownEntries(viewModel, crumb, isLast);
             flyout.Items.Clear();
             foreach (var entry in entries)
             {
                 flyout.Items.Add(CreateMenuItem(viewModel, entry, nextPath));
             }
+
+            if (flyout.Items.Count > 0 && chevron.IsAttachedToVisualTree())
+                flyout.ShowAt(chevron);
         };
 
         return chevron;
     }
 
     private sealed record DropDownEntry(string Name, string Path, Control? Icon);
+
+    /// <summary>The dropdown last closed, and when: a click on its chevron right after only closed it.</summary>
+    private (MenuFlyout? Flyout, DateTime At) _closedDropDown;
+
+    private readonly List<MenuFlyout> _openDropDowns = [];
+
+    /// <summary>Only one dropdown is open at a time: opening one closes the others.</summary>
+    private void CloseDropDowns()
+    {
+        foreach (var open in _openDropDowns.ToList())
+        {
+            open.Hide();
+        }
+    }
+
+    private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>
+    /// A crumb dropdown, as the Windows app's: as tall as 480 at most, scrolling past it, and leaving the box's
+    /// chevrons clickable while open, so another one opens straight away.
+    /// </summary>
+    private MenuFlyout CreateDropDown()
+    {
+        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft, OverlayInputPassThroughElement = this };
+        flyout.FlyoutPresenterClasses.Add("dropDown");
+        flyout.Opened += (_, _) =>
+        {
+            CloseDropDowns();
+            _openDropDowns.Add(flyout);
+        };
+        flyout.Closed += (_, _) => _openDropDowns.Remove(flyout);
+
+        return flyout;
+    }
 
     private static async Task<List<DropDownEntry>> LoadDropDownEntries(MainViewModel viewModel, Crumb crumb, bool isLast)
     {
@@ -242,7 +328,7 @@ public partial class NavigationBox : UserControl
         List<DropDownEntry> folders;
         if (isLast)
         {
-            folders = [.. viewModel.Items
+            folders = [.. viewModel.Pane.Items
                 .Where(item => item.IsFolderLike)
                 .Select(item => new DropDownEntry(item.Name, item.FullPath, FolderIcon(item.Name, item.FullPath, device)))];
         }
@@ -283,7 +369,7 @@ public partial class NavigationBox : UserControl
         if (nextPath is not null && PathsEqual(entry.Path, nextPath))
             item.FontWeight = FontWeight.SemiBold;
 
-        item.Click += (_, _) => viewModel.NavigateToPath(entry.Path);
+        item.Click += (_, _) => viewModel.Pane.NavigateToPath(entry.Path);
 
         return item;
     }
@@ -309,7 +395,9 @@ public partial class NavigationBox : UserControl
             control.IsVisible = true;
         }
 
-        if (crumbControls.Count < 2)
+        // Crumbs that changed since the row was built (another tab's) wait for the queued rebuild, which applies this again
+        var crumbs = viewModel.Pane.Crumbs.ToList();
+        if (crumbControls.Count < 2 || crumbs.Count != crumbControls.Count)
             return;
 
         var available = CrumbHost.Bounds.Width - CrumbPanel.Margin.Left - CrumbPanel.Margin.Right;
@@ -344,8 +432,7 @@ public partial class NavigationBox : UserControl
         if (widths[0] + excessWidth + widths.Skip(lastHidden + 1).Sum() > available)
             lastHidden = crumbControls.Count - 2;
 
-        var crumbs = viewModel.Crumbs.ToList();
-        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        var flyout = CreateDropDown();
         for (var i = 1; i <= lastHidden; i++)
         {
             crumbControls[i].IsVisible = false;
@@ -361,8 +448,8 @@ public partial class NavigationBox : UserControl
     private void UpdateRestrictions()
     {
         var restrictions = DriveRestrictions.None;
-        if (_viewModel is { IsDrivesView: false, IsExplorerPage: true, SelectedDevice: { } device } viewModel)
-            restrictions = DrivePaths.GetRestrictions(viewModel.CurrentPath, device);
+        if (_viewModel is { Pane.IsDrivesView: false, IsExplorerPage: true, SelectedDevice: { } device } viewModel)
+            restrictions = DrivePaths.GetRestrictions(viewModel.Pane.CurrentPath, device);
 
         RestrictionsButton.IsVisible = restrictions.HasAny;
         RestrictionsIcon.Icon = restrictions.Icon;
@@ -386,8 +473,8 @@ public partial class NavigationBox : UserControl
 
         var deviceKey = device.SavedLocationsKey;
         var saved = CoreData.Settings.SavedLocations.Where(entry => entry.DeviceId == deviceKey).ToList();
-        var isFolder = viewModel is { IsDrivesView: false, IsExplorerPage: true };
-        var isCurrentSaved = isFolder && saved.Any(entry => PathsEqual(entry.Path, viewModel.CurrentPath));
+        var isFolder = viewModel is { Pane.IsDrivesView: false, IsExplorerPage: true };
+        var isCurrentSaved = isFolder && saved.Any(entry => PathsEqual(entry.Path, viewModel.Pane.CurrentPath));
 
         if (isFolder && !isCurrentSaved)
         {
@@ -396,7 +483,7 @@ public partial class NavigationBox : UserControl
                 Header = Strings.Resources.S_ADD_CURRENT_LOC,
                 Icon = new AppIconView { Icon = AppIcon.Add, Size = MenuIconSize },
             };
-            add.Click += (_, _) => CoreData.Settings.SavedLocations.Add(new(deviceKey, viewModel.CurrentPath));
+            add.Click += (_, _) => CoreData.Settings.SavedLocations.Add(new(deviceKey, viewModel.Pane.CurrentPath));
             SavedMenu.Items.Add(add);
         }
 
@@ -442,23 +529,74 @@ public partial class NavigationBox : UserControl
         row.Children.Add(remove);
 
         var item = new MenuItem { Header = row };
-        item.Click += (_, _) => viewModel.NavigateToPath(location.Path);
+        item.Click += (_, _) => viewModel.Pane.NavigateToPath(location.Path);
 
         return item;
     }
 
+    /// <summary>As the Windows app's path menu on the crumbs: edit, copy, refresh.</summary>
+    private readonly MenuFlyout _crumbMenu;
+
+    private Action? _crumbMenuOpening;
+
+    private MenuFlyout CreateCrumbMenu()
+    {
+        var edit = new MenuItem { Header = Strings.Resources.S_MENU_EDIT, Icon = new AppIconView { Icon = AppIcon.Edit, Size = 16 } };
+        edit.Click += (_, _) => BeginPathEdit();
+
+        var copy = new MenuItem { Header = Strings.Resources.S_MENU_COPY, Icon = new AppIconView { Icon = AppIcon.Copy, Size = 16 } };
+        copy.Click += async (_, _) =>
+        {
+            if (_viewModel is { Pane.IsDrivesView: false } viewModel && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+                await clipboard.SetTextAsync(viewModel.Pane.CurrentPath);
+        };
+
+        var refresh = new MenuItem { Header = Strings.Resources.S_MENU_REFRESH, Icon = new AppIconView { Icon = AppIcon.Refresh, Size = 16 } };
+        refresh.Click += (_, _) => _viewModel?.Pane.RefreshCommand.Execute(null);
+
+        var menu = new MenuFlyout { Items = { edit, copy, new Separator(), refresh } };
+        _crumbMenuOpening = () =>
+        {
+            var explorer = _viewModel is { SelectedDevice: not null, IsExplorerPage: true };
+            edit.IsEnabled = explorer;
+            copy.IsEnabled = explorer && _viewModel?.Pane.IsDrivesView is false;
+            refresh.IsEnabled = explorer;
+        };
+
+        return menu;
+    }
+
     private void OnCrumbHostPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_viewModel is not { SelectedDevice: not null } viewModel || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
 
+        e.Handled = BeginPathEdit();
+    }
+
+    /// <summary>F6, as the Windows app's: edits the path.</summary>
+    internal bool FocusPath() => BeginPathEdit();
+
+    /// <summary>Alt+F6, as the Windows app's: copies the current path.</summary>
+    internal async void CopyPath()
+    {
+        if (_viewModel is { Pane.IsDrivesView: false, IsExplorerPage: true } viewModel && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(viewModel.Pane.CurrentPath);
+    }
+
+    private bool BeginPathEdit()
+    {
+        if (_viewModel is not { SelectedDevice: not null } viewModel)
+            return false;
+
         // A page has no path to edit, as in the Windows app
-        PathBox.Text = viewModel is { IsDrivesView: false, IsExplorerPage: true } ? viewModel.CurrentPath : "";
+        PathBox.Text = viewModel is { Pane.IsDrivesView: false, IsExplorerPage: true } ? viewModel.Pane.CurrentPath : "";
         PathBox.IsVisible = true;
         CrumbRow.IsVisible = false;
         PathBox.Focus();
         PathBox.SelectAll();
-        e.Handled = true;
+
+        return true;
     }
 
     private void OnPathBoxKeyDown(object? sender, KeyEventArgs e)
@@ -467,6 +605,13 @@ public partial class NavigationBox : UserControl
         {
             e.Handled = true;
             EndPathEdit();
+        }
+        else if (e.Key == Key.F6)
+        {
+            // F6 again leaves the box, as it entered it
+            e.Handled = true;
+            EndPathEdit();
+            TopLevel.GetTopLevel(this)?.Focus();
         }
         else if (e.Key == Key.Enter && _viewModel is { } viewModel)
         {
@@ -479,7 +624,7 @@ public partial class NavigationBox : UserControl
             e.Handled = true;
             EndPathEdit();
             viewModel.ShowExplorer();
-            viewModel.NavigateToPath(path);
+            viewModel.Pane.NavigateToPath(path);
         }
     }
 

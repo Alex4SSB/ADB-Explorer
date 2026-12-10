@@ -347,7 +347,7 @@ public partial class NavigationTreeViewModel : ObservableObject
         Actions.OpenDeviceInNewTab(device, location);
     }
 
-    private LogicalDeviceViewModel? GetNodeDevice(NavigationTreeNode node)
+    public LogicalDeviceViewModel? GetNodeDevice(NavigationTreeNode node)
     {
         if (node.Device is not null)
             return node.Device;

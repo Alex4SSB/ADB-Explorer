@@ -8,16 +8,8 @@ using static ADB_Explorer.Models.AbstractFile;
 
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
 
-public sealed partial class MainViewModel
+public sealed partial class ExplorerPaneViewModel
 {
-    private const int MaxShownTransfers = 3;
-
-    /// <summary>The shared operation queue: pushes and pulls run several at a time, as in the Windows app.</summary>
-    public TransferQueue Queue { get; } = new();
-
-    /// <summary>The running pulls and pushes, and the latest that ended, newest first, for the status bar.</summary>
-    public ObservableCollection<TransferOperation> Transfers { get; } = [];
-
     private bool CanPull() => Actions.PullEnabled;
 
     private bool CanPush() => Actions.PushEnabled;
@@ -111,16 +103,5 @@ public sealed partial class MainViewModel
         return $"{action}: {what}";
     }
 
-    private void Enqueue(TransferOperation operation)
-    {
-        Transfers.Insert(0, operation);
-
-        // The status bar keeps the running ones and the latest few that ended; the queue keeps them all for the Operations page
-        while (Transfers.Count > MaxShownTransfers && Transfers.LastOrDefault(t => !t.IsRunning) is { } ended)
-        {
-            Transfers.Remove(ended);
-        }
-
-        Queue.AddOperation(operation);
-    }
+    private void Enqueue(TransferOperation operation) => _host.Enqueue(operation);
 }

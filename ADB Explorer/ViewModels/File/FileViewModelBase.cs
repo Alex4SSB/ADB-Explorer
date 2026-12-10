@@ -72,7 +72,7 @@ public partial class FileViewModelBase : ObservableObject
             if (_file.Permissions is null)
                 return "";
 
-            return GetPermissionsString(_file.Permissions.Value,
+            return PermissionText.Format(_file.Permissions.Value,
                                         UnixFileMode.UserRead,
                                         UnixFileMode.UserWrite,
                                         UnixFileMode.UserExecute);
@@ -86,7 +86,7 @@ public partial class FileViewModelBase : ObservableObject
             if (_file.Permissions is null)
                 return "";
 
-            return GetPermissionsString(_file.Permissions.Value,
+            return PermissionText.Format(_file.Permissions.Value,
                                         UnixFileMode.GroupRead,
                                         UnixFileMode.GroupWrite,
                                         UnixFileMode.GroupExecute);
@@ -100,7 +100,7 @@ public partial class FileViewModelBase : ObservableObject
             if (_file.Permissions is null)
                 return "";
 
-            return GetPermissionsString(_file.Permissions.Value,
+            return PermissionText.Format(_file.Permissions.Value,
                                         UnixFileMode.OtherRead,
                                         UnixFileMode.OtherWrite,
                                         UnixFileMode.OtherExecute);
@@ -322,29 +322,6 @@ public partial class FileViewModelBase : ObservableObject
         {
             return NativeMethods.GetShellFileType(ArchiveHelper.GetShellAssociationName(fileName));
         }
-    }
-
-    private static string GetPermissionsString(UnixFileMode fileMode, UnixFileMode read, UnixFileMode write, UnixFileMode execute)
-    {
-        var userPermissions = fileMode & (read | write | execute);
-        string result = "";
-
-        if (userPermissions.HasFlag(read))
-            result += "r";
-        else
-            result += "-";
-
-        if (userPermissions.HasFlag(write))
-            result += "w";
-        else
-            result += "-";
-
-        if (userPermissions.HasFlag(execute))
-            result += "x";
-        else
-            result += "-";
-
-        return result;
     }
 
     public void OnModifiedTimeChanged()

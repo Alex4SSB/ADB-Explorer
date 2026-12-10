@@ -16,12 +16,12 @@ namespace ADB_Explorer.AvaloniaUI.Views;
 /// The file list's mouse handling, as the Windows app's ExplorerListHost.Mouse:
 /// <list type="bullet">
 /// <item>A press on an unselected row selects only it; a selected one keeps the selection until the release.</item>
-/// <item>A press on a selected row, or on an unselected row's icon or name, arms a drag; anywhere else a rubber band.</item>
+/// <item>A press on a selected row, or on an unselected row's icon or name text, arms a drag; anywhere else a rubber band.</item>
 /// <item>A press on empty space (also beside the rows) clears the selection, without Ctrl or Shift.</item>
 /// <item>Ctrl and Shift clicks toggle and select ranges on the release, so a drag of the selection stays possible.</item>
 /// </list>
 /// </summary>
-public partial class MainWindow
+public partial class ExplorerPaneView
 {
     private enum DragState { None, Pending, Active }
 
@@ -60,7 +60,7 @@ public partial class MainWindow
         var properties = point.Properties;
         var container = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
         var item = container?.DataContext as FileItem;
-        var index = item is null ? -1 : viewModel.Items.IndexOf(item);
+        var index = item is null ? -1 : Pane!.Items.IndexOf(item);
         var modifiers = e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Shift);
         var wasSelected = index >= 0 && FileList.Selection.IsSelected(index);
 
@@ -96,7 +96,7 @@ public partial class MainWindow
         if (e.ClickCount > 1)
         {
             if (item is not null)
-                viewModel.Open(item);
+                Pane!.Open(item);
 
             EndGesture();
             return;
@@ -171,7 +171,7 @@ public partial class MainWindow
         if (!clicked || item is null || ViewModel is not { } viewModel)
             return;
 
-        var index = viewModel.Items.IndexOf(item);
+        var index = Pane!.Items.IndexOf(item);
         if (index < 0)
             return;
 
@@ -193,7 +193,7 @@ public partial class MainWindow
         {
             SelectOnly(index);
         }
-        else if (_downWasSelected && _downOnName && viewModel.Actions.RenameEnabled && !item.Rename.IsActive)
+        else if (_downWasSelected && _downOnName && Pane!.Actions.RenameEnabled && !item.Rename.IsActive)
         {
             StartClickRename(item);
         }
@@ -210,8 +210,8 @@ public partial class MainWindow
         _clickRenameTimer.Tick += (_, _) =>
         {
             CancelClickRename();
-            if (ViewModel is { } viewModel && FileList.Selection.Count == 1 && FileList.SelectedItem == item && viewModel.Actions.RenameEnabled)
-                viewModel.StartRename(item);
+            if (ViewModel is { } viewModel && FileList.Selection.Count == 1 && FileList.SelectedItem == item && Pane!.Actions.RenameEnabled)
+                Pane!.StartRename(item);
         };
         _clickRenameTimer.Start();
     }
@@ -260,7 +260,7 @@ public partial class MainWindow
     private bool IsNameHit(PointerEventArgs e, ListBoxItem container)
     {
         // Only Details has a Name column; renaming elsewhere is by F2 or the menu
-        if (ViewModel is { IsDetailsView: false })
+        if (Pane is { IsDetailsView: false })
             return false;
 
         var x = e.GetPosition(container).X - container.Padding.Left;
@@ -268,16 +268,36 @@ public partial class MainWindow
         return ViewModel is { } viewModel && x >= DetailsColumns.IconWidth && x < DetailsColumns.IconWidth + viewModel.Columns.NameWidth;
     }
 
-    /// <summary>The icon or Name column of the row; the other columns start a rubber band on an unselected row.</summary>
+    /// <summary>
+    /// As the Windows app's IsExplorerNameOrIconHit, in every view: the press is on the item's picture or on its name's
+    /// text itself. Elsewhere on an unselected item a rubber band starts instead of a drag.
+    /// </summary>
     private bool IsIconOrNameHit(PointerEventArgs e, ListBoxItem container)
     {
-        // A Content row or an icon cell is all picture and name
-        if (ViewModel is { IsDetailsView: false })
-            return true;
+        // In Details, only the icon and Name columns count, not the other columns' text
+        double? maxX = null;
+        if (Pane is { IsDetailsView: true } && ViewModel is { } viewModel)
+            maxX = container.Padding.Left + DetailsColumns.IconWidth + viewModel.Columns.NameWidth;
 
-        var x = e.GetPosition(container).X - container.Padding.Left;
+        foreach (var visual in container.GetVisualDescendants().OfType<Control>())
+        {
+            if (!visual.IsEffectivelyVisible || visual.FindAncestorOfType<TextBox>() is not null)
+                continue;
 
-        return ViewModel is { } viewModel && x < DetailsColumns.IconWidth + viewModel.Columns.NameWidth;
+            var width = visual.Bounds.Width;
+            if (visual is TextBlock text)
+                width = Math.Min(width, text.TextLayout.WidthIncludingTrailingWhitespace);
+            else if (visual is not (Image or FileThumbnailView or AppIconView or ComposedIconView))
+                continue;
+
+            if (visual.TranslatePoint(default, container) is not { } origin || (maxX is { } limit && origin.X >= limit))
+                continue;
+
+            if (new Rect(origin, new Size(width, visual.Bounds.Height)).Contains(e.GetPosition(container)))
+                return true;
+        }
+
+        return false;
     }
 
     // Rows are positioned in the items panel's space, which scrolls with them
@@ -325,12 +345,12 @@ public partial class MainWindow
         var toggle = e.KeyModifiers.HasFlag(KeyModifiers.Control);
 
         // Icons sit in the panel's spaced cells, realized or not; the other views list one item per row
-        var iconPanel = viewModel.IsIconView ? content as AdbVirtualizingWrapPanel : null;
+        var iconPanel = Pane!.IsIconView ? content as AdbVirtualizingWrapPanel : null;
 
         FileList.Selection.BeginBatchUpdate();
         try
         {
-            for (var i = 0; i < viewModel.Items.Count; i++)
+            for (var i = 0; i < Pane!.Items.Count; i++)
             {
                 var row = iconPanel?.CellRect(i) ?? new Rect(0, i * rowHeight, rowWidth, rowHeight);
                 var intersects = row.Intersects(band) && band.Width > 0 && band.Height > 0;

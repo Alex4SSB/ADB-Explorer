@@ -39,6 +39,10 @@ public sealed partial class SettingsPageViewModel : ObservableObject
             _ => null,
         };
 
+        /// <summary>The animations' switch, which only this app has.</summary>
+        protected override List<AbstractSetting>? GraphicsGroup()
+            => [.. base.GraphicsGroup() ?? [], new BoolSetting(() => Settings.DisableAnimation, Strings.Resources.S_SETTINGS_ANIMATION, icon: Icon(AppIcon.Play))];
+
         protected override AbstractSetting? AccentColorSetting()
             => new AccentColorSetting(Strings.Resources.S_SETTINGS_ACCENT_COLOR, Icon(AppIcon.PaintBrush));
 

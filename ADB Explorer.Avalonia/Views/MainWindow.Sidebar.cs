@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.ViewModels;
 using Avalonia;
@@ -6,6 +7,7 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
 namespace ADB_Explorer.AvaloniaUI.Views;
@@ -17,18 +19,32 @@ public partial class MainWindow
 
     private Transitions? _barTransitions;
 
+    private PillFlight? _barFlight;
+
     private MainViewModel? _sidebarViewModel;
 
     private void InitializeSidebar()
     {
         _barTransitions =
         [
-            new DoubleTransition { Property = Canvas.TopProperty, Duration = TimeSpan.FromMilliseconds(250), Easing = new CubicEaseOut() },
             new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(150) },
         ];
+        _barFlight = new PillFlight(SelectionBar, SelectionBar.Height);
 
         Sidebar.LayoutUpdated += (_, _) => UpdateSelectionBar();
         NavigationTree.SelectionChanged += (_, _) => UpdateSelectionBar();
+        Sidebar.AddHandler(PointerReleasedEvent, OnSidebarMiddleReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    /// <summary>A middle click on a page's item opens that page in a new tab, as in the Windows app.</summary>
+    private void OnSidebarMiddleReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton is not MouseButton.Middle || ViewModel is not { } viewModel
+            || (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true)?.DataContext is not SidebarItem { Kind: SidebarItemKind.Page } item)
+            return;
+
+        e.Handled = true;
+        viewModel.OpenPageInNewTab(item.Page);
     }
 
     private void AttachSidebar(MainViewModel? viewModel)
@@ -52,10 +68,13 @@ public partial class MainWindow
 
     private void OnFooterPointerExited(object? sender, PointerEventArgs e) => SetFooterHovered(false);
 
+    /// <summary>The collapsed pages slide out above the others, and back in.</summary>
     private void SetFooterHovered(bool hovered)
     {
-        if (ViewModel is { } viewModel)
-            viewModel.IsFooterHovered = hovered;
+        if (ViewModel is not { } viewModel || viewModel.IsFooterHovered == hovered)
+            return;
+
+        Motion.AnimateHeight(FooterList, () => viewModel.IsFooterHovered = hovered);
     }
 
     private void UpdateSelectionBar()
@@ -65,21 +84,20 @@ public partial class MainWindow
 
         if (target is null || !IsRowVisible(target, out var top))
         {
-            SelectionBar.Transitions = _barTransitions;
+            // The row it last marked stays, so the pill slides from there to the next one
+            SelectionBar.Transitions = Motion.Enabled ? _barTransitions : null;
             SelectionBar.Opacity = 0;
-            _barTarget = null;
 
             return;
         }
 
         // Scrolling or resizing moves the same row: follow it without animating
-        var animate = _barTarget is not null && target != _barTarget;
-        SelectionBar.Transitions = animate ? _barTransitions : null;
+        var animate = Motion.Enabled && _barTarget is not null && target != _barTarget;
+        SelectionBar.Transitions = Motion.Enabled ? _barTransitions : null;
         _barTarget = target;
 
         Canvas.SetLeft(SelectionBar, 4);
-        if (Canvas.GetTop(SelectionBar) != top)
-            Canvas.SetTop(SelectionBar, top);
+        _barFlight?.MoveTo(top, animate);
 
         SelectionBar.Opacity = 1;
     }
@@ -111,7 +129,7 @@ public partial class MainWindow
             return false;
 
         var height = Math.Min(row.Bounds.Height, 40);
-        if (row.TranslatePoint(new Point(0, (height - SelectionBar.Height) / 2), Sidebar) is not { } point)
+        if (row.TranslatePoint(new Point(0, (height - (_barFlight?.Height ?? SelectionBar.Height)) / 2), Sidebar) is not { } point)
             return false;
 
         top = Math.Round(point.Y);
@@ -120,7 +138,7 @@ public partial class MainWindow
         if (row.FindAncestorOfType<TreeView>() is { } tree
             && tree.TranslatePoint(default, Sidebar) is { } treeTop)
         {
-            return top >= treeTop.Y && top + SelectionBar.Height <= treeTop.Y + tree.Bounds.Height;
+            return top >= treeTop.Y && top + (_barFlight?.Height ?? SelectionBar.Height) <= treeTop.Y + tree.Bounds.Height;
         }
 
         return true;

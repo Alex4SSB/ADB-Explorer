@@ -1,29 +1,11 @@
 ﻿namespace ADB_Explorer.Models;
 
-/// <summary>Which edge of a tab's page area a new split pane is placed against.</summary>
-public enum SplitSide
-{
-    Left,
-    Right,
-    Top,
-    Bottom,
-}
-
-public static class SplitSideExtensions
-{
-    /// <summary>The pane goes above or below the tab's own, rather than beside it.</summary>
-    public static bool IsStacked(this SplitSide side) => side is SplitSide.Top or SplitSide.Bottom;
-
-    /// <summary>The pane takes the tab's own place in the list, the left or top one.</summary>
-    public static bool IsFirst(this SplitSide side) => side is SplitSide.Left or SplitSide.Top;
-}
-
 /// <summary>
 /// Per-tab explorer state: the file-browsing session (<see cref="FileList"/>), its own
 /// navigation history, and the view state its explorer content binds to (sort, thumbnails,
 /// view mode, selection), on top of the shared <see cref="ExplorerTabState"/>. One instance is active app-wide, via <see cref="Data.ActiveExplorerInstance"/>.
 /// </summary>
-public partial class ExplorerInstance : ExplorerTabState
+public partial class ExplorerInstance : ExplorerPane<ExplorerInstance>
 {
     public ExplorerInstance()
         : base(new FileList())
@@ -58,7 +40,6 @@ public partial class ExplorerInstance : ExplorerTabState
     {
         base.NotifyEffectiveDeviceChanged();
         RefreshSavedItems();
-        NotifyOwnerTabChanged();
     }
 
     /// <summary>Saved locations of this tab's own device - per tab, not shared, so switching
@@ -80,58 +61,12 @@ public partial class ExplorerInstance : ExplorerTabState
             .Select(entry => new SavedLocation(entry.Path, deviceId))];
     }
 
-    /// <summary>Tab-strip label: this pane's own label, joined with the split view's second
-    /// pane's label (" | ") while the tab is split.</summary>
-    public string TabDisplayName
+    protected override bool IsRightToLeft => Data.RuntimeSettings.IsRTL;
+
+    public override void NotifyTabLabelChanged()
     {
-        get
-        {
-            if (SplitInstance is not { } split)
-            {
-                if (Data.RuntimeSettings.IsRTL)
-                    return TextHelper.GuardLtrInRtl(OwnDisplayName);
-
-                return OwnDisplayName;
-            }
-
-            // In right-to-left the first pane is on the right; the marks make even left-to-right names read from there.
-            if (Data.RuntimeSettings.IsRTL)
-                return $"{TextHelper.GuardLtrInRtl(OwnDisplayName)}{TextHelper.RTL_MARK} | {TextHelper.RTL_MARK}{TextHelper.GuardLtrInRtl(split.OwnDisplayName)}";
-
-            return $"{OwnDisplayName} | {split.OwnDisplayName}";
-        }
-    }
-
-    /// <summary>This pane's label: whatever the nav tree would show for this same node - the device
-    /// name for drive view, a drive's own name (Internal storage, SD card...) for its root, this
-    /// tab's current folder name for a plain path, or a placeholder before it has navigated anywhere.</summary>
-    private string OwnDisplayName
-    {
-        get
-        {
-            if (ShownLocation is not { } location)
-                return EffectiveDevice?.Name ?? Strings.Resources.S_NEW_TAB;
-
-            if (location.IsPage)
-                return location.DisplayName;
-
-            if (location.SearchTitle is { } searchTitle)
-                return searchTitle;
-
-            if (location.Location is Navigation.SpecialLocation.DriveView)
-                return EffectiveDevice?.Name ?? location.GetHistoryName(EffectiveDevice);
-
-            if (string.IsNullOrEmpty(location.Path))
-                return location.GetHistoryName(EffectiveDevice);
-
-            if (location.Path == AdbExplorerConst.RECYCLE_PATH)
-                return AbstractDrive.GetDriveDisplayName(AbstractDrive.DriveType.Trash);
-
-            if (EffectiveDevice?.Drives.FirstOrDefault(d => d.Path == location.Path) is { } drive)
-                return drive.DisplayName;
-
-            return NavigationTreeNode.FolderDisplayName(location.Path, EffectiveDevice?.ID);
-        }
+        base.NotifyTabLabelChanged();
+        NotifyTooltipChanged();
     }
 
     /// <summary>Tab-strip tooltip: both panes' paths (" | ") while the tab is split.</summary>
@@ -228,49 +163,9 @@ public partial class ExplorerInstance : ExplorerTabState
     public override void NotifyTabChanged()
     {
         base.NotifyTabChanged();
-        OnPropertyChanged(nameof(TabDisplayName));
-        NotifyTooltipChanged();
         OnPropertyChanged(nameof(TabIcon));
-
-        NotifyOwnerTabChanged();
         TabPageSync.ShowTabPage(this);
     }
-
-    /// <summary>A split view's second pane feeds its tab's merged label, so the tab refreshes too.</summary>
-    private void NotifyOwnerTabChanged()
-    {
-        if (SplitOwner is not { } owner)
-            return;
-
-        owner.OnPropertyChanged(nameof(TabDisplayName));
-        owner.NotifyTooltipChanged();
-    }
-
-    /// <summary>The second pane shown beside this tab's own while it is in split view, else null.</summary>
-    public ExplorerInstance? SplitInstance
-    {
-        get;
-        set
-        {
-            if (!FieldHelper.TrySet(ref field, value))
-                return;
-
-            OnPropertyChanged(nameof(TabDisplayName));
-            NotifyTooltipChanged();
-        }
-    }
-
-    /// <summary>Whether this tab's split view has its panes one above the other instead of side by side.</summary>
-    public bool IsSplitStacked { get; set; }
-
-    /// <summary>For a split view's second pane, the tab that hosts it; null for a tab's own instance.</summary>
-    public ExplorerInstance? SplitOwner { get; set; }
-
-    /// <summary>The tab this instance belongs to - itself, unless it is a split view's second pane.</summary>
-    public ExplorerInstance OwningTab => SplitOwner ?? this;
-
-    /// <summary>The pane last focused in this tab, restored when the tab is switched back to.</summary>
-    public ExplorerInstance? LastFocusedPane { get; set; }
 
     [ObservableProperty]
     public partial bool IsSearchExpanded { get; set; }

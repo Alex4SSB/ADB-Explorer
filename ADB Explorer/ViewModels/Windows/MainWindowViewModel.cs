@@ -1,4 +1,4 @@
-﻿using ADB_Explorer.Resources;
+using ADB_Explorer.Resources;
 using System.Windows.Shell;
 using Wpf.Ui.Controls;
 

@@ -238,18 +238,11 @@ public static class TextHelper
     /// <returns></returns>
     public static bool ContainsRtl(string text) => TextDirection.ContainsRtl(text);
 
-    public const char LTR_MARK = '\u200E';
-    public const char RTL_MARK = '\u200F';
+    public const char LTR_MARK = TextDirection.LTR_MARK;
+    public const char RTL_MARK = TextDirection.RTL_MARK;
 
-    /// <summary>Wraps text with no RTL characters in LTR marks, so its edge punctuation
-    /// (e.g. a closing parenthesis) stays with it inside right-to-left text.</summary>
-    public static string GuardLtrInRtl(string text)
-    {
-        if (string.IsNullOrEmpty(text) || ContainsRtl(text))
-            return text;
-
-        return $"{LTR_MARK}{text}{LTR_MARK}";
-    }
+    /// <inheritdoc cref="TextDirection.GuardLtrInRtl"/>
+    public static string GuardLtrInRtl(string text) => TextDirection.GuardLtrInRtl(text);
 
     public static void BuildLocalizedInlines(object sender, RoutedEventArgs e)
     {

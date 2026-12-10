@@ -295,11 +295,19 @@
     </UserControl.DataTemplates>
 
     <Grid ColumnDefinitions="220,*">
+        <!--  The theme's pill shrinks in place; ours flies from the old group to the new one, as WinUI's (SettingsView.axaml.cs)  -->
+        <Panel>
         <ListBox
+            x:Name="GroupList"
             Margin="8"
             Background="Transparent"
             ItemsSource="{Binding Groups}"
             SelectedItem="{Binding SelectedGroup}">
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem /template/ Rectangle#SelectionIndicator">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+            </ListBox.Styles>
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="core:SettingsGroup">
                     <StackPanel Orientation="Horizontal" Spacing="12">
@@ -309,6 +317,17 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+        <Canvas IsHitTestVisible="False">
+            <Rectangle
+                x:Name="GroupPill"
+                Width="3"
+                Height="16"
+                Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                Opacity="0"
+                RadiusX="2"
+                RadiusY="2" />
+        </Canvas>
+        </Panel>
 
         <ScrollViewer Grid.Column="1" Padding="8,8,24,24">
             <StackPanel Spacing="4">

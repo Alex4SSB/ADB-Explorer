@@ -159,7 +159,9 @@ public static class ThumbnailLoader
     private static (Bitmap Image, ThumbnailInfo Info)? Load(LogicalDeviceViewModel device, FileClassBase file, ThumbnailSize size, out bool pulling)
     {
         var found = ThumbnailStore.Find(device, file);
-        pulling = found is { LocalFile: null, Info.IsInfoOnly: false };        if (found?.LocalFile is not { } path)
+        pulling = found is { LocalFile: null, Info.IsInfoOnly: false };
+
+        if (found?.LocalFile is not { } path)
             return null;
 
         try

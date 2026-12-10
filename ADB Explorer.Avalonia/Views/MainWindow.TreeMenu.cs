@@ -34,6 +34,14 @@ public partial class MainWindow
 
     private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        // As the Windows app: a middle click opens the device, drive or folder in a new tab
+        if (e.InitialPressMouseButton is MouseButton.Middle && ViewModel is { } owner && NodeUnder(e.Source) is { } clicked)
+        {
+            e.Handled = true;
+            owner.Tree.OpenNodeInNewTab(clicked);
+            return;
+        }
+
         if (e.InitialPressMouseButton is not MouseButton.Right || ViewModel is not { } viewModel || NodeUnder(e.Source) is not { } node)
             return;
 
@@ -47,7 +55,7 @@ public partial class MainWindow
         }
         else
         {
-            hasItems = viewModel.BeginActionScope(node);
+            hasItems = viewModel.Pane.BeginActionScope(node);
             if (hasItems)
                 FileContextMenu.Fill(_treeMenu, viewModel, isTreeMenu: true);
 
@@ -56,7 +64,7 @@ public partial class MainWindow
 
         if (!hasItems)
         {
-            viewModel.EndActionScope();
+            viewModel.Pane.EndActionScope();
             return;
         }
 
@@ -77,6 +85,6 @@ public partial class MainWindow
             _treeMenuTarget.IsContextTarget = false;
 
         _treeMenuTarget = null;
-        ViewModel?.EndActionScope();
+        ViewModel?.Pane.EndActionScope();
     }
 }

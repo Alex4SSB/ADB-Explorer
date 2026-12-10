@@ -321,11 +321,14 @@ public partial class NavigationTreeViewModel
         if (device.Status is DeviceStatus.Locked)
             return [];
 
-        return device.Drives.Where(drive => drive.Type switch
-        {
-            AbstractDrive.DriveType.Trash => CoreData.Settings.EnableRecycle,
-            AbstractDrive.DriveType.Package => CoreData.Settings.EnableApk,
-            _ => true,
-        });
+        return device.Drives.Where(drive => IsDriveEnabled(drive.Type));
     }
+
+    /// <summary>The recycle bin and the apps drive show only with their features on, in the tree and the drive view.</summary>
+    public static bool IsDriveEnabled(AbstractDrive.DriveType type) => type switch
+    {
+        AbstractDrive.DriveType.Trash => CoreData.Settings.EnableRecycle,
+        AbstractDrive.DriveType.Package => CoreData.Settings.EnableApk,
+        _ => true,
+    };
 }

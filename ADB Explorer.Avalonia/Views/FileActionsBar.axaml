@@ -32,15 +32,16 @@
         </Style>
     </UserControl.Styles>
 
-    <!--  48 high and left-aligned, as the Windows app's toolbar row  -->
+    <!--  48 high and left-aligned, as the Windows app's toolbar row; labels hide when the items don't fit  -->
     <StackPanel
+        x:Name="ToolbarItems"
         Height="48"
         Margin="7,0,0,0"
         Orientation="Horizontal">
         <!--  Transfers  -->
         <Button
             Classes="toolItem"
-            Command="{Binding PullCommand}"
+            Command="{Binding Pane.PullCommand}"
             ToolTip.Tip="{x:Static strings:Resources.S_PULL_ACTION}">
             <StackPanel Orientation="Horizontal" Spacing="-4">
                 <c:AppIconView Icon="Phone" Size="18" />
@@ -52,7 +53,7 @@
         </Button>
         <Button
             Classes="toolItem"
-            IsEnabled="{Binding Actions.PushEnabled}"
+            IsEnabled="{Binding Pane.Actions.PushEnabled}"
             ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_PUSH}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <StackPanel Orientation="Horizontal" Spacing="-4">
@@ -66,13 +67,13 @@
             </StackPanel>
             <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                    <MenuItem Command="{Binding PushFoldersCommand}" Header="{x:Static strings:Resources.S_MENU_FOLDERS}">
+                    <MenuItem Command="{Binding Pane.PushFoldersCommand}" Header="{x:Static strings:Resources.S_MENU_FOLDERS}">
                         <MenuItem.Icon>
                             <c:AppIconView Icon="Folder" />
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem
-                        Command="{Binding PushFilesCommand}"
+                        Command="{Binding Pane.PushFilesCommand}"
                         Header="{x:Static strings:Resources.S_MENU_FILES}"
                         InputGesture="Alt+V">
                         <MenuItem.Icon>
@@ -95,21 +96,21 @@
         <!--  New: icon, name and chevron, with folder, file and archive under it  -->
         <Button
             Classes="toolItem"
-            IsVisible="{Binding !IsDrivesView}"
+            IsVisible="{Binding !Pane.IsDrivesView}"
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_NEW}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.AddCircle}" Size="18" />
-                <TextBlock VerticalAlignment="Center" Text="{x:Static strings:Resources.S_MENU_NEW}" />
+                <TextBlock VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_MENU_NEW}" />
                 <c:AppIconView Icon="ChevronDown" Size="12" />
             </StackPanel>
             <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                    <MenuItem Command="{Binding NewFolderCommand}" Header="{x:Static strings:Resources.S_MENU_FOLDER}">
+                    <MenuItem Command="{Binding Pane.NewFolderCommand}" Header="{x:Static strings:Resources.S_MENU_FOLDER}">
                         <MenuItem.Icon>
                             <c:AppIconView Icon="Folder" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Command="{Binding NewFileCommand}" Header="{x:Static strings:Resources.S_MENU_FILE}">
+                    <MenuItem Command="{Binding Pane.NewFileCommand}" Header="{x:Static strings:Resources.S_MENU_FILE}">
                         <MenuItem.Icon>
                             <c:AppIconView Icon="Document" />
                         </MenuItem.Icon>
@@ -130,46 +131,52 @@
         </Button>
         <Button
             Classes="toolItem"
-            Command="{Binding CutCommand}"
+            c:ActionAnimation.Kind="UpMarquee"
+            Command="{Binding Pane.CutCommand}"
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_CUT}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Cut}" Size="18" />
         </Button>
         <Button
             Classes="toolItem"
-            Command="{Binding CopyCommand}"
+            c:ActionAnimation.Kind="Bounce"
+            Command="{Binding Pane.CopyCommand}"
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_COPY}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Copy}" Size="18" />
         </Button>
         <!--  Paste shows how many cut items wait, as the Windows app's  -->
         <Button
             Classes="toolItem"
-            Command="{Binding PasteCommand}"
+            c:ActionAnimation.Kind="Bounce"
+            Command="{Binding Pane.PasteCommand}"
             ToolTip.Tip="{x:Static strings:Resources.S_STRING_PASTE}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Paste}" Size="18" />
                 <TextBlock
                     VerticalAlignment="Center"
-                    IsVisible="{Binding CutItemsCount, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                    Text="{Binding CutItemsCount}" />
+                    IsVisible="{Binding Pane.CutItemsCount, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Text="{Binding Pane.CutItemsCount}" />
             </StackPanel>
         </Button>
+        <!--  Not focusable, so a click leaves focus in an open rename box and ends it, as F2 does  -->
         <Button
             Classes="toolItem"
-            Command="{Binding RenameCommand}"
+            c:ActionAnimation.Kind="Bounce"
+            Command="{Binding Pane.RenameCommand}"
+            Focusable="False"
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_RENAME}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.RenameA}" Size="18" />
         </Button>
         <!--  Recycle bin only, as in the Windows app  -->
         <Button
             Classes="toolItem"
-            Command="{Binding RestoreCommand}"
-            IsVisible="{Binding IsRecycleBin}"
+            Command="{Binding Pane.RestoreCommand}"
+            IsVisible="{Binding Pane.IsRecycleBin}"
             ToolTip.Tip="{x:Static strings:Resources.S_RESTORE_ACTION}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Restore}" Size="18" />
         </Button>
         <Button
             Classes="toolItem"
-            Command="{Binding DeleteCommand}"
+            Command="{Binding Pane.DeleteCommand}"
             ToolTip.Tip="{x:Static strings:Resources.S_DELETE_ACTION}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Delete}" Size="18" />
         </Button>
@@ -177,6 +184,7 @@
             Classes="toolItem"
             IsEnabled="False"
             IsVisible="False"
+            c:ActionAnimation.Kind="RightMarquee"
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_OPEN_LOCATION}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.FolderOpen}" Size="18" />
         </Button>
@@ -191,6 +199,7 @@
             Classes="toolItem"
             IsEnabled="False"
             IsVisible="False"
+            c:ActionAnimation.Kind="DownMarquee"
             ToolTip.Tip="{x:Static strings:Resources.S_UNINSTALL}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Uninstall}" Size="18" />
         </Button>
@@ -201,25 +210,12 @@
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_SEARCH_WEB}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.GlobeSearch}" Size="18" />
         </Button>
-        <!--  View size, as the Windows app's ThumbsSizeSelector; items are built when it opens  -->
-        <Button
-            Classes="toolItem"
-            IsEnabled="{Binding CanChangeViewSize}"
-            ToolTip.Tip="{x:Static strings:Resources.S_THUMBSIZE_TITLE}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <c:AppIconView Icon="Grid" Size="18" />
-                <c:AppIconView Icon="ChevronDown" Size="12" />
-            </StackPanel>
-            <Button.Flyout>
-                <MenuFlyout Opening="OnViewSizeOpening" Placement="BottomEdgeAlignedLeft" />
-            </Button.Flyout>
-        </Button>
         <Button Classes="toolItem" ToolTip.Tip="{x:Static strings:Resources.S_MENU_MORE}">
             <c:AppIconView Icon="More" Size="20" />
             <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
                     <MenuItem
-                        Command="{Binding CopyItemPathCommand}"
+                        Command="{Binding Pane.CopyItemPathCommand}"
                         Header="{x:Static strings:Resources.S_COPY_PATH}"
                         InputGesture="Ctrl+Shift+C">
                         <MenuItem.Icon>
@@ -273,25 +269,92 @@
                     </MenuItem>
                     <Separator />
                     <MenuItem
-                        Command="{Binding SelectAllCommand}"
+                        Command="{Binding Pane.SelectAllCommand}"
                         Header="{x:Static strings:Resources.S_MENU_SELECT_ALL}"
                         InputGesture="Ctrl+A">
                         <MenuItem.Icon>
                             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.SelectAll}" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Command="{Binding SelectNoneCommand}" Header="{x:Static strings:Resources.S_MENU_SELECT_NONE}">
+                    <MenuItem Command="{Binding Pane.SelectNoneCommand}" Header="{x:Static strings:Resources.S_MENU_SELECT_NONE}">
                         <MenuItem.Icon>
                             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.SelectNone}" />
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Command="{Binding InvertSelectionCommand}" Header="{x:Static strings:Resources.S_MENU_INVERT_SELECTION}">
+                    <MenuItem Command="{Binding Pane.InvertSelectionCommand}" Header="{x:Static strings:Resources.S_MENU_INVERT_SELECTION}">
                         <MenuItem.Icon>
                             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.InvertSelection}" />
                         </MenuItem.Icon>
                     </MenuItem>
                 </MenuFlyout>
             </Button.Flyout>
+        </Button>
+        <!--  Sort and view, as the Windows app's SortingSelector and ThumbsSizeSelector; menus are filled in code  -->
+        <Border
+            Width="1"
+            Margin="4,10"
+            Background="{DynamicResource AppDividerBrush}"
+            IsVisible="{Binding !Pane.IsDrivesView}" />
+        <Button
+            x:Name="SortButton"
+            Classes="toolItem"
+            IsVisible="{Binding !Pane.IsDrivesView}"
+            ToolTip.Tip="{x:Static strings:Resources.S_SORT}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <ContentControl x:Name="SortIcon" VerticalAlignment="Center" />
+                <TextBlock VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_SORT}" />
+                <c:AppIconView Icon="ChevronDown" Size="12" />
+            </StackPanel>
+            <Button.Flyout>
+                <MenuFlyout Opening="OnSortOpening" Placement="BottomEdgeAlignedLeft" />
+            </Button.Flyout>
+        </Button>
+        <Button
+            x:Name="ViewButton"
+            Classes="toolItem"
+            IsVisible="{Binding !Pane.IsDrivesView}"
+            ToolTip.Tip="{x:Static strings:Resources.S_THUMBSIZE_TOOLTIP}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <ContentControl x:Name="ViewIcon" VerticalAlignment="Center" />
+                <TextBlock VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_THUMBSIZE_TITLE}" />
+                <c:AppIconView Icon="ChevronDown" Size="12" />
+            </StackPanel>
+            <Button.Flyout>
+                <MenuFlyout Opening="OnViewOpening" Placement="BottomEdgeAlignedLeft" />
+            </Button.Flyout>
+        </Button>
+        <!--  Search options and Exit search, as the Windows app's SearchOptionsControl: shown while searching  -->
+        <Border
+            Width="1"
+            Margin="4,10"
+            Background="{DynamicResource AppDividerBrush}"
+            IsVisible="{Binding Pane.IsSearchOptionsVisible}" />
+        <Button
+            x:Name="SearchButton"
+            Classes="toolItem"
+            IsVisible="{Binding Pane.IsSearchOptionsVisible}"
+            ToolTip.Tip="{x:Static strings:Resources.S_SEARCH_OPTIONS_INFO}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.SearchSettings}" Size="20" />
+                <TextBlock VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_SEARCH_OPTIONS}" />
+                <c:AppIconView Icon="ChevronDown" Size="12" />
+            </StackPanel>
+            <Button.Flyout>
+                <MenuFlyout Opening="OnSearchOpening" Placement="BottomEdgeAlignedLeft" />
+            </Button.Flyout>
+        </Button>
+        <Button
+            Classes="toolItem"
+            Command="{Binding Pane.CloseSearchCommand}"
+            IsVisible="{Binding Pane.IsCloseSearchVisible}"
+            ToolTip.Tip="{x:Static strings:Resources.S_CLOSE_SEARCH_INFO}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:AppIconView
+                    Classes="accentGlyph"
+                    Icon="Dismiss"
+                    Size="22" />
+                <TextBlock VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_EXIT_SEARCH}" />
+            </StackPanel>
         </Button>
     </StackPanel>
 </UserControl>

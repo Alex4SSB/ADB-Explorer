@@ -22,9 +22,6 @@ public partial class AppSettings : AppSettingsBase
 
     public Dictionary<string, SortingSelector.DirSortingOption> _locationSorting { get; set; } = [];
 
-    [ObservableProperty]
-    public partial SidePaneMode SidePane { get; set; } = SidePaneMode.Details;
-
     private bool _disableAdbRestrictionsLoaded;
     private bool _disableAdbRestrictions;
     private bool _disableAdbRestrictionsActive;

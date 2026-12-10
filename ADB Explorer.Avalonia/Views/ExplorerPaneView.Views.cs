@@ -6,51 +6,38 @@ using Avalonia.Controls.Templates;
 namespace ADB_Explorer.AvaloniaUI.Views;
 
 /// <summary>Swaps the file list between Details rows, Content rows and wrapping icon cells as the view size changes.</summary>
-public partial class MainWindow
+public partial class ExplorerPaneView
 {
-    private MainViewModel? _viewsViewModel;
-
     private IDataTemplate? _detailsTemplate;
 
     private ITemplate<Panel?>? _detailsPanel;
 
-    private void AttachViews(MainViewModel? viewModel)
+    private void OnPanePropertyChangedForViews(object? sender, PropertyChangedEventArgs e)
     {
-        if (_viewsViewModel is not null)
-            _viewsViewModel.PropertyChanged -= OnViewsViewModelChanged;
+        if (e.PropertyName == nameof(ExplorerPaneViewModel.ThumbsSize))
+            ApplyView();
+    }
 
-        _viewsViewModel = viewModel;
-        _detailsTemplate ??= FileList.ItemTemplate;
-        _detailsPanel ??= FileList.ItemsPanel;
-
-        if (viewModel is null)
+    private void ApplyView()
+    {
+        if (Pane is not { } pane)
             return;
 
-        viewModel.PropertyChanged += OnViewsViewModelChanged;
-        ApplyView(viewModel);
-    }
-
-    private void OnViewsViewModelChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(MainViewModel.ThumbsSize) && sender is MainViewModel viewModel)
-            ApplyView(viewModel);
-    }
-
-    private void ApplyView(MainViewModel viewModel)
-    {
+        _detailsTemplate ??= FileList.ItemTemplate;
+        _detailsPanel ??= FileList.ItemsPanel;
         IDataTemplate? template = _detailsTemplate;
         var panel = _detailsPanel;
 
-        if (viewModel.IsContentView)
+        if (pane.IsContentView)
             template = (IDataTemplate)FileList.Resources["ContentItemTemplate"]!;
 
-        if (viewModel.IsIconView)
+        if (pane.IsIconView)
         {
             template = (IDataTemplate)FileList.Resources["IconItemTemplate"]!;
             panel = (ITemplate<Panel?>)FileList.Resources["IconItemsPanel"]!;
         }
 
-        FileList.Classes.Set("iconView", viewModel.IsIconView);
+        FileList.Classes.Set("iconView", pane.IsIconView);
 
         if (!ReferenceEquals(FileList.ItemsPanel, panel))
             FileList.ItemsPanel = panel!;

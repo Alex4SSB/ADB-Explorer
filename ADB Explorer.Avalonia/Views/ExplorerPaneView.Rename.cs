@@ -14,28 +14,13 @@ namespace ADB_Explorer.AvaloniaUI.Views;
 /// The file list's inline rename, as the Windows app's RenameBox: the whole name is selected, characters
 /// the drive refuses can't be typed, Enter commits, Esc cancels, and leaving the box commits.
 /// </summary>
-public partial class MainWindow
+public partial class ExplorerPaneView
 {
     private void InitializeRename()
     {
         FileList.AddHandler(KeyDownEvent, OnRenameKeyDown, RoutingStrategies.Tunnel);
         FileList.AddHandler(LostFocusEvent, OnRenameLostFocus, RoutingStrategies.Bubble);
         FileList.AddHandler(TextBox.TextChangedEvent, OnRenameTextChanged, RoutingStrategies.Bubble);
-    }
-
-    private void OnViewModelForRename(MainViewModel? old, MainViewModel? current)
-    {
-        if (old is not null)
-        {
-            old.RenameStarted -= OnRenameStarted;
-            old.RenameRequested -= OnRenameRequested;
-        }
-
-        if (current is not null)
-        {
-            current.RenameStarted += OnRenameStarted;
-            current.RenameRequested += OnRenameRequested;
-        }
     }
 
     public void SelectOnly(FileItem item)
@@ -60,15 +45,15 @@ public partial class MainWindow
         }, DispatcherPriority.Loaded);
     }
 
-    private void OnRenameRequested(FileItem item, MainViewModel.RenameEnd end)
+    private void OnRenameRequested(FileItem item, ExplorerPaneViewModel.RenameEnd end)
     {
         if (ViewModel is not { } viewModel)
             return;
 
-        if (end is MainViewModel.RenameEnd.Cancel)
-            viewModel.CancelRename(item);
+        if (end is ExplorerPaneViewModel.RenameEnd.Cancel)
+            Pane!.CancelRename(item);
         else
-            viewModel.CommitRename(item, BoxOf(item)?.Text ?? item.Name);
+            Pane!.CommitRename(item, BoxOf(item)?.Text ?? item.Name);
 
         FocusList();
     }
@@ -91,9 +76,9 @@ public partial class MainWindow
         // F2 has no key binding: Avalonia runs bindings even for a handled key, which would end the rename it starts
         if (RenameItemOf(e.Source, out var box) is not { } item)
         {
-            if (e.Key is Key.F2 && e.KeyModifiers is KeyModifiers.None && viewModel.RenameCommand.CanExecute(null))
+            if (e.Key is Key.F2 && e.KeyModifiers is KeyModifiers.None && Pane!.RenameCommand.CanExecute(null))
             {
-                viewModel.RenameCommand.Execute(null);
+                Pane!.RenameCommand.Execute(null);
                 e.Handled = true;
             }
 
@@ -103,18 +88,18 @@ public partial class MainWindow
         switch (e.Key)
         {
             case Key.Enter:
-                if (viewModel.CommitRename(item, box!.Text ?? ""))
+                if (Pane!.CommitRename(item, box!.Text ?? ""))
                     FocusList();
 
                 e.Handled = true;
                 break;
             case Key.Escape:
-                viewModel.CancelRename(item);
+                Pane!.CancelRename(item);
                 FocusList();
                 e.Handled = true;
                 break;
             case Key.F2:
-                viewModel.CommitRename(item, box!.Text ?? "");
+                Pane!.CommitRename(item, box!.Text ?? "");
                 FocusList();
                 e.Handled = true;
                 break;
@@ -131,12 +116,12 @@ public partial class MainWindow
             return;
 
         // A name that can't be used keeps the edit open, its reason in the status bar, as in the Windows app
-        viewModel.CommitRename(item, box!.Text ?? "");
+        Pane!.CommitRename(item, box!.Text ?? "");
     }
 
     private void OnRenameTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (RenameItemOf(e.Source, out var box) is not { } item || box!.Text is not { } text || ViewModel?.ActionDevice is not { } device)
+        if (RenameItemOf(e.Source, out var box) is not { } item || box!.Text is not { } text || Pane?.ActionDevice is not { } device)
             return;
 
         var invalid = DrivePaths.GetRestrictions(item.FullPath, device).InvalidNameChars;

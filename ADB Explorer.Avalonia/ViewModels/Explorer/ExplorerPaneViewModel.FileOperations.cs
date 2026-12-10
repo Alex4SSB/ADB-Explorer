@@ -1,4 +1,4 @@
-﻿using ADB_Explorer.AvaloniaUI.Models;
+using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Platform;
@@ -10,33 +10,25 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
 
-public sealed partial class MainViewModel
+public sealed partial class ExplorerPaneViewModel
 {
-    /// <summary>Set by the window; operations that need an answer do nothing without it.</summary>
-    public IUserPrompts? Prompts { get; set; }
+    /// <inheritdoc cref="MainViewModel.Prompts"/>
+    public IUserPrompts? Prompts => _host.Prompts;
 
-    /// <summary>Items copied or cut, waiting for a paste on the same device.</summary>
-    public CopyPasteServiceBase CopyPaste { get; } = new();
+    /// <inheritdoc cref="MainViewModel.CopyPaste"/>
+    public CopyPasteServiceBase CopyPaste => _host.CopyPaste;
 
-    /// <summary>The rows <see cref="CopyPaste"/> holds, which the paste needs for their names and kinds.</summary>
-    public IReadOnlyList<FileItem> ClipboardItems { get; private set; } = [];
+    /// <inheritdoc cref="MainViewModel.ClipboardItems"/>
+    public IReadOnlyList<FileItem> ClipboardItems => _host.ClipboardItems;
 
     /// <summary>How many items wait for a paste, shown next to Paste as in the Windows app; empty without any.</summary>
     public string CutItemsCount => CopyPaste.HasClipboardFiles ? $"{CopyPaste.Files.Length}" : "";
 
-    private void SetClipboard(IReadOnlyList<FileItem> items, ClipboardEffect effect)
-    {
-        if (effect is ClipboardEffect.None || SelectedDevice is not { } device)
-        {
-            CopyPaste.ClearItems();
-            ClipboardItems = [];
-        }
-        else
-        {
-            CopyPaste.SetDeviceItems(device, items.Select(i => i.FullPath), effect);
-            ClipboardItems = items;
-        }
+    private void SetClipboard(IReadOnlyList<FileItem> items, ClipboardEffect effect) => _host.SetClipboard(SelectedDevice, items, effect);
 
+    /// <summary>The window's clipboard changed: what Paste and Cut show follows it in every pane.</summary>
+    internal void OnClipboardChanged()
+    {
         OnPropertyChanged(nameof(CutItemsCount));
         UpdateFileActions();
     }
@@ -57,6 +49,11 @@ public sealed partial class MainViewModel
 
         var clipboardIsSelection = CopyPaste.IsExactly(selection, device);
 
+        // Search results act as the Windows app's: no new items or pasting into the results, Open file location instead
+        var searching = scope is null && IsSearchLike;
+        var listingCanWrite = folderOpen && _lister?.CurrentPath == CurrentPath && _lister.CurrentLocation?.CanWriteLocation == true;
+        var originCanWrite = IsFolderFilter ? listingCanWrite : _searchOrigin is not null && !DrivePaths.GetRestrictions(_searchOrigin, device).ReadOnly;
+
         var context = new FileActionContext
         {
             Selection = selection,
@@ -66,16 +63,22 @@ public sealed partial class MainViewModel
             Device = device,
             HasRoot = device?.Root is RootStatus.Enabled,
             ListingPath = folderOpen ? scope?.ParentPath ?? CurrentPath : null,
-            LocationCanWrite = scope?.CanWrite ?? (folderOpen && _lister?.CurrentPath == CurrentPath && _lister.CurrentLocation?.CanWriteLocation == true),
+            LocationCanWrite = scope?.CanWrite ?? listingCanWrite,
             IsSelectedPasteTarget = single is not null,
             IsSelectedTargetModifiable = single is not null && !DrivePaths.GetRestrictions(single.FullPath, device).ReadOnly,
             CutIsMove = clipboardIsSelection && CopyPaste.PasteEffect is ClipboardEffect.Move,
             CutIsCopy = clipboardIsSelection && CopyPaste.PasteEffect is ClipboardEffect.Copy,
             HasDirList = folderOpen,
             IsRecycleBin = scope?.IsRecycleBin ?? IsRecycleBin,
+            IsSearchMode = searching,
+            SearchOriginCanWrite = searching && originCanWrite,
         }.Derive();
 
         FileActionRules.ApplyAll(context, Actions);
+
+        // A folder's results are all in it: they have no other location to open
+        if (scope is null && IsFolderFilter)
+            Actions.IsOpenItemLocationEnabled = false;
 
         // The shared rules leave the recycle bin's own to the app
         Actions.IsRecycleBin = context.IsRecycleBin;
@@ -86,7 +89,8 @@ public sealed partial class MainViewModel
             && context.IsWritable
             && CopyPaste.HasClipboardFiles
             && CopyPaste.IsFromDevice(device)
-            && !CopyPaste.IsPasteIntoSource(ActionFolder, device);
+            && !CopyPaste.IsPasteIntoSource(ActionFolder, device)
+            && (!searching || single is not null);
 
         // Drives and saved locations in the tree aren't deleted, renamed or moved from their menu, as in the Windows app
         if (scope is not null)

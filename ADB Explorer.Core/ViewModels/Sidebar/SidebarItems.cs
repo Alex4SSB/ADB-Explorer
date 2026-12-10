@@ -13,14 +13,17 @@ public enum SidebarItemKind
 }
 
 /// <summary>One entry below the navigation tree: an app page, the "More" stand-in, or a separator.</summary>
-public partial class SidebarItem(SidebarItemKind kind, string title = "", AppIcon? icon = null, Navigation.SpecialLocation page = Navigation.SpecialLocation.None) : ObservableObject
+public partial class SidebarItem(SidebarItemKind kind, string title = "", AppIcon? icon = null, Navigation.SpecialLocation page = Navigation.SpecialLocation.None, VectorIcon? vectorIcon = null) : ObservableObject
 {
     public SidebarItemKind Kind { get; } = kind;
 
     public string Title { get; } = title;
 
-    /// <summary>The item's icon; <see langword="null"/> where the app draws its own (the Log page's).</summary>
+    /// <summary>The item's icon; <see langword="null"/> for one drawn from <see cref="VectorIcon"/>.</summary>
     public AppIcon? Icon { get; } = icon;
+
+    /// <summary>A path icon with no font glyph: the Log page's.</summary>
+    public VectorIcon? VectorIcon { get; } = vectorIcon;
 
     /// <summary>The page the item opens, or <see cref="Navigation.SpecialLocation.None"/>.</summary>
     public Navigation.SpecialLocation Page { get; } = page;
@@ -41,7 +44,7 @@ public class SidebarItems
 
     public SidebarItem Operations { get; } = new(SidebarItemKind.Page, Strings.Resources.S_ACTION_OPERATION_PLURAL, AppIcon.ClipboardTasks, Navigation.SpecialLocation.Operations);
 
-    public SidebarItem Log { get; } = new(SidebarItemKind.Page, Strings.Resources.S_BUTTON_LOG, page: Navigation.SpecialLocation.Log);
+    public SidebarItem Log { get; } = new(SidebarItemKind.Page, Strings.Resources.S_BUTTON_LOG, page: Navigation.SpecialLocation.Log, vectorIcon: VectorIcons.TextBulletListSquare);
 
     public SidebarItem More { get; } = new(SidebarItemKind.More, Strings.Resources.S_MENU_MORE, AppIcon.More);
 

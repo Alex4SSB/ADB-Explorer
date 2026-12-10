@@ -15,6 +15,8 @@
     </Application.Resources>
     <Application.Styles>
         <sty:FluentAvaloniaTheme />
+        <!--  The preview pane's text editor  -->
+        <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
         <!--  Menu icons may stick out of their box, as the Windows app's badges are designed to (e.g. Install's arrow)  -->
         <Style Selector="MenuItem /template/ Viewbox">
             <Setter Property="ClipToBounds" Value="False" />
@@ -50,7 +52,27 @@
         <Style Selector="Button.toolItem:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.navButton:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.crumb:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.chevron:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.excess:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.flat:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.flat:pressed:unchecked /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource AppFlatButtonPressedBackground}" />
         </Style>
+        <!--
+            The search button looks checked while a query is set, the box open or not, as the Windows app's:
+            the theme's own checked brushes, for each state, over the flat button's hover.
+        -->
+        <Style Selector="ToggleButton.flat.searchActive /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ToggleButtonBackgroundChecked}" />
+            <Setter Property="Foreground" Value="{DynamicResource ToggleButtonForegroundChecked}" />
+        </Style>
+        <Style Selector="ToggleButton.flat.searchActive:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ToggleButtonBackgroundCheckedPointerOver}" />
+            <Setter Property="Foreground" Value="{DynamicResource ToggleButtonForegroundCheckedPointerOver}" />
+        </Style>
+        <Style Selector="ToggleButton.flat.searchActive:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ToggleButtonBackgroundCheckedPressed}" />
+            <Setter Property="Foreground" Value="{DynamicResource ToggleButtonForegroundCheckedPressed}" />
+        </Style>
         <!--  On X11 a popup is its own window: keep it transparent so a menu's rounded corners and shadow show  -->
+        <!--  The navigation box's dropdowns: 480 tall at most, as the Windows app's  -->
+        <Style Selector="MenuFlyoutPresenter.dropDown">
+            <Setter Property="MaxHeight" Value="480" />
+        </Style>
         <Style Selector="PopupRoot">
             <Setter Property="TransparencyLevelHint" Value="Transparent" />
             <Setter Property="TransparencyBackgroundFallback" Value="Transparent" />

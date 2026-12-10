@@ -165,6 +165,62 @@ public partial class AvaloniaUiTests
         }
     }
 
+    /// <summary>Search results name themselves in the navigation box and on the tab, as the Windows app's.</summary>
+    [TestMethod]
+    public void Search_ShowsInBoxAndTab()
+    {
+        try
+        {
+            // Typed into the box, as a user searches, not set on the view model
+            Assert.AreEqual("ok", App.Send("searchscope all"));
+            OpenSearch();
+            App.Type("needle");
+            App.SendUntil("state", r => r.Contains("search=True") && r.Contains("listing=False"), ActionTimeout);
+
+            // As drawn: one "Search results in" crumb, the same tab label, and Open file location for a result
+            var crumbs = App.Send("crumbs");
+            var tabText = App.Send("tabtext");
+            var folder = _root[(_root.LastIndexOf('/') + 1)..];
+            Assert.IsTrue(!crumbs.Contains('|') && crumbs.Contains(folder), crumbs);
+            Assert.IsTrue(tabText.Contains(folder) && !tabText.Contains("needle"), tabText);
+
+            Select(DeepFile);
+            CollectionAssert.Contains(Actions(), "IsOpenItemLocationEnabled");
+        }
+        finally
+        {
+            App.Send("search ");
+            App.Send("searchscope folder");
+        }
+    }
+
+    /// <summary>A query in the current-folder scope is a search too: its label and Content view, but no other location to open.</summary>
+    [TestMethod]
+    public void Search_FolderFilterIsSearchMode()
+    {
+        try
+        {
+            Assert.AreEqual("ok", App.Send("searchscope folder"));
+            OpenSearch();
+            App.Type(FileA[..3]);
+
+            var folder = _root[(_root.LastIndexOf('/') + 1)..];
+            var crumbs = App.SendUntil("crumbs", r => !r.Contains('|'), ActionTimeout);
+            Assert.Contains(folder, crumbs);
+            Assert.Contains(folder, App.Send("tabtext"));
+            StringAssert.Contains(App.Send("state"), "viewSize=Content", App.Send("state"));
+
+            Select(FileA);
+            CollectionAssert.DoesNotContain(Actions(), "IsOpenItemLocationEnabled");
+        }
+        finally
+        {
+            App.Send("search ");
+        }
+
+        StringAssert.Contains(App.SendUntil("crumbs", r => r.Contains('|'), ActionTimeout), "|");
+    }
+
     [TestMethod]
     public void Pull_CopiesSelectionToPC()
     {
@@ -284,6 +340,20 @@ public partial class AvaloniaUiTests
 
         App.Key("Escape");
         WaitRenaming(false);
+    }
+
+    /// <summary>The toolbar's Rename ends a rename it started, as F2 does.</summary>
+    [TestMethod]
+    public void Rename_ToolbarButtonTogglesRename()
+    {
+        Select(FileB);
+        var point = App.Send($"buttonpoint S_MENU_RENAME").Split(' ');
+        App.Click(int.Parse(point[0]), int.Parse(point[1]));
+        WaitRenaming(true);
+
+        App.Click(int.Parse(point[0]), int.Parse(point[1]));
+        WaitRenaming(false);
+        WaitAt(_root, TopCount);
     }
 
     [TestMethod]
@@ -409,6 +479,14 @@ public partial class AvaloniaUiTests
     private static void OpenSearch()
     {
         Focus("list");
+
+        // Ctrl+F closes an open box, so one left open by an earlier test is closed first
+        if (App.Send("searchopen") == "open")
+        {
+            App.Key("ctrl+f");
+            App.SendUntil("searchopen", r => r == "closed", ActionTimeout);
+        }
+
         App.Key("ctrl+f");
 
         var focused = App.SendUntil("focused", r => r == "search", ActionTimeout);

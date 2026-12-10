@@ -1,4 +1,5 @@
-﻿using ADB_Explorer.AvaloniaUI.Services;
+using ADB_Explorer.AvaloniaUI.Controls;
+using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.AvaloniaUI.Views;
 using ADB_Explorer.Helpers;
@@ -22,6 +23,7 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         PlatformServices.Dispatcher = new AvaloniaUiDispatcher();
+        TrimmedTextToolTip.Register();
 
         if (OperatingSystem.IsLinux())
         {

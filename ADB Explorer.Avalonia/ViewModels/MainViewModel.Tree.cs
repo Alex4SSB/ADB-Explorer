@@ -18,33 +18,25 @@ public sealed partial class MainViewModel
 
     private NavigationTreeViewModel CreateTree()
     {
-        CoreData.GetActiveTab = () => _tab;
+        CoreData.GetActiveTab = () => Pane;
         CoreData.TreeActions = new WindowTreeActions(this);
         Sidebar.Update(navigationEnabled: true, isExplorerPage: true, isFooterHovered: false);
 
-        return new(() => CurrentListing);
+        return new(() => Pane.CurrentListing);
     }
 
-    /// <summary>The finished listing of the folder shown, which the tree takes the current folder's subfolders from.</summary>
-    private IEnumerable<IBrowserItem>? CurrentListing
-        => _lister is { InProgress: false } lister && lister.CurrentPath == CurrentPath ? lister.FileList : null;
-
-    private void SyncTree()
+    internal void SyncTree()
     {
+        // The tree is created last in the constructor; panes made before it sync once it exists
+        if (Tree is null)
+            return;
+
         Tree.SubscribeDriveLists();
         Tree.Sync();
     }
 
-    /// <summary>The tab state the tree reads: device, folder and drive.</summary>
-    private void UpdateTabState(string path)
-    {
-        _tab.Files.Device = SelectedDevice;
-        _tab.Files.Path = path;
-        _tab.Files.CurrentDrive = path == DrivesLocation ? null : DrivePaths.GetCurrentDrive(path, SelectedDevice);
-    }
-
     /// <summary>Takes the location a device was opened for, if any.</summary>
-    private string? TakePendingPath()
+    internal string? TakePendingPath()
     {
         var location = _pendingLocation;
         _pendingLocation = null;
@@ -52,8 +44,11 @@ public sealed partial class MainViewModel
         if (location is null)
             return null;
 
-        return PathOf(location);
+        return ExplorerPaneViewModel.PathOf(location);
     }
+
+    /// <summary>Where the device about to open goes instead of its drives.</summary>
+    internal void SetPendingPath(string path) => _pendingLocation = ExplorerPaneViewModel.LocationOf(path);
 
     /// <summary>Shows a device's drives, as its tree menu's open item does.</summary>
     public void OpenDevice(LogicalDeviceViewModel device)
@@ -63,28 +58,18 @@ public sealed partial class MainViewModel
         SelectedDevice = device;
     }
 
+    // The folder becomes the step after the page first, so leaving the page needn't list the old folder again
     private void NavigateTo(AdbLocation location)
     {
+        Pane.NavigateTo(location);
         ShowExplorer();
-
-        if (location.Location is Navigation.SpecialLocation.RecycleBin)
-        {
-            Navigate(AdbExplorerConst.RECYCLE_PATH);
-            return;
-        }
-
-        // Apps and search have no view here yet
-        if (location.Location is not (Navigation.SpecialLocation.None or Navigation.SpecialLocation.DriveView))
-            return;
-
-        Navigate(PathOf(location));
     }
 
     private sealed class WindowTreeActions(MainViewModel owner) : NavigationTreeActions
     {
-        public override bool IsDriveViewVisible => owner.IsDrivesView;
+        public override bool IsDriveViewVisible => owner.Pane.IsDrivesView;
 
-        public override bool ListingInProgress => owner.IsBusy;
+        public override bool ListingInProgress => owner.Pane.IsBusy;
 
         public override void Navigate(AdbLocation location) => owner.NavigateTo(location);
 
@@ -96,6 +81,10 @@ public sealed partial class MainViewModel
         }
 
         public override void OpenDeviceInNewTab(LogicalDeviceViewModel device, AdbLocation? location)
-            => SwitchTabToDevice(device, location);
+        {
+            owner.ShowExplorer();
+            var tab = owner.Tabs.AddDeviceTab(device);
+            tab.OpenAt(device, location is null ? DrivesLocation : ExplorerPaneViewModel.PathOf(location));
+        }
     }
 }

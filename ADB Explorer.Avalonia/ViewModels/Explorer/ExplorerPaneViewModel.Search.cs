@@ -11,7 +11,7 @@ namespace ADB_Explorer.AvaloniaUI.ViewModels;
 /// The search box, as the Windows app's: it filters the open folder, or (with All subfolders)
 /// searches it and every folder below, through the shared lister.
 /// </summary>
-public sealed partial class MainViewModel
+public sealed partial class ExplorerPaneViewModel
 {
     private static readonly string SearchLocation = AdbLocation.StringFromLocation(Navigation.SpecialLocation.SearchMode);
 
@@ -31,7 +31,18 @@ public sealed partial class MainViewModel
     private CancellationTokenSource? _contentSearchCts;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSearchOptionsVisible), nameof(IsCloseSearchVisible))]
     public partial string SearchText { get; set; } = "";
+
+    /// <summary>The search box is open, per pane as in the Windows app.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSearchOptionsVisible))]
+    public partial bool IsSearchExpanded { get; set; }
+
+    /// <summary>The toolbar's search options show while the box is open or a query is set.</summary>
+    public bool IsSearchOptionsVisible => IsSearchExpanded || SearchText.Length > 0;
+
+    public bool IsCloseSearchVisible => SearchText.Length > 0;
 
     /// <summary>Search results of all subfolders are shown instead of a folder.</summary>
     [ObservableProperty]
@@ -84,6 +95,37 @@ public sealed partial class MainViewModel
     }
 
     private string SearchQueryText => SearchText.Trim();
+
+    /// <summary>
+    /// The listed folder filtered by the query, the current-folder scope's search. A search mode too: its menus and the
+    /// Content view, as a search of all subfolders; but the folder keeps its icon, as all the results are in it.
+    /// </summary>
+    public bool IsFolderFilter => !IsSearchMode && IsSearchCurrentFolder && SearchQueryText.Length > 0
+        && SelectedDevice is not null && !IsDrivesView && !IsRecycleBin && _host.IsExplorerPage;
+
+    /// <summary>Either search: of all subfolders, or of the folder.</summary>
+    public bool IsSearchLike => IsSearchMode || IsFolderFilter;
+
+    private bool _wasFolderFilter;
+
+    /// <summary>Applies a start or end of the folder's search to the view, menus, crumbs and tab.</summary>
+    private void RefreshFolderFilter()
+    {
+        var filter = IsFolderFilter;
+        if (filter == _wasFolderFilter)
+            return;
+
+        _wasFolderFilter = filter;
+        OnPropertyChanged(nameof(IsFolderFilter));
+        OnPropertyChanged(nameof(IsSearchLike));
+        ApplyLocationThumbSize();
+        UpdateFileActions();
+        UpdateCrumbs();
+        NotifyTabChanged();
+    }
+
+    protected override string? OwnLabelOverride
+        => IsFolderFilter ? AdbLocation.ForSearch(SearchQueryText, CurrentPath).GetBreadcrumbLabel(SelectedDevice) : null;
 
     /// <summary>What the names mark as matches: the query while it filters the folder or its results show, else nothing.</summary>
     public string HighlightQuery => IsSearchMode || (IsSearchCurrentFolder && !IsDrivesView) ? SearchQueryText : "";
@@ -139,6 +181,7 @@ public sealed partial class MainViewModel
         RefreshContentMatches(query);
         ApplySort();
         UpdateStatus();
+        RefreshFolderFilter();
     }
 
     private void StartSearch(string query)
@@ -149,14 +192,14 @@ public sealed partial class MainViewModel
         if (!IsSearchMode)
         {
             // As the Windows app: drives, the recycle bin and pages have nothing to search below
-            if (!IsExplorerPage || IsDrivesView || IsRecycleBin)
+            if (!_host.IsExplorerPage || IsDrivesView || IsRecycleBin)
                 return;
 
             _searchOrigin = CurrentPath;
         }
 
         // As the Windows app: a search is a history step, and refining it replaces that step
-        _tab.History.NavigateSearch(AdbLocation.ForSearch(query, _searchOrigin!), SelectedDevice);
+        History.NavigateSearch(AdbLocation.ForSearch(query, _searchOrigin!), SelectedDevice);
         RunSearch(query);
     }
 
@@ -179,6 +222,35 @@ public sealed partial class MainViewModel
         _lister!.Search(_searchOrigin!, query, _searchCts.Token);
         StartLiveResults();
         UpdateFileActions();
+
+        // The tab names the search and shows its icon, as the Windows app's
+        NotifyTabChanged();
+    }
+
+    /// <summary>The path of the result selected once its folder lists, after Open file location.</summary>
+    private string? _selectAfterListing;
+
+    /// <summary>Opens a search result's folder with the result selected, as the Windows app's Open file location.</summary>
+    public void OpenItemLocation(FileItem item)
+    {
+        if (ParentPath(item.FullPath) is not { } parent)
+            return;
+
+        _selectAfterListing = item.FullPath;
+        Navigate(parent);
+    }
+
+    private void SelectAfterListing()
+    {
+        if (_selectAfterListing is not { } path)
+            return;
+
+        _selectAfterListing = null;
+        if (Items.FirstOrDefault(i => i.FullPath == path) is not { } item)
+            return;
+
+        SelectedItems.Clear();
+        SelectedItems.Add(item);
     }
 
     /// <summary>Back or forward landed on a search: its query goes back in the box and it runs again from its folder.</summary>
@@ -251,6 +323,15 @@ public sealed partial class MainViewModel
         UpdateStatus();
     }
 
+    /// <summary>Stops a running search and its timers, as when the pane closes.</summary>
+    private void CancelSearchWork()
+    {
+        _searchDebounce?.Stop();
+        _liveResults?.Stop();
+        _searchCts?.Cancel();
+        _contentSearchCts?.Cancel();
+    }
+
     /// <summary>Back to the folder the search started from; a filter of it stays if the box still has text.</summary>
     private void ExitSearch()
     {
@@ -271,6 +352,7 @@ public sealed partial class MainViewModel
         IsSearchMode = false;
         _searchOrigin = null;
         NotifyHighlight();
+        NotifyTabChanged();
     }
 
     /// <summary>Going somewhere else ends a search and clears the box, as the Windows app does.</summary>
@@ -295,6 +377,14 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Clears the box, as Escape in it does.</summary>
+    /// <summary>The toolbar's Exit search: clears the query and closes the box.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void CloseSearch()
+    {
+        ClearSearch();
+        IsSearchExpanded = false;
+    }
+
     public void ClearSearch()
     {
         _searchDebounce?.Stop();

@@ -81,6 +81,15 @@ public sealed class AvaloniaApp : IDisposable
 
         WaitForDisplay(display);
         var process = Process.Start(info)!;
+
+        // A crash's stack goes to stderr, kept where a failed run can be read
+        var log = Path.Combine(Path.GetTempPath(), "adbx-ui-app.log");
+        File.WriteAllText(log, "");
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is not null)
+                File.AppendAllText(log, e.Data + "\n");
+        };
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
@@ -125,13 +134,55 @@ public sealed class AvaloniaApp : IDisposable
     /// <summary>Presses keys as xdotool names them (ctrl+a, alt+Up, BackSpace) in the app's window.</summary>
     public void Key(string keys)
     {
+        // No window manager on Xvfb: the window gets X focus only when given it
+        Run("xdotool", "windowfocus", "--sync", WindowId());
+        Run("xdotool", "key", string.Join('+', keys.Split('+').Select(FunctionKeyCode)));
+    }
+
+    /// <summary>Types text into the app's focused control, as the keyboard would.</summary>
+    public void Type(string text)
+    {
+        Run("xdotool", "windowfocus", "--sync", WindowId());
+        Run("xdotool", "type", "--delay", "30", text);
+    }
+
+    /// <summary>Clicks a button (1 left, 8 back, 9 forward) at a point of the app's window, in its own coordinates.</summary>
+    public void Click(int x, int y, int button = 1)
+    {
+        var window = WindowId();
+        Run("xdotool", "windowfocus", "--sync", window);
+        Run("xdotool", "mousemove", "--window", window, $"{x}", $"{y}");
+        Run("xdotool", "click", $"{button}");
+    }
+
+    /// <summary>Drags with the left button between two points of the app's window, in steps as a hand would.</summary>
+    /// <summary>Clicks a button where the pointer is, without moving it: a press during a drag.</summary>
+    public void ClickHere(int button) => Run("xdotool", "click", $"{button}");
+
+    public void Drag(int fromX, int fromY, int toX, int toY, Action? whileHeld = null)
+    {
+        var window = WindowId();
+        Run("xdotool", "windowfocus", "--sync", window);
+        Run("xdotool", "mousemove", "--window", window, $"{fromX}", $"{fromY}");
+        Run("xdotool", "mousedown", "1");
+        for (var step = 1; step <= 8; step++)
+        {
+            Run("xdotool", "mousemove", "--window", window, $"{fromX + (toX - fromX) * step / 8}", $"{fromY + (toY - fromY) * step / 8}");
+            Thread.Sleep(30);
+        }
+
+        Thread.Sleep(100);
+        whileHeld?.Invoke();
+        Run("xdotool", "mouseup", "1");
+    }
+
+    private string WindowId()
+    {
         _windowId ??= Run("xdotool", "search", "--onlyvisible", "--pid", $"{_process.Id}").Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         if (_windowId is null)
             Assert.Fail("The app's window isn't on the display");
 
-        // No window manager on Xvfb: the window gets X focus only when given it
-        Run("xdotool", "windowfocus", "--sync", _windowId);
-        Run("xdotool", "key", string.Join('+', keys.Split('+').Select(FunctionKeyCode)));
+        return _windowId!;
     }
 
     // xdotool sends F1-F12 by name with Alt held (the keymap's console-switch level), so they go by keycode
@@ -195,9 +246,36 @@ public sealed class AvaloniaApp : IDisposable
 
     private static string FreeDisplay()
     {
-        var number = Enumerable.Range(90, 50).First(n => !File.Exists($"/tmp/.X{n}-lock"));
+        var number = Enumerable.Range(90, 50).First(IsDisplayFree);
 
         return $":{number}";
+    }
+
+    /// <summary>Free, or locked by an Xvfb that's gone (a killed run leaves its lock), whose lock is then removed.</summary>
+    private static bool IsDisplayFree(int number)
+    {
+        var lockFile = $"/tmp/.X{number}-lock";
+        if (!File.Exists(lockFile))
+            return true;
+
+        if (!int.TryParse(File.ReadAllText(lockFile).Trim(), out var pid) || Directory.Exists($"/proc/{pid}"))
+            return false;
+
+        try
+        {
+            File.Delete(lockFile);
+            File.Delete($"/tmp/.X11-unix/X{number}");
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        return true;
     }
 
     // Xvfb takes a moment to accept clients

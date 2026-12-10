@@ -21,7 +21,7 @@ public sealed record ActionScope(
     bool ForbidPaste = false,
     bool ForbidNew = false);
 
-public sealed partial class MainViewModel
+public sealed partial class ExplorerPaneViewModel
 {
     private ActionScope? _scope;
 

@@ -12,7 +12,8 @@ namespace ADB_Explorer.AvaloniaUI.Controls;
 
 /// <summary>
 /// A file's picture in the Content and icon views: its device thumbnail once loaded, else its theme icon,
-/// in a box of the Windows app's size for the view.
+/// in a box of the Windows app's size for the view. At <see cref="ThumbnailSize.Drag"/> it's the details
+/// pane's picture, sized by its container.
 /// </summary>
 public class FileThumbnailView : Decorator
 {
@@ -83,8 +84,8 @@ public class FileThumbnailView : Decorator
         }
 
         var box = BoxSize(ViewSize);
-        Width = box.Width;
-        Height = box.Height;
+        Width = IsPaneSize ? double.NaN : box.Width;
+        Height = IsPaneSize ? double.NaN : box.Height;
 
         Watch(item.Thumb);
         ThumbnailLoader.Request(item, ViewSize);
@@ -129,7 +130,7 @@ public class FileThumbnailView : Decorator
                 Stretch = Stretch.Uniform,
                 StretchDirection = StretchDirection.DownOnly,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Bottom,
+                VerticalAlignment = IsPaneSize ? VerticalAlignment.Center : VerticalAlignment.Bottom,
             };
 
             Child = item.Thumb.IsVideo && ThumbnailStore.IsIconLayout(ViewSize)
@@ -139,7 +140,7 @@ public class FileThumbnailView : Decorator
             return;
         }
 
-        var icon = FileIcons.For(item, Math.Min(box.Width, box.Height));
+        var icon = FileIcons.For(item, IsPaneSize ? PaneIconSize : Math.Min(box.Width, box.Height));
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         icon.VerticalAlignment = VerticalAlignment.Center;
         Child = icon;
@@ -167,6 +168,11 @@ public class FileThumbnailView : Decorator
     }
 
     private const double VideoMarkSize = 32;
+
+    /// <summary>The details pane's icon size while there's no thumbnail, as the Windows app's header.</summary>
+    private const double PaneIconSize = 128;
+
+    private bool IsPaneSize => ViewSize is ThumbnailSize.Drag;
 
     private static double OverlayMaxWidth(ThumbnailSize size) => size switch
     {

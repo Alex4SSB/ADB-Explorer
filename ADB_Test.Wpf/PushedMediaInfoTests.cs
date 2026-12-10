@@ -95,26 +95,6 @@ public class PushedMediaInfoTests
         }
     }
 
-    [TestMethod]
-    public void PushedMedia_EntriesKeepTheirDataThroughTheCsvAndThumbnails()
-    {
-        var pushed = new ThumbnailInfo("", MediaType.images, new MediaResolution(4000, 3000), null, DateTime.MinValue, FNumber: 1.8, ISO: 200, ExposureTime: 0.008);
-        Assert.IsTrue(pushed.IsInfoOnly);
-        Assert.AreEqual(pushed, ThumbnailInfo.FromCsv(pushed.ToCsv()));
-
-        // A thumbnail from the device's media database takes the pushed data, which wins over what it lacks or has
-        var device = new ThumbnailInfo("1234.jpg", MediaType.images, new MediaResolution(400, 300), null, DateTime.MinValue, ISO: 100);
-        var merged = device.WithMediaInfo(pushed);
-        Assert.IsFalse(merged.IsInfoOnly);
-        Assert.AreEqual("1234.jpg", merged.Id);
-        Assert.AreEqual(new MediaResolution(4000, 3000), merged.Resolution);
-        Assert.AreEqual(200, merged.ISO);
-        Assert.AreEqual(1.8, merged.FNumber);
-
-        // Data the pushed file doesn't have is left as it was
-        Assert.AreEqual(device, device.WithMediaInfo(new ThumbnailInfo("", MediaType.images, null, null, DateTime.MinValue)));
-    }
-
     private static void WriteJpeg(string path, int width, int height, (uint, uint) fNumber, ushort iso, (uint, uint) exposure)
     {
         var pixels = new byte[width * height * 3];

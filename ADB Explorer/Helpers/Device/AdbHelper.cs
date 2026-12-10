@@ -164,25 +164,16 @@ public static class AdbHelper
         var sw = Stopwatch.StartNew();
 #endif
 
-        MemoryStream stream = new();
-        using (SyncService service = new(device.Device.DeviceData))
+        var stream = await DeviceFileContent.ReadAsync(device, path, cancellationToken);
+        if (stream is null)
         {
-            try
-            {
-                await service.PullAsync(path, stream, cancellationToken: cancellationToken);
-                SyncTransferTracker.AddPullBytes(stream.Position);
-            }
-            catch
-            {
 #if DEBUG
-                ApkIconService.MarkLoadStep(
-                    $"SyncService.PullAsync failed ({sw.ElapsedMilliseconds}ms): {path}");
+            ApkIconService.MarkLoadStep(
+                $"SyncService.PullAsync failed ({sw.ElapsedMilliseconds}ms): {path}");
 #endif
-                return null;
-            }
+            return null;
         }
 
-        stream.Position = 0;
 #if DEBUG
         ApkIconService.MarkLoadStep(
             $"SyncService.PullAsync done ({stream.Length}B, {sw.ElapsedMilliseconds}ms): {path}");
@@ -217,9 +208,7 @@ public static class AdbHelper
             return;
         }
 
-        using SyncService service = new(device.Device.DeviceData);
-        await service.PushAsync(stream, file.FullPath, file.Permissions ?? (UnixFileMode)0x1ED, DateTime.Now, cancellationToken: cancellationToken); // 0x1ED = 0777 in octal
-        SyncTransferTracker.AddPushBytes(stream.Length);
+        await DeviceFileContent.WriteAsync(device, file.FullPath, file.Permissions, stream, cancellationToken);
     }
 
     private static async Task WriteArchiveMemberAsync(

@@ -10,7 +10,23 @@ namespace ADB_Explorer.AvaloniaUI.Views;
 
 public partial class MainWindow
 {
-    private void InitializeKeyGuard() => DataContextChanged += (_, _) => BindWindowKeys();
+    private MainViewModel? _keysViewModel;
+
+    private void InitializeKeyGuard() => DataContextChanged += (_, _) =>
+    {
+        if (_keysViewModel is not null)
+            _keysViewModel.PaneChanged -= OnPaneChangedForKeys;
+
+        _keysViewModel = ViewModel;
+
+        if (_keysViewModel is not null)
+            _keysViewModel.PaneChanged += OnPaneChangedForKeys;
+
+        BindWindowKeys();
+    };
+
+    /// <summary>The shortcuts act on the focused pane.</summary>
+    private void OnPaneChangedForKeys(ExplorerPaneViewModel? old, ExplorerPaneViewModel current) => BindWindowKeys();
 
     /// <summary>
     /// The window's and the list's shortcuts, which stay out of text boxes and open dialogs, as in the Windows app:
@@ -21,29 +37,27 @@ public partial class MainWindow
         if (ViewModel is not { } viewModel)
         {
             KeyBindings.Clear();
-            FileList.KeyBindings.Clear();
             return;
         }
 
         Bind(this,
         [
-            ("Alt+Left", viewModel.GoBackCommand),
-            ("Alt+Right", viewModel.GoForwardCommand),
-            ("Alt+Up", viewModel.GoUpCommand),
-            ("F5", viewModel.RefreshCommand),
-            ("Ctrl+Shift+N", viewModel.NewFolderCommand),
-            ("Alt+C", viewModel.PullCommand),
-            ("Alt+V", viewModel.PushFilesCommand),
+            ("Alt+Left", viewModel.Pane.GoBackCommand),
+            ("Alt+Right", viewModel.Pane.GoForwardCommand),
+            ("Alt+Up", viewModel.Pane.GoUpCommand),
+            ("Back", viewModel.Pane.GoBackCommand),
+            ("F6", new CommunityToolkit.Mvvm.Input.RelayCommand(() => NavBox.FocusPath())),
+            ("Alt+F6", new CommunityToolkit.Mvvm.Input.RelayCommand(NavBox.CopyPath)),
+            ("F5", viewModel.Pane.RefreshCommand),
+            ("Ctrl+Shift+N", viewModel.Pane.NewFolderCommand),
+            ("Alt+C", viewModel.Pane.PullCommand),
+            ("Alt+V", viewModel.Pane.PushFilesCommand),
+            ("Ctrl+T", viewModel.NewTabCommand),
+            ("Ctrl+W", viewModel.CloseTabCommand),
+            ("Ctrl+Tab", viewModel.NextTabCommand),
+            ("Ctrl+Shift+Tab", viewModel.PreviousTabCommand),
         ]);
 
-        Bind(FileList,
-        [
-            ("Delete", viewModel.DeleteCommand),
-            ("Ctrl+C", viewModel.CopyCommand),
-            ("Ctrl+X", viewModel.CutCommand),
-            ("Ctrl+V", viewModel.PasteCommand),
-            ("Ctrl+Shift+C", viewModel.CopyItemPathCommand),
-        ]);
     }
 
     private void Bind(InputElement target, (string Gesture, ICommand Command)[] keys)
@@ -52,11 +66,11 @@ public partial class MainWindow
 
         foreach (var (gesture, command) in keys)
         {
-            target.KeyBindings.Add(new KeyBinding { Gesture = KeyGesture.Parse(gesture), Command = new WindowKeyCommand(this, command) });
+            target.KeyBindings.Add(new KeyBinding { Gesture = KeyGesture.Parse(gesture), Command = new WindowKeyCommand(command) });
         }
     }
 
-    private bool IsKeyboardInTextOrDialog()
+    internal bool IsKeyboardInTextOrDialog()
     {
         if (this.GetVisualDescendants().OfType<FAContentDialog>().Any(d => d.IsEffectivelyVisible))
             return true;
@@ -67,20 +81,26 @@ public partial class MainWindow
     }
 
     /// <summary>A shortcut's command, unavailable while typing or in a dialog; the key then stays with the text box.</summary>
-    private sealed class WindowKeyCommand(MainWindow window, ICommand inner) : ICommand
+    internal sealed class WindowKeyCommand(ICommand inner) : ICommand
     {
+        private static MainWindow? Window
+            => (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow;
+
         public event EventHandler? CanExecuteChanged
         {
             add => inner.CanExecuteChanged += value;
             remove => inner.CanExecuteChanged -= value;
         }
 
-        public bool CanExecute(object? parameter) => !window.IsKeyboardInTextOrDialog() && inner.CanExecute(parameter);
+        public bool CanExecute(object? parameter) => Window?.IsKeyboardInTextOrDialog() != true && inner.CanExecute(parameter);
 
         public void Execute(object? parameter)
         {
-            if (CanExecute(parameter))
-                inner.Execute(parameter);
+            if (!CanExecute(parameter))
+                return;
+
+            inner.Execute(parameter);
+            Controls.ActionAnimation.NotifyRan(inner);
         }
     }
 }

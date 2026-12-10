@@ -1,3 +1,5 @@
+using ADB_Explorer.Models.Icons;
+
 namespace ADB_Explorer.Models;
 
 /// <summary>A place a tab can show: a device folder or drive, a special location, a search or an app page.</summary>
@@ -59,6 +61,16 @@ public class AdbLocation : Navigation
     };
 
     public bool IsPage => PageLocations.Contains(Location);
+
+    /// <summary>Each page's icon where a location shows one (tab, history, breadcrumb), as in the Windows app.</summary>
+    public static readonly IReadOnlyDictionary<SpecialLocation, AppIcon> PageIcons = new Dictionary<SpecialLocation, AppIcon>
+    {
+        [SpecialLocation.Devices] = AppIcon.PhoneTablet,
+        [SpecialLocation.Settings] = AppIcon.Settings,
+        [SpecialLocation.Terminal] = AppIcon.Console,
+        [SpecialLocation.Operations] = AppIcon.ClipboardTasks,
+        [SpecialLocation.Log] = AppIcon.BulletList,
+    };
 
     public LogicalDeviceViewModel? DeviceFor(LogicalDeviceViewModel? fallback)
     {

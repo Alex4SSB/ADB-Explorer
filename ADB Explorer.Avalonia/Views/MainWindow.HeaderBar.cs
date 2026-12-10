@@ -55,9 +55,11 @@ public partial class MainWindow
         _windowHost = new Panel { Children = { _frameShadow, _windowFrame } };
         Content = new Panel { Children = { _windowHost, ResizeGrips } };
 
+        MoveTabsIntoHeaderBar();
+
         HeaderBar.PointerPressed += OnHeaderBarPointerPressed;
         HeaderBar.PointerMoved += OnHeaderBarPointerMoved;
-        HeaderBar.PointerReleased += (_, _) => _pendingMove = null;
+        HeaderBar.PointerReleased += OnHeaderBarPointerReleased;
         Opened += (_, _) => UpdateWindowFrame();
 
         BuildHeaderButtons();
@@ -72,6 +74,21 @@ public partial class MainWindow
 
         LinuxLook.Changed += BuildHeaderButtons;
         Closed += (_, _) => LinuxLook.Changed -= BuildHeaderButtons;
+    }
+
+    /// <summary>The tabs take the title's place; the active one, in the navigation row's color, runs into that row.</summary>
+    private void MoveTabsIntoHeaderBar()
+    {
+        if (TabStrip.Parent is not Panel strip)
+            return;
+
+        strip.Children.Remove(TabStrip);
+        HeaderTabsHost.Children.Add(TabStrip);
+        TabStrip.Background = Brushes.Transparent;
+        TabStrip.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom;
+        ((Control)TabStrip.Child!).Margin = default;
+        HeaderBar.BorderThickness = default;
+        HeaderTitle.IsVisible = false;
     }
 
     private void UpdateWindowFrame()
@@ -173,9 +190,23 @@ public partial class MainWindow
     private void ToggleMaximized()
         => WindowState = WindowState is WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
+    private static bool IsFreeHeaderSpace(object? source)
+        => source is not Visual visual
+        || (visual.FindAncestorOfType<Button>(includeSelf: true) is null && visual.FindAncestorOfType<ListBoxItem>(includeSelf: true) is null);
+
+    // The window manager's own window menu on the free space, as on a system title bar
+    private void OnHeaderBarPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _pendingMove = null;
+        if (e.InitialPressMouseButton is not MouseButton.Right || !IsFreeHeaderSpace(e.Source))
+            return;
+
+        e.Handled = X11WindowMenu.Show(this, this.PointToScreen(e.GetPosition(this)));
+    }
+
     private void OnHeaderBarPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is not null)
+        if (!IsFreeHeaderSpace(e.Source))
             return;
 
         if (!e.GetCurrentPoint(HeaderBar).Properties.IsLeftButtonPressed)

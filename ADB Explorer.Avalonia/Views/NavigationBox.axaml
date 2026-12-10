@@ -104,7 +104,7 @@
                 MinHeight="2"
                 VerticalAlignment="Bottom"
                 IsIndeterminate="True"
-                IsVisible="{Binding IsBusy}" />
+                IsVisible="{Binding Pane.IsBusy}" />
         </Panel>
     </Border>
 </UserControl>

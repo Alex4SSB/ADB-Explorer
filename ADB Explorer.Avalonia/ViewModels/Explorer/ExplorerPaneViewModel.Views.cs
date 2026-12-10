@@ -9,7 +9,7 @@ namespace ADB_Explorer.AvaloniaUI.ViewModels;
 /// The file list's view size, as the Windows app's View menu: Details, Content, or Medium, Large and
 /// Extra large icons. Each folder keeps its own size, and search results show as Content.
 /// </summary>
-public sealed partial class MainViewModel
+public sealed partial class ExplorerPaneViewModel
 {
     /// <summary>The size used when folders don't keep their own, or for a folder that has none.</summary>
     private ThumbnailSize _browseThumbsSize = ThumbnailSize.Disabled;
@@ -44,7 +44,7 @@ public sealed partial class MainViewModel
         ThumbsSize = size;
 
         // A search's size applies to the search only, never to a folder or the fallback
-        if (IsSearchMode)
+        if (IsSearchLike)
             return;
 
         if (CoreData.Settings.ThumbSizePerLocation)
@@ -57,7 +57,7 @@ public sealed partial class MainViewModel
     {
         OnPropertyChanged(nameof(CanChangeViewSize));
 
-        if (IsSearchMode)
+        if (IsSearchLike)
         {
             ThumbsSize = ThumbnailSize.Content;
             return;

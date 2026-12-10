@@ -10,16 +10,13 @@
     xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
     x:DataType="vm:MainViewModel">
     <UserControl.Styles>
-        <!--  The new-device and history cards, as DeviceCard's  -->
+        <!--  The new-device, history, mDNS and service cards: unlike a device's card, they don't react to hover, as in the Windows app  -->
         <Style Selector="Border.deviceCard">
             <Setter Property="Background" Value="{DynamicResource AppRowHoverBackground}" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
             <Setter Property="Padding" Value="12,8,12,12" />
-        </Style>
-        <Style Selector="Border.deviceCard:pointerover">
-            <Setter Property="BorderBrush" Value="{DynamicResource AppDividerBrush}" />
         </Style>
         <Style Selector="Button.cardIcon">
             <Setter Property="Width" Value="28" />

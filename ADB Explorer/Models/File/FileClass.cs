@@ -287,49 +287,6 @@ public partial class FileClass : FileClassBase
         => WeakEventManager<INotifyPropertyChanged, PropertyChangedEventArgs>.AddHandler(
             Data.Settings, nameof(Data.Settings.PropertyChanged), OnSettingsPropertyChanged);
 
-    /// <summary>
-    /// Fills what the selection stat would from the listing, once the owner ids have known names.
-    /// Returns false when the stat is still needed.
-    /// </summary>
-    public bool TryResolveExtraInfoFromListing(LogicalDeviceViewModel? device)
-    {
-        if (!HasListingStat
-            || device is null
-            || OwnerUid is not int uid
-            || OwnerGid is not int gid
-            || !device.TryGetUnixNames(uid, gid, out var user, out var group))
-            return false;
-
-        var zone = device.TimeZone;
-
-        User = user;
-        Group = group;
-
-        if (LastAccessTime is { } accessTime)
-            LastAccessTime = InTimeZone(accessTime, zone);
-
-        // With noatime the access time is never updated, so it stays the time the file was created.
-        if (DriveHelper.HasNoAccessTime(FullPath))
-            CreationTime = LastAccessTime;
-
-        if (ModifiedTime is DateTime modified)
-            ModifiedTimeWithOffset = InTimeZone(new DateTimeOffset(modified), zone);
-
-        if (!IsDirectory && Size is long size && size >= 0)
-            ShellLsSize ??= size;
-
-        IsCreationTimeResolved = true;
-        return true;
-    }
-
-    private static DateTimeOffset InTimeZone(DateTimeOffset time, TimeZoneInfo? zone)
-    {
-        if (zone is null)
-            return time.ToLocalTime();
-
-        return TimeZoneInfo.ConvertTime(time, zone);
-    }
-
     public static FileClass BuildCurrentLocation(
         string path,
         LocationInfo? info,
@@ -435,47 +392,6 @@ public partial class FileClass : FileClassBase
         _iconViewModel?.UpdateType();
 
         GetIcon();
-    }
-
-    public async Task UpdateExtraInfoAsync(CancellationToken cancellationToken)
-    {
-        var deviceId = Data.ActiveDevice;
-        var path = FullPath;
-        var info = await AdbService.GetFileExtraInfoAsync(deviceId, path, cancellationToken);
-        if (cancellationToken.IsCancellationRequested)
-            return;
-
-        App.SafeBeginInvoke(() =>
-        {
-            if (cancellationToken.IsCancellationRequested || path != FullPath || deviceId != Data.ActiveDevice)
-                return;
-
-            IsCreationTimeResolved = true;
-
-            if (info is null)
-                return;
-
-            User = info.Value.User;
-            Group = info.Value.Group;
-            OwnerUid = info.Value.OwnerUid ?? OwnerUid;
-            OwnerGid = info.Value.OwnerGid ?? OwnerGid;
-            LastAccessTime = info.Value.AccessTime;
-
-            // With noatime the access time is never updated, so it stays the time the file was created.
-            if (DriveHelper.HasNoAccessTime(FullPath))
-                CreationTime = info.Value.AccessTime;
-
-            ModifiedTimeWithOffset = info.Value.ModifiedTime;
-            ModifiedTime = info.Value.ModifiedTime.LocalDateTime;
-            Permissions = info.Value.Permissions;
-            deviceId?.RecordUnixIdentity(info.Value.User, info.Value.Group, info.Value.OwnerUid, info.Value.OwnerGid);
-
-            if (!IsDirectory && info.Value.Size is long size && size >= 0)
-            {
-                ShellLsSize = size;
-                Size ??= size;
-            }
-        });
     }
 
     public SyncFile GetSyncFile(string? deviceId = null) => new(this, GetChildren(deviceId));

@@ -1,4 +1,4 @@
-﻿using ADB_Explorer.Models;
+using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
 using ADB_Explorer.ViewModels.Pages;
@@ -78,7 +78,7 @@ public sealed partial class MainViewModel
 
     /// <summary>Lists devices once, for when device polling is off.</summary>
     [RelayCommand]
-    private Task RefreshDevicesAsync() => Task.Run(() => _polling.RefreshDevicesAsync(CancellationToken.None));
+    private Task RefreshDevicesAsync() => Task.Run(() => Polling.RefreshDevicesAsync(CancellationToken.None));
 
     /// <summary>Saved Wi-Fi devices not connected now, under the new-device card.</summary>
     public ObservableCollection<HistoryDeviceViewModel> HistoryDevices { get; } = [];
@@ -183,16 +183,44 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>Set while the page follows the tab's history, so showing it isn't recorded again.</summary>
+    private bool _syncingPage;
+
+    /// <summary>Shows the page a history step or tab stands for, the explorer for a folder, without a new step.</summary>
+    internal void ShowPageOf(AdbLocation? location)
+    {
+        _syncingPage = true;
+
+        try
+        {
+            ActivePage = location is { IsPage: true } ? location.Location : Navigation.SpecialLocation.None;
+        }
+        finally
+        {
+            _syncingPage = false;
+        }
+    }
+
     partial void OnActivePageChanged(Navigation.SpecialLocation value)
     {
-        _polling.PollServices = value is Navigation.SpecialLocation.Devices;
+        // As the Windows app's TabPageSync: a page is a step in the tab's history, which names the tab
+        if (!_syncingPage)
+        {
+            if (AdbLocation.PageLocations.Contains(value))
+                Pane.RecordPage(value);
+            else if (Pane.History.Current is { IsPage: true })
+                Pane.LeavePage();
+        }
+
+        Polling.PollServices = value is Navigation.SpecialLocation.Devices;
 
         // As the Windows app: the terminal picks the first online device each time it opens
         if (value is Navigation.SpecialLocation.Terminal)
             Terminal.SelectDefault();
 
         UpdateSidebar();
-        UpdateCrumbs();
+        Pane.UpdateCrumbs();
+        SyncTree();
     }
 
     private void UpdateSidebar() => Sidebar.Update(navigationEnabled: true, IsExplorerPage, IsFooterHovered);

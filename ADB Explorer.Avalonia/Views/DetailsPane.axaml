@@ -1,0 +1,221 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.DetailsPane"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ae="using:AvaloniaEdit"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
+    x:DataType="vm:DetailsPaneViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.sectionTitle">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+        <Style Selector="TextBlock.detail">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="monospace" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.DataTemplates>
+        <!--  As the Windows app's FileDetailsTemplate: the label on the left, the value trimmed on the right  -->
+        <DataTemplate x:DataType="vm:DetailRow">
+            <Grid Margin="0,3" ColumnDefinitions="Auto,20,*">
+                <TextBlock Classes="detail" Text="{Binding Label}" />
+                <TextBlock
+                    Grid.Column="2"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Classes="detail"
+                    Classes.mono="{Binding IsMono}"
+                    FlowDirection="{Binding IsLtr, Converter={x:Static vm:DetailsPaneConverters.LtrFlow}}"
+                    Text="{Binding Value}"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTip.Tip="{Binding Value}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Panel>
+        <!--  Details: the picture, then the name and info rows on the pane's base color  -->
+        <ScrollViewer IsVisible="{Binding !IsPreviewMode}">
+            <Grid RowDefinitions="200,*">
+                <Panel Margin="4,4,12,4">
+                    <ContentControl
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Content="{Binding HeaderIcon}"
+                        IsVisible="{Binding ThumbItem, Converter={x:Static ObjectConverters.IsNull}}" />
+                    <c:FileThumbnailView
+                        x:Name="HeaderThumb"
+                        MaxHeight="192"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Item="{Binding ThumbItem}"
+                        ViewSize="Drag" />
+                </Panel>
+                <Border Grid.Row="1" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+                    <StackPanel Margin="20" Spacing="14">
+                        <TextBlock
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            Text="{Binding Header}"
+                            TextWrapping="Wrap" />
+                        <Border
+                            Padding="12"
+                            BorderBrush="{DynamicResource AppDividerBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            IsVisible="{Binding ShowSelectionNote}">
+                            <Grid ColumnDefinitions="Auto,10,*">
+                                <c:AppIconView
+                                    Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                    Icon="InfoFilled"
+                                    Size="16" />
+                                <TextBlock
+                                    Grid.Column="2"
+                                    Text="{x:Static strings:Resources.S_DETAILS_MULTI_FILE_SELECTED}"
+                                    TextWrapping="Wrap" />
+                            </Grid>
+                        </Border>
+                        <StackPanel IsVisible="{Binding HasRows}">
+                            <TextBlock Classes="sectionTitle" Text="{x:Static strings:Resources.S_THUMBSIZE_DETAILS}" />
+                            <ItemsControl ItemsSource="{Binding Rows}" />
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding HasMountOptions}">
+                            <TextBlock Classes="sectionTitle" Text="{x:Static strings:Resources.S_MOUNT_OPTIONS}" />
+                            <ItemsControl FlowDirection="LeftToRight" ItemsSource="{Binding MountOptions}" />
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding HasPermissions}">
+                            <TextBlock Classes="sectionTitle" Text="{x:Static strings:Resources.S_FILE_PERMISSIONS}" />
+                            <ItemsControl ItemsSource="{Binding PermissionRows}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+
+        <!--  Preview: a photo, the text editor, or why there's nothing to show  -->
+        <Panel IsVisible="{Binding IsPreviewMode}">
+            <TextBlock
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                FontSize="12"
+                IsVisible="{Binding Preview, Converter={x:Static vm:DetailsPaneConverters.IsKind}, ConverterParameter=Message}"
+                Text="{Binding PreviewMessage}"
+                TextWrapping="Wrap" />
+            <c:FileThumbnailView
+                Margin="4"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsVisible="{Binding Preview, Converter={x:Static vm:DetailsPaneConverters.IsKind}, ConverterParameter=Photo}"
+                Item="{Binding ThumbItem}"
+                ViewSize="Drag" />
+            <ScrollViewer IsVisible="{Binding Preview, Converter={x:Static vm:DetailsPaneConverters.IsKind}, ConverterParameter=Pdf}">
+                <ItemsControl ItemsSource="{Binding PdfPages}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PdfPageItem">
+                            <Panel Margin="0,0,0,4">
+                                <Image FlowDirection="LeftToRight" Source="{Binding Image}" />
+                                <Border
+                                    Margin="6"
+                                    Padding="4,2"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Bottom"
+                                    Background="#99000000"
+                                    CornerRadius="3">
+                                    <TextBlock
+                                        FontSize="11"
+                                        Foreground="White"
+                                        Text="{Binding Label}" />
+                                </Border>
+                            </Panel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <Border
+                Padding="16"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                IsVisible="{Binding Preview, Converter={x:Static vm:DetailsPaneConverters.IsKind}, ConverterParameter=PdfPassword}">
+                <StackPanel Spacing="8">
+                    <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                        <c:AppIconView Icon="Lock" Size="16" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Text="{x:Static strings:Resources.S_PDF_PASSWORD_PROTECTED}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBox
+                        Padding="4"
+                        FontSize="18"
+                        MaxLength="512"
+                        PasswordChar="&#x2022;"
+                        Text="{Binding PdfPassword}">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Command="{Binding UnlockPdfCommand}" Gesture="Enter" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        FontSize="11"
+                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                        Opacity="{Binding IsPdfPasswordWrong, Converter={x:Static vm:DetailsPaneConverters.VisibleOpacity}}"
+                        Text="{x:Static strings:Resources.S_PDF_PASSWORD_WRONG}" />
+                    <Button
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Command="{Binding UnlockPdfCommand}"
+                        Content="{x:Static strings:Resources.S_PDF_PASSWORD_UNLOCK}" />
+                </StackPanel>
+            </Border>
+            <Grid IsVisible="{Binding Preview, Converter={x:Static vm:DetailsPaneConverters.IsKind}, ConverterParameter=Text}" RowDefinitions="Auto,*">
+                <DockPanel Margin="8">
+                    <Button
+                        Margin="8,0,0,0"
+                        Classes="flat"
+                        Command="{Binding SaveCommand}"
+                        DockPanel.Dock="Right"
+                        IsVisible="{Binding HasUnsavedChanges}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_MENU_SAVE_CHANGES}">
+                        <c:AppIconView Icon="Save" Size="20" />
+                    </Button>
+                    <TextBlock
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        DockPanel.Dock="Left"
+                        FontSize="12"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Text="{x:Static strings:Resources.S_PREVIEW_SYNTAX}" />
+                    <ComboBox
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding SyntaxOptions}"
+                        MaxDropDownHeight="287"
+                        SelectedItem="{Binding SelectedSyntax}" />
+                </DockPanel>
+                <ae:TextEditor
+                    x:Name="Editor"
+                    Grid.Row="1"
+                    FlowDirection="LeftToRight"
+                    FontFamily="monospace"
+                    FontSize="13"
+                    HorizontalScrollBarVisibility="Auto"
+                    IsReadOnly="{Binding IsEditorLocked}"
+                    ShowLineNumbers="True"
+                    VerticalScrollBarVisibility="Auto" />
+            </Grid>
+        </Panel>
+    </Panel>
+</UserControl>

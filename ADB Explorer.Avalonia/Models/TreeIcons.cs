@@ -19,8 +19,6 @@ public static class TreeIcons
 
     public static readonly FuncValueConverter<NavigationTreeNode?, Control?> Converter = new(For);
 
-    public static readonly FuncValueConverter<bool, string> ChevronConverter = new(expanded => expanded ? "⌄" : "›");
-
     public static Control? For(NavigationTreeNode? node)
     {
         if (node is null)

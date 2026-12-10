@@ -111,10 +111,13 @@ public class ThumbnailPlatform
     /// </summary>
     public virtual bool PullArchiveMember(LogicalDeviceViewModel device, string archivePath, string internalPath, string localFile) => false;
 
-    /// <summary>Pulls one file over its own sync connection, into a temporary name first so a cut pull leaves nothing behind.</summary>
+    /// <summary>
+    /// Pulls one file over its own sync connection, into a temporary name first so a cut pull leaves nothing behind.
+    /// The name is its own, so the folder pull and a lookup's pull of the same file don't break each other.
+    /// </summary>
     protected static bool PullOne(LogicalDeviceViewModel device, string androidPath, string localPath, CancellationToken token)
     {
-        var partial = localPath + ".part";
+        var partial = $"{localPath}.{Guid.NewGuid():N}.part";
 
         try
         {

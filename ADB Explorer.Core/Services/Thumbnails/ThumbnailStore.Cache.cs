@@ -8,6 +8,12 @@ public static partial class ThumbnailStore
 
     private static readonly ConcurrentDictionary<string, Lock> DeviceCsvLocks = new(StringComparer.Ordinal);
 
+    // Rows of a fresh device ask together: one loads the index and starts the pull while the rest wait for it
+    private static readonly ConcurrentDictionary<string, Lock> DeviceLoadLocks = new(StringComparer.Ordinal);
+
+    // Every lookup of a missing thumbnail asks for it again; only the first pull runs
+    private static readonly ConcurrentDictionary<string, byte> PendingStalePulls = new(StringComparer.Ordinal);
+
     [GeneratedRegex(@"Row: \d+ _id=(?<ID>\d+), _data=(?<Path>.+), resolution=(?:(?:(?<ResX>\d+).(?<ResY>\d+))|NULL), f_number=(?:(?<fNum>[\d.]+)|NULL), iso=(?:(?<ISO>\d+)|NULL), exposure_time=(?:(?<Exposure>[\d.E-]+)|NULL)", RegexOptions.Multiline)]
     private static partial Regex RE_IMAGE_METADATA();
 
@@ -34,6 +40,8 @@ public static partial class ThumbnailStore
     }
 
     private static Lock GetDeviceCsvLock(string deviceId) => DeviceCsvLocks.GetOrAdd(deviceId, static _ => new Lock());
+
+    private static Lock GetDeviceLoadLock(string deviceId) => DeviceLoadLocks.GetOrAdd(deviceId, static _ => new Lock());
 
     private static void DeviceThumbsToCsv(DeviceThumbnailInfo? deviceInfo)
     {
@@ -161,6 +169,18 @@ public static partial class ThumbnailStore
         if (deviceInfo.ThumbnailPathCache is not null)
             return;
 
+        lock (GetDeviceLoadLock(deviceInfo.DeviceId))
+        {
+            // Another row may have loaded it while this one waited
+            if (GetCachedDeviceInfo(deviceInfo.DeviceId) is { ThumbnailPathCache: not null })
+                return;
+
+            LoadDeviceCache(deviceInfo);
+        }
+    }
+
+    private static void LoadDeviceCache(DeviceThumbnailInfo deviceInfo)
+    {
         var cache = GetThumbsCacheFromCsv(deviceInfo);
 
         if (cache.Count == 0)
@@ -362,8 +382,13 @@ public static partial class ThumbnailStore
         var localPath = Path.Combine(localDir, info.Id);
         var id = info.Id;
 
+        if (!PendingStalePulls.TryAdd(localPath, 0))
+            return;
+
         Platform.PullFile(device, androidPath, localPath, completed =>
         {
+            PendingStalePulls.TryRemove(localPath, out _);
+
             if (!completed)
                 return;
 
@@ -400,16 +425,22 @@ public static partial class ThumbnailStore
             return null;
 
         if (!string.IsNullOrEmpty(deviceInfo.LocalThumbnailDir))
+            return deviceInfo.LocalThumbnailDir;
+
+        lock (GetDeviceLoadLock(deviceInfo.DeviceId))
         {
+            // Only the first row starts the pull
+            var current = GetCachedDeviceInfo(deviceInfo.DeviceId);
+            if (!string.IsNullOrEmpty(current.LocalThumbnailDir))
+                return current.LocalThumbnailDir;
+
+            deviceInfo = SetDeviceLocalDir(current);
+
+            UpdateCache(deviceInfo);
+            PullThumbnails(deviceInfo);
+
             return deviceInfo.LocalThumbnailDir;
         }
-
-        deviceInfo = SetDeviceLocalDir(deviceInfo);
-
-        UpdateCache(deviceInfo);
-        PullThumbnails(deviceInfo);
-
-        return deviceInfo.LocalThumbnailDir;
     }
 
     private static DeviceThumbnailInfo SetDeviceLocalDir(DeviceThumbnailInfo deviceInfo)

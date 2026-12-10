@@ -4030,6 +4030,15 @@ namespace ADB_Explorer.Strings {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Disable Animations.
+        /// </summary>
+        public static string S_SETTINGS_ANIMATION {
+            get {
+                return ResourceManager.GetString("S_SETTINGS_ANIMATION", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Disable Hardware Acceleration.
         /// </summary>
         public static string S_SETTINGS_DISABLE_HW {

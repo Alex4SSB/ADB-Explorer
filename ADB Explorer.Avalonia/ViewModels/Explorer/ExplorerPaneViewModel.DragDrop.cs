@@ -1,3 +1,4 @@
+using Avalonia.Input;
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
@@ -9,7 +10,7 @@ namespace ADB_Explorer.AvaloniaUI.ViewModels;
 /// <summary>Where a drop lands: a folder of a device, and its items when they're known (null: read from the device).</summary>
 public sealed record DropTarget(LogicalDeviceViewModel Device, string Folder, IReadOnlyList<FileItem>? Listing);
 
-public sealed partial class MainViewModel
+public sealed partial class ExplorerPaneViewModel
 {
     /// <summary>The items being dragged out of the file list, while a drag runs.</summary>
     public IReadOnlyList<FileItem> DraggedItems { get; private set; } = [];
@@ -20,12 +21,14 @@ public sealed partial class MainViewModel
     {
         DraggedItems = items;
         _dragDevice = SelectedDevice;
+        _host.DragSource = this;
     }
 
     public void EndDrag()
     {
         DraggedItems = [];
         _dragDevice = null;
+        _host.DragSource = null;
     }
 
     /// <summary>A folder row takes the drop; anywhere else in the list the open folder does.</summary>
@@ -60,10 +63,13 @@ public sealed partial class MainViewModel
     /// What a drop does, as in the Windows app: within a device a move, Ctrl copies; local files are pushed.
     /// None where items would land inside themselves, or be moved to where they are.
     /// </summary>
-    public ClipboardEffect DropEffect(DropTarget? target, bool fromApp, bool copyKey)
+    /// <summary>The Windows app's ResolveDropEffect keys: Ctrl copies, Shift moves, and Alt asks for a link, which isn't offered.</summary>
+    public ClipboardEffect DropEffect(DropTarget? target, bool fromApp, KeyModifiers modifiers)
     {
-        if (target is null)
+        if (target is null || modifiers.HasFlag(KeyModifiers.Alt))
             return ClipboardEffect.None;
+
+        var copyKey = modifiers.HasFlag(KeyModifiers.Control);
 
         if (!fromApp)
             return ClipboardEffect.Copy;
@@ -77,8 +83,12 @@ public sealed partial class MainViewModel
         if (copyKey)
             return ClipboardEffect.Copy;
 
-        return DraggedItems.All(i => ParentPath(i.FullPath) == target.Folder.TrimEnd('/')) ? ClipboardEffect.None : ClipboardEffect.Move;
+        return IsDraggedItemsFolder(target) ? ClipboardEffect.None : ClipboardEffect.Move;
     }
+
+    /// <summary>The folder every dragged item is already in.</summary>
+    public bool IsDraggedItemsFolder(DropTarget target)
+        => DraggedItems.Count > 0 && DraggedItems.All(i => ParentPath(i.FullPath) == target.Folder.TrimEnd('/'));
 
     public Task DropItems(DropTarget target, ClipboardEffect effect)
     {

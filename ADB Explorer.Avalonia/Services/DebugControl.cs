@@ -25,11 +25,18 @@ public static class DebugControl
     private static MainWindow _window = null!;
     private static MainViewModel _viewModel = null!;
     private static string _lastKey = "none";
+    private static string _lastPress = "none";
 
     public static void Start(MainWindow window, MainViewModel viewModel)
     {
         _window = window;
         _viewModel = viewModel;
+
+        // Flyouts shown with ShowAt belong to no control, so they're counted as they open and close
+        Avalonia.Controls.Primitives.FlyoutBase.IsOpenProperty.Changed.Subscribe(new Avalonia.Reactive.AnonymousObserver<AvaloniaPropertyChangedEventArgs<bool>>(e =>
+            _openFlyouts += e.NewValue.GetValueOrDefault() ? 1 : -1));
+        window.AddHandler(InputElement.PointerPressedEvent, (_, e) => _lastPress = $"{e.GetPosition(window)} on " + string.Join("<", ((e.Source as Visual)?.GetSelfAndVisualAncestors() ?? []).Take(8).Select(v => v.GetType().Name + (v is Control { Name: { } n } ? "#" + n : ""))),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         window.AddHandler(InputElement.KeyDownEvent, (_, e) => _lastKey = $"{e.KeyModifiers}+{e.Key} on {e.Source?.GetType().Name}",
             Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         _ = Task.Run(ServeAsync);
@@ -77,6 +84,8 @@ public static class DebugControl
                 "path" => Task.FromResult(Navigate(arg)),
                 // The page, device, location and listed and selected item counts
                 "state" => Task.FromResult(State()),
+                // The search box's scope, as its options set it: "all" subfolders or the current "folder"
+                "searchscope" => Task.FromResult(SetSearchScope(arg)),
                 // back, forward or up, as the navigation buttons
                 "nav" => Task.FromResult(Step(arg)),
                 // Selects listed items by name, separated by |, as clicking them would
@@ -93,14 +102,50 @@ public static class DebugControl
                 "focus" => Task.FromResult(Focus(arg)),
                 // Where keyboard focus is: dialog, rename, search, path, list, or the focused element's type
                 "focused" => Task.FromResult(DescribeFocus()),
+                // Whether the search box is open
+                "searchopen" => Task.FromResult(_window.SearchToggle.IsChecked is true ? "open" : "closed"),
                 // The open content dialog's title, or none
                 "dialog" => Task.FromResult(DescribeDialog()),
                 // The breadcrumb texts as drawn, separated by |
                 "crumbs" => Task.FromResult(DescribeCrumbs()),
+                // The tab headers' shown text, as drawn
+                "tabtext" => Task.FromResult(string.Join('|', (Named("TabList") as Visual)?.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text) ?? [])),
                 // The last key the window saw, with its modifiers and the element it went to
                 "lastkey" => Task.FromResult(_lastKey),
+                // Where the last mouse press went, in window coordinates, and the element it hit
+                "lastpress" => Task.FromResult(_lastPress),
                 // Renders the main window to a PNG
                 "shot" => Task.FromResult(Shot(arg)),
+                // The details pane as shown, or: open, close, details, preview, type <text>, save
+                "pane" => Pane(arg),
+                // The list's view size by name (ExtraLarge, Large, Medium, Content, Disabled), as the View menu
+                "view" => Task.FromResult(SetView(arg)),
+                // How many listed items have their thumbnail decoded
+                "thumbs" => Task.FromResult($"{_viewModel.Pane.Items.Count(i => i.Thumb.Image is not null)}"),
+                // The tabs as count, active index, then each tab's label and location; or: new, close, next, prev, dup, select <n>
+                "tabs" => Task.FromResult(Tabs(arg)),
+                // A point inside pane view 0 (first) or 1 (split), as "x y" in window pixels, for a real click
+                "panepoint" => Task.FromResult(PanePoint(arg)),
+                // The middle of the focused pane's row for a name, as "x y" in window pixels, for a real drag
+                "rowpoint" => Task.FromResult(RowPoint(arg)),
+                // The middle of the shown button whose tooltip is the given resource string, as "x y" in window pixels
+                "buttonpoint" => Task.FromResult(ButtonPoint(arg)),
+                // A drag's marks: its image and tooltip, a tab's split hint and the strip's pill
+                "draghints" => Task.FromResult($"ghost={AppDrag.Ghost is not null} label={AppDrag.Ghost?.LabelText ?? "none"} {TabDropHints.State}"),
+                // Whether the icon of the button with this tooltip (a resource name) is moving
+                "iconmoving" => Task.FromResult(IconMoving(arg)),
+                // Opens a page by its location name (Devices, Settings...), or the explorer for "None"
+                "page" => Task.FromResult(OpenPage(arg)),
+                // How far the last drag from a list got
+                "dragtrace" => Task.FromResult(ExplorerPaneView.DragTrace + " | " + InAppDrag.LastTrace),
+                // Whether any context menu or flyout in the window is open
+                "menu" => Task.FromResult(OpenMenu()),
+                "menudetail" => Task.FromResult(MenuDetail()),
+                // A point near the left edge of tab i, inside the tab but off its text
+                "tabpoint" => Task.FromResult(TabPoint(arg)),
+                // Bounds and grid cells of the split host's children, for layout checks
+                "splitbounds" => Task.FromResult(string.Join(" | ", _window.SplitHost.Children.Select(c => $"{c.Name} {c.Bounds} col={Grid.GetColumn(c)} row={Grid.GetRow(c)} vis={c.IsVisible}"))
+                    + $" | cols={_window.SplitHost.ColumnDefinitions.Count} rows={_window.SplitHost.RowDefinitions.Count} host={_window.SplitHost.Bounds}"),
                 _ => Task.FromResult($"error: unknown command {command}"),
             });
 
@@ -111,6 +156,255 @@ public static class DebugControl
         {
             return $"error: {e.Message}".ReplaceLineEndings(" ");
         }
+    }
+
+    private static async Task<string> Pane(string arg)
+    {
+        var settings = CoreData.Settings;
+        var pane = _viewModel.DetailsPane;
+        var editor = _window.GetVisualDescendants().OfType<DetailsPane>().FirstOrDefault()?.Editor;
+
+        switch (arg)
+        {
+            case "open":
+                settings.IsDetailsPaneOpen = true;
+                return "ok";
+
+            case "close":
+                settings.IsDetailsPaneOpen = false;
+                return "ok";
+
+            case "details":
+                settings.SidePane = SidePaneMode.Details;
+                return "ok";
+
+            case "preview":
+                settings.SidePane = SidePaneMode.Preview;
+                return "ok";
+
+            case "save":
+                if (!pane.SaveCommand.CanExecute(null))
+                    return "error: nothing to save";
+
+                await pane.SaveCommand.ExecuteAsync(null);
+                return "ok";
+        }
+
+        if (arg.StartsWith("type ", StringComparison.Ordinal))
+        {
+            if (editor is null || editor.IsReadOnly)
+                return "error: the editor is read-only or hidden";
+
+            editor.Document.Insert(editor.Document.TextLength, arg[5..]);
+            return "ok";
+        }
+
+        var rows = string.Join(';', pane.Rows.Select(r => $"{r.Label}={r.Value}"));
+        var permissions = string.Join(';', pane.PermissionRows.Select(r => $"{r.Label}={r.Value}"));
+
+        return $"open={settings.IsDetailsPaneOpen} mode={settings.SidePane} header={pane.Header} note={pane.ShowSelectionNote} "
+            + $"thumb={ThumbState(pane)} preview={pane.Preview} readonly={pane.IsEditorLocked} unsaved={pane.HasUnsavedChanges} "
+            + $"text={editor?.Text} | rows={rows} | perms={permissions} | mounts={pane.MountOptions.Count}";
+    }
+
+    private static string Tabs(string arg)
+    {
+        var vm = _viewModel;
+        var tabs = vm.Tabs;
+        var parts = arg.Split(' ', 2);
+
+        switch (parts[0])
+        {
+            case "new":
+                vm.NewTabCommand.Execute(null);
+                break;
+            case "close":
+                vm.CloseTabCommand.Execute(null);
+                break;
+            case "next":
+                vm.NextTabCommand.Execute(null);
+                break;
+            case "prev":
+                vm.PreviousTabCommand.Execute(null);
+                break;
+            case "dup":
+                vm.DuplicateTabCommand.Execute(null);
+                break;
+            case "split":
+                vm.SplitTabCommand.Execute(null);
+                break;
+            case "stack":
+                vm.SplitTabStackedCommand.Execute(null);
+                break;
+            case "swap":
+                vm.SwapPanesCommand.Execute(null);
+                break;
+            case "orient":
+                vm.SwitchSplitOrientationCommand.Execute(null);
+                break;
+            case "unsplit":
+                vm.CloseSplitCommand.Execute(null);
+                break;
+            case "focus" when parts.Length > 1 && tabs.ActiveTab is { } tab:
+                tabs.FocusPane(parts[1] == "1" && tab.SplitInstance is { } second ? second : tab);
+                break;
+            case "select" when parts.Length > 1 && int.TryParse(parts[1], out var index) && index >= 0 && index < tabs.Tabs.Count:
+                tabs.ActiveTab = tabs.Tabs[index];
+                break;
+            case "":
+                break;
+            default:
+                return $"error: no tabs command {arg}";
+        }
+
+        var active = tabs.ActiveTab is null ? -1 : tabs.Tabs.IndexOf(tabs.ActiveTab);
+        var shown = _window.GetVisualDescendants().OfType<ListBoxItem>().Count(i => i.DataContext is ExplorerPaneViewModel);
+
+        var split = "none";
+        if (tabs.ActiveTab?.SplitInstance is { } splitPane)
+        {
+            var side = tabs.ActiveTab.IsSplitStacked ? "stacked" : "side";
+            var focus = ReferenceEquals(vm.Pane, splitPane) ? "second" : "first";
+            var views = _window.GetVisualDescendants().OfType<ExplorerPaneView>().Count(v => v.IsEffectivelyVisible);
+            split = $"{side}/{focus}/views{views}/second:{splitPane.CurrentPath}";
+        }
+
+        return $"count={tabs.Tabs.Count} active={active} shown={shown} split={split} | "
+            + string.Join(" | ", tabs.Tabs.Select(p => $"{p.TabDisplayName}=:{p.CurrentPath}"));
+    }
+
+    private static string PanePoint(string arg)
+    {
+        var view = arg == "1" ? _window.SecondPaneView : _window.FirstPaneView;
+        if (view.TranslatePoint(new Point(view.Bounds.Width / 2, view.Bounds.Height - 20), _window) is not { } point)
+            return "error: pane not shown";
+
+        // Right after a split the new layout isn't hit-testable until it renders
+        if (_window.InputHitTest(point) is not Visual hit || (hit != view && !view.IsVisualAncestorOf(hit)))
+            return "error: pane not hit-testable yet";
+
+        var scale = _window.RenderScaling;
+
+        return $"{(int)(point.X * scale)} {(int)(point.Y * scale)}";
+    }
+
+    private static string OpenPage(string name)
+    {
+        if (!Enum.TryParse<Navigation.SpecialLocation>(name, true, out var page))
+            return "error: no page " + name;
+
+        _viewModel.ActivePage = page;
+
+        return "ok";
+    }
+
+    private static int _openFlyouts;
+
+    private static string OpenMenu()
+    {
+        if (_openFlyouts > 0)
+            return "open";
+
+        var controls = _window.GetVisualDescendants().OfType<Control>().ToList();
+        var open = controls.Any(c => c.ContextMenu is { IsOpen: true } || c.ContextFlyout is Avalonia.Controls.Primitives.FlyoutBase { IsOpen: true }
+            || c is Button { Flyout.IsOpen: true });
+
+        return open ? "open" : "none";
+    }
+
+    // Which menus are open, to tell a stale count from a real one
+    private static string MenuDetail()
+    {
+        var owners = _window.GetVisualDescendants().OfType<Control>().Where(c => c.ContextMenu is { IsOpen: true }).Select(c => c.GetType().Name);
+
+        return $"flyouts={_openFlyouts} contextmenus={string.Join(",", owners)}";
+    }
+
+    private static string TabPoint(string arg)
+    {
+        var list = _window.GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "TabList");
+        if (!int.TryParse(arg, out var index) || list.ContainerFromIndex(index) is not { } tab
+            || tab.TranslatePoint(new Point(5, tab.Bounds.Height / 2), _window) is not { } point)
+            return "error: no tab " + arg;
+
+        var scale = _window.RenderScaling;
+
+        return $"{(int)(point.X * scale)} {(int)(point.Y * scale)}";
+    }
+
+    private static string IconMoving(string key)
+    {
+        var tip = Strings.Resources.ResourceManager.GetString(key, Strings.Resources.Culture) ?? key;
+        var button = _window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible && Equals(ToolTip.GetTip(b), tip));
+
+        return button?.Content is Control { RenderTransform: not null } ? "moving" : "still";
+    }
+
+    private static string ButtonPoint(string key)
+    {
+        // A string's resource name, so the tests don't depend on the UI language
+        var tip = Strings.Resources.ResourceManager.GetString(key, Strings.Resources.Culture) ?? key;
+        var button = _window.GetVisualDescendants().OfType<Button>()
+            .FirstOrDefault(b => b.IsEffectivelyVisible && ToolTip.GetTip(b) is string shown && (shown == tip || shown.StartsWith(tip + " (", StringComparison.Ordinal)));
+        if (button?.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), _window) is not { } point)
+            return "error: no button " + tip;
+
+        var scale = _window.RenderScaling;
+
+        return $"{(int)(point.X * scale)} {(int)(point.Y * scale)}";
+    }
+
+    private static string RowPoint(string arg)
+    {
+        // "name" for the focused pane, "name 0" or "name 1" for a given one
+        var view = _window.FocusedPaneView;
+        var name = arg;
+        if (arg.Length > 2 && arg[^2] == ' ' && arg[^1] is '0' or '1')
+        {
+            view = arg[^1] == '1' ? _window.SecondPaneView : _window.FirstPaneView;
+            name = arg[..^2];
+        }
+
+        var row = ((ItemsControl)view.ListControl).GetRealizedContainers()
+            .FirstOrDefault(c => c.DataContext is FileItem item && item.Name == name);
+        if (row is null)
+            return "error: no row " + name;
+
+        // On the name's text, where a press on an unselected row drags it rather than starting a rubber band
+        Point? point;
+        if (row.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Bounds.Width > 0 && (t.Text == name || t.Inlines?.Count > 0)) is { } text)
+            point = text.TranslatePoint(new Point(Math.Min(text.Bounds.Width, text.TextLayout.WidthIncludingTrailingWhitespace) / 2, text.Bounds.Height / 2), _window);
+        else
+            point = row.TranslatePoint(new Point(row.Bounds.Width / 4, row.Bounds.Height / 2), _window);
+
+        if (point is not { } at)
+            return "error: no row " + name;
+
+        if (_window.InputHitTest(at) is not Visual hit || (hit != row && !row.IsVisualAncestorOf(hit)))
+            return "error: row not hit-testable yet";
+
+        var scale = _window.RenderScaling;
+
+        return $"{(int)(at.X * scale)} {(int)(at.Y * scale)}";
+    }
+
+    private static string SetView(string size)
+    {
+        if (!Enum.TryParse<ThumbnailSize>(size, out var value))
+            return $"error: no view size {size}";
+
+        _viewModel.Pane.SetViewSizeCommand.Execute(value);
+
+        return "ok";
+    }
+
+    /// <summary>none (no thumbnail asked for), waiting, or image.</summary>
+    private static string ThumbState(DetailsPaneViewModel pane)
+    {
+        if (pane.ThumbItem is not { } item)
+            return "none";
+
+        return item.Thumb.Image is null ? "waiting" : "image";
     }
 
     private static string OpenDevice(string name)
@@ -126,7 +420,7 @@ public static class DebugControl
 
     private static string Navigate(string path)
     {
-        _viewModel.NavigateToPath(path);
+        _viewModel.Pane.NavigateToPath(path);
 
         return "ok";
     }
@@ -135,19 +429,19 @@ public static class DebugControl
     {
         var vm = _viewModel;
 
-        return $"page={vm.ActivePage} device={vm.SelectedDevice?.Name} location=:{vm.CurrentPath} drivesView={vm.IsDrivesView} "
-            + $"search={vm.IsSearchMode} listing={vm.IsBusy} selected={vm.SelectedItems.Count} items={vm.Items.Count} "
-            + $"renaming={vm.Items.Any(i => i.Rename.IsActive)} status={vm.Status.Replace(' ', '_')} "
-            + $"first={vm.Items.FirstOrDefault()?.FullPath}";
+        return $"page={vm.ActivePage} device={vm.SelectedDevice?.Name} location=:{vm.Pane.CurrentPath} drivesView={vm.Pane.IsDrivesView} "
+            + $"search={vm.Pane.IsSearchMode} viewSize={vm.Pane.ThumbsSize} listing={vm.Pane.IsBusy} selected={vm.Pane.SelectedItems.Count} items={vm.Pane.Items.Count} "
+            + $"renaming={vm.Pane.Items.Any(i => i.Rename.IsActive)} status={vm.Pane.Status.Replace(' ', '_')} "
+            + $"first={vm.Pane.Items.FirstOrDefault()?.FullPath}";
     }
 
     private static string Step(string direction)
     {
         var command = direction switch
         {
-            "back" => _viewModel.GoBackCommand,
-            "forward" => _viewModel.GoForwardCommand,
-            "up" => _viewModel.GoUpCommand,
+            "back" => _viewModel.Pane.GoBackCommand,
+            "forward" => _viewModel.Pane.GoForwardCommand,
+            "up" => _viewModel.Pane.GoUpCommand,
             _ => null,
         };
 
@@ -165,14 +459,14 @@ public static class DebugControl
     private static string Select(string names)
     {
         var wanted = names.Split('|', StringSplitOptions.RemoveEmptyEntries);
-        var missing = wanted.Except(_viewModel.Items.Select(i => i.Name)).ToList();
+        var missing = wanted.Except(_viewModel.Pane.Items.Select(i => i.Name)).ToList();
         if (missing.Count > 0)
             return $"error: not listed: {string.Join('|', missing)}";
 
         var list = FileList();
         list.SelectedItems?.Clear();
 
-        foreach (var item in _viewModel.Items.Where(i => wanted.Contains(i.Name)))
+        foreach (var item in _viewModel.Pane.Items.Where(i => wanted.Contains(i.Name)))
         {
             list.SelectedItems?.Add(item);
         }
@@ -182,14 +476,21 @@ public static class DebugControl
 
     private static string EnabledActions()
         => string.Join(' ', typeof(FileActionsEnableBase).GetProperties()
-            .Where(p => p.PropertyType == typeof(bool) && p.GetValue(_viewModel.Actions) is true)
+            .Where(p => p.PropertyType == typeof(bool) && p.GetValue(_viewModel.Pane.Actions) is true)
             .Select(p => p.Name)
             .Order());
 
+    private static string SetSearchScope(string scope)
+    {
+        _viewModel.Pane.IsSearchAllSubfolders = scope == "all";
+
+        return "ok";
+    }
+
     private static string Search(string text)
     {
-        _viewModel.IsSearchAllSubfolders = true;
-        _viewModel.SearchText = text;
+        _viewModel.Pane.IsSearchAllSubfolders = true;
+        _viewModel.Pane.SearchText = text;
 
         return "ok";
     }
@@ -202,14 +503,14 @@ public static class DebugControl
         if (_viewModel.Prompts is not { } prompts)
             return "error: no prompts";
 
-        if (!_viewModel.PullCommand.CanExecute(null))
+        if (!_viewModel.Pane.PullCommand.CanExecute(null))
             return "error: pull isn't available";
 
         _viewModel.Prompts = new FixedFolderPrompts(prompts, folder);
 
         try
         {
-            await _viewModel.PullCommand.ExecuteAsync(null);
+            await _viewModel.Pane.PullCommand.ExecuteAsync(null);
         }
         finally
         {
@@ -260,7 +561,7 @@ public static class DebugControl
         if (Named("PathBox") is not TextBox box || Named("CrumbRow") is not { } crumbs)
             return null;
 
-        box.Text = _viewModel.CurrentPath;
+        box.Text = _viewModel.Pane.CurrentPath;
         box.IsVisible = true;
         crumbs.IsVisible = false;
 
@@ -314,7 +615,7 @@ public static class DebugControl
         return "ok";
     }
 
-    private static ListBox FileList() => (ListBox)Named("FileList")!;
+    private static ListBox FileList() => (ListBox)_window.FocusedPaneView.ListControl;
 
     private static Control? Named(string name)
         => _window.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == name);

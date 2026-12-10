@@ -210,6 +210,10 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
     [ObservableProperty]
     public partial int DetailsPaneWidth { get; set; } = 300;
 
+    /// <summary>What the side pane shows: the selection's details or a preview of its content.</summary>
+    [ObservableProperty]
+    public partial SidePaneMode SidePane { get; set; } = SidePaneMode.Details;
+
     [ObservableProperty]
     public partial int NavigationPaneWidth { get; set; } = 240;
 
@@ -553,4 +557,8 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
     /// <summary>Draws without the GPU; read at startup, so a change applies after a restart.</summary>
     [ObservableProperty]
     public partial bool SwRender { get; set; } = false;
+
+    /// <summary>Turns off the app's animations; only the cross-platform app offers it, the Windows one animates as its controls do.</summary>
+    [ObservableProperty]
+    public partial bool DisableAnimation { get; set; } = false;
 }

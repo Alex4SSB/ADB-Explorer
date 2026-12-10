@@ -33,7 +33,6 @@
             </Grid>
 
             <Panel Margin="0,6,0,0">
-                <Separator Margin="0" IsVisible="{Binding !Mdns.State, Converter={x:Static m:DeviceCardConverters.IsMdnsChecking}}" />
                 <ProgressBar
                     Maximum="100"
                     IsVisible="{Binding Mdns.State, Converter={x:Static m:DeviceCardConverters.IsMdnsChecking}}"
@@ -57,14 +56,14 @@
                 Content="{x:Static strings:Resources.S_RESTART_ADB}"
                 IsVisible="{Binding Mdns.State, Converter={x:Static m:DeviceCardConverters.IsMdnsDown}}" />
 
+            <!--  As the Windows app's: the card's whole width at its bottom, one light module round the code  -->
             <Border
-                Margin="0,12,0,0"
-                HorizontalAlignment="Center"
+                Margin="-12,12,-12,-12"
                 ClipToBounds="True"
-                CornerRadius="4"
+                CornerRadius="0,0,4,4"
                 IsVisible="{Binding Mdns.State, Converter={x:Static m:DeviceCardConverters.IsMdnsRunning}}"
                 ToolTip.Tip="{x:Static strings:Resources.S_DEVICE_QR}">
-                <c:QrCodeView Modules="{Binding Mdns.QrClass.Modules}" Size="200" />
+                <c:QrCodeView Modules="{Binding Mdns.QrClass.Modules}" />
             </Border>
         </StackPanel>
     </Border>
