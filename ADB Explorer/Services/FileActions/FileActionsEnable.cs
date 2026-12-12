@@ -19,6 +19,17 @@ public partial class FileActionsEnable : FileActionsEnableBase
     /// </summary>
     public void NotifyAppDriveThumbsLocked() => OnPropertyChanged(nameof(IsAppDriveThumbsLocked));
 
+    /// <summary>
+    /// The listed folder filtered by the search box, its current-folder scope. A search mode too, for the menus
+    /// and the Content view, though the listing and paths stay the folder's.
+    /// </summary>
+    public bool IsFolderFilter => !IsSearchMode
+        && Data.Settings.SearchBox is SearchBoxMode.CurrentFolder
+        && !string.IsNullOrWhiteSpace(ExplorerFilter)
+        && IsExplorerVisible
+        && !IsDriveViewVisible
+        && !IsRecycleBin;
+
     public ObservableProperty<BaseIcon> NavRefreshIcon = new() { Value = new BaseIcon(AppIcon.Refresh, 16) };
 
     public ObservableProperty<BaseIcon> PasteIcon = new() { Value = new BaseIcon(() => new PasteIcon(), 18) };

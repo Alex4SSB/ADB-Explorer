@@ -63,6 +63,11 @@ public partial class ExplorerInstance : ExplorerPane<ExplorerInstance>
 
     protected override bool IsRightToLeft => Data.RuntimeSettings.IsRTL;
 
+    // The folder's search is named as a search of all subfolders is
+    protected override string? OwnLabelOverride => FileList.Actions.IsFolderFilter && ShownLocation is { } location
+        ? AdbLocation.ForSearch(FileList.Actions.ExplorerFilter.Trim(), location.Path ?? "").GetBreadcrumbLabel(EffectiveDevice)
+        : null;
+
     public override void NotifyTabLabelChanged()
     {
         base.NotifyTabLabelChanged();

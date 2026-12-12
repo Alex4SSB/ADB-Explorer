@@ -98,6 +98,7 @@ public partial class ExplorerPageContent : UserControl
         ViewModel = viewModel;
 
         SubscribeRequests();
+        NavigationBox.SearchOverride = FolderSearchLocation;
         RuntimeSettings.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(AppRuntimeSettings.ThumbsSize) && IsActiveInstance)
@@ -114,7 +115,17 @@ public partial class ExplorerPageContent : UserControl
 
             if (e.PropertyName is nameof(FileActionsEnable.IsAppDriveThumbsLocked))
                 ApplyLocationThumbSize();
+
+            if (e.PropertyName is nameof(FileActionsEnable.ExplorerFilter) or nameof(FileActionsEnable.IsSearchMode)
+                or nameof(FileActionsEnable.IsExplorerVisible) or nameof(FileActionsEnable.IsDriveViewVisible) or nameof(FileActionsEnable.IsRecycleBin))
+                RefreshFolderFilter();
         });
+
+        Settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(AppSettings.SearchBox))
+                App.SafeInvoke(RefreshFolderFilter);
+        };
 
         // RunExplorerSearch/ExitSearchMode are app-wide events (one source for every tab), so a
         // cached background tab's content must ignore them - only the active tab's should react.
@@ -234,6 +245,10 @@ public partial class ExplorerPageContent : UserControl
                 Chrome.RefreshDetailsAvailability();
                 Chrome.RefreshPaneVisuals();
                 Chrome._secondaryContent?.RefreshPaneVisuals();
+
+                // Leaving a page (Browse on a device) selects the current location in the tree again
+                if (ReferenceEquals(Instance, Data.ActiveExplorerInstance))
+                    App.Services.GetService<ExplorerViewModel>()?.Tree.Sync();
             }
 
             if (e.PropertyName is nameof(ExplorerInstance.IsIconView)

@@ -380,11 +380,13 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
+                <!--  One pill for the pages and the tree, flying between them as WinUI's (Helpers/Attachable/FlyingPill)  -->
                 <Grid
                     x:Name="PaneGrid"
                     Grid.Column="0"
                     Width="{TemplateBinding OpenPaneLength}"
                     Margin="4,0"
+                    helpers:FlyingPill.IsEnabled="True"
                     Panel.ZIndex="1">
                     <Grid>
                         <Grid.RowDefinitions>

@@ -592,7 +592,7 @@ public partial class FileClass : FileClassBase
                 }
 
                 if (vfdo.Operations.All(op => op.Status is FileOperation.OperationStatus.Completed))
-                    Data.CopyPaste.Clear();
+                    App.SafeInvoke(Data.CopyPaste.Clear); // Clipboard needs the STA thread
             }
         }
 

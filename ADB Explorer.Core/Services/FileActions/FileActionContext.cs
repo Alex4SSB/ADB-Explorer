@@ -17,6 +17,9 @@ public class FileActionContext
     public bool IsAppDrive { get; init; }
     public bool IsRecycleBin { get; init; }
     public bool IsSearchMode { get; init; }
+
+    /// <summary>A search of the listed folder: a search mode whose results are all in that folder.</summary>
+    public bool IsFolderFilter { get; init; }
     public bool IsExplorerVisible { get; init; }
     public bool IsDriveViewVisible { get; init; }
 
@@ -105,7 +108,7 @@ public class FileActionContext
             IsWritable = canWrite;
         else if (Restrictions.ReadOnly)
             IsWritable = false;
-        else if (IsSearchMode)
+        else if (IsSearchMode && !IsFolderFilter)
             IsWritable = SearchOriginCanWrite;
         else
             IsWritable = LocationCanWrite;

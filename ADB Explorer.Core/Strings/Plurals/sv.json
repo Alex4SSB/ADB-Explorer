@@ -14,6 +14,7 @@
     "ConflictingItemsIn_one": "Det finns ett objekt i konflikt i {{destination}}",
     "ConflictingItemsIn_other": "Det finns {{count}} objekt i konflikt i {{destination}}",
     "ResolveConflicts_other": "Lös {{count}} konflikter",
+    "ResolveConflicts_one": "Lös en konflikt",
     "ReplaceOrSkipFiles_one": "Ersätt eller hoppa över fil",
     "ReplaceOrSkipFiles_other": "Ersätt eller hoppa över {{count}} filer",
     "ReplaceFilesInDestination_one": "Ersätt filen på målet",

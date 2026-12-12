@@ -131,7 +131,8 @@ internal static partial class FileActionLogic
 
             IsAppDrive = Actions.IsAppDrive;
             IsRecycleBin = Actions.IsRecycleBin;
-            IsSearchMode = Actions.IsSearchMode;
+            IsFolderFilter = Actions.IsFolderFilter;
+            IsSearchMode = Actions.IsSearchMode || IsFolderFilter;
             IsExplorerVisible = Actions.IsExplorerVisible;
             IsDriveViewVisible = Actions.IsDriveViewVisible;
             IsTreeList = !ReferenceEquals(list, Data.Files);

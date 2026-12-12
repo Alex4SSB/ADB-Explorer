@@ -1841,4 +1841,10 @@ Znaki niedozwolone są zamieniane na ich formy o pełnej szerokości (? staje si
   <data name="S_FILE_EXPLORER" xml:space="preserve">
     <value>Eksplorator plików</value>
   </data>
+  <data name="S_TYPE_MTP" xml:space="preserve">
+    <value>MTP (przesyłanie plików)</value>
+  </data>
+  <data name="S_MTP_NO_STORAGE" xml:space="preserve">
+    <value>MTP: odblokuj telefon lub ustaw tryb USB na Transfer plików</value>
+  </data>
 </root>

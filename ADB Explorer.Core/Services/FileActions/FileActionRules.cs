@@ -24,7 +24,7 @@ public static class FileActionRules
     {
         actions.IsRegularItem = c.IsRegularItem;
         actions.IsFollowLinkEnabled = c.IsFollowLinkEnabled;
-        actions.IsOpenItemLocationEnabled = !c.IsRecycleBin && c.IsSearchMode && c.SelectedItem is not null;
+        actions.IsOpenItemLocationEnabled = !c.IsRecycleBin && c.IsSearchMode && !c.IsFolderFilter && c.SelectedItem is not null;
         actions.IsArchive = c.IsArchive;
 
         // With a single folder selected, paste targets that folder rather than the listing.

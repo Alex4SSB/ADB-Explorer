@@ -1837,4 +1837,10 @@ ADB доступен как часть Android SDK Platform Tools.
   <data name="S_FILE_EXPLORER" xml:space="preserve">
     <value>File Explorer</value>
   </data>
+  <data name="S_TYPE_MTP" xml:space="preserve">
+    <value>MTP (file transfer)</value>
+  </data>
+  <data name="S_MTP_NO_STORAGE" xml:space="preserve">
+    <value>MTP: разблокируйте телефон или переведите его USB-режим в режим передачи файлов</value>
+  </data>
 </root>

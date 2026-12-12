@@ -1834,4 +1834,13 @@ ADB מסופק כחלק מ Android SDK Platform Tools.
   <data name="S_DRAG_OPEN_IN_EXPLORER" xml:space="preserve">
     <value>פתח בסייר הקבצים</value>
   </data>
+  <data name="S_TYPE_MTP" xml:space="preserve">
+    <value>MTP (העברת קבצים)</value>
+  </data>
+  <data name="S_MTP_NO_STORAGE" xml:space="preserve">
+    <value>MTP: פתח את נעילת הטלפון, או הגדר את ה-USB שלו למצב העברת קבצים</value>
+  </data>
+  <data name="S_FILE_EXPLORER" xml:space="preserve">
+    <value>סייר הקבצים</value>
+  </data>
 </root>

@@ -236,7 +236,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
             return;
 
         // Search mode's sizes apply to the search only, never to a location or the fallback.
-        if (!Instance.FileList.Actions.IsSearchMode)
+        if (!Instance.FileList.Actions.IsSearchMode && !Instance.FileList.Actions.IsFolderFilter)
         {
             if (Data.Settings.ThumbSizePerLocation && Data.CurrentPath is not null)
             {
