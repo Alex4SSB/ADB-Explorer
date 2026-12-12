@@ -100,6 +100,9 @@ public sealed partial class SettingsPageViewModel : ObservableObject
     [ObservableProperty]
     public partial string? AdbStatus { get; set; }
 
+    public void ShowWorkingDirectoriesGroup() =>
+        SelectedGroup = Groups.FirstOrDefault(group => group.Name == Strings.Resources.S_SETTINGS_GROUP_WORK_DIRS) ?? SelectedGroup;
+
     /// <param name="pickFolder">Asks for a folder, or for a file when the flag is set; null when cancelled.</param>
     /// <param name="choose">Asks a question with two answers besides Cancel.</param>
     public SettingsPageViewModel(Func<string, bool, Task<string?>> pickFolder, Func<string, string, string, string?, Task<PromptChoice>> choose)

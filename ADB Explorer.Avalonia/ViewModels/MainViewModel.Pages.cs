@@ -1,3 +1,4 @@
+using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
@@ -240,7 +241,24 @@ public sealed partial class MainViewModel
         SyncTree();
     }
 
-    private void UpdateSidebar() => Sidebar.Update(navigationEnabled: true, IsExplorerPage, IsFooterHovered);
+    private void UpdateSidebar() => Sidebar.Update(IsNavigationEnabled, IsExplorerPage, IsFooterHovered);
+
+    /// <summary>Whether adb passed its checks; true until it's first checked, so the window doesn't flash to Settings.</summary>
+    [ObservableProperty]
+    public partial bool IsNavigationEnabled { get; set; } = true;
+
+    /// <summary>As the Windows app: without a usable adb only Settings shows, open on Working Directories.</summary>
+    public void ApplyAdbStatus()
+    {
+        IsNavigationEnabled = AdbState.Current.Status is AdbStatus.Valid;
+        if (!IsNavigationEnabled)
+        {
+            SettingsPage.ShowWorkingDirectoriesGroup();
+            ActivePage = Navigation.SpecialLocation.Settings;
+        }
+
+        UpdateSidebar();
+    }
 
     [RelayCommand]
     private void OpenSidebarItem(SidebarItem? item)

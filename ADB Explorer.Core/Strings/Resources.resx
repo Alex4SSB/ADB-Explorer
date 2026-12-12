@@ -2109,7 +2109,7 @@ Not allowed characters become their fullwidth forms (? becomes ？), control cha
     <comment>0 - the name of the Override ADB Path setting</comment>
   </data>
   <data name="S_ADB_PATH_INVALID" xml:space="preserve">
-    <value>Provided {0} path is either a Windows shortcut or a UNC (remote) path, which is not allowed.</value>
+    <value>Provided {0} path is a shortcut, a link or a remote (UNC) path, which is not allowed.</value>
     <comment>0 - either "ADB" or nothing</comment>
   </data>
   <data name="S_ADB_COMPROMISED" xml:space="preserve">

@@ -497,8 +497,19 @@ public partial class AdbService
 
         if (file.Exists)
         {
-            // Forbid symlinks for security reasons
-            if (!CoreData.Settings.DisableAdbRestrictionsActive && file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            // On Unix, packages put adb on the PATH as a symlink (/usr/bin/adb), so the real file is checked and run;
+            // on Windows, shortcuts and other reparse points are forbidden for security reasons
+            if (!OperatingSystem.IsWindows() && file.LinkTarget is not null)
+            {
+                if (File.ResolveLinkTarget(adbPath, returnFinalTarget: true) is not { Exists: true } target)
+                {
+                    AdbState.Current.Status = AdbStatus.NotFound;
+                    return;
+                }
+
+                adbPath = target.FullName;
+            }
+            else if (!CoreData.Settings.DisableAdbRestrictionsActive && file.Attributes.HasFlag(FileAttributes.ReparsePoint))
             {
                 AdbState.Current.Status = AdbStatus.PathInvalid;
                 return;

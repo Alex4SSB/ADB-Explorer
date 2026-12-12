@@ -85,7 +85,14 @@ public partial class App : Application
 
             var shutdown = new CancellationTokenSource();
             desktop.ShutdownRequested += (_, _) => shutdown.Cancel();
-            _ = Task.Run(() => StartAdb(polling, mdns, shutdown.Token));
+            _ = Task.Run(() => StartAdb(viewModel, polling, mdns, shutdown.Token));
+
+            // A path picked in Settings is checked at once, and starts adb if it passes
+            CoreData.Settings.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(AppSettingsBase.ManualAdbPath))
+                    _ = Task.Run(() => StartAdb(viewModel, polling, mdns, shutdown.Token));
+            };
 
             if (Argument(args, "--snapshot") is { } snapshot)
                 window.Opened += (_, _) => SaveSnapshotThenExit(window, desktop, snapshot);
@@ -94,15 +101,25 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    private static int _adbStarted;
+
     /// <summary>Checks adb and starts its server off the UI thread, then begins polling devices.</summary>
-    private static void StartAdb(DevicePolling polling, MdnsService mdns, CancellationToken cancellationToken)
+    private static void StartAdb(MainViewModel viewModel, DevicePolling polling, MdnsService mdns, CancellationToken cancellationToken)
     {
-        AdbService.VerifyAdbVersion(AdbLocator.Find() ?? "");
+        // As the Windows app: the user's own adb path wins over the one found
+        var manualPath = CoreData.Settings.ManualAdbPath;
+        AdbService.VerifyAdbVersion(string.IsNullOrEmpty(manualPath) ? AdbLocator.Find() ?? "" : manualPath);
+        Dispatcher.UIThread.Post(viewModel.ApplyAdbStatus);
+
         if (AdbState.Current.Status is not AdbStatus.Valid)
         {
             Console.Error.WriteLine($"adb unavailable: {AdbState.Current.Status}");
             return;
         }
+
+        // Started once; a later path change only re-checks adb
+        if (Interlocked.Exchange(ref _adbStarted, 1) == 1)
+            return;
 
         AdbService.ExecuteAdbCommand("start-server", out _, out _, cancellationToken);
 

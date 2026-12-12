@@ -210,6 +210,7 @@
                     <Button
                         x:Name="NewTabButton"
                         Grid.Column="1"
+                        IsVisible="{Binding IsNavigationEnabled}"
                         Margin="4,0,0,0"
                         Padding="8"
                         VerticalAlignment="Center"
@@ -338,6 +339,7 @@
                         <TreeView
                             x:Name="NavigationTree"
                             Classes.pageActive="{Binding !IsExplorerPage}"
+                            IsVisible="{Binding IsNavigationEnabled}"
                             ItemsSource="{Binding Tree.TreeSource}">
                             <TreeView.Styles>
                                 <Style x:DataType="core:NavigationTreeNode" Selector="TreeViewItem">
