@@ -1847,4 +1847,10 @@ Znaki niedozwolone są zamieniane na ich formy o pełnej szerokości (? staje si
   <data name="S_MTP_NO_STORAGE" xml:space="preserve">
     <value>MTP: odblokuj telefon lub ustaw tryb USB na Transfer plików</value>
   </data>
+  <data name="S_DEVICE_UNREACHABLE" xml:space="preserve">
+    <value>Brak odpowiedzi od {0}. Sprawdź, czy urządzenie znajduje się w tej samej sieci i czy adres jest poprawny.</value>
+  </data>
+  <data name="S_SETTINGS_ANIMATION" xml:space="preserve">
+    <value>Wyłącz animacje</value>
+  </data>
 </root>
