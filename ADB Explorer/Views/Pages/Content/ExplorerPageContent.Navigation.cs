@@ -146,9 +146,7 @@ public partial class ExplorerPageContent
     private bool NavigateToPathCore(string realPath, FileClass? locationSource = null)
     {
         Instance.FileList.Actions.IsSearchMode = false;
-        Instance.FileList.SearchOriginPath = null;
-        Instance.FileList.SearchOriginCanWrite = false;
-        Instance.FileList.SearchTransferParent = null;
+        ExplorerSearch.End(Instance.FileList);
 
         DeviceCts.Cancel();
         DeviceCts.Dispose();

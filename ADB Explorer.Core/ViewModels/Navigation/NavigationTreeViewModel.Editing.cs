@@ -286,20 +286,14 @@ public partial class NavigationTreeViewModel
 
     public void UpdateRenameLegality(NavigationTreeNode node, string text, DriveRestrictions restrictions)
     {
-        node.IsRenameUnixLegal = PathHelper.FileNameLegal(text, RenameTarget.Unix);
-        node.IsRenameNamingLegal = PathHelper.FileNameLegal(text, RenameTarget.RestrictedNaming);
-        node.IsRenameWindowsLegal = PathHelper.FileNameLegal(text, RenameTarget.Windows);
-        node.IsRenameDriveRootLegal = PathHelper.FileNameLegal(text, RenameTarget.WinRoot);
+        var siblings = (FindParent(node)?.Children ?? []).Where(child => !ReferenceEquals(child, node)).Select(child => child.DisplayName);
+        var check = RenameCheck.Of(text, siblings, restrictions);
 
-        var comparison = restrictions.CaseInsensitiveNames
-            ? StringComparison.InvariantCultureIgnoreCase
-            : StringComparison.InvariantCulture;
-
-        var parent = FindParent(node);
-        var siblings = parent?.Children ?? [];
-        node.IsRenameUnique = !siblings.Any(child =>
-            !ReferenceEquals(child, node)
-            && child.DisplayName.Equals(text, comparison));
+        node.IsRenameUnixLegal = check.UnixLegal;
+        node.IsRenameNamingLegal = check.NamingLegal;
+        node.IsRenameWindowsLegal = check.WindowsLegal;
+        node.IsRenameDriveRootLegal = check.DriveRootLegal;
+        node.IsRenameUnique = check.Unique;
     }
 
     private void BlockReselectAfterEdit(NavigationTreeNode node)

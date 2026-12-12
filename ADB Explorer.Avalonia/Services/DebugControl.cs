@@ -1,4 +1,5 @@
 ﻿#if DEBUG
+using ADB_Explorer.Helpers;
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.AvaloniaUI.Views;
@@ -132,7 +133,9 @@ public static class DebugControl
                 // Pushes one local file into the open folder, as Push files with it picked
                 "push" => PushAsync(arg),
                 // The Operations queue, newest last, as type:status:title separated by |
-                "operations" => Task.FromResult(string.Join('|', _viewModel.Queue.Operations.OfType<TransferOperation>().Select(o => $"{o.OperationName}:{o.Status}:{o.Title}"))),
+                "operations" => Task.FromResult(string.Join('|', _viewModel.Queue.Operations.OfType<TransferOperation>().Select(o => $"{o.OperationName}:{o.Status}:{o.Title}:{o.DeviceName}:{o.FilesSkipped}"))),
+                // Presses the newest operation's source or target link on the Operations page
+                "opsopen" => Task.FromResult(OpenOperationFolder(arg)),
                 // Each device as name=its connection types
                 "devices" => Task.FromResult(DescribeDevices()),
                 // Gives keyboard focus to list, search or path
@@ -145,6 +148,8 @@ public static class DebugControl
                 "dialog" => Task.FromResult(DescribeDialog()),
                 // Answers the open dialog with its primary button
                 "dialogaccept" => Task.FromResult(AcceptDialog()),
+                // Picks Replace, Skip or PerFile in the open conflict dialog
+                "conflict" => Task.FromResult(PickConflictOption(arg)),
                 // Runs the focused pane's <name>Command, as its toolbar button or menu item does
                 "command" => Task.FromResult(RunCommand(arg)),
                 // The breadcrumb texts as drawn, separated by |
@@ -171,6 +176,7 @@ public static class DebugControl
                 "thumbs" => Task.FromResult($"{_viewModel.Pane.Items.Count(i => i.Thumb.Image is not null)}"),
                 // The tabs as count, active index, then each tab's label and location; or: new, close, next, prev, dup, select <n>
                 "tabs" => Task.FromResult(Tabs(arg)),
+                "xds" => ADB_Explorer.Platform.Linux.DirectSaveSupport.Current.ContinueWith(t => $"{t.Result.Verdict} id={t.Result.DesktopId} program={t.Result.Program} marker={t.Result.MarkerFile}"),
                 // A point inside pane view 0 (first) or 1 (split), as "x y" in window pixels, for a real click
                 "panepoint" => Task.FromResult(PanePoint(arg)),
                 // The middle of the focused pane's row for a name, as "x y" in window pixels, for a real drag
@@ -183,6 +189,10 @@ public static class DebugControl
                 "iconmoving" => Task.FromResult(IconMoving(arg)),
                 // Opens a page by its location name (Devices, Settings...), or the explorer for "None"
                 "page" => Task.FromResult(OpenPage(arg)),
+                // Searches the settings; answers with the cards found, |-separated
+                "settingssearch" => Task.FromResult(SearchSettings(arg)),
+                // Turns Show hidden items on or off, as the View menu's toggle
+                "showhidden" => Task.FromResult(SetShowHidden(arg)),
                 // How far the last drag from a list got
                 "dragtrace" => Task.FromResult(ExplorerPaneView.DragTrace + " | " + InAppDrag.LastTrace),
                 // Whether any context menu or flyout in the window is open
@@ -229,6 +239,13 @@ public static class DebugControl
                 settings.SidePane = SidePaneMode.Preview;
                 return "ok";
 
+            case "viewsize":
+                if (pane.Rows.FirstOrDefault(r => r.Action is not null) is not { Action: { } action } row)
+                    return "error: no View size link";
+
+                action.Execute(row.ActionParameter);
+                return "ok";
+
             case "save":
                 if (!pane.SaveCommand.CanExecute(null))
                     return "error: nothing to save";
@@ -251,7 +268,7 @@ public static class DebugControl
 
         return $"open={settings.IsDetailsPaneOpen} mode={settings.SidePane} header={pane.Header} note={pane.ShowSelectionNote} "
             + $"thumb={ThumbState(pane)} preview={pane.Preview} readonly={pane.IsEditorLocked} unsaved={pane.HasUnsavedChanges} "
-            + $"text={editor?.Text} | rows={rows} | perms={permissions} | mounts={pane.MountOptions.Count}";
+            + $"text={editor?.Text} | rows={rows} | perms={permissions} | mounts={pane.MountOptions.Count} | viewsize={pane.Rows.Any(r => r.Action is not null)}";
     }
 
     private static string Tabs(string arg)
@@ -491,7 +508,7 @@ public static class DebugControl
 
         return $"page={vm.ActivePage} device={vm.SelectedDevice?.Name} location=:{vm.Pane.CurrentPath} drivesView={vm.Pane.IsDrivesView} "
             + $"search={vm.Pane.IsSearchMode} viewSize={vm.Pane.ThumbsSize} listing={vm.Pane.IsBusy} selected={vm.Pane.SelectedItems.Count} items={vm.Pane.Items.Count} "
-            + $"renaming={vm.Pane.Items.Any(i => i.Rename.IsActive)} status={vm.Pane.Status.Replace(' ', '_')} "
+            + $"renaming={vm.Pane.Items.Any(i => i.Rename.IsActive)} status={FullStatus(vm.Pane).Replace(' ', '_')} "
             + $"first={vm.Pane.Items.FirstOrDefault()?.FullPath}";
     }
 
@@ -597,14 +614,44 @@ public static class DebugControl
 
         _viewModel.Prompts = new FixedFolderPrompts(prompts, folder);
 
-        try
+        async Task Run()
         {
-            await _viewModel.Pane.PullCommand.ExecuteAsync(null);
+            try
+            {
+                await _viewModel.Pane.PullCommand.ExecuteAsync(null);
+            }
+            finally
+            {
+                _viewModel.Prompts = prompts;
+            }
         }
-        finally
-        {
-            _viewModel.Prompts = prompts;
-        }
+
+        // A conflict dialog waits for the test's answer, so the pull's queued or the dialog is up
+        var run = Run();
+        while (!run.IsCompleted && DescribeDialog() == "none")
+            await Task.Delay(50);
+
+        return "ok";
+    }
+
+    private static string SetShowHidden(string value)
+    {
+        if (!bool.TryParse(value, out var show))
+            return "error: true or false";
+
+        CoreData.Settings.ShowHiddenItems = show;
+
+        return "ok";
+    }
+
+    private static string OpenOperationFolder(string side)
+    {
+        if (_viewModel.Queue.Operations.OfType<TransferOperation>().LastOrDefault() is not { } operation)
+            return "error: no operations";
+
+        var page = _viewModel.OperationsPage;
+        var command = side == "target" ? page.OpenTargetCommand : page.OpenSourceCommand;
+        command.Execute(operation);
 
         return "ok";
     }
@@ -746,6 +793,26 @@ public static class DebugControl
         return "ok";
     }
 
+    private static string PickConflictOption(string option)
+    {
+        if (OpenDialog()?.Content is not ConflictResolutionView view)
+            return "error: no conflict dialog";
+
+        if (!Enum.TryParse<ConflictResolutionView.Resolution>(option, ignoreCase: true, out var choice))
+            return $"error: no option {option}";
+
+        view.Pick(choice);
+
+        return "ok";
+    }
+
+    private static string SearchSettings(string query)
+    {
+        _viewModel.SettingsPage.SearchText = query;
+
+        return string.Join('|', _viewModel.SettingsPage.SearchResults.Select(s => s.Description));
+    }
+
     private static FAContentDialog? OpenDialog()
         => _window.GetVisualDescendants().OfType<FAContentDialog>().FirstOrDefault(d => d.IsEffectivelyVisible);
 
@@ -760,6 +827,9 @@ public static class DebugControl
 
         public Task ShowMessageAsync(string title, string message) => inner.ShowMessageAsync(title, message);
 
+        public Task<IReadOnlySet<string>?> ResolveConflictsAsync(string sourcePath, string destinationPath, IReadOnlyList<ConflictComparisonInfo> conflicts)
+            => inner.ResolveConflictsAsync(sourcePath, destinationPath, conflicts);
+
         public Task<string?> PickPathAsync(string title, bool file) => Task.FromResult<string?>(folder);
 
         public Task<IReadOnlyList<string>> PickPathsAsync(string title, bool files) => Task.FromResult<IReadOnlyList<string>>([folder]);
@@ -770,5 +840,9 @@ public static class DebugControl
 
         public void SelectOnly(FileItem item) => inner.SelectOnly(item);
     }
+
+    /// <summary>The status bar's two parts, as one line.</summary>
+    private static string FullStatus(ExplorerPaneViewModel pane)
+        => string.IsNullOrEmpty(pane.SelectionStatus) ? pane.Status : $"{pane.Status}    {pane.SelectionStatus}";
 }
 #endif

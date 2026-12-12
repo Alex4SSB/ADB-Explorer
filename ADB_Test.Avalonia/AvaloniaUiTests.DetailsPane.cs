@@ -15,11 +15,28 @@ public partial class AvaloniaUiTests
         {
             Select(FileA);
 
-            var pane = App.SendUntil("pane", r => r.Contains($"header={FileA} ") && r.Contains("perms=") && !r.EndsWith("perms= | mounts=0"), PaneTimeout);
+            var pane = App.SendUntil("pane", r => r.Contains($"header={FileA} ") && r.Contains("perms=") && !r.Contains("perms= | mounts=0"), PaneTimeout);
 
             StringAssert.Contains(pane, "note=False", pane);
             StringAssert.Contains(pane, $"={_root};", pane);
             StringAssert.Matches(pane, new System.Text.RegularExpressions.Regex(@"perms=[^|]*rw"), pane);
+        });
+    }
+
+    /// <summary>A folder's size and content are counted on the device when View size is pressed, as the Windows app's.</summary>
+    [TestMethod]
+    public void Pane_Details_ViewSizeCountsTheFolder()
+    {
+        WithPane("details", () =>
+        {
+            Select(FolderName);
+
+            var before = App.SendUntil("pane", r => r.Contains($"header={FolderName} ") && r.EndsWith("viewsize=True"), PaneTimeout);
+            StringAssert.EndsWith(before, "viewsize=True", before);
+
+            Assert.AreEqual("ok", App.Send("pane viewsize"));
+            var after = App.SendUntil("pane", r => r.Contains($"header={FolderName} ") && r.EndsWith("viewsize=False"), PaneTimeout);
+            StringAssert.Matches(after, new System.Text.RegularExpressions.Regex(@"rows=.*=\d.*\d"), after);
         });
     }
 

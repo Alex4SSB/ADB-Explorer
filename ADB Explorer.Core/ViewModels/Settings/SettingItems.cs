@@ -52,6 +52,11 @@ public abstract class AbstractSetting : SettingsBase
 
     public string Description { get; private set; }
 
+    /// <summary>Whether the settings search finds this card: by its text, or by an option of its combo box.</summary>
+    public bool Matches(string query)
+        => Description.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || (this is IEnumSetting combo && combo.Options.Any(o => o.Name.Contains(query, StringComparison.OrdinalIgnoreCase)));
+
     /// <summary>The card's icon, in whatever form the UI draws (an AppIcon by default).</summary>
     public object? IconContent { get; set; }
 

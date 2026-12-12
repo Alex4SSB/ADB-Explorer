@@ -543,10 +543,12 @@
                             Text="{Binding Name, Mode=OneTime}" />
                         <TextBlock Grid.Column="2" Text="{Binding ModifiedText}" />
                         <TextBlock Grid.Column="3" Text="{Binding TypeName}" />
-                        <TextBlock
+                        <!--  A folder's "View size" link, then its counted size, as the Windows app's Size column  -->
+                        <c:SizeCell
                             Grid.Column="4"
                             HorizontalAlignment="Right"
-                            Text="{Binding SizeText}" />
+                            DeviceId="{Binding $parent[ListBox].((vm:ExplorerPaneViewModel)DataContext).SelectedDevice.ID}"
+                            Item="{Binding}" />
                     </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>
@@ -554,13 +556,53 @@
         <Canvas ClipToBounds="True" IsHitTestVisible="False">
             <Border
                 x:Name="SelectionRect"
-                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
                 BorderThickness="1"
-                IsVisible="False">
-                <Border Background="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.25" />
-            </Border>
+                IsVisible="False" />
         </Canvas>
         </Panel>
+    </Grid>
+    <!--  Split view only, as the Windows app's: the focused pane is tinted, the other gets a faint inner shadow  -->
+    <Border
+        x:Name="ActivePaneTint"
+        Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+        IsHitTestVisible="False"
+        IsVisible="False" />
+    <Grid
+        x:Name="InactivePaneShadow"
+        IsHitTestVisible="False"
+        IsVisible="False">
+            <Rectangle Height="8" VerticalAlignment="Top">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0" Color="#2E000000" />
+                        <GradientStop Offset="1" Color="#00000000" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <Rectangle Height="8" VerticalAlignment="Bottom">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0%,100%" EndPoint="0%,0%">
+                        <GradientStop Offset="0" Color="#2E000000" />
+                        <GradientStop Offset="1" Color="#00000000" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <Rectangle Width="8" HorizontalAlignment="Left">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                        <GradientStop Offset="0" Color="#2E000000" />
+                        <GradientStop Offset="1" Color="#00000000" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <Rectangle Width="8" HorizontalAlignment="Right">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="100%,0%" EndPoint="0%,0%">
+                        <GradientStop Offset="0" Color="#2E000000" />
+                        <GradientStop Offset="1" Color="#00000000" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
     </Grid>
     </Panel>
 </UserControl>

@@ -12,56 +12,6 @@ public static class ArchiveHelper
             ? ArchivePath.FormatDetailsLocation(file.ParentPath, Data.ActiveDevice?.ID)
             : file.ParentPath;
 
-    /// <summary>Content-searches the files directly inside the archive folder at <paramref name="compositePath"/>
-    /// (an <see cref="ArchivePath"/>); returns matched entries' composite full paths.</summary>
-    public static HashSet<string> SearchArchiveContentsInFolder(string deviceId, string compositePath, string query, bool caseSensitive, CancellationToken cancellationToken)
-    {
-        if (!ArchivePath.TryParse(compositePath, out var archivePath, out var internalPath, deviceId))
-            return [];
-
-        var family = GetFamily(archivePath);
-        if (family is ArchiveFamily.None)
-            return [];
-
-        var toc = ArchiveListing.GetOrFetchToc(deviceId, archivePath, cancellationToken);
-        var candidates = GetDirectChildFiles(toc.Entries, internalPath);
-        if (candidates.Count == 0)
-            return [];
-
-        var members = candidates.Select(e => e.Path).ToArray();
-        var matched = ArchiveExtract.SearchMemberContents(deviceId, family, archivePath, members, query, caseSensitive, cancellationToken);
-
-        return [.. matched.Select(m => ArchivePath.Join(archivePath, m))];
-    }
-
-    private static List<ArchiveEntry> GetDirectChildFiles(IReadOnlyList<ArchiveEntry> entries, string internalPath)
-    {
-        var prefix = string.IsNullOrEmpty(internalPath) ? "" : internalPath + "/";
-        var result = new List<ArchiveEntry>();
-
-        foreach (var entry in entries)
-        {
-            if (entry.IsDirectory)
-                continue;
-
-            var path = entry.Path;
-            if (!string.IsNullOrEmpty(prefix))
-            {
-                if (!path.StartsWith(prefix, StringComparison.Ordinal))
-                    continue;
-
-                path = path[prefix.Length..];
-            }
-
-            if (string.IsNullOrEmpty(path) || path.Contains('/'))
-                continue;
-
-            result.Add(entry);
-        }
-
-        return result;
-    }
-
     public static bool IsTarFamily(string fileName) => GetFamily(fileName) is ArchiveFamily.Tar;
 
     public static bool IsZipFamily(string fileName) => GetFamily(fileName) is ArchiveFamily.Zip;

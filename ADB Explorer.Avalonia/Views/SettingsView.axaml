@@ -11,6 +11,21 @@
     xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
     x:DataType="vm:SettingsPageViewModel">
 
+    <UserControl.Resources>
+        <DataTemplate x:Key="SettingCard" x:DataType="core:AbstractSetting">
+            <Border
+                Classes="card"
+                Classes.caution="{Binding CardAppearance, Converter={x:Static m:SettingsConverters.IsCaution}}"
+                Classes.danger="{Binding CardAppearance, Converter={x:Static m:SettingsConverters.IsDanger}}"
+                Classes.link="{Binding Converter={x:Static m:SettingsConverters.IsLink}}"
+                IsEnabled="{Binding IsEnabled}"
+                IsVisible="{Binding IsShown}"
+                ToolTip.Tip="{Binding Info}">
+                <ContentControl Content="{Binding}" />
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <UserControl.Styles>
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{DynamicResource AppRowHoverBackground}" />
@@ -138,6 +153,7 @@
                     TextWrapping="Wrap" />
                 <StackPanel
                     Grid.Column="2"
+                    IsVisible="{Binding IsEnabled}"
                     Orientation="Horizontal"
                     Spacing="8">
                     <ItemsControl ItemsSource="{Binding Commands}" />
@@ -146,6 +162,14 @@
                         OffContent="{Binding Label}"
                         OnContent="{Binding Label}" />
                 </StackPanel>
+                <!--  As the Windows app's: a setting this system can't use says so instead of a dead switch  -->
+                <TextBlock
+                    Grid.Column="2"
+                    MaxWidth="260"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding !IsEnabled}"
+                    Text="{x:Static strings:Resources.S_SETTINGS_UNAVAILABLE_ON_SYSTEM}"
+                    TextWrapping="Wrap" />
             </Grid>
         </DataTemplate>
 
@@ -211,7 +235,10 @@
                     Margin="0,8,0,0"
                     ColumnDefinitions="*,Auto"
                     ColumnSpacing="8">
-                    <TextBox Text="{Binding Value}" />
+                    <TextBox
+                        IsReadOnly="True"
+                        Text="{Binding Value}"
+                        Watermark="{x:Static strings:Resources.S_PLACEHOLDER_NOT_SET}" />
                     <ItemsControl Grid.Column="1" ItemsSource="{Binding Commands}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -296,7 +323,20 @@
 
     <Grid ColumnDefinitions="220,*">
         <!--  The theme's pill shrinks in place; ours flies from the old group to the new one, as WinUI's (SettingsView.axaml.cs)  -->
-        <Panel>
+        <Grid RowDefinitions="Auto,*">
+        <TextBox
+            x:Name="SearchBox"
+            Margin="8,8,8,0"
+            Text="{Binding SearchText}"
+            Watermark="{x:Static strings:Resources.S_SEARCH_SETTINGS}">
+            <TextBox.InnerLeftContent>
+                <c:AppIconView
+                    Margin="8,0,0,0"
+                    Icon="{x:Static icons:AppIcon.Search}"
+                    Opacity="0.7" />
+            </TextBox.InnerLeftContent>
+        </TextBox>
+        <Panel Grid.Row="1">
         <ListBox
             x:Name="GroupList"
             Margin="8"
@@ -328,6 +368,7 @@
                 RadiusY="2" />
         </Canvas>
         </Panel>
+        </Grid>
 
         <ScrollViewer Grid.Column="1" Padding="8,8,24,24">
             <StackPanel Spacing="4">
@@ -335,28 +376,61 @@
                     Margin="0,8,0,12"
                     FontSize="24"
                     FontWeight="SemiBold"
+                    IsVisible="{Binding !IsSearching}"
                     Text="{Binding SelectedGroup.Name}" />
-                <ItemsControl ItemsSource="{Binding SelectedGroup.Children}">
+                <ItemsControl
+                    IsVisible="{Binding !IsSearching}"
+                    ItemTemplate="{StaticResource SettingCard}"
+                    ItemsSource="{Binding SelectedGroup.Children}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="4" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="core:AbstractSetting">
-                            <Border
-                                Classes="card"
-                                Classes.caution="{Binding CardAppearance, Converter={x:Static m:SettingsConverters.IsCaution}}"
-                                Classes.danger="{Binding CardAppearance, Converter={x:Static m:SettingsConverters.IsDanger}}"
-                                Classes.link="{Binding Converter={x:Static m:SettingsConverters.IsLink}}"
-                                IsEnabled="{Binding IsEnabled}"
-                                IsVisible="{Binding IsShown}"
-                                ToolTip.Tip="{Binding Info}">
-                                <ContentControl Content="{Binding}" />
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <ItemsControl
+                    Margin="0,8,0,0"
+                    IsVisible="{Binding IsSearching}"
+                    ItemTemplate="{StaticResource SettingCard}"
+                    ItemsSource="{Binding SearchResults}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+
+                <!--  As the Windows app's: what's wrong with adb, with help and where to get it  -->
+                <Border
+                    Margin="0,12,0,0"
+                    Classes="card"
+                    IsVisible="{Binding AdbStatus, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="10">
+                        <c:AppIconView
+                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                            Icon="{x:Static icons:AppIcon.DismissCircleFilled}"
+                            Size="24" />
+                        <TextBlock
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Text="{Binding AdbStatus}"
+                            TextWrapping="Wrap" />
+                        <Button
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Click="OnAdbHelp"
+                            ToolTip.Tip="{x:Static strings:Resources.S_TOOLTIP_MORE_INFO}">
+                            <c:AppIconView Icon="{x:Static icons:AppIcon.Question}" />
+                        </Button>
+                        <HyperlinkButton
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            HorizontalAlignment="Center"
+                            Content="{x:Static strings:Resources.S_ADB_DOWNLOAD}"
+                            NavigateUri="{x:Static vm:SettingsPageViewModel.AdbPage}"
+                            ToolTip.Tip="{x:Static vm:SettingsPageViewModel.AdbPage}" />
+                    </Grid>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

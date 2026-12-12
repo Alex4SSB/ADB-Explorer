@@ -40,6 +40,7 @@ public class PackageIconView : Image
     {
         base.OnAttachedToVisualTree(e);
         _package.PropertyChanged += OnPackageChanged;
+        _package.DisplayedIconInvalidated += OnIconInvalidated;
 
         if (_package.IconBitmap is null)
         {
@@ -58,7 +59,11 @@ public class PackageIconView : Image
     {
         base.OnDetachedFromVisualTree(e);
         _package.PropertyChanged -= OnPackageChanged;
+        _package.DisplayedIconInvalidated -= OnIconInvalidated;
     }
+
+    // A clock face learned to need hands: drawn at the current time, as the Windows app redraws on its next bind
+    private void OnIconInvalidated(object? sender, EventArgs e) => Show();
 
     private void OnPackageChanged(object? sender, PropertyChangedEventArgs e)
     {

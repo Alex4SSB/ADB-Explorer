@@ -1,119 +1,41 @@
 ﻿using ADB_Explorer.Models;
-using ADB_Explorer.Platform;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
 using Avalonia.Threading;
 
 namespace ADB_Explorer.AvaloniaUI.Services;
 
-/// <summary>Polls adb for devices, the battery of each, and the open device's drives.</summary>
-public sealed class DevicePolling(Devices devices)
+/// <summary>Runs Core's <see cref="DevicePoller"/> for this app, and refreshes the open device's drives.</summary>
+public sealed class DevicePolling(Devices devices) : DevicePoller(devices)
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
-
-    // Drives and battery change slowly; poll them every few device polls
-    private const int SlowPollEvery = 3;
-
-    private int _tick;
-
     /// <summary>Raised on the UI thread after the open device's drives changed.</summary>
     public event Action? DrivesChanged;
 
-    public MdnsService? Mdns { get; init; }
-
-    /// <summary>Raised on the UI thread after emulators and AVD packages were updated, which can change what the page shows.</summary>
+    /// <summary>Raised on the UI thread after a poll, which can change the emulators and AVD packages the Devices page shows.</summary>
     public event Action? EmulatorsChanged;
 
-    /// <summary>Set while the Devices page shows: only it lists the pairing services mDNS finds.</summary>
-    public bool PollServices { get; set; }
+    public MdnsService? MdnsService { get; init; }
+
+    protected override MdnsService? Mdns => MdnsService;
 
     public void Start(CancellationToken cancellationToken) => _ = Task.Run(() => RunAsync(cancellationToken), cancellationToken);
 
-    private async Task RunAsync(CancellationToken cancellationToken)
+    /// <summary>The Devices page's refresh button: lists devices once, as with polling off.</summary>
+    public Task RefreshDevicesAsync(CancellationToken cancellationToken) => Task.Run(() => RefreshDevices(cancellationToken), cancellationToken);
+
+    protected override void ShowDevices(List<LogicalDeviceViewModel> list) => Devices.UpdateDevices(list);
+
+    protected override void OnDevicesPolled(IReadOnlyList<DeviceSnapshot> snapshots) => Dispatcher.UIThread.Post(() => EmulatorsChanged?.Invoke());
+
+    protected override void OnDevicesPagePolled() => Dispatcher.UIThread.Post(() => EmulatorsChanged?.Invoke());
+
+    protected override void OnPollFailed(Exception e) => Console.Error.WriteLine($"Device polling failed: {e.Message}");
+
+    // Drives show only in the explorer
+    protected override void PollDrives(CancellationToken cancellationToken)
     {
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            try
-            {
-                // As the Windows app: with device polling off, the Devices page's refresh button lists them
-                if (CoreData.Settings.PollDevices)
-                    await RefreshDevicesAsync(cancellationToken);
-
-                if (_tick++ % SlowPollEvery == 0)
-                {
-                    if (CoreData.Settings.PollBattery)
-                        PollBattery(cancellationToken);
-
-                    if (CoreData.Settings.PollDrives)
-                        await PollDrivesAsync(devices.Current, cancellationToken);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception e)
-            {
-                // One failed poll must not end polling
-                Console.Error.WriteLine($"Device polling failed: {e.Message}");
-            }
-
-            try
-            {
-                await Task.Delay(Interval, cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-        }
-    }
-
-    /// <summary>Lists devices, emulators and, on the Devices page, pairing services; once from the refresh button.</summary>
-    public async Task RefreshDevicesAsync(CancellationToken cancellationToken)
-    {
-        var snapshots = PollDevices(cancellationToken);
-        PollEmulators(snapshots, cancellationToken);
-
-        if (PollServices && Mdns is { State: MdnsService.MdnsState.Running } mdns)
-            await ServicePairing.ListServicesAsync(devices, mdns, WiFiPairingService.GetServices(cancellationToken), cancellationToken);
-    }
-
-    private List<DeviceSnapshot> PollDevices(CancellationToken cancellationToken)
-    {
-        var snapshots = AdbService.GetDevices(cancellationToken).ToList();
-        var serialsResolved = AdbService.ResolveRemoteSerials(snapshots, cancellationToken);
-        snapshots = AdbService.ApplyLockStates(snapshots, cancellationToken);
-        if (!serialsResolved && !devices.DevicesChanged(snapshots))
-            return snapshots;
-
-        PlatformServices.Dispatcher.Invoke(() =>
-            devices.UpdateDevices([.. snapshots.Select(s => new LogicalDeviceViewModel(LogicalDevice.From(s)))]));
-
-        return snapshots;
-    }
-
-    /// <summary>As the Windows app: running emulators every poll, the SDK's AVDs only while the Devices page shows.</summary>
-    private void PollEmulators(List<DeviceSnapshot> snapshots, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        EmulatorDiscovery.HandlePostPoll(devices, snapshots);
-
-        if (PollServices)
-        {
-            EmulatorDiscovery.UpdatePackages(devices);
-            EmulatorDiscovery.UpdatePackageStatus(devices);
-        }
-
-        Dispatcher.UIThread.Post(() => EmulatorsChanged?.Invoke());
-    }
-
-    private void PollBattery(CancellationToken cancellationToken)
-    {
-        foreach (var device in devices.LogicalDeviceViewModels.Where(d => d.Status is DeviceStatus.Ok).ToList())
-        {
-            device.UpdateBattery(cancellationToken);
-        }
+        if (!IsDevicesPage)
+            PollDrivesAsync(Devices.Current, cancellationToken).GetAwaiter().GetResult();
     }
 
     /// <summary>Refreshes the device's drives now; also called when a device opens.</summary>

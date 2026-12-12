@@ -199,57 +199,12 @@ public static class AdbHelper
 
     private static async Task PushFileStreamAsync(LogicalDeviceViewModel device, FileClass file, MemoryStream stream, CancellationToken cancellationToken)
     {
-        stream.Position = 0;
-
-        if (ArchivePath.TryParse(file.FullPath, out var archivePath, out var internalPath, device.ID)
-            && !string.IsNullOrEmpty(internalPath))
-        {
-            await WriteArchiveMemberAsync(device, archivePath, internalPath, stream, file, cancellationToken);
-            return;
-        }
-
-        await DeviceFileContent.WriteAsync(device, file.FullPath, file.Permissions, stream, cancellationToken);
-    }
-
-    private static async Task WriteArchiveMemberAsync(
-        LogicalDeviceViewModel device,
-        string archivePath,
-        string internalPath,
-        MemoryStream content,
-        FileClass file,
-        CancellationToken cancellationToken)
-    {
-        if (ArchiveHelper.IsMemberPreviewReadOnly(file.FullPath, device.ID))
+        var isMember = ArchivePath.TryParse(file.FullPath, out _, out var internalPath, device.ID) && !string.IsNullOrEmpty(internalPath);
+        if (isMember && ArchiveHelper.IsMemberPreviewReadOnly(file.FullPath, device.ID))
             throw new InvalidOperationException(Strings.Resources.S_ARCHIVE_READ_ONLY);
 
-        var stagingRoot = ArchiveExtract.CreateStagingRoot(device.ID, cancellationToken);
-        try
-        {
-            var contentRoot = FileHelper.ConcatPaths(stagingRoot, "content");
-            var memberPath = FileHelper.ConcatPaths(contentRoot, internalPath);
-            var memberParent = FileHelper.GetParentPath(memberPath);
-            await ShellFileOperation.MakeDirs(device.ID, [memberParent]);
-
-            content.Position = 0;
-            using (SyncService service = new(device.Device.DeviceData))
-            {
-                await service.PushAsync(
-                    content,
-                    memberPath,
-                    file.Permissions ?? (UnixFileMode)0x1ED,
-                    DateTime.Now,
-                    cancellationToken: cancellationToken);
-                SyncTransferTracker.AddPushBytes(content.Length);
-            }
-
-            ArchiveExtract.UpdateTarMember(device.ID, archivePath, internalPath, contentRoot, cancellationToken);
-
-            ArchiveListing.InvalidateToc(archivePath);
-        }
-        finally
-        {
-            ArchiveExtract.CleanupStaging(device.ID, stagingRoot, CancellationToken.None);
-        }
+        // A tar member is repacked into its archive, which runs synchronously: keep it off the caller's thread
+        await Task.Run(() => DeviceFileContent.WriteAsync(device, file.FullPath, file.Permissions, stream, cancellationToken), cancellationToken);
     }
 
     public static async Task FetchDumpsysInfoAsync(LogicalDeviceViewModel device, Package package, CancellationToken cancellationToken = default)

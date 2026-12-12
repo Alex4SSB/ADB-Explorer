@@ -26,12 +26,24 @@ public partial class AdbState : ObservableObject
 
     public string VersionString => $"v{Version}";
 
+    /// <summary>What's wrong with adb, as the settings page shows it; null when it's valid.</summary>
+    public string? StatusMessage => Status switch
+    {
+        AdbStatus.NotFound => string.Format(Strings.Resources.S_ADB_NOT_FOUND, Strings.Resources.S_SETTINGS_OVERRIDE_ADB),
+        AdbStatus.PathInvalid => string.Format(Strings.Resources.S_ADB_PATH_INVALID, "ADB"),
+        AdbStatus.Compromised => Strings.Resources.S_ADB_COMPROMISED,
+        AdbStatus.VersionUnknown => Strings.Resources.S_MISSING_ADB_OVERRIDE,
+        AdbStatus.Outdated => Strings.Resources.S_ADB_VERSION_LOW_OVERRIDE,
+        _ => null,
+    };
+
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
         if (e.PropertyName == nameof(Version))
-        {
             OnPropertyChanged(nameof(VersionString));
-        }
+
+        if (e.PropertyName == nameof(Status))
+            OnPropertyChanged(nameof(StatusMessage));
     }
 }

@@ -61,7 +61,7 @@ public sealed partial class ExplorerPaneViewModel
         var editableArchive = listingPath is not null && device is not null && ArchiveEditing.CanEditInside(listingPath, device.ID);
         if (editableArchive)
             listingCanWrite = !DrivePaths.GetRestrictions(ArchivePath.GetArchivePath(listingPath!, device!.ID), device).ReadOnly;
-        var originCanWrite = IsFolderFilter ? listingCanWrite : _searchOrigin is not null && !DrivePaths.GetRestrictions(_searchOrigin, device).ReadOnly;
+        var originCanWrite = IsFolderFilter ? listingCanWrite : Files.SearchOriginCanWrite;
 
         var context = new FileActionContext
         {
@@ -106,6 +106,10 @@ public sealed partial class ExplorerPaneViewModel
             && !CopyPaste.IsPasteIntoSource(ActionFolder, device)
             && (!searching || single is not null);
 
+        // Files copied in another app are pushed: from this computer to any device
+        if (_host.SystemClipboardFiles.Count > 0)
+            Actions.PasteEnabled = folderOpen && context.IsWritable && context.ArchiveAllowsModify && !appDrive && (!searching || single is not null);
+
         // Drives and saved locations in the tree aren't deleted, renamed or moved from their menu, as in the Windows app
         if (scope is not null)
         {
@@ -143,6 +147,7 @@ public sealed partial class ExplorerPaneViewModel
         InstallPackagesCommand.NotifyCanExecuteChanged();
         UninstallPackagesCommand.NotifyCanExecuteChanged();
         OpenApkLocationCommand.NotifyCanExecuteChanged();
+        SearchApkOnWebCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsBusyChanged(bool value) => UpdateFileActions();
@@ -256,10 +261,11 @@ public sealed partial class ExplorerPaneViewModel
     {
         var target = ChildPath(ParentPath(item.FullPath) ?? CurrentPath, name);
         if (ArchivePath.TryParse(item.FullPath, out var archive, out var inside, device.ID) && inside.Length > 0)
-            return RunArchiveOperation(device, FileOperationBase.OperationType.Rename, Strings.Resources.S_MENU_RENAME, [item], archive,
+            return RunDeviceOperation(device, FileOperationBase.OperationType.Rename, Strings.Resources.S_MENU_RENAME, [item], archive,
                 token => ArchiveEditing.RenameTarMember(device.ID, archive, inside, ArchivePath.NormalizeInternal(target[archive.Length..]), token));
 
-        return RunAsync(() => Check(DeviceFileCommands.Move(device.ID, item.FullPath, target, out var error), error));
+        return RunDeviceOperation(device, FileOperationBase.OperationType.Rename, Strings.Resources.S_MENU_RENAME, [item], ParentPath(item.FullPath) ?? CurrentPath,
+            _ => Ensure(DeviceFileCommands.Move(device.ID, item.FullPath, target, out var error), error));
     }
 
     public enum RenameEnd { Commit, Cancel }
@@ -320,10 +326,10 @@ public sealed partial class ExplorerPaneViewModel
         var target = ChildPath(CurrentPath, valid);
         var isFolder = item.Type is AbstractFile.FileType.Folder;
         if (TakePendingCompress(item) is { } sources)
-            _ = RunArchiveOperation(device, FileOperationBase.OperationType.Compress, Strings.Resources.S_ACTION_COMPRESS, [item with { Name = valid }], CurrentPath,
+            _ = RunDeviceOperation(device, FileOperationBase.OperationType.Compress, Strings.Resources.S_ACTION_COMPRESS, [item with { Name = valid }], CurrentPath,
                 token => ArchiveEditing.CreateTarArchive(device.ID, target, sources, token));
         else if (ArchivePath.TryParse(target, out var archive, out var inside, device.ID))
-            _ = RunArchiveOperation(device, FileOperationBase.OperationType.Update, Strings.Resources.S_MENU_NEW, [item with { Name = valid }], archive,
+            _ = RunDeviceOperation(device, FileOperationBase.OperationType.Update, Strings.Resources.S_MENU_NEW, [item with { Name = valid }], archive,
                 token => ArchiveEditing.CreateTarMember(device.ID, archive, inside, isFolder, token));
         else
             _ = RunAsync(() => isFolder ? DeviceFileCommands.MakeDirs(device.ID, [target]) : DeviceFileCommands.MakeFile(device.ID, target));
@@ -373,7 +379,8 @@ public sealed partial class ExplorerPaneViewModel
 
         if (CoreData.Settings.EnableRecycle && !inBin && !inArchive)
         {
-            await RunAsync(() => RecycleItems(device, items));
+            await RunDeviceOperation(device, FileOperationBase.OperationType.Recycle, Strings.Resources.S_ACTION_RECYCLE, items, AdbExplorerConst.RECYCLE_PATH,
+                token => RecycleItems(device, items, token));
             return;
         }
 
@@ -387,31 +394,34 @@ public sealed partial class ExplorerPaneViewModel
         {
             var archive = ArchivePath.GetArchivePath(ActionFolder, device.ID);
             var members = items.Select(i => i.FullPath[archive.Length..]).ToList();
-            await RunArchiveOperation(device, FileOperationBase.OperationType.Delete, Strings.Resources.S_DELETE_ACTION, items, archive,
+            await RunDeviceOperation(device, FileOperationBase.OperationType.Delete, Strings.Resources.S_DELETE_ACTION, items, archive,
                 token => ArchiveEditing.DeleteTarMembers(device.ID, archive, members, token));
         }
         else if (inBin)
         {
             var indexers = items.Select(i => i.TrashIndex).OfType<TrashIndexer>();
-            await RunAsync(() =>
+            await RunDeviceOperation(device, FileOperationBase.OperationType.Delete, Strings.Resources.S_DELETE_ACTION, items, ActionFolder, _ =>
             {
                 var deleted = RecycleBin.Delete(device.ID, paths, indexers, out var error);
                 UpdateTrashCount(device);
 
-                return Check(deleted, error);
+                Ensure(deleted, error);
             });
         }
         else
         {
-            await RunAsync(() => Check(DeviceFileCommands.Delete(device.ID, paths, out var error), error));
+            await RunDeviceOperation(device, FileOperationBase.OperationType.Delete, Strings.Resources.S_DELETE_ACTION, items, ActionFolder,
+                _ => Ensure(DeviceFileCommands.Delete(device.ID, paths, out var error), error));
         }
     }
 
-    private Task RecycleItems(LogicalDeviceViewModel device, List<FileItem> items)
+    private static void RecycleItems(LogicalDeviceViewModel device, List<FileItem> items, CancellationToken token)
     {
         List<string> errors = [];
         foreach (var item in items)
         {
+            token.ThrowIfCancellationRequested();
+
             if (RecycleBin.Recycle(device.ID, item.FullPath, out var error) is null)
                 errors.Add($"{item.Name}: {error.Trim()}");
         }
@@ -420,8 +430,6 @@ public sealed partial class ExplorerPaneViewModel
 
         if (errors.Count > 0)
             throw new Exception(string.Join("; ", errors));
-
-        return Task.CompletedTask;
     }
 
     /// <summary>Moves the selected items in the recycle bin (all of them when none is selected) back where they were deleted from.</summary>
@@ -454,11 +462,13 @@ public sealed partial class ExplorerPaneViewModel
         // Items left with no index entry can never be restored; restoring everything clears them too
         var orphans = restoringAll ? Items.Where(i => i.TrashIndex is null).Select(i => i.FullPath).ToList() : [];
 
-        await RunAsync(() =>
+        await RunDeviceOperation(device, FileOperationBase.OperationType.Restore, Strings.Resources.S_RESTORE_ACTION, items, AdbExplorerConst.RECYCLE_PATH, token =>
         {
             List<string> errors = [];
             foreach (var item in items)
             {
+                token.ThrowIfCancellationRequested();
+
                 if (!RecycleBin.Restore(device.ID, item.TrashIndex!, out var error))
                     errors.Add($"{item.Name}: {error.Trim()}");
             }
@@ -470,8 +480,6 @@ public sealed partial class ExplorerPaneViewModel
 
             if (errors.Count > 0)
                 throw new Exception(string.Join("; ", errors));
-
-            return Task.CompletedTask;
         });
     }
 
@@ -505,7 +513,16 @@ public sealed partial class ExplorerPaneViewModel
     [RelayCommand(CanExecute = nameof(CanPaste))]
     private async Task Paste()
     {
-        if (!CopyPaste.HasClipboardFiles || ActionDevice is not { } device)
+        if (ActionDevice is not { } device)
+            return;
+
+        if (_host.SystemClipboardFiles is { Count: > 0 } localFiles)
+        {
+            await PushPaths(device, localFiles, ActionFolder, ActionListing);
+            return;
+        }
+
+        if (!CopyPaste.HasClipboardFiles)
             return;
 
         var isCut = CopyPaste.IsCut;
@@ -524,30 +541,27 @@ public sealed partial class ExplorerPaneViewModel
     /// <returns>Whether every item was placed.</returns>
     private async Task<bool> TransferOnDevice(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, string folder, bool isCut, IEnumerable<FileItem>? listing)
     {
-        var taken = await FolderNames(device, folder, listing);
+        var existing = await FolderEntries(device, folder, listing);
+        var taken = existing.Keys.ToHashSet(StringComparer.Ordinal);
         if (ArchivePath.TryParse(folder, out var targetArchive, out var targetInside, device.ID))
-            return await TransferIntoArchive(device, items, targetArchive, targetInside, isCut, taken);
+            return await TransferIntoArchive(device, items, targetArchive, targetInside, isCut, existing);
 
-        HashSet<string> replaced = new(StringComparer.Ordinal);
-        if (isCut)
-        {
-            replaced = items
-                .Where(i => ParentPath(i.FullPath) != folder.TrimEnd('/') && taken.Contains(i.Name))
-                .Select(i => i.Name)
-                .ToHashSet(StringComparer.Ordinal);
+        if (await ResolveMoveConflicts(items, folder, isCut, existing) is not { } resolved)
+            return false;
 
-            if (replaced.Count > 0 && (Prompts is null || !await ConfirmReplace([.. replaced])))
-                return false;
-        }
+        items = resolved.Kept;
+        var replaced = resolved.Replaced;
 
-        Task Place()
+        void Place(CancellationToken token)
         {
             List<string> errors = [];
             foreach (var item in items)
             {
+                token.ThrowIfCancellationRequested();
+
                 if (IsUnder(folder, item.FullPath))
                 {
-                    errors.Add($"{item.Name}: can't be placed inside itself");
+                    errors.Add(string.Format(Strings.Resources.S_PASTE_ANCESTOR, item.Name));
                     continue;
                 }
 
@@ -555,7 +569,8 @@ public sealed partial class ExplorerPaneViewModel
                 if (isCut && ParentPath(item.FullPath) == folder.TrimEnd('/'))
                     continue;
 
-                var name = isCut ? item.Name : UniqueName(item.Name, taken, keepExtension: !item.IsFolderLike);
+                // As the Windows app's: a copy onto a taken name becomes "name - Copy", "name - Copy 2"…
+                var name = isCut || !taken.Contains(item.Name) ? item.Name : PathHelper.DuplicateFile(taken, item.Name, asCopy: true);
                 taken.Add(name);
                 var target = ChildPath(folder, name);
 
@@ -584,15 +599,16 @@ public sealed partial class ExplorerPaneViewModel
 
             if (errors.Count > 0)
                 throw new Exception(string.Join("; ", errors));
-
-            return Task.CompletedTask;
         }
 
-        // Extracting from an archive is an Operations entry, as the Windows app's
+        // Each is an Operations entry, as the Windows app's
         if (items.Any(i => IsArchiveMember(device, i)))
-            return await RunArchiveOperation(device, FileOperationBase.OperationType.Extract, Strings.Resources.S_ACTION_EXTRACT, items, folder, _ => Place().GetAwaiter().GetResult());
+            return await RunDeviceOperation(device, FileOperationBase.OperationType.Extract, Strings.Resources.S_ACTION_EXTRACT, items, folder, Place);
 
-        return await RunAsync(Place);
+        if (isCut)
+            return await RunDeviceOperation(device, FileOperationBase.OperationType.Move, Strings.Resources.S_ACTION_MOVE, items, folder, Place);
+
+        return await RunDeviceOperation(device, FileOperationBase.OperationType.Copy, Strings.Resources.S_MENU_COPY, items, folder, Place);
     }
 
     private bool CanPaste() => Actions.PasteEnabled;
@@ -618,31 +634,56 @@ public sealed partial class ExplorerPaneViewModel
 
     /// <summary>The names in a folder: from its listing when known, else read from the device off the UI thread.</summary>
     private static async Task<HashSet<string>> FolderNames(LogicalDeviceViewModel device, string folder, IEnumerable<FileItem>? listing)
+        => (await FolderEntries(device, folder, listing)).Keys.ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>An item of a folder, as the conflict dialogs compare it.</summary>
+    private readonly record struct FolderEntry(bool IsDirectory, long? Size, DateTime? Modified);
+
+    /// <summary>The items in a folder by name: from its listing when known, else read from the device off the UI thread.</summary>
+    private static async Task<Dictionary<string, FolderEntry>> FolderEntries(LogicalDeviceViewModel device, string folder, IEnumerable<FileItem>? listing)
     {
         if (listing is not null)
-            return listing.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+            return listing.DistinctBy(i => i.Name).ToDictionary(i => i.Name, i => new FolderEntry(i.IsFolderLike, i.Size, i.Modified), StringComparer.Ordinal);
 
         return await Task.Run(() =>
         {
             try
             {
+                IEnumerable<FileStat> stats;
                 if (ArchivePath.TryParse(folder, out var archive, out var inside, device.ID))
-                {
-                    return ArchiveListing.ListEntries(device.ID, archive, inside, CancellationToken.None)
-                        .Select(s => s.FullName)
-                        .ToHashSet(StringComparer.Ordinal);
-                }
+                    stats = ArchiveListing.ListEntries(device.ID, archive, inside, CancellationToken.None);
+                else
+                    stats = AdbService.SyncListDirectory(device.ID, folder, CancellationToken.None);
 
-                return AdbService.SyncListDirectory(device.ID, folder, CancellationToken.None)
-                    .Select(s => s.FullName)
-                    .ToHashSet(StringComparer.Ordinal);
+                return stats.DistinctBy(s => s.FullName)
+                    .ToDictionary(s => s.FullName, s => new FolderEntry(s.Type is AbstractFile.FileType.Folder, s.Size, s.ModifiedTime), StringComparer.Ordinal);
             }
             catch (Exception)
             {
                 // An unreadable folder has nothing known to collide with
-                return new HashSet<string>(StringComparer.Ordinal);
+                return new Dictionary<string, FolderEntry>(StringComparer.Ordinal);
             }
         });
+    }
+
+    /// <summary>For a move onto taken names, the conflict dialogs; copies get new names instead.</summary>
+    /// <returns>The items left to move and the names they replace, or null when cancelled.</returns>
+    private async Task<(IReadOnlyList<FileItem> Kept, HashSet<string> Replaced)?> ResolveMoveConflicts(IReadOnlyList<FileItem> items, string folder, bool isCut, Dictionary<string, FolderEntry> existing)
+    {
+        HashSet<string> none = new(StringComparer.Ordinal);
+        if (!isCut)
+            return (items, none);
+
+        var moving = items.Where(i => ParentPath(i.FullPath) != folder.TrimEnd('/') && existing.ContainsKey(i.Name)).ToList();
+        if (moving.Count == 0)
+            return (items, none);
+
+        if (Prompts is null || await Prompts.ResolveConflictsAsync(ParentPath(moving[0].FullPath) ?? "", folder, DeviceConflicts(moving, existing)) is not { } replace)
+            return null;
+
+        var skipped = moving.Where(i => !replace.Contains(i.Name)).ToHashSet();
+
+        return (items.Except(skipped).ToList(), replace.ToHashSet(StringComparer.Ordinal));
     }
 
     /// <summary>Runs a device command off the UI thread, then reloads the folder; failures go to the status bar.</summary>
@@ -677,6 +718,13 @@ public sealed partial class ExplorerPaneViewModel
     /// <summary>A failure shown once the reload that follows it has finished.</summary>
     private string? _pendingError;
 
+    /// <summary>Fails the operation with the shell's error.</summary>
+    private static void Ensure(bool succeeded, string error)
+    {
+        if (!succeeded)
+            throw new Exception(error);
+    }
+
     private static Task Check(bool succeeded, string error)
     {
         if (!succeeded)
@@ -693,47 +741,35 @@ public sealed partial class ExplorerPaneViewModel
             return null;
 
         var trimmed = name.Trim();
-        bool exists;
+        IEnumerable<string> siblings;
         if (taken is not null)
-            exists = trimmed != renaming?.Name && taken.Contains(trimmed);
+            siblings = taken.Where(n => n != renaming?.Name);
         else
-            exists = ActionListing?.Any(i => i != renaming && i.Name == trimmed) is true;
+            siblings = (ActionListing ?? []).Where(i => i != renaming).Select(i => i.Name);
 
-        string? problem = null;
-        if (trimmed.Length == 0 || trimmed is "." or "..")
-            problem = "That name can't be used.";
-        else if (trimmed.Contains('/'))
-            problem = "Names can't contain \"/\".";
-        else if (exists)
-            problem = $"\"{trimmed}\" already exists here.";
-
-        if (problem is null)
+        // The Windows app's rules: legal on the device, under the drive's naming rules, and unique there
+        var folder = renaming is null ? ActionFolder : ParentPath(renaming.FullPath) ?? ActionFolder;
+        var restrictions = DrivePaths.GetRestrictions(folder, ActionDevice);
+        var check = RenameCheck.Of(trimmed, siblings, restrictions);
+        if (check.Allows(restrictions))
             return trimmed;
 
-        Status = problem;
+        // The rule it misses, as the Windows app's rename tooltip words it
+        string rule;
+        if (!check.UnixLegal)
+            rule = Strings.Resources.S_POPUP_UNIX_NAMING;
+        else if (!check.Unique)
+            rule = Strings.Resources.S_POPUP_UNIQUE_NAME;
+        else
+            rule = Strings.Resources.S_POPUP_RESTRICTED_NAMING;
+
+        Status = $"✗ {rule}";
 
         return null;
     }
 
-    private string UniqueName(string name) => UniqueName(name, (ActionListing ?? []).Select(i => i.Name).ToHashSet(StringComparer.Ordinal), keepExtension: false);
-
-    /// <summary>"name", else "name (2)", "name (3)"…, optionally keeping the extension last.</summary>
-    private static string UniqueName(string name, HashSet<string> taken, bool keepExtension)
-    {
-        if (!taken.Contains(name))
-            return name;
-
-        var dot = keepExtension ? name.LastIndexOf('.') : -1;
-        var stem = dot > 0 ? name[..dot] : name;
-        var extension = dot > 0 ? name[dot..] : "";
-
-        for (var i = 2; ; i++)
-        {
-            var candidate = $"{stem} ({i}){extension}";
-            if (!taken.Contains(candidate))
-                return candidate;
-        }
-    }
+    /// <summary>A new item's name not taken in the folder, as the Windows app's: "New folder", "New folder 1"…</summary>
+    private string UniqueName(string name) => PathHelper.DuplicateFile((ActionListing ?? []).Select(i => i.Name), name);
 
     private static string ChildPath(string folder, string name) => $"{folder.TrimEnd('/')}/{name}";
 }

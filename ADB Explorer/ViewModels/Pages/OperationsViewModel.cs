@@ -35,13 +35,13 @@ public partial class OperationsViewModel : ObservableObject, INavigationAware
         nameof(SourceConfig), nameof(DestConfig), nameof(TimeStampConfig), nameof(DeviceConfig), nameof(ColumnList))]
     private void InitColumns()
     {
-        OpTypeConfig    = new(FileOpColumnConfig.ColumnType.OpType,    defaultIndex: 0, constWidth:   50,  visibleByDefault: true);
-        FileNameConfig  = new(FileOpColumnConfig.ColumnType.FileName,  defaultIndex: 1, defaultWidth: 250, visibleByDefault: true);
-        ProgressConfig  = new(FileOpColumnConfig.ColumnType.Progress,  defaultIndex: 2, defaultWidth: 180, visibleByDefault: true);
-        SourceConfig    = new(FileOpColumnConfig.ColumnType.Source,    defaultIndex: 3, defaultWidth: 200, visibleByDefault: true);
-        DestConfig      = new(FileOpColumnConfig.ColumnType.Dest,      defaultIndex: 4, defaultWidth: 200, visibleByDefault: true);
-        TimeStampConfig = new(FileOpColumnConfig.ColumnType.TimeStamp, defaultIndex: 5, defaultWidth: 70,  visibleByDefault: true);
-        DeviceConfig    = new(FileOpColumnConfig.ColumnType.Device,    defaultIndex: 6, defaultWidth: 100, visibleByDefault: false);
+        OpTypeConfig    = new(FileOpColumnType.OpType,    defaultIndex: 0, constWidth:   50,  visibleByDefault: true);
+        FileNameConfig  = new(FileOpColumnType.FileName,  defaultIndex: 1, defaultWidth: 250, visibleByDefault: true);
+        ProgressConfig  = new(FileOpColumnType.Progress,  defaultIndex: 2, defaultWidth: 180, visibleByDefault: true);
+        SourceConfig    = new(FileOpColumnType.Source,    defaultIndex: 3, defaultWidth: 200, visibleByDefault: true);
+        DestConfig      = new(FileOpColumnType.Dest,      defaultIndex: 4, defaultWidth: 200, visibleByDefault: true);
+        TimeStampConfig = new(FileOpColumnType.TimeStamp, defaultIndex: 5, defaultWidth: 70,  visibleByDefault: true);
+        DeviceConfig    = new(FileOpColumnType.Device,    defaultIndex: 6, defaultWidth: 100, visibleByDefault: false);
 
         ColumnList = [OpTypeConfig, FileNameConfig, ProgressConfig, SourceConfig, DestConfig, TimeStampConfig, DeviceConfig];
 

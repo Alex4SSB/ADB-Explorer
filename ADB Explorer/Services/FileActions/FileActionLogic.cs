@@ -164,7 +164,7 @@ internal static partial class FileActionLogic
                 && !string.IsNullOrEmpty(internalPath)
                 && ArchiveHelper.CanPasteIntoArchive(file.FullPath, device.ID))
             {
-                await Task.Run(() => ArchiveExtract.CreateTarMember(
+                await Task.Run(() => ArchiveEditing.CreateTarMember(
                     device.ID,
                     archivePath,
                     internalPath,
@@ -326,12 +326,8 @@ internal static partial class FileActionLogic
     {
         var vm = file.ActiveViewModel;
 
-        if (!vm.IsRenameUnixLegal
-            || (DriveHelper.GetRestrictions(file.FullPath).RestrictedNaming && !vm.IsRenameNamingLegal)
-            || !vm.IsRenameUnique)
-        {
+        if (!RenameCheck.Allows(vm.IsRenameUnixLegal, vm.IsRenameNamingLegal, vm.IsRenameUnique, DriveHelper.GetRestrictions(file.FullPath)))
             return;
-        }
 
         if (file.IsTemp)
         {
@@ -368,9 +364,7 @@ internal static partial class FileActionLogic
         if (node.FileItem is not { } file)
             return;
 
-        if (!node.IsRenameUnixLegal
-            || (DriveHelper.GetRestrictions(node.Path, node.OwnerDevice).RestrictedNaming && !node.IsRenameNamingLegal)
-            || !node.IsRenameUnique)
+        if (!RenameCheck.Allows(node.IsRenameUnixLegal, node.IsRenameNamingLegal, node.IsRenameUnique, DriveHelper.GetRestrictions(node.Path, node.OwnerDevice)))
         {
             if (file.IsTemp)
                 ExplorerTree?.CancelTempFile(file);

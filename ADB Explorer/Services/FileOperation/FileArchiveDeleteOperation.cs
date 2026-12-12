@@ -61,7 +61,7 @@ public class FileArchiveDeleteOperation : AbstractShellFileOperation
                 CancelTokenSource!.Token,
                 phases: 2);
 
-            ArchiveExtract.DeleteTarMembers(
+            ArchiveEditing.DeleteTarMembers(
                 Device.ID,
                 TarArchivePath,
                 internalPaths,

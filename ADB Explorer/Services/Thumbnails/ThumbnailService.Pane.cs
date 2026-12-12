@@ -55,7 +55,7 @@ public static partial class ThumbnailService
 
         // Immediate path: CSV + local files, so details/preview does not wait for icon view or photo-dir ForceLoad.
         ThumbnailStore.EnsureCsvCacheLoaded(device);
-        if (LoadThumbnail(device, file, size, scaleWithDpi) is Thumbnail { Image: not null } immediate)
+        if (LoadThumbnail(device, file, size, scaleWithDpi, loadCache: false) is Thumbnail { Image: not null } immediate)
         {
             ApplyPaneThumbnail(file, immediate, size);
             return;

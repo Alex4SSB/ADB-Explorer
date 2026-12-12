@@ -135,7 +135,7 @@ public partial class MainWindow
     {
         AppDrag.Attach(TabList, source => IsOnButton(source) ? null : TabUnder(source), StartTabDrag);
         AppDrag.Attach(NavigationTree, source => TreeNodeUnder(source) is { IsTemp: false, IsInEditMode: false } node ? node : null, StartTreeDrag);
-        AppDrag.Attach(FooterList, PageUnder, StartPageDrag);
+        AppDrag.Attach(Footer, PageUnder, StartPageDrag);
 
         SelectOnRelease(TabList, source => IsOnButton(source) ? null : (source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true));
         SelectOnRelease(NavigationTree, source => IsOnButton(source) || TreeNodeUnder(source) is not { IsInEditMode: false }
@@ -294,7 +294,7 @@ public partial class MainWindow
 
     private async void StartPageDrag(PointerPressedEventArgs press, SidebarItem item)
     {
-        await AppDrag.DragLocationAsync(FooterList, press, new(null, new(item.Page)));
+        await AppDrag.DragLocationAsync(Footer, press, new(null, new(item.Page)));
     }
 
     /// <summary>Where a drop on the strip puts a tab: before the first tab whose middle is right of the pointer.</summary>

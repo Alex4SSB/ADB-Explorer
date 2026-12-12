@@ -11,7 +11,10 @@ public partial class TrashIndexer : ObservableObject
 
     public string ModifiedTimeString => TabularDateFormatter.Format(DateModified, CoreData.Settings.ActualFormatCulture);
 
-    public string IndexerPath => $"{AdbExplorerConst.RECYCLE_PATH}/.{RecycleName}{AdbExplorerConst.RECYCLE_INDEX_SUFFIX}";
+    public string IndexerPath => IndexerPathOf(RecycleName);
+
+    /// <summary>The hidden index file beside an item recycled as <paramref name="recycleName"/>.</summary>
+    public static string IndexerPathOf(string recycleName) => $"{AdbExplorerConst.RECYCLE_PATH}/.{recycleName}{AdbExplorerConst.RECYCLE_INDEX_SUFFIX}";
 
     public string ParentPath
     {

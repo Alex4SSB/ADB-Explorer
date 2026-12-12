@@ -45,7 +45,8 @@ public static class OperationIcons
         var arrow = Glyph(pull ? Ic.ChevronRight : Ic.ChevronLeft, 14);
         arrow.Classes.Add("accentGlyph");
 
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = -5 };
+        // The Windows app's negative margin crops the glyphs' side bearings, so the Viewbox scales them up
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = -5, Margin = new(-5, 0) };
         panel.Children.Add(Glyph(Ic.Phone, 18));
         panel.Children.Add(arrow);
 

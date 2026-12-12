@@ -34,17 +34,6 @@ public partial class ExplorerPageContent
         RunExplorerSearch(location);
     }
 
-    private void SetSearchOrigin(string origin)
-    {
-        var list = Instance.FileList;
-        list.SearchOriginPath = origin;
-
-        var deviceId = Instance.EffectiveDevice?.ID;
-        list.SearchOriginCanWrite = list.DirList?.CurrentLocation is { CanWriteLocation: true } location
-            && location.FullPath == origin
-            || deviceId is not null && DriveHelper.IsModificationAllowedAt(origin, deviceId);
-    }
-
     private void RunExplorerSearch(AdbLocation? restore = null)
     {
         if (Instance.EffectiveDevice is null)
@@ -59,9 +48,9 @@ public partial class ExplorerPageContent
         // A restored search brings its own settings, folder and view along, so none of these can rule it out.
         if (restore is null
             && (Settings.SearchBox is not SearchBoxMode.AllSubfolders
-                || !Instance.FileList.Actions.IsExplorerVisible
-                || Instance.FileList.Actions.IsAppDrive
-                || Instance.FileList.Actions.IsRecycleBin))
+                || !ExplorerSearch.CanSearchFrom(Instance.FileList.Actions.IsExplorerVisible,
+                                                 Instance.FileList.Actions.IsAppDrive,
+                                                 Instance.FileList.Actions.IsRecycleBin)))
         {
             return;
         }
@@ -74,20 +63,29 @@ public partial class ExplorerPageContent
             return;
         }
 
-        if (restore?.SearchOrigin is { Length: > 0 } restoredOrigin)
-        {
-            SetSearchOrigin(restoredOrigin);
-            Instance.FileList.CurrentDrive = DriveHelper.GetCurrentDrive(restoredOrigin);
-        }
-        else if (!Instance.FileList.Actions.IsSearchMode)
-            SetSearchOrigin(Instance.FileList.Path);
+        var origin = restore?.SearchOrigin ?? Instance.FileList.Path;
+        var listedFolderCanWrite = Instance.FileList.DirList.CurrentLocation is { CanWriteLocation: true } location
+            && location.FullPath == origin;
 
-        var searchRoot = Instance.FileList.SearchOriginPath;
-        if (string.IsNullOrEmpty(searchRoot)
-            || AdbLocation.LocationFromString(searchRoot) is not Navigation.SpecialLocation.None)
+        string? searchRoot;
+        if (restore is not null)
         {
-            return;
+            searchRoot = ExplorerSearch.Restore(Instance, restore, listedFolderCanWrite, Instance.EffectiveDevice);
+            if (searchRoot is not null)
+                Instance.FileList.CurrentDrive = DriveHelper.GetCurrentDrive(searchRoot);
         }
+        else
+        {
+            searchRoot = ExplorerSearch.Begin(Instance,
+                                              query,
+                                              origin,
+                                              Instance.FileList.Actions.IsSearchMode,
+                                              listedFolderCanWrite,
+                                              Instance.EffectiveDevice);
+        }
+
+        if (searchRoot is null)
+            return;
 
         DeviceCts.Cancel();
         DeviceCts.Dispose();
@@ -113,7 +111,6 @@ public partial class ExplorerPageContent
         SetExplorerBoxPath(searchPath);
         NavigationBox.Mode = NavigationBox.ViewMode.Breadcrumbs;
 
-        Instance.History.NavigateSearch(AdbLocation.ForSearch(query, searchRoot));
         Instance.NotifyTabChanged();
 
         Instance.FirstSelectedIndex = -1;
@@ -140,11 +137,8 @@ public partial class ExplorerPageContent
         if (!Instance.FileList.Actions.IsSearchMode)
             return;
 
-        var origin = Instance.FileList.SearchOriginPath;
+        var origin = ExplorerSearch.End(Instance.FileList);
         Instance.FileList.Actions.IsSearchMode = false;
-        Instance.FileList.SearchOriginPath = null;
-        Instance.FileList.SearchOriginCanWrite = false;
-        Instance.FileList.SearchTransferParent = null;
         Instance.FileList.Actions.ExplorerFilter = "";
 
         if (!string.IsNullOrEmpty(origin))

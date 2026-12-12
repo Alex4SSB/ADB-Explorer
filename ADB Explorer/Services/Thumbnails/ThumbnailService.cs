@@ -69,18 +69,19 @@ public static partial class ThumbnailService
 
     private static bool IsPendingCustomPull(string serialNumber, string filePath) => ThumbnailStore.IsPendingCustomPull(serialNumber, filePath);
 
-    public static Thumbnail? LoadThumbnail(LogicalDeviceViewModel device, FileClass file, ThumbnailSize size, bool scaleWithDpi = true)
+    /// <param name="loadCache">False on the UI thread, which must not wait for the device's media database.</param>
+    public static Thumbnail? LoadThumbnail(LogicalDeviceViewModel device, FileClass file, ThumbnailSize size, bool scaleWithDpi = true, bool loadCache = true)
     {
-        var thumbnail = LoadThumbnail(device, file.ParsedFullPath, size, scaleWithDpi);
+        var thumbnail = LoadThumbnail(device, file.ParsedFullPath, size, scaleWithDpi, loadCache);
         if (thumbnail?.Image is not null || file.FullPath == file.ParsedFullPath)
             return thumbnail;
 
-        return LoadThumbnail(device, file.FullPath, size, scaleWithDpi) ?? thumbnail;
+        return LoadThumbnail(device, file.FullPath, size, scaleWithDpi, loadCache) ?? thumbnail;
     }
 
-    public static Thumbnail? LoadThumbnail(LogicalDeviceViewModel device, string filePath, ThumbnailSize size, bool scaleWithDpi = true)
+    public static Thumbnail? LoadThumbnail(LogicalDeviceViewModel device, string filePath, ThumbnailSize size, bool scaleWithDpi = true, bool loadCache = true)
     {
-        if (ThumbnailStore.Find(device, filePath) is not { } found)
+        if (ThumbnailStore.Find(device, filePath, loadCache) is not { } found)
             return null;
 
         if (found.LocalFile is not { } fullPath)

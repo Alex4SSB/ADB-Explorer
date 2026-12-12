@@ -103,7 +103,7 @@ public class VirtualPushTests
 
         try
         {
-            IReadOnlyList<FileMergeHelper.ConflictComparisonInfo> conflicts = [];
+            IReadOnlyList<ConflictComparisonInfo> conflicts = [];
             RunSta(() =>
             {
                 var candidate = new FileMergeHelper.ConflictCandidate(Path.Combine(zip, N("folder")), N("folder"), true, null, null);

@@ -14,6 +14,10 @@ public interface IUserPrompts
 
     Task ShowMessageAsync(string title, string message);
 
+    /// <summary>The Windows app's conflict dialogs: replace, skip, or decide for each item whose name is taken.</summary>
+    /// <returns>The names to replace (the rest are skipped), or null when cancelled.</returns>
+    Task<IReadOnlySet<string>?> ResolveConflictsAsync(string sourcePath, string destinationPath, IReadOnlyList<ADB_Explorer.Helpers.ConflictComparisonInfo> conflicts);
+
     /// <returns>The local folder (or file, with <paramref name="file"/>) picked, or null when cancelled.</returns>
     Task<string?> PickPathAsync(string title, bool file);
 

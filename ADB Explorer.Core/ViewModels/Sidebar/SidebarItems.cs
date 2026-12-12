@@ -56,9 +56,16 @@ public class SidebarItems
     /// <summary>All items, top to bottom.</summary>
     public IReadOnlyList<SidebarItem> FooterItems { get; }
 
+    /// <summary>The pages that collapse into "More"; Settings stays below them.</summary>
+    public IReadOnlyList<SidebarItem> DrawerItems { get; }
+
+    public IReadOnlyList<SidebarItem> SettingsItems { get; }
+
     public SidebarItems()
     {
-        FooterItems = [Devices, Terminal, Operations, Log, More, SettingsSeparator, Settings];
+        DrawerItems = [Devices, Terminal, Operations, Log, More];
+        SettingsItems = [SettingsSeparator, Settings];
+        FooterItems = [.. DrawerItems, .. SettingsItems];
     }
 
     /// <summary>Sets which items show. Pages need a working adb (<paramref name="navigationEnabled"/>).</summary>

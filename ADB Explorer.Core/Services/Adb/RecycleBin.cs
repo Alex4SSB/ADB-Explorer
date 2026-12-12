@@ -90,16 +90,8 @@ public static class RecycleBin
     /// <remarks>A folder restored over an existing one is merged into it, its files replacing those with the same name.</remarks>
     public static bool Restore(string deviceId, TrashIndexer indexer, out string error)
     {
-        var parent = indexer.ParentPath;
-        if (!string.IsNullOrEmpty(parent))
-            DeviceFileCommands.MakeDirs(deviceId, [parent]).GetAwaiter().GetResult();
-
-        var source = AdbService.EscapeAdbShellString(PathHelper.ConcatPaths(AdbExplorerConst.RECYCLE_PATH, PathHelper.GetFullName(indexer.RecycleName)));
-        var target = AdbService.EscapeAdbShellString(indexer.OriginalPath);
-
-        // mv would put a folder inside an existing one of the same name
-        var script = $"if [ -d {source} ] && [ -d {target} ]; then cp -af {source}/. {target}/ && rm -rf {source}; else mv -f {source} {target}; fi";
-        if (AdbService.ExecuteDeviceAdbShellCommand(deviceId, script, out _, out error, CancellationToken.None) != 0)
+        var source = PathHelper.ConcatPaths(AdbExplorerConst.RECYCLE_PATH, PathHelper.GetFullName(indexer.RecycleName));
+        if (AdbService.ExecuteDeviceAdbShellCommand(deviceId, RestoreScript(source, indexer.OriginalPath), out _, out error, CancellationToken.None) != 0)
             return false;
 
         DeviceFileCommands.Delete(deviceId, [indexer.IndexerPath], out _);
@@ -107,10 +99,42 @@ public static class RecycleBin
         return true;
     }
 
+    /// <summary>
+    /// The shell script that moves a recycled item to <paramref name="targetPath"/>, creating its folder.
+    /// A folder over an existing one is merged into it, as mv would put it inside instead.
+    /// </summary>
+    public static string RestoreScript(string recycledPath, string targetPath)
+    {
+        var source = AdbService.EscapeAdbShellString(recycledPath);
+        var target = AdbService.EscapeAdbShellString(targetPath);
+        var move = $"if [ -d {source} ] && [ -d {target} ]; then cp -af {source}/. {target}/ && rm -rf {source}; else mv -f {source} {target}; fi";
+
+        var parent = PathHelper.GetParentPath(targetPath);
+        if (string.IsNullOrEmpty(parent))
+            return move;
+
+        return $"mkdir -p {AdbService.EscapeAdbShellString(parent)} && {move}";
+    }
+
     /// <summary>Deletes items in the bin permanently, with their index entries.</summary>
     public static bool Delete(string deviceId, IEnumerable<string> paths, IEnumerable<TrashIndexer> indexers, out string error)
         => DeviceFileCommands.Delete(deviceId, [.. paths, .. indexers.Select(i => i.IndexerPath)], out error);
 
-    /// <summary>How many items the bin holds; 0 when it's empty or missing.</summary>
-    public static long Count(string deviceId) => Math.Max(0, AdbService.CountRecycle(deviceId));
+    /// <summary>How many items the bin holds: 0 when it's empty, -1 when the device has no bin folder.</summary>
+    public static long Count(string deviceId)
+    {
+        var count = AdbService.CountRecycle(deviceId);
+        if (count >= 1)
+            return count;
+
+        try
+        {
+            AdbService.TranslateDevicePath(deviceId, AdbExplorerConst.RECYCLE_PATH);
+            return 0;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
 }

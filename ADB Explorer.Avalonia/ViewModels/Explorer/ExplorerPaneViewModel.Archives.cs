@@ -76,6 +76,9 @@ public sealed partial class ExplorerPaneViewModel
         => _scope is null && Actions.NewEnabled && !Actions.IsArchive && ActionDevice is { } device && ShellCommands.TarExists(device.ID);
 
     /// <summary>Whether the device can write the given tar format.</summary>
+    /// <summary>The tar formats an archive can be made in, when the device's tar supports them.</summary>
+    public static IReadOnlyList<string> TarExtensions { get; } = [".tar", ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst"];
+
     internal bool CanCreateArchive(string extension)
         => ActionDevice is { } device && ArchiveEditing.CanCreateTar(extension, device.ID);
 
@@ -125,20 +128,15 @@ public sealed partial class ExplorerPaneViewModel
     /// Pastes into a folder inside a tar: the tar is extracted once, the items are copied, moved or extracted
     /// into it, and it's repacked. Copies get a new name when theirs is taken; a move asks before replacing.
     /// </summary>
-    private async Task<bool> TransferIntoArchive(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, string archive, string inside, bool isCut, HashSet<string> taken)
+    private async Task<bool> TransferIntoArchive(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, string archive, string inside, bool isCut, Dictionary<string, FolderEntry> existing)
     {
         var folder = ArchivePath.Join(archive, inside);
-        HashSet<string> replaced = new(StringComparer.Ordinal);
-        if (isCut)
-        {
-            replaced = items
-                .Where(i => ParentPath(i.FullPath) != folder.TrimEnd('/') && taken.Contains(i.Name))
-                .Select(i => i.Name)
-                .ToHashSet(StringComparer.Ordinal);
+        var taken = existing.Keys.ToHashSet(StringComparer.Ordinal);
+        if (await ResolveMoveConflicts(items, folder, isCut, existing) is not { } resolved)
+            return false;
 
-            if (replaced.Count > 0 && (Prompts is null || !await ConfirmReplace([.. replaced])))
-                return false;
-        }
+        items = resolved.Kept;
+        var replaced = resolved.Replaced;
 
         List<(FileItem Item, string Name)> placed = [];
         foreach (var item in items)
@@ -146,7 +144,7 @@ public sealed partial class ExplorerPaneViewModel
             if (isCut && ParentPath(item.FullPath) == folder.TrimEnd('/'))
                 continue;
 
-            var name = isCut ? item.Name : UniqueName(item.Name, taken, keepExtension: !item.IsFolderLike);
+            var name = isCut || !taken.Contains(item.Name) ? item.Name : PathHelper.DuplicateFile(taken, item.Name, asCopy: true);
             taken.Add(name);
             placed.Add((item, name));
         }
@@ -157,7 +155,7 @@ public sealed partial class ExplorerPaneViewModel
         var type = isCut ? FileOperationBase.OperationType.Move : FileOperationBase.OperationType.Copy;
         var action = isCut ? Strings.Resources.S_ACTION_MOVE : Strings.Resources.S_MENU_COPY;
 
-        return await RunArchiveOperation(device, type, action, [.. placed.Select(p => p.Item)], folder, token =>
+        return await RunDeviceOperation(device, type, action, [.. placed.Select(p => p.Item)], folder, token =>
         {
             List<string> errors = [];
             ArchiveEditing.AddTarMembers(device.ID, archive, inside, dest =>
@@ -213,11 +211,11 @@ public sealed partial class ExplorerPaneViewModel
         => ArchivePath.TryParse(item.FullPath, out _, out var member, device.ID) && member.Length > 0;
 
     /// <summary>
-    /// Runs an archive change or extraction as an Operations entry, titled as the Windows app's batches are.
+    /// Runs a change on the device as an Operations entry, titled as the Windows app's batches are.
     /// The folder shown reloads when it ends, with a failure in the status bar.
     /// </summary>
     /// <returns>Whether it completed.</returns>
-    private Task<bool> RunArchiveOperation(LogicalDeviceViewModel device, FileOperationBase.OperationType type, string action, IReadOnlyList<FileItem> items, string target, Action<CancellationToken> work)
+    private Task<bool> RunDeviceOperation(LogicalDeviceViewModel device, FileOperationBase.OperationType type, string action, IReadOnlyList<FileItem> items, string target, Action<CancellationToken> work)
     {
         var path = CurrentPath;
         var source = items.Count > 0 ? ParentPath(items[0].FullPath) ?? path : path;
@@ -228,7 +226,7 @@ public sealed partial class ExplorerPaneViewModel
         operation.WhenFinished(status =>
         {
             if (status is not FileOperationBase.OperationStatus.Completed)
-                _pendingError = operation.Detail;
+                _pendingError = operation.Error ?? operation.StatusName;
 
             if (CurrentPath == path)
                 ShowLocation(path);

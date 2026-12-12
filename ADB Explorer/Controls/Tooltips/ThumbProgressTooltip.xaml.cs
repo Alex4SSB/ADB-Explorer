@@ -96,7 +96,8 @@ public partial class ThumbProgressTooltip : UserControl
 
     private void OnThumbnailProgressChanged(ThumbnailStep step, bool isStarting)
     {
-        App.SafeInvoke(() =>
+        // Posted, not invoked: the thumbnail store reports while holding a lock the UI thread may be waiting for
+        App.SafeBeginInvoke(() =>
         {
             if (isStarting)
             {

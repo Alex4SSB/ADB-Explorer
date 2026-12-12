@@ -321,14 +321,10 @@ public static class FileHelper
 
     public static IEnumerable<FileClass> GetFilesFromTree(FolderTree[] tree) => tree.Select(t => new FileClass(t));
 
-    private const string FOLDER_TREE_OTHER = "o";
-
     public static FolderTree[] GetFolderTree(IEnumerable<string> paths, bool isFolder = true, CancellationToken cancellationToken = default, string? deviceId = null)
         => GetFolderTree(paths, out _, isFolder, cancellationToken, deviceId);
 
-    /// <param name="otherCount">Entries left out: unstatable ones, and others (links, sockets, devices…) unless <paramref name="includeOther"/>.</param>
-    /// <param name="modifiedAfter">Lists only files modified after this device Unix time - where the device's find supports it, else all of them.</param>
-    /// <param name="includeOther">Keeps entries that are neither folders nor regular files, as size-0 files.</param>
+    /// <inheritdoc cref="FolderTrees.Get"/>
     public static FolderTree[] GetFolderTree(IEnumerable<string> paths, out int otherCount, bool isFolder = true, CancellationToken cancellationToken = default, string? deviceId = null, long? modifiedAfter = null, bool includeOther = false)
     {
         otherCount = 0;
@@ -336,141 +332,7 @@ public static class FileHelper
         if (string.IsNullOrEmpty(deviceId))
             return [];
 
-        // Without find -printf, a folder-by-folder sync listing beats a shell stat per file many times over
-        if (!ShellCommands.FindExists(deviceId) || !ShellCommands.FindPrintf(deviceId))
-            return GetFolderTreeViaListing(deviceId, paths, out otherCount, isFolder, cancellationToken, modifiedAfter, includeOther);
-
-        var files = string.Join(" ", paths.Select(p => AdbService.EscapeAdbShellString(p)));
-        var depth = isFolder ? "-mindepth 1" : "";
-        var newerThan = modifiedAfter is { } after ? $"-newermt @{after}" : "";
-
-        // get absolute paths, sizes and dates of all files, directries are marked with 'd', anything else with 'o'.
-        // Toybox's -mindepth is a test in place, so the alternatives are grouped under it - or the root falls through to 'o'
-        string[] args =
-        [
-            files,
-            depth,
-            """\(""",
-            $"""\( -type d -printf '%p{ADB_FIELD_SEP}d{ADB_FIELD_SEP}d{ADB_FIELD_SEP}\n' \)""",
-            "-o",
-            $"""\( -type f {newerThan} -printf '%p{ADB_FIELD_SEP}%s{ADB_FIELD_SEP}{(Data.Settings.KeepDateModified ? "%T@" : "d")}{ADB_FIELD_SEP}\n' \)""",
-            "-o",
-            $"""-printf '%p{ADB_FIELD_SEP}{FOLDER_TREE_OTHER}{ADB_FIELD_SEP}{FOLDER_TREE_OTHER}{ADB_FIELD_SEP}\n'""",
-            """\)""",
-        ];
-
-        var exitCode = AdbService.ExecuteDeviceAdbShellCommand(deviceId, "find", out var stdout, out var stderr, cancellationToken, args);
-
-        if (exitCode != 0 && string.IsNullOrWhiteSpace(stdout) && !cancellationToken.IsCancellationRequested)
-        {
-            // A find without -newermt (older toybox) fails outright - list everything instead
-            if (modifiedAfter is not null)
-                return GetFolderTree(paths, out otherCount, isFolder, cancellationToken, deviceId, includeOther: includeOther);
-
-            // So does one without -printf, when the connection probe hasn't run or was wrong
-            return GetFolderTreeViaListing(deviceId, paths, out otherCount, isFolder, cancellationToken, null, includeOther);
-        }
-
-        var lines = stdout.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries);
-        otherCount = CountUnstatableEntries(stdout + '\n' + stderr, paths);
-        if (!includeOther)
-            otherCount += lines.Count(line => line.Split(ADB_FIELD_SEP) is [_, FOLDER_TREE_OTHER, ..]);
-
-        return [.. lines
-            .Select(line => ParseFolderTreeLine(line, includeOther))
-            .Where(line => line.HasValue)
-            .Select(line => line!.Value)];
-    }
-
-    /// <summary>Entries find listed but couldn't stat (e.g. denied by SELinux) - reported only as errors, which may arrive on either stream.</summary>
-    private static int CountUnstatableEntries(string output, IEnumerable<string> roots)
-        => output.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => AdbRegEx.RE_FIND_STAT_ERROR().Match(line))
-            .Count(match => match.Success && !roots.Contains(match.Groups["Path"].Value));
-
-    /// <summary><see cref="GetFolderTree(IEnumerable{string}, out int, bool, CancellationToken, string?, long?, bool)"/> from one listing per folder, with find's semantics.</summary>
-    private static FolderTree[] GetFolderTreeViaListing(string deviceId, IEnumerable<string> paths, out int otherCount, bool isFolder, CancellationToken cancellationToken, long? modifiedAfter, bool includeOther)
-    {
-        List<FolderTree> results = [];
-        var leftOut = 0;
-
-        void Add(FileStat stat)
-        {
-            if (stat.Type is FileType.Folder)
-            {
-                results.Add(new(stat.FullPath, null, null));
-            }
-            else if (stat.Type is FileType.File && !stat.IsLink)
-            {
-                var date = stat.ModifiedTime.ToUnixTime();
-                if (modifiedAfter is { } after && date <= after)
-                    return;
-
-                results.Add(new(stat.FullPath, stat.Size ?? 0, Data.Settings.KeepDateModified ? date : null));
-            }
-            else if (includeOther)
-            {
-                results.Add(new(stat.FullPath, 0, null));
-            }
-            else
-            {
-                leftOut++;
-            }
-        }
-
-        foreach (var path in paths)
-        {
-            if (!isFolder)
-            {
-                // find lists a missing root only as an error, which isn't counted
-                if (AdbService.TryGetFileStat(deviceId, path) is not { } root)
-                    continue;
-
-                Add(root);
-                if (root.Type is not FileType.Folder)
-                    continue;
-            }
-
-            foreach (var entry in AdbService.ListDirectoryRecursive(deviceId, path, cancellationToken, () => leftOut++))
-                Add(entry);
-        }
-
-        otherCount = leftOut;
-
-        return [.. results];
-    }
-
-    private static FolderTree? ParseFolderTreeLine(string line, bool includeOther)
-    {
-        var parts = line.Split(ADB_FIELD_SEP, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 3)
-            return null;
-
-        if (parts[1] == FOLDER_TREE_OTHER)
-        {
-            if (!includeOther)
-                return null;
-
-            return new FolderTree(parts[0], 0, null);
-        }
-
-        long? size = null;
-        if (parts[1] != "d")
-        {
-            if (!long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedSize))
-                return null;
-            size = parsedSize;
-        }
-
-        double? date = null;
-        if (parts[2] != "d")
-        {
-            if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedDate))
-                return null;
-            date = parsedDate;
-        }
-
-        return new FolderTree(parts[0], size, date);
+        return FolderTrees.Get(deviceId, paths, out otherCount, isFolder, cancellationToken, modifiedAfter, includeOther);
     }
 
     public static (long? Size, DateTime? ModifiedTime) GetShellSizeDate(ShellItem shellItem, bool isDirectory)

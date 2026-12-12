@@ -288,7 +288,13 @@ public static class FileContextMenu
         if (vm.Pane.IsAppDrive)
         {
             if (vm.Pane.Actions.UninstallPackageEnabled)
-                return [new(R.S_UNINSTALL, Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null))];
+            {
+                List<Entry> entries = [new(R.S_UNINSTALL, Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null))];
+                if (vm.Pane.SearchApkOnWebCommand.CanExecute(null))
+                    entries.Add(new(R.S_MENU_SEARCH_WEB, Composed(ComposedIcons.GlobeSearch), () => vm.Pane.SearchApkOnWebCommand.Execute(null), "Ctrl+O"));
+
+                return entries;
+            }
 
             if (vm.Pane.Actions.ContextPushPackagesEnabled)
                 return [new(R.S_PUSH_PKG, Composed(ComposedIcons.Install), () => vm.Pane.PushPackagesCommand.Execute(null))];
@@ -326,7 +332,7 @@ public static class FileContextMenu
 
     /// <summary>The tar formats the device can write, each starting a new archive row.</summary>
     private static IReadOnlyList<object> TarFormats(MainViewModel vm, bool withSelection)
-        => [.. new[] { ".tar", ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst" }
+        => [.. ExplorerPaneViewModel.TarExtensions
             .Where(vm.Pane.CanCreateArchive)
             .Select(ext => (object)new Entry(ext, null, () => vm.Pane.BeginCompress(ext, withSelection)))];
 

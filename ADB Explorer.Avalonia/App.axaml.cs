@@ -29,6 +29,9 @@ public partial class App : Application
         {
             PlatformServices.Shell = new LinuxPlatformShell();
             LinuxLook.Apply(this);
+
+            // Whether drags out of the app can let the file manager save them (XDS), found on a pool thread
+            _ = DirectSaveSupport.Current;
         }
 
         var settingsPath = Program.SettingsPath;
@@ -55,7 +58,7 @@ public partial class App : Application
             var mdns = new MdnsService();
             actions.Mdns = mdns;
 
-            var polling = new DevicePolling(devices) { Mdns = mdns };
+            var polling = new DevicePolling(devices) { MdnsService = mdns };
             var viewModel = new MainViewModel(devices, polling, actions, Argument(args, "--open")) { Mdns = mdns };
             ApkIconService.Platform = new AvaloniaApkIconPlatform(() => viewModel.Pane);
             var window = new MainWindow { DataContext = viewModel };

@@ -19,6 +19,13 @@ public partial class SettingsView : UserControl
 
     private PillFlight? _pillFlight;
 
+    /// <summary>The Windows app's help on what adb is and where it's looked for.</summary>
+    private async void OnAdbHelp(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is IUserPrompts prompts)
+            await prompts.ShowMessageAsync(Strings.Resources.S_HELP_ON_ADB_TITLE, Strings.Resources.S_HELP_ON_ADB);
+    }
+
     public SettingsView()
     {
         InitializeComponent();

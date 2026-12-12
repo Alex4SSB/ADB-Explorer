@@ -1,0 +1,65 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.ConflictResolutionView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:icons="using:ADB_Explorer.Models.Icons"
+    xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
+    x:DataType="views:ConflictResolutionView">
+    <UserControl.Styles>
+        <!--  The Windows app's option cards: transparent until hovered  -->
+        <Style Selector="Button.option">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="12,14" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.option:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="Button.option:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+        </Style>
+        <Style Selector="Button.option TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Width="440" Spacing="4">
+        <TextBlock
+            Margin="0,0,0,12"
+            FontSize="14"
+            Text="{Binding Message}"
+            TextWrapping="Wrap" />
+        <Button Classes="option" Click="OnReplace">
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <c:AppIconView
+                    Foreground="#0F7B0F"
+                    Icon="{x:Static icons:AppIcon.Checkmark}"
+                    IsBold="True"
+                    Size="20" />
+                <TextBlock Text="{Binding ReplaceText}" />
+            </StackPanel>
+        </Button>
+        <Button Classes="option" Click="OnSkip">
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <c:AppIconView
+                    Foreground="#0078D4"
+                    Icon="{x:Static icons:AppIcon.Undo}"
+                    Size="20" />
+                <TextBlock Text="{Binding SkipText}" />
+            </StackPanel>
+        </Button>
+        <Button Classes="option" Click="OnDecide">
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.DocumentMultiple}" Size="20" />
+                <TextBlock Text="{Binding DecideText}" />
+            </StackPanel>
+        </Button>
+    </StackPanel>
+</UserControl>

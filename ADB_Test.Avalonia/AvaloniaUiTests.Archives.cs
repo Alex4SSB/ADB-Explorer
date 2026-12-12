@@ -84,13 +84,19 @@ public partial class AvaloniaUiTests
             Assert.IsFalse(renamed.Contains("c.txt"), renamed);
             WaitAt($"{archive}/", 3);
 
+            // The count is the same before the rename's reload, which would drop an item added before it
+            App.SendUntil("operations", r => r.Contains("Rename:Completed:Rename: c.txt"), ActionTimeout);
+            App.SendUntil("state", r => r.Contains("listing=False"), ActionTimeout);
+            App.SendUntil("select d.txt", r => r == "ok", ActionTimeout);
+
             Assert.AreEqual("ok", App.Send("command NewFolder"));
             Assert.AreEqual("ok", App.Send("commitname made"));
             StringAssert.Contains(WaitFor(Members, r => r.Contains("made")), "made");
             WaitAt($"{archive}/", 4);
 
             Select("a.txt");
-            Assert.AreEqual("ok", App.Send("command Delete"));
+            // File actions stay off until the reload after the new folder ends
+            Assert.AreEqual("ok", App.SendUntil("command Delete", r => r == "ok", ActionTimeout));
             WaitDialog(open: true);
             Assert.AreEqual("ok", App.Send("dialogaccept"));
             var deleted = WaitFor(Members, r => !r.Split('\n').Any(l => l.Trim() == "a.txt"));

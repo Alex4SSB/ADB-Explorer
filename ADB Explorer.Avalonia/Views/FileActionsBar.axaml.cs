@@ -138,6 +138,31 @@ public partial class FileActionsBar : UserControl
             FillView(_vm);
     }
 
+    /// <summary>The archive submenus list only the tar formats the device's tar can write, as in the Windows app.</summary>
+    private void OnArchiveMenusOpening(object? sender, EventArgs e)
+    {
+        if (_vm?.Pane is not { } pane)
+            return;
+
+        FillFormats(NewArchiveMenu, pane, withSelection: false);
+        FillFormats(CompressToMenu, pane, withSelection: true);
+        CompressToMenu.IsEnabled &= pane.ActionItems.Count > 0 && pane.CanCompress;
+        ExtractHereItem.IsVisible = pane.SelectedArchive is null || !Helpers.DrivePaths.GetRestrictions(pane.ActionFolder, pane.ActionDevice).ReadOnly;
+    }
+
+    private static void FillFormats(MenuItem menu, ExplorerPaneViewModel pane, bool withSelection)
+    {
+        menu.Items.Clear();
+        foreach (var extension in ExplorerPaneViewModel.TarExtensions.Where(pane.CanCreateArchive))
+        {
+            var item = new MenuItem { Header = extension };
+            item.Click += (_, _) => pane.BeginCompress(extension, withSelection);
+            menu.Items.Add(item);
+        }
+
+        menu.IsEnabled = menu.Items.Count > 0;
+    }
+
     private void OnSearchOpening(object? sender, EventArgs e)
     {
         if (_vm is not null)
@@ -206,18 +231,21 @@ public partial class FileActionsBar : UserControl
 
         static ComposedIconView Icon(ComposedIcon icon) => new() { Icon = icon, Size = 16 };
 
-        SearchMenu.Items.Add(Choice(Header(Icon(ComposedIcons.FolderMultiple), R.S_SEARCH_ALL_SUBFOLDERS), pane.IsSearchAllSubfolders, () => pane.IsSearchAllSubfolders = true));
+        // The app list is flat: only its own search applies
+        var notApps = !pane.IsAppDrive;
+
+        SearchMenu.Items.Add(Choice(Header(Icon(ComposedIcons.FolderMultiple), R.S_SEARCH_ALL_SUBFOLDERS), pane.IsSearchAllSubfolders, () => pane.IsSearchAllSubfolders = true, notApps));
         SearchMenu.Items.Add(Choice(Header(Icon(ComposedIcons.FolderSearch), R.S_SEARCH_CURRENT_FOLDER), pane.IsSearchCurrentFolder, () => pane.IsSearchCurrentFolder = true));
         SearchMenu.Items.Add(new Separator());
         SearchMenu.Items.Add(Toggle(Header(Icon(ComposedIcons.TextChangeCase), R.S_SEARCH_CASE_SENSITIVE, R.S_SEARCH_CASE_SENSITIVE_INFO),
             pane.SearchCaseSensitive, () => pane.SearchCaseSensitive ^= true));
         SearchMenu.Items.Add(Toggle(Header(Icon(ComposedIcons.DocumentSearch), R.S_SEARCH_CONTENTS, R.S_SEARCH_CONTENTS_INFO),
-            pane.SearchContents, () => pane.SearchContents ^= true));
+            pane.SearchContents, () => pane.SearchContents ^= true, notApps));
         SearchMenu.Items.Add(Toggle(Header(Icon(ComposedIcons.Zip), R.S_SEARCH_ARCHIVES, R.S_SEARCH_ARCHIVES_INFO),
-            pane.SearchArchives, () => pane.SearchArchives ^= true));
+            pane.SearchArchives, () => pane.SearchArchives ^= true, notApps));
         SearchMenu.Items.Add(new Separator());
         SearchMenu.Items.Add(Toggle(Header(Icon(PlatformIcons.ItemPath), R.S_SEARCH_DISPLAY_PATH_RELATIVE, R.S_SEARCH_DISPLAY_PATH_RELATIVE_INFO),
-            CoreData.Settings.SearchDisplayPathRelative, () => CoreData.Settings.SearchDisplayPathRelative ^= true));
+            CoreData.Settings.SearchDisplayPathRelative, () => CoreData.Settings.SearchDisplayPathRelative ^= true, notApps));
     }
 
     /// <summary>The Windows app's selector items: the check in the menu's icon column, the item's own icon by its text.</summary>
@@ -234,13 +262,13 @@ public partial class FileActionsBar : UserControl
         return panel;
     }
 
-    private static MenuItem Choice(Control header, bool isChecked, Action run) => Item(header, MenuItemToggleType.Radio, isChecked, run);
+    private static MenuItem Choice(Control header, bool isChecked, Action run, bool isEnabled = true) => Item(header, MenuItemToggleType.Radio, isChecked, run, isEnabled);
 
-    private static MenuItem Toggle(Control header, bool isChecked, Action run) => Item(header, MenuItemToggleType.CheckBox, isChecked, run);
+    private static MenuItem Toggle(Control header, bool isChecked, Action run, bool isEnabled = true) => Item(header, MenuItemToggleType.CheckBox, isChecked, run, isEnabled);
 
-    private static MenuItem Item(Control header, MenuItemToggleType type, bool isChecked, Action run)
+    private static MenuItem Item(Control header, MenuItemToggleType type, bool isChecked, Action run, bool isEnabled = true)
     {
-        var item = new MenuItem { Header = header, ToggleType = type, IsChecked = isChecked };
+        var item = new MenuItem { Header = header, ToggleType = type, IsChecked = isChecked, IsEnabled = isEnabled };
         item.Click += (_, _) => run();
 
         return item;
@@ -257,6 +285,7 @@ public partial class FileActionsBar : UserControl
         [R.S_MENU_RENAME] = "F2",
         [R.S_DELETE_ACTION] = "Delete",
         [R.S_MENU_OPEN_LOCATION] = "Shift+Enter",
+        [R.S_MENU_SEARCH_WEB] = "Ctrl+O",
     };
 
     private void AddGesturesToTips()

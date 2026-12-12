@@ -515,6 +515,18 @@ public partial class Devices : ObservableObject
                 && device.Status is DeviceStatus.Ok);
     }
 
+    /// <summary>The device to open by itself: the only one, else the one used last; none when that one isn't here.</summary>
+    public static LogicalDeviceViewModel? PickDeviceToOpen(IReadOnlyList<LogicalDeviceViewModel> available)
+    {
+        if (available.Count == 1)
+            return available[0];
+
+        if (string.IsNullOrEmpty(CoreData.Settings.LastDevice))
+            return available.FirstOrDefault();
+
+        return available.FirstOrDefault(d => d.Name == CoreData.Settings.LastDevice);
+    }
+
     public bool SetOpenDevice(string selectedId)
         => SetOpenDevice(AvailableDevices().FirstOrDefault(device => device.Matches(selectedId)));
 

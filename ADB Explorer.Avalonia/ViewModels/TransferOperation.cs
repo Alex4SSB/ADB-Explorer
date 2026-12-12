@@ -61,13 +61,63 @@ public sealed partial class TransferOperation : FileOperationBase
         private set => SetProperty(ref field, value);
     }
 
-    public string Detail
+    /// <summary>The time left, as the Windows app's InProgSyncProgressViewModel.RemainingTime.</summary>
+    public string RemainingTime
     {
         get;
         private set => SetProperty(ref field, value);
     } = "";
 
     public bool HasFailed => Status is OperationStatus.Failed;
+
+    public bool IsWaiting => Status is OperationStatus.Waiting;
+
+    public bool IsCompleted => Status is OperationStatus.Completed;
+
+    public bool IsFailedOrCanceled => Status is OperationStatus.Failed or OperationStatus.Canceled;
+
+    public bool IsCanceled => Status is OperationStatus.Canceled;
+
+    /// <summary>A finished pull or push, shown with its file count and stats, as the Windows app's CompletedSyncProgressViewModel.</summary>
+    public bool IsSyncCompleted => Status is OperationStatus.Completed && _work is null;
+
+    /// <summary>A finished device task, shown with its message, as the Windows app's CompletedShellProgressViewModel.</summary>
+    public bool IsShellCompleted => Status is OperationStatus.Completed && _work is not null;
+
+    /// <summary>The status's name, as the Windows app's FileOpProgressViewModel.Name.</summary>
+    public string StatusName => FileOpFilter.GetFilterName(Filter);
+
+    public string CompletedMessage => Strings.Resources.S_FILEOP_COMPLETED;
+
+    /// <summary>As the Windows app's FileCountCompletedString.</summary>
+    public string CompletedFilesText
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    } = "";
+
+    /// <summary>Size, time and average rate, as the Windows app's CompletedStatsConverter.</summary>
+    public string CompletedStatsText
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    } = "";
+
+    /// <summary>Why the operation failed, for the page's Copy error.</summary>
+    public string? Error
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    /// <summary>The items left out because the user chose to skip their names taken in the target.</summary>
+    public int FilesSkipped { get; set; }
+
+    /// <summary>Whether the source folder is on the device; a push's is on this computer.</summary>
+    public bool IsSourceOnDevice => OperationName is not OperationType.Push;
+
+    /// <summary>Whether the target folder is on the device; a pull's is on this computer.</summary>
+    public bool IsTargetOnDevice => OperationName is not OperationType.Pull;
 
     public bool IsRunning => Status is OperationStatus.InProgress or OperationStatus.Waiting;
 
@@ -89,6 +139,13 @@ public sealed partial class TransferOperation : FileOperationBase
             OnPropertyChanged(nameof(IsRunning));
             OnPropertyChanged(nameof(IsIndeterminate));
             OnPropertyChanged(nameof(HasFailed));
+            OnPropertyChanged(nameof(IsWaiting));
+            OnPropertyChanged(nameof(IsCompleted));
+            OnPropertyChanged(nameof(IsFailedOrCanceled));
+            OnPropertyChanged(nameof(IsCanceled));
+            OnPropertyChanged(nameof(IsSyncCompleted));
+            OnPropertyChanged(nameof(IsShellCompleted));
+            OnPropertyChanged(nameof(StatusName));
             CancelCommand.NotifyCanExecuteChanged();
         }
     }
@@ -167,32 +224,66 @@ public sealed partial class TransferOperation : FileOperationBase
         PlatformServices.Dispatcher.Post(() => Finish(result));
     }
 
+    private readonly System.Diagnostics.Stopwatch _running = new();
+
     private void Update(SyncTransfer transfer)
     {
+        if (!_running.IsRunning)
+            _running.Start();
+
         var total = transfer.TotalBytes;
-        Percentage = total > 0 ? Math.Min(100, transfer.BytesTransferred * 100.0 / total) : 0;
-        Detail = $"{transfer.FilesCompleted}/{transfer.FilesTotal} · {transfer.BytesTransferred.BytesToSize()} / {total.BytesToSize()}";
+        var done = transfer.BytesTransferred;
+        Percentage = total > 0 ? Math.Min(100, done * 100.0 / total) : 0;
+
+        var seconds = _running.Elapsed.TotalSeconds;
+        double? remaining = null;
+        if (done > 0 && seconds > 0 && total >= done)
+            remaining = (total - done) / (done / seconds);
+
+        int digits = 0;
+        if (remaining > 60)
+            digits = 1;
+
+        RemainingTime = remaining.ToTime(useMilli: false, digits: digits);
     }
 
     private void Finish(SyncTransferResult result)
     {
         Percentage = 100;
+        _running.Stop();
 
         if (result.Canceled)
         {
-            Detail = Strings.Resources.S_FILEOP_CANCELED;
             Status = OperationStatus.Canceled;
         }
         else if (result.Failed > 0 || result.FirstError is not null)
         {
-            Detail = $"{Strings.Resources.S_FILEOP_FAILED}: {result.FirstError}";
+            Error = result.FirstError;
             Status = OperationStatus.Failed;
         }
         else
         {
-            Detail = _work is null ? $"{Strings.Resources.S_FILEOP_COMPLETED} · {result.Bytes.BytesToSize()}" : Strings.Resources.S_FILEOP_COMPLETED;
+            CompletedFilesText = string.Format(Strings.Resources.S_COMPLETED_FILES_NUM, result.Completed, result.Completed + FilesSkipped);
+            CompletedStatsText = Stats(result);
             Status = OperationStatus.Completed;
         }
+    }
+
+    /// <summary>As the Windows app's CompletedStatsConverter, with its CompletedSyncProgressViewModel's rate.</summary>
+    private static string Stats(SyncTransferResult result)
+    {
+        var size = UnitFormatter.BytesToSize(result.Bytes);
+        double? seconds = result.Duration.TotalSeconds;
+        if (seconds <= 0)
+            return size;
+
+        var time = seconds.ToTime();
+        if (result.Bytes <= 0 || seconds < 1)
+            return string.Format(Strings.Resources.S_FILE_TRANSFER_SIZE_TIME, size, time);
+
+        var rate = string.Format(Strings.Resources.S_SECONDS_SHORT, $"{UnitFormatter.BytesToSize(result.Bytes / (long)seconds.Value)}/");
+
+        return string.Format(Strings.Resources.S_FILE_PROGRESS_TRANSFER, size, time, rate);
     }
 
     public override void ClearChildren() => AndroidPath.Children.Clear();

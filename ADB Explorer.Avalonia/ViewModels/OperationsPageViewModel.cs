@@ -48,6 +48,7 @@ public sealed partial class OperationsPageViewModel : ObservableObject
         queue.Operations.CollectionChanged += OnOperationsChanged;
         FileOpFilters.CheckedFilterCount.PropertyChanged += (_, _) => Refresh();
         Selected.CollectionChanged += (_, _) => UpdateActions();
+        InitColumns();
 
         Refresh();
     }

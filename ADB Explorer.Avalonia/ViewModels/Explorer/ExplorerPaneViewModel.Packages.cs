@@ -1,4 +1,5 @@
-﻿using ADB_Explorer.Models;
+﻿using ADB_Explorer.AvaloniaUI.Models;
+using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using CommunityToolkit.Mvvm.Input;
 
@@ -26,12 +27,12 @@ public sealed partial class ExplorerPaneViewModel
             return;
 
         var apks = SelectedApks();
-        await RunAsync(async () =>
+        await RunDeviceOperation(device, FileOperationBase.OperationType.Install, Strings.Resources.S_MENU_INSTALL, [.. ActionItems], ActionFolder, token =>
         {
             List<string> errors = [];
             foreach (var apk in apks)
             {
-                var result = await PackageCommands.InstallAsync(device.ID, apk.FullPath, CancellationToken.None);
+                var result = PackageCommands.InstallAsync(device.ID, apk.FullPath, token).GetAwaiter().GetResult();
                 if (result != "")
                     errors.Add($"{apk.FullName}: {result.Trim()}");
             }
@@ -65,7 +66,8 @@ public sealed partial class ExplorerPaneViewModel
         if (!await Prompts.ConfirmAsync(Strings.Resources.S_CONF_UNI_TITLE, message, Strings.Resources.S_UNINSTALL))
             return;
 
-        await RunAsync(async () =>
+        var shown = ActionItems.ToList();
+        await RunDeviceOperation(device, FileOperationBase.OperationType.Delete, Strings.Resources.S_UNINSTALL, shown, ActionFolder, token =>
         {
             List<string> errors = [];
             // An APK's app is the package id pm reads from it
@@ -75,7 +77,7 @@ public sealed partial class ExplorerPaneViewModel
 
             foreach (var package in names)
             {
-                var result = await PackageCommands.UninstallAsync(device.ID, package, CancellationToken.None);
+                var result = PackageCommands.UninstallAsync(device.ID, package, token).GetAwaiter().GetResult();
                 if (result != "")
                     errors.Add($"{package}: {result.Trim()}");
             }
@@ -97,12 +99,13 @@ public sealed partial class ExplorerPaneViewModel
         if (apks.Count == 0)
             return;
 
-        await RunAsync(async () =>
+        List<FileItem> shown = [.. apks.Select(apk => new FileItem(Path.GetFileName(apk), apk, FileKind.File, AbstractFile.FileType.File, null, null))];
+        await RunDeviceOperation(device, FileOperationBase.OperationType.Install, Strings.Resources.S_INSTALL_APK, shown, Path.GetDirectoryName(apks[0]) ?? "", token =>
         {
             List<string> errors = [];
             foreach (var apk in apks)
             {
-                var result = await PackageCommands.InstallFromHostAsync(device.ID, apk, CancellationToken.None);
+                var result = PackageCommands.InstallFromHostAsync(device.ID, apk, token).GetAwaiter().GetResult();
                 if (result != "")
                     errors.Add($"{Path.GetFileName(apk)}: {result.Trim()}");
             }

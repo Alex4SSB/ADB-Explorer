@@ -104,7 +104,7 @@
                 <c:AppIconView Icon="ChevronDown" Size="12" />
             </StackPanel>
             <Button.Flyout>
-                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuFlyout Opening="OnArchiveMenusOpening" Placement="BottomEdgeAlignedLeft">
                     <MenuItem Command="{Binding Pane.NewFolderCommand}" Header="{x:Static strings:Resources.S_MENU_FOLDER}">
                         <MenuItem.Icon>
                             <c:AppIconView Icon="Folder" />
@@ -116,15 +116,12 @@
                         </MenuItem.Icon>
                     </MenuItem>
                     <Separator />
-                    <MenuItem Header="{x:Static strings:Resources.S_MENU_ARCHIVE}">
+                    <!--  The tar formats the device can write, filled as the menu opens  -->
+                    <MenuItem x:Name="NewArchiveMenu" Header="{x:Static strings:Resources.S_MENU_ARCHIVE}">
                         <MenuItem.Icon>
                             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Zip}" />
                         </MenuItem.Icon>
-                        <MenuItem Header=".tar" IsEnabled="False" />
-                        <MenuItem Header=".tar.gz" IsEnabled="False" />
-                        <MenuItem Header=".tar.bz2" IsEnabled="False" />
-                        <MenuItem Header=".tar.xz" IsEnabled="False" />
-                        <MenuItem Header=".tar.zst" IsEnabled="False" />
+                        <MenuItem Header=".tar" />
                     </MenuItem>
                 </MenuFlyout>
             </Button.Flyout>
@@ -182,8 +179,8 @@
         </Button>
         <Button
             Classes="toolItem"
-            IsEnabled="False"
-            IsVisible="False"
+            Command="{Binding Pane.OpenApkLocationCommand}"
+            IsVisible="{Binding Pane.IsAppDrive}"
             c:ActionAnimation.Kind="RightMarquee"
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_OPEN_LOCATION}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.FolderOpen}" Size="18" />
@@ -197,23 +194,23 @@
         </Button>
         <Button
             Classes="toolItem"
-            IsEnabled="False"
-            IsVisible="False"
+            Command="{Binding Pane.UninstallPackagesCommand}"
+            IsVisible="{Binding Pane.IsAppDrive}"
             c:ActionAnimation.Kind="DownMarquee"
             ToolTip.Tip="{x:Static strings:Resources.S_UNINSTALL}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Uninstall}" Size="18" />
         </Button>
         <Button
             Classes="toolItem"
-            IsEnabled="False"
-            IsVisible="False"
+            Command="{Binding Pane.SearchApkOnWebCommand}"
+            IsVisible="{Binding Pane.IsAppDrive}"
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_SEARCH_WEB}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.GlobeSearch}" Size="18" />
         </Button>
         <Button Classes="toolItem" ToolTip.Tip="{x:Static strings:Resources.S_MENU_MORE}">
             <c:AppIconView Icon="More" Size="20" />
             <Button.Flyout>
-                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuFlyout Opening="OnArchiveMenusOpening" Placement="BottomEdgeAlignedLeft">
                     <MenuItem
                         Command="{Binding Pane.CopyItemPathCommand}"
                         Header="{x:Static strings:Resources.S_COPY_PATH}"
@@ -226,25 +223,21 @@
                         <MenuItem.Icon>
                             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Zip}" />
                         </MenuItem.Icon>
-                        <MenuItem Header="{x:Static strings:Resources.S_MENU_COPY_CONTENTS}" IsEnabled="False">
+                        <MenuItem Command="{Binding Pane.CopyArchiveContentsCommand}" Header="{x:Static strings:Resources.S_MENU_COPY_CONTENTS}">
                             <MenuItem.Icon>
                                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.CopyArrowRight}" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="{x:Static strings:Resources.S_MENU_EXTRACT_HERE}" IsEnabled="False">
+                        <MenuItem x:Name="ExtractHereItem" Command="{Binding Pane.ExtractArchiveHereCommand}" Header="{x:Static strings:Resources.S_MENU_EXTRACT_HERE}">
                             <MenuItem.Icon>
                                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.FolderArrowRight}" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="{x:Static strings:Resources.S_MENU_COMPRESS_TO}" IsEnabled="False">
+                        <MenuItem x:Name="CompressToMenu" Header="{x:Static strings:Resources.S_MENU_COMPRESS_TO}">
                             <MenuItem.Icon>
                                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Zip}" />
                             </MenuItem.Icon>
-                                <MenuItem Header=".tar" IsEnabled="False" />
-                                <MenuItem Header=".tar.gz" IsEnabled="False" />
-                                <MenuItem Header=".tar.bz2" IsEnabled="False" />
-                                <MenuItem Header=".tar.xz" IsEnabled="False" />
-                                <MenuItem Header=".tar.zst" IsEnabled="False" />
+                            <MenuItem Header=".tar" />
                         </MenuItem>
                     </MenuItem>
                     <MenuItem Header="{x:Static strings:Resources.S_MENU_PACKAGE}" IsVisible="{Binding Pane.Actions.PackageActionsEnabled}">

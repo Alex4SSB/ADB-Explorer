@@ -117,11 +117,11 @@ public class FileArchiveModifyOperation : AbstractShellFileOperation
                 CancelTokenSource!.Token,
                 phases: 2);
 
-            ArchiveExtract.AddOrUpdateTarMembers(
+            ArchiveEditing.AddTarMembers(
                 Device.ID,
                 TarArchivePath,
                 InternalDestDir,
-                PopulateOverlay,
+                dest => PopulateOverlay(dest, CancelTokenSource!.Token),
                 CancelTokenSource!.Token,
                 session.OnLine,
                 session.BeginPhase);

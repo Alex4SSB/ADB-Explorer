@@ -77,8 +77,11 @@ public partial class PackageBase : ObservableObject
             IconLoadCompleted = true;
     }
 
+    /// <summary>Raised by <see cref="InvalidateDisplayedIcon"/> unless a derived class handles it itself.</summary>
+    public event EventHandler? DisplayedIconInvalidated;
+
     /// <summary>Redraws a shown icon whose look depends on the time, such as a clock's hands.</summary>
-    public virtual void InvalidateDisplayedIcon() { }
+    public virtual void InvalidateDisplayedIcon() => DisplayedIconInvalidated?.Invoke(this, EventArgs.Empty);
 
     /// <summary>The version name, or the version code until the name is known.</summary>
     public string VersionText => string.IsNullOrEmpty(VersionName) ? $"{Version}" : VersionName;

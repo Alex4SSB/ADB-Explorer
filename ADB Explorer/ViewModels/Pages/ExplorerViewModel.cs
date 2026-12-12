@@ -711,16 +711,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
 
             try
             {
-                if (ArchivePath.IsArchivePath(path, device.ID))
-                {
-                    matches = ArchiveHelper.SearchArchiveContentsInFolder(device.ID, path, query, caseSensitive, cts.Token);
-                }
-                else
-                {
-                    matches = [];
-                    foreach (var fileStat in AdbService.SearchContentsStreaming(device.ID, path, query, recursive: false, cts.Token, caseSensitive))
-                        matches.Add(fileStat.FullPath);
-                }
+                matches = ExplorerSearch.FindFolderContentMatches(device.ID, path, query, caseSensitive, cts.Token);
             }
             catch (OperationCanceledException)
             {

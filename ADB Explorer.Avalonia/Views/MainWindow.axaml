@@ -413,15 +413,15 @@
                             Margin="4"
                             Background="{DynamicResource AppDividerBrush}" />
 
-                        <ItemsControl
-                            x:Name="FooterList"
+                        <!--  Settings stays put below the drawer, whose pages slide out above it  -->
+                        <StackPanel
+                            x:Name="Footer"
                             Grid.Row="2"
                             Margin="4,0,4,4"
                             Background="Transparent"
-                            ItemsSource="{Binding Sidebar.FooterItems}"
                             PointerEntered="OnFooterPointerEntered"
                             PointerExited="OnFooterPointerExited">
-                            <ItemsControl.Styles>
+                            <StackPanel.Styles>
                                 <Style Selector="Button.sidebarItem">
                                     <Setter Property="HorizontalAlignment" Value="Stretch" />
                                     <Setter Property="HorizontalContentAlignment" Value="Left" />
@@ -433,9 +433,9 @@
                                 <Style Selector="Button.sidebarItem.active">
                                     <Setter Property="Background" Value="{DynamicResource AppRowActiveBackground}" />
                                 </Style>
-                            </ItemsControl.Styles>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="core:SidebarItem">
+                            </StackPanel.Styles>
+                            <StackPanel.Resources>
+                                <DataTemplate x:Key="SidebarItemTemplate" x:DataType="core:SidebarItem">
                                     <Panel IsVisible="{Binding IsShown}">
                                         <Border
                                             Height="1"
@@ -461,8 +461,16 @@
                                         </Button>
                                     </Panel>
                                 </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                            </StackPanel.Resources>
+                            <ItemsControl
+                                x:Name="FooterList"
+                                ItemTemplate="{StaticResource SidebarItemTemplate}"
+                                ItemsSource="{Binding Sidebar.DrawerItems}" />
+                            <ItemsControl
+                                x:Name="SettingsList"
+                                ItemTemplate="{StaticResource SidebarItemTemplate}"
+                                ItemsSource="{Binding Sidebar.SettingsItems}" />
+                        </StackPanel>
                     </Grid>
 
                     <Canvas IsHitTestVisible="False">
@@ -560,60 +568,59 @@
                     </Grid>
 
                     <!--  Status bar  -->
+                    <!--  As the Windows app's: the count | the selection on the left, the battery | Android version on the right  -->
                     <Grid
-                        Margin="8,4"
+                        Height="30"
+                        Margin="8,0"
                         ColumnDefinitions="*,Auto"
                         DockPanel.Dock="Bottom">
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            Text="{Binding Pane.Status}"
-                            TextTrimming="CharacterEllipsis" />
-                        <!--  Pulls and pushes: what, how far, and a button to stop a running one  -->
-                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Transfers}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" Spacing="16" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="vm:TransferOperation">
-                                    <StackPanel
-                                        Orientation="Horizontal"
-                                        Spacing="8"
-                                        ToolTip.Tip="{Binding Detail}">
-                                        <ContentControl VerticalAlignment="Center" Content="{Binding OperationName, Converter={x:Static c:OperationIcons.Converter}}" />
-                                        <TextBlock
-                                            MaxWidth="200"
-                                            VerticalAlignment="Center"
-                                            Text="{Binding Title}"
-                                            TextTrimming="CharacterEllipsis" />
-                                        <ProgressBar
-                                            Width="100"
-                                            VerticalAlignment="Center"
-                                            IsIndeterminate="{Binding IsIndeterminate}"
-                                            IsVisible="{Binding IsRunning}"
-                                            Maximum="100"
-                                            Value="{Binding Percentage}" />
-                                        <TextBlock
-                                            MaxWidth="260"
-                                            VerticalAlignment="Center"
-                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                            Text="{Binding Detail}"
-                                            TextTrimming="CharacterEllipsis" />
-                                        <Button
-                                            Padding="4"
-                                            VerticalAlignment="Center"
-                                            Background="Transparent"
-                                            BorderThickness="0"
-                                            Command="{Binding CancelCommand}"
-                                            IsVisible="{Binding IsRunning}"
-                                            ToolTip.Tip="{x:Static strings:Resources.S_CANCEL}">
-                                            <c:AppIconView Icon="Dismiss" Size="12" />
-                                        </Button>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <Grid.Styles>
+                            <Style Selector="Border.statusSeparator">
+                                <Setter Property="Width" Value="1" />
+                                <Setter Property="Margin" Value="8,6" />
+                                <Setter Property="Background" Value="{DynamicResource AppDividerBrush}" />
+                            </Style>
+                        </Grid.Styles>
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Text="{Binding Pane.Status}"
+                                TextTrimming="CharacterEllipsis" />
+                            <Border Classes="statusSeparator" IsVisible="{Binding Pane.SelectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock VerticalAlignment="Center" Text="{Binding Pane.SelectionStatus}" />
+                        </StackPanel>
+                        <StackPanel
+                            Grid.Column="1"
+                            DataContext="{Binding Pane.SelectedDevice}"
+                            IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Orientation="Horizontal">
+                            <views:BatteryStatusView />
+                            <Border x:DataType="core:LogicalDeviceViewModel" Classes="statusSeparator">
+                                <Border.IsVisible>
+                                    <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryShown}">
+                                        <Binding Path="Status" />
+                                        <Binding Path="Battery.ChargeState" />
+                                    </MultiBinding>
+                                </Border.IsVisible>
+                            </Border>
+                            <StackPanel
+                                x:DataType="core:LogicalDeviceViewModel"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding AndroidVersion, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Orientation="Horizontal"
+                                Spacing="4">
+                                <c:AppIconView
+                                    Icon="Warning"
+                                    IsVisible="{Binding AndroidVersionIncompatible}"
+                                    Size="16"
+                                    ToolTip.Tip="{x:Static strings:Resources.S_LIMITED_SUPPORT}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding AndroidVersion, StringFormat='Android {0}'}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    IsVisible="{Binding IsRecovery}"
+                                    Text="{Binding Source={x:Static strings:Resources.S_RECOVERY_MODE}, StringFormat='({0})'}" />
+                            </StackPanel>
+                        </StackPanel>
                     </Grid>
 
                     <Grid x:Name="ContentArea" ColumnDefinitions="*,Auto,0">
@@ -684,6 +691,7 @@
                             BorderThickness="1,0,0,0">
                             <views:DetailsPane DataContext="{Binding DetailsPane}" />
                         </Border>
+                        <views:OperationsSnackbar DataContext="{Binding Snackbar}" />
                     </Grid>
                 </DockPanel>
             </Grid>

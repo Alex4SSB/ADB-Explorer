@@ -18,7 +18,7 @@ public sealed partial class ExplorerPaneViewModel
     private DispatcherTimer? _searchDebounce;
 
     /// <summary>The folder a search of all subfolders started from; its results show their folder relative to it.</summary>
-    private string? _searchOrigin;
+    private string? SearchOrigin => Files.SearchOriginPath;
 
     // Set while the box is cleared by code, which must not search again
     private bool _isSettingSearchText;
@@ -48,15 +48,16 @@ public sealed partial class ExplorerPaneViewModel
     [ObservableProperty]
     public partial bool IsSearchMode { get; private set; }
 
+    // The app list is flat: it's always searched as one folder, without changing the setting, as in the Windows app
     public bool IsSearchCurrentFolder
     {
-        get => CoreData.Settings.SearchBox is SearchBoxMode.CurrentFolder;
+        get => IsAppDrive || CoreData.Settings.SearchBox is SearchBoxMode.CurrentFolder;
         set => SetSearchScope(value ? SearchBoxMode.CurrentFolder : SearchBoxMode.AllSubfolders);
     }
 
     public bool IsSearchAllSubfolders
     {
-        get => CoreData.Settings.SearchBox is SearchBoxMode.AllSubfolders;
+        get => !IsAppDrive && CoreData.Settings.SearchBox is SearchBoxMode.AllSubfolders;
         set => SetSearchScope(value ? SearchBoxMode.AllSubfolders : SearchBoxMode.CurrentFolder);
     }
 
@@ -189,17 +190,12 @@ public sealed partial class ExplorerPaneViewModel
         if (SelectedDevice is null || _lister is null)
             return;
 
-        if (!IsSearchMode)
-        {
-            // As the Windows app: drives, the recycle bin and pages have nothing to search below
-            if (!_host.IsExplorerPage || IsDrivesView || IsRecycleBin)
-                return;
+        if (!IsSearchMode && !ExplorerSearch.CanSearchFrom(_host.IsExplorerPage && !IsDrivesView, IsAppDrive, IsRecycleBin))
+            return;
 
-            _searchOrigin = CurrentPath;
-        }
+        if (ExplorerSearch.Begin(this, query, CurrentPath, IsSearchMode, IsListedFolderWritable, SelectedDevice) is null)
+            return;
 
-        // As the Windows app: a search is a history step, and refining it replaces that step
-        History.NavigateSearch(AdbLocation.ForSearch(query, _searchOrigin!), SelectedDevice);
         RunSearch(query);
     }
 
@@ -219,7 +215,7 @@ public sealed partial class ExplorerPaneViewModel
         GoBackCommand.NotifyCanExecuteChanged();
         GoForwardCommand.NotifyCanExecuteChanged();
 
-        _lister!.Search(_searchOrigin!, query, _searchCts.Token);
+        _lister!.Search(SearchOrigin!, query, _searchCts.Token);
         StartLiveResults();
         UpdateFileActions();
 
@@ -266,7 +262,9 @@ public sealed partial class ExplorerPaneViewModel
         CurrentPath = origin;
         PathText = origin;
         UpdateTabState(origin);
-        _searchOrigin = origin;
+        if (ExplorerSearch.Restore(this, location, IsListedFolderWritable, SelectedDevice) is null)
+            return;
+
         RunSearch(query);
     }
 
@@ -338,7 +336,7 @@ public sealed partial class ExplorerPaneViewModel
         if (!IsSearchMode)
             return;
 
-        var origin = _searchOrigin;
+        var origin = SearchOrigin;
         _searchCts?.Cancel();
         LeaveSearchMode();
 
@@ -350,7 +348,7 @@ public sealed partial class ExplorerPaneViewModel
     {
         _liveResults?.Stop();
         IsSearchMode = false;
-        _searchOrigin = null;
+        ExplorerSearch.End(Files);
         NotifyHighlight();
         NotifyTabChanged();
     }
@@ -407,27 +405,30 @@ public sealed partial class ExplorerPaneViewModel
     /// <summary>A search result's folder, relative to where the search started unless the setting says absolute.</summary>
     private FileItem WithSearchPath(FileItem item)
     {
-        if (!IsSearchMode || _searchOrigin is null)
+        if (!IsSearchMode || SearchOrigin is not { } origin)
             return item;
 
         var deviceId = SelectedDevice?.ID;
         var parent = ArchivePath.GetParent(item.FullPath, deviceId);
         string folder;
         if (CoreData.Settings.SearchDisplayPathRelative)
-            folder = RelativeTo(parent, _searchOrigin);
+            folder = RelativeTo(parent, origin);
         else
             folder = parent;
 
         // Inside an archive: the archive, then the folder within it after an arrow, as the Windows app shows it
         if (ArchivePath.TryParse(parent, out var archive, out var inside, deviceId))
         {
-            var archiveShown = CoreData.Settings.SearchDisplayPathRelative ? RelativeTo(archive, _searchOrigin) : archive;
+            var archiveShown = CoreData.Settings.SearchDisplayPathRelative ? RelativeTo(archive, origin) : archive;
             folder = inside.Length > 0 ? $"{archiveShown} \u2192 {inside}" : archiveShown;
         }
 
         // Files right in the starting folder have no folder to show
         return item with { SearchFolder = folder.Length > 0 ? folder : null };
     }
+
+    /// <summary>Whether the listed folder is the open one and can be changed.</summary>
+    private bool IsListedFolderWritable => _lister?.CurrentPath == CurrentPath && _lister.CurrentLocation?.CanWriteLocation == true;
 
     private static string RelativeTo(string path, string origin)
     {
@@ -458,12 +459,11 @@ public sealed partial class ExplorerPaneViewModel
 
         _ = Task.Run(() =>
         {
-            HashSet<string> matches = [];
+            HashSet<string> matches;
 
             try
             {
-                foreach (var stat in AdbService.SearchContentsStreaming(device.ID, path, query, recursive: false, cts.Token, caseSensitive))
-                    matches.Add(stat.FullPath);
+                matches = ExplorerSearch.FindFolderContentMatches(device.ID, path, query, caseSensitive, cts.Token);
             }
             catch (OperationCanceledException)
             {

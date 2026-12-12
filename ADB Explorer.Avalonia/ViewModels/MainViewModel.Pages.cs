@@ -38,7 +38,21 @@ public sealed partial class MainViewModel
 
     private OperationsPageViewModel? _operationsPage;
 
-    public OperationsPageViewModel OperationsPage => _operationsPage ??= new(Queue);
+    public OperationsPageViewModel OperationsPage => _operationsPage ??= new(Queue) { OpenOnDevice = OpenOperationFolder };
+
+    /// <summary>An operation's device folder, from the Operations page: in this tab, on its device.</summary>
+    private void OpenOperationFolder(LogicalDeviceViewModel device, string path)
+    {
+        if (ReferenceEquals(SelectedDevice, device))
+        {
+            NavigateTo(ExplorerPaneViewModel.LocationOf(path));
+            return;
+        }
+
+        ShowExplorer();
+        SetPendingPath(path);
+        SelectedDevice = device;
+    }
 
     /// <summary>The Devices page's phones and tablets (USB, Wi-Fi, recovery), as the Windows app's first column.</summary>
     public ObservableCollection<LogicalDeviceViewModel> PhoneDevices { get; } = [];
@@ -212,7 +226,7 @@ public sealed partial class MainViewModel
                 Pane.LeavePage();
         }
 
-        Polling.PollServices = value is Navigation.SpecialLocation.Devices;
+        Polling.IsDevicesPage = value is Navigation.SpecialLocation.Devices;
 
         // As the Windows app: the terminal picks the first online device each time it opens
         if (value is Navigation.SpecialLocation.Terminal)

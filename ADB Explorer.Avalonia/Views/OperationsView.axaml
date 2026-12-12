@@ -21,14 +21,39 @@
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="TextBlock.cell">
-            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="Padding" Value="4,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style Selector="TextBlock.header">
-            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="Margin" Value="5,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <!--  As the Windows app's DataGrid headers: a separator at each one's end, which is also its resize grip  -->
+        <Style Selector="Border.columnHeader">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.columnHeader.dragged">
+            <Setter Property="Background" Value="{DynamicResource AppRowActiveBackground}" />
+            <Setter Property="ZIndex" Value="1" />
+        </Style>
+        <Style Selector="Thumb.columnResize">
+            <Setter Property="Width" Value="7" />
+            <Setter Property="Margin" Value="0,0,-4,0" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Cursor" Value="SizeWestEast" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <Rectangle
+                            Width="1"
+                            Margin="0,8"
+                            HorizontalAlignment="Center"
+                            Fill="{DynamicResource AppDividerBrush}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
         </Style>
         <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="0" />
@@ -89,37 +114,133 @@
 
         <!--  The columns scroll sideways together when the window is narrower than them, as the Windows app's grid  -->
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-            <DockPanel>
-                <!--  Column headers, as wide as the Windows app's defaults  -->
+            <!--  Shared column sizes: a column hidden from the header's menu takes no room in any row  -->
+            <DockPanel Grid.IsSharedSizeScope="True">
+                <!--  Column headers: drag one to move it, its edge to resize it, right-click to pick the columns  -->
                 <Grid
+                    x:Name="ColumnHeaders"
                     Height="32"
-                    ColumnDefinitions="50,250,180,200,200,70"
+                    Background="Transparent"
+                    ContextRequested="OnColumnsRequested"
                     DockPanel.Dock="Top">
-                    <c:AppIconView
-                        HorizontalAlignment="Center"
-                        Icon="Remote"
-                        Size="16"
-                        ToolTip.Tip="{x:Static strings:Resources.S_COLUMN_OP_TYPE}" />
-                    <TextBlock
-                        Grid.Column="1"
-                        Classes="header"
-                        Text="{x:Static strings:Resources.S_COLUMN_FILE_NAME}" />
-                    <TextBlock
-                        Grid.Column="2"
-                        Classes="header"
-                        Text="{x:Static strings:Resources.S_COLUMN_PROGRESS}" />
-                    <TextBlock
-                        Grid.Column="3"
-                        Classes="header"
-                        Text="{x:Static strings:Resources.S_COLUMN_SOURCE}" />
-                    <TextBlock
-                        Grid.Column="4"
-                        Classes="header"
-                        Text="{x:Static strings:Resources.S_COLUMN_DESTINATION}" />
-                    <TextBlock
-                        Grid.Column="5"
-                        Classes="header"
-                        Text="{x:Static strings:Resources.S_COLUMN_ADDED}" />
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="C0" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="C1" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="C2" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="C3" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="C4" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="C5" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="C6" />
+                    </Grid.ColumnDefinitions>
+                    <Border
+                        Classes="columnHeader"
+                        x:DataType="vm:OperationColumn"
+                        DataContext="{Binding TypeColumn}"
+                        Grid.Column="{Binding Index}"
+                        Width="{Binding Width}"
+                        IsVisible="{Binding IsVisible}">
+                        <Panel>
+                            <c:AppIconView
+                                HorizontalAlignment="Center"
+                                Icon="Remote"
+                                Size="16"
+                                ToolTip.Tip="{Binding Name}" />
+                            <Thumb
+                                Classes="columnResize"
+                                DragDelta="OnColumnResize"
+                                IsHitTestVisible="{Binding CanResize}" />
+                        </Panel>
+                    </Border>
+                    <Border
+                        Classes="columnHeader"
+                        x:DataType="vm:OperationColumn"
+                        DataContext="{Binding NameColumn}"
+                        Grid.Column="{Binding Index}"
+                        Width="{Binding Width}"
+                        IsVisible="{Binding IsVisible}">
+                        <Panel>
+                            <TextBlock Classes="header" Text="{Binding Name}" />
+                            <Thumb
+                                Classes="columnResize"
+                                DragDelta="OnColumnResize"
+                                IsHitTestVisible="{Binding CanResize}" />
+                        </Panel>
+                    </Border>
+                    <Border
+                        Classes="columnHeader"
+                        x:DataType="vm:OperationColumn"
+                        DataContext="{Binding ProgressColumn}"
+                        Grid.Column="{Binding Index}"
+                        Width="{Binding Width}"
+                        IsVisible="{Binding IsVisible}">
+                        <Panel>
+                            <TextBlock Classes="header" Text="{Binding Name}" />
+                            <Thumb
+                                Classes="columnResize"
+                                DragDelta="OnColumnResize"
+                                IsHitTestVisible="{Binding CanResize}" />
+                        </Panel>
+                    </Border>
+                    <Border
+                        Classes="columnHeader"
+                        x:DataType="vm:OperationColumn"
+                        DataContext="{Binding SourceColumn}"
+                        Grid.Column="{Binding Index}"
+                        Width="{Binding Width}"
+                        IsVisible="{Binding IsVisible}">
+                        <Panel>
+                            <TextBlock Classes="header" Text="{Binding Name}" />
+                            <Thumb
+                                Classes="columnResize"
+                                DragDelta="OnColumnResize"
+                                IsHitTestVisible="{Binding CanResize}" />
+                        </Panel>
+                    </Border>
+                    <Border
+                        Classes="columnHeader"
+                        x:DataType="vm:OperationColumn"
+                        DataContext="{Binding TargetColumn}"
+                        Grid.Column="{Binding Index}"
+                        Width="{Binding Width}"
+                        IsVisible="{Binding IsVisible}">
+                        <Panel>
+                            <TextBlock Classes="header" Text="{Binding Name}" />
+                            <Thumb
+                                Classes="columnResize"
+                                DragDelta="OnColumnResize"
+                                IsHitTestVisible="{Binding CanResize}" />
+                        </Panel>
+                    </Border>
+                    <Border
+                        Classes="columnHeader"
+                        x:DataType="vm:OperationColumn"
+                        DataContext="{Binding AddedColumn}"
+                        Grid.Column="{Binding Index}"
+                        Width="{Binding Width}"
+                        IsVisible="{Binding IsVisible}">
+                        <Panel>
+                            <TextBlock Classes="header" Text="{Binding Name}" />
+                            <Thumb
+                                Classes="columnResize"
+                                DragDelta="OnColumnResize"
+                                IsHitTestVisible="{Binding CanResize}" />
+                        </Panel>
+                    </Border>
+                    <Border
+                        Classes="columnHeader"
+                        x:DataType="vm:OperationColumn"
+                        DataContext="{Binding DeviceColumn}"
+                        Grid.Column="{Binding Index}"
+                        Width="{Binding Width}"
+                        IsVisible="{Binding IsVisible}">
+                        <Panel>
+                            <TextBlock Classes="header" Text="{Binding Name}" />
+                            <Thumb
+                                Classes="columnResize"
+                                DragDelta="OnColumnResize"
+                                IsHitTestVisible="{Binding CanResize}" />
+                        </Panel>
+                    </Border>
                 </Grid>
 
                 <ListBox
@@ -130,45 +251,148 @@
                     SelectionMode="Multiple">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:TransferOperation">
-                            <Grid ColumnDefinitions="50,250,180,200,200,70" ToolTip.Tip="{Binding Detail}">
+                            <Grid Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="C0" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="C1" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="C2" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="C3" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="C4" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="C5" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="C6" />
+                            </Grid.ColumnDefinitions>
+                                <!--  A failed operation's error can be copied, as in the Windows app  -->
+                                <Grid.ContextMenu>
+                                    <ContextMenu Opening="OnRowMenuOpening">
+                                        <MenuItem
+                                            Click="OnCopyError"
+                                            Header="{x:Static strings:Resources.S_BUTTON_COPY_TO_CLIP}" />
+                                    </ContextMenu>
+                                </Grid.ContextMenu>
                                 <!--  The operation type's icon, as the Windows app's OpIcon  -->
                                 <ContentControl
+                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TypeColumn.Index}"
+                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TypeColumn.Width}"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
-                                    Content="{Binding OperationName, Converter={x:Static c:OperationIcons.Converter}}" />
+                                    HorizontalContentAlignment="Center"
+                                    Content="{Binding OperationName, Converter={x:Static c:OperationIcons.Converter}}"
+                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TypeColumn.IsVisible}" />
                                 <TextBlock
-                                    Grid.Column="1"
+                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).NameColumn.Index}"
+                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).NameColumn.Width}"
                                     Classes="cell"
+                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).NameColumn.IsVisible}"
                                     Text="{Binding Title}" />
-                                <StackPanel
-                                    Grid.Column="2"
-                                    Margin="4,0"
+                                <!--  The Windows app's FileOpProgressTemplate: a past operation's mark, then its status's template  -->
+                                <Grid
+                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).ProgressColumn.Index}"
+                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).ProgressColumn.Width}"
                                     VerticalAlignment="Center"
-                                    Spacing="2">
-                                    <ProgressBar
-                                        IsIndeterminate="{Binding IsIndeterminate}"
-                                        IsVisible="{Binding IsRunning}"
-                                        Maximum="100"
-                                        Value="{Binding Percentage}" />
-                                    <TextBlock
-                                        FontSize="12"
-                                        Text="{Binding Detail}"
-                                        TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
+                                    ColumnDefinitions="Auto,*"
+                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).ProgressColumn.IsVisible}">
+                                    <c:AppIconView
+                                        Margin="4,0"
+                                        Foreground="{DynamicResource HistoryDeviceBottomBorderBrush}"
+                                        Icon="History"
+                                        IsVisible="{Binding IsPastOp}"
+                                        Size="16"
+                                        ToolTip.Tip="{x:Static strings:Resources.S_FILEOP_PREV}" />
+                                    <Panel Grid.Column="1" Margin="4,0">
+                                        <ProgressBar
+                                            IsIndeterminate="{Binding IsIndeterminate}"
+                                            IsVisible="{Binding IsRunning}"
+                                            Maximum="100"
+                                            Value="{Binding Percentage}" />
+                                        <TextBlock IsVisible="{Binding IsWaiting}" Text="{Binding StatusName}" />
+                                        <StackPanel IsVisible="{Binding IsSyncCompleted}">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <c:AppIconView
+                                                    Foreground="{DynamicResource NewDeviceAltBorder}"
+                                                    Icon="StatusCheckmark"
+                                                    Size="18" />
+                                                <TextBlock
+                                                    VerticalAlignment="Center"
+                                                    Text="{Binding CompletedFilesText}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Separator Margin="0,2" />
+                                            <TextBlock Text="{Binding CompletedStatsText}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel
+                                            IsVisible="{Binding IsShellCompleted}"
+                                            Orientation="Horizontal"
+                                            Spacing="4">
+                                            <c:AppIconView
+                                                Foreground="{DynamicResource NewDeviceAltBorder}"
+                                                Icon="StatusCheckmark"
+                                                Size="18" />
+                                            <TextBlock VerticalAlignment="Center" Text="{Binding CompletedMessage}" />
+                                        </StackPanel>
+                                        <StackPanel
+                                            IsVisible="{Binding IsCanceled}"
+                                            Orientation="Horizontal"
+                                            Spacing="4">
+                                            <c:AppIconView
+                                                Foreground="{DynamicResource TrashDriveAltBorder}"
+                                                Icon="StatusDismiss"
+                                                Size="18" />
+                                            <TextBlock VerticalAlignment="Center" Text="{Binding StatusName}" />
+                                        </StackPanel>
+                                        <StackPanel
+                                            IsVisible="{Binding HasFailed}"
+                                            Orientation="Horizontal"
+                                            Spacing="4">
+                                            <c:AppIconView
+                                                Foreground="{DynamicResource TrashDriveAltBorder}"
+                                                Icon="StatusDismiss"
+                                                Size="18" />
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                Text="{Binding Error}"
+                                                TextTrimming="CharacterEllipsis"
+                                                ToolTip.Tip="{Binding Error}" />
+                                        </StackPanel>
+                                    </Panel>
+                                </Grid>
+                                <!--  The folders open in the explorer, or on this computer, as the Windows app's links  -->
+                                <HyperlinkButton
+                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).SourceColumn.Index}"
+                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).SourceColumn.Width}"
+                                    Padding="4,0"
+                                    HorizontalContentAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).OpenSourceCommand}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).SourceColumn.IsVisible}"
+                                    ToolTip.Tip="{Binding FilePath.FullPath}">
+                                    <TextBlock Text="{Binding FilePath.FullPath}" TextTrimming="CharacterEllipsis" />
+                                </HyperlinkButton>
+                                <HyperlinkButton
+                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TargetColumn.Index}"
+                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TargetColumn.Width}"
+                                    Padding="4,0"
+                                    HorizontalContentAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).OpenTargetCommand}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TargetColumn.IsVisible}"
+                                    ToolTip.Tip="{Binding TargetPath.FullPath}">
+                                    <TextBlock Text="{Binding TargetPath.FullPath}" TextTrimming="CharacterEllipsis" />
+                                </HyperlinkButton>
                                 <TextBlock
-                                    Grid.Column="3"
+                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).AddedColumn.Index}"
+                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).AddedColumn.Width}"
                                     Classes="cell"
-                                    Text="{Binding FilePath.FullPath}"
-                                    ToolTip.Tip="{Binding FilePath.FullPath}" />
-                                <TextBlock
-                                    Grid.Column="4"
-                                    Classes="cell"
-                                    Text="{Binding TargetPath.FullPath}"
-                                    ToolTip.Tip="{Binding TargetPath.FullPath}" />
-                                <TextBlock
-                                    Grid.Column="5"
-                                    Classes="cell"
+                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).AddedColumn.IsVisible}"
                                     Text="{Binding Time}" />
+                                <TextBlock
+                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).DeviceColumn.Index}"
+                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).DeviceColumn.Width}"
+                                    Classes="cell"
+                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).DeviceColumn.IsVisible}"
+                                    Text="{Binding DeviceName}"
+                                    ToolTip.Tip="{Binding DeviceName}" />
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

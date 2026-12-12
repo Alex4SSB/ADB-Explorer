@@ -672,6 +672,11 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
         }
     }
 
+    /// <summary>What opening the device reads, at once and off the UI thread: its properties (brand, Android version),
+    /// adb features and shell identity. Then <see cref="SetAndroidVersion"/> shows the version.</summary>
+    public Task LoadOpenDetailsAsync()
+        => Task.WhenAll(Task.Run(LoadProps), Task.Run(() => AdbFeatures), Task.Run(GetOrLoadShellIdentity));
+
     #region Setter functions
 
     public void SetAndroidVersion()

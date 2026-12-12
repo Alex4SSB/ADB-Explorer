@@ -27,10 +27,12 @@ public class RecycleBinDeviceTests
     public void Recycle_ThenRestore_PutsTheItemBackInARemovedFolder()
     {
         var device = Device();
-        var folder = $"/sdcard/adbx-recycle-{Guid.NewGuid():N}";
+        // Shared storage on some phones refuses | and \ in names
+        var folder = $"/data/local/tmp/adbx-recycle-{Guid.NewGuid():N}";
         // A pipe is the index's field separator; unusual names must survive it
         var file = $"{folder}/a|b ünï.txt";
         Shell(device, $"mkdir -p '{folder}' && echo hi > '{file}'");
+        Assert.AreEqual("hi", Shell(device, $"cat '{file}'"), "Setup didn't create the file");
 
         try
         {
@@ -57,10 +59,11 @@ public class RecycleBinDeviceTests
     public void Recycle_NameWithBackslashes_IndexKeepsThePath()
     {
         var device = Device();
-        var folder = $"/sdcard/adbx-recycle-{Guid.NewGuid():N}";
+        var folder = $"/data/local/tmp/adbx-recycle-{Guid.NewGuid():N}";
         // The device's echo would end the line at \c and turn \n into a newline
         var file = $@"{folder}/a\cb\nd.txt";
         Shell(device, $"mkdir -p '{folder}' && printf 'hi' > '{file}'");
+        Assert.AreEqual("hi", Shell(device, $"cat '{file}'"), "Setup didn't create the file");
 
         try
         {

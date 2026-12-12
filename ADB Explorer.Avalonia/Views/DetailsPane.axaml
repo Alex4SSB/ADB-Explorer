@@ -37,6 +37,17 @@
                     Text="{Binding Value}"
                     TextTrimming="CharacterEllipsis"
                     ToolTip.Tip="{Binding Value}" />
+                <HyperlinkButton
+                    Grid.Column="2"
+                    Padding="4,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Command="{Binding Action}"
+                    CommandParameter="{Binding ActionParameter}"
+                    Content="{Binding ActionText}"
+                    FontSize="12"
+                    IsVisible="{Binding Action, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    ToolTip.Tip="{Binding ActionTip}" />
             </Grid>
         </DataTemplate>
     </UserControl.DataTemplates>

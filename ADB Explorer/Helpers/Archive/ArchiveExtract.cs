@@ -227,9 +227,7 @@ public static partial class ArchiveExtract
         string internalPath,
         CancellationToken cancellationToken = default)
     {
-        internalPath = ArchivePath.NormalizeInternal(internalPath);
-        var toc = ArchiveListing.GetOrFetchToc(deviceId, archivePath, cancellationToken);
-        return BuildFolderTreeFromEntries(internalPath, ArchivePath.Join(archivePath, internalPath), toc.Entries);
+        return FolderTrees.InArchive(deviceId, archivePath, internalPath, cancellationToken);
     }
 
     /// <summary>Entries under <paramref name="internalDirectory"/> (files and nested dirs), excluding the directory marker itself.</summary>
@@ -277,73 +275,6 @@ public static partial class ArchiveExtract
             throw new IOException(string.IsNullOrWhiteSpace(detail)
                 ? $"Failed to extract from {archivePath}"
                 : $"Failed to extract from {archivePath}: {detail.Trim()}");
-        }
-    }
-
-    /// <summary>Extracts <paramref name="candidateMembers"/> to a temp staging dir and greps them for
-    /// <paramref name="query"/> (literal); returns the internal paths of members whose content matched.</summary>
-    public static IReadOnlyList<string> SearchMemberContents(
-        string deviceId,
-        ArchiveFamily family,
-        string archivePath,
-        IReadOnlyList<string> candidateMembers,
-        string query,
-        bool caseSensitive,
-        CancellationToken cancellationToken)
-    {
-        if (candidateMembers.Count == 0)
-            return [];
-
-        var stagingRoot = CreateStagingRoot(deviceId, cancellationToken);
-        var contentRoot = FileHelper.ConcatPaths(stagingRoot, "content");
-
-        try
-        {
-            ShellFileOperation.MakeDirs(deviceId, [contentRoot]).GetAwaiter().GetResult();
-
-            if (family is ArchiveFamily.Zip)
-            {
-                ExtractZipMembersInto(deviceId, archivePath, contentRoot, candidateMembers, cancellationToken, allowMissingMembers: true);
-            }
-            else
-            {
-                var toc = ArchiveListing.GetOrFetchToc(deviceId, archivePath, cancellationToken);
-                var members = candidateMembers;
-                if (toc.UsesDotSlashPrefix)
-                    members = [.. members.Select(m => m.StartsWith("./", StringComparison.Ordinal) ? m : "./" + m)];
-
-                ExtractTar(deviceId, archivePath, contentRoot, members, cancellationToken, out _, out _);
-            }
-
-            var grep = ShellCommands.TranslateCommand("grep");
-            string[] caseArg = caseSensitive ? [] : ["-i"];
-            string[] grepArgs =
-            [
-                "-r", "-l", "-I", "-F",
-                .. caseArg,
-                "--", AdbService.EscapeAdbShellString(query),
-                AdbService.EscapeAdbShellString(contentRoot),
-                "2>/dev/null",
-            ];
-
-            var prefix = contentRoot.TrimEnd('/') + "/";
-            List<string> matchedMembers = [];
-
-            foreach (var line in AdbService.ExecuteDeviceAdbCommandAsync(deviceId, "shell", cancellationToken, [grep, .. grepArgs]))
-            {
-                if (string.IsNullOrWhiteSpace(line))
-                    continue;
-
-                var staged = line.Trim();
-                if (staged.StartsWith(prefix, StringComparison.Ordinal))
-                    matchedMembers.Add(ArchivePath.NormalizeInternal(staged[prefix.Length..]));
-            }
-
-            return matchedMembers;
-        }
-        finally
-        {
-            CleanupStaging(deviceId, stagingRoot, CancellationToken.None);
         }
     }
 
@@ -404,46 +335,8 @@ public static partial class ArchiveExtract
     /// Maps TOC descendants of <paramref name="internalPath"/> onto absolute paths under <paramref name="extractedRoot"/>.
     /// Intermediate directories are included so nested folders are not mistaken for empty files.
     /// </summary>
-    public static FolderTree[] BuildFolderTreeFromEntries(
-        string internalPath,
-        string extractedRoot,
-        IReadOnlyList<ArchiveEntry> entries)
-    {
-        internalPath = ArchivePath.NormalizeInternal(internalPath);
-        var prefix = string.IsNullOrEmpty(internalPath) ? "" : internalPath + "/";
-        var result = new Dictionary<string, FolderTree>(StringComparer.Ordinal);
-
-        foreach (var entry in GetDescendantEntries(entries, internalPath))
-        {
-            string? relative;
-            if (string.IsNullOrEmpty(prefix))
-                relative = entry.Path;
-            else if (entry.Path.StartsWith(prefix, StringComparison.Ordinal))
-                relative = entry.Path[prefix.Length..];
-            else
-                relative = null;
-
-            if (string.IsNullOrEmpty(relative))
-                continue;
-
-            var segments = relative.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            var accumulated = "";
-            for (var i = 0; i < segments.Length; i++)
-            {
-                accumulated = i == 0 ? segments[0] : accumulated + "/" + segments[i];
-                var absolute = FileHelper.ConcatPaths(extractedRoot, accumulated);
-                var isLast = i == segments.Length - 1;
-                var isFolder = !isLast || entry.IsDirectory;
-
-                if (isFolder)
-                    result.TryAdd(absolute, new FolderTree(absolute, null, entry.Modified.ToUnixTime()));
-                else
-                    result[absolute] = new FolderTree(absolute, entry.Size, entry.Modified.ToUnixTime());
-            }
-        }
-
-        return [.. result.Values];
-    }
+    public static FolderTree[] BuildFolderTreeFromEntries(string internalPath, string extractedRoot, IReadOnlyList<ArchiveEntry> entries)
+        => FolderTrees.FromArchiveEntries(internalPath, extractedRoot, entries);
 
     /// <summary>
     /// Extracts named tar members into <paramref name="destDir"/> (created if needed).

@@ -144,7 +144,7 @@ public static class DialogService
     /// otherwise names to replace (skip the rest of the conflict set).
     /// </summary>
     public static async Task<IReadOnlyList<string>?> ShowPerFileConflictResolution(
-        IEnumerable<Helpers.FileMergeHelper.ConflictComparisonInfo> comparisons,
+        IEnumerable<ConflictComparisonInfo> comparisons,
         string title,
         string sourcePath,
         string destinationPath)

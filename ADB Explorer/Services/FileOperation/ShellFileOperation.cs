@@ -273,7 +273,8 @@ public static partial class ShellFileOperation
         if (op.OperationName is FileOperation.OperationType.Recycle)
         {
             TrashIndexer indexer = new(op.RecycleName, op.FilePath.FullPath, op.DateModified);
-            WriteLine(op.Device, op.IndexerPath, AdbService.EscapeAdbShellString(indexer.ToString()));
+            var deviceId = op.Device.ID;
+            Task.Run(() => RecycleBin.WriteIndex(deviceId, indexer));
 
             if (TrashHelper.GetTrashDrive(op.Device) is { } trash)
             {

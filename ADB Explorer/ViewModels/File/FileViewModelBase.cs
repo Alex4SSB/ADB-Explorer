@@ -150,10 +150,11 @@ public partial class FileViewModelBase : ObservableObject
 
     public void UpdateRenameLegality(string text, DriveRestrictions restrictions)
     {
-        IsRenameUnixLegal = FileHelper.FileNameLegal(text, RenameTarget.Unix);
-        IsRenameNamingLegal = FileHelper.FileNameLegal(text, RenameTarget.RestrictedNaming);
-        IsRenameWindowsLegal = FileHelper.FileNameLegal(text, RenameTarget.Windows);
-        IsRenameDriveRootLegal = FileHelper.FileNameLegal(text, RenameTarget.WinRoot);
+        var legality = RenameCheck.Legality(text);
+        IsRenameUnixLegal = legality.UnixLegal;
+        IsRenameNamingLegal = legality.NamingLegal;
+        IsRenameWindowsLegal = legality.WindowsLegal;
+        IsRenameDriveRootLegal = legality.DriveRootLegal;
 
         var fullName = Data.Settings.ShowExtensions
             ? text
@@ -172,7 +173,7 @@ public partial class FileViewModelBase : ObservableObject
         else
         {
             CancelUniqueNameCheck();
-            IsRenameUnique = !Data.DirList.FileList.Except([_file]).Any(f => f.FullName.Equals(fullName, comparison));
+            IsRenameUnique = RenameCheck.IsUnique(fullName, Data.DirList.FileList.Except([_file]).Select(f => f.FullName), restrictions);
         }
     }
 

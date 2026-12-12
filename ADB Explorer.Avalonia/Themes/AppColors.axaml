@@ -18,6 +18,7 @@
             <SolidColorBrush x:Key="NewDeviceAltBorder" Color="#228B22" />
             <SolidColorBrush x:Key="TempDriveAltBorder" Color="#A349A4" />
             <SolidColorBrush x:Key="TrashDriveAltBorder" Color="#FF4500" />
+            <SolidColorBrush x:Key="HistoryDeviceBottomBorderBrush" Color="#FFABA673" />
             <SolidColorBrush x:Key="AppFlatButtonHoverBackground" Color="#0FFFFFFF" />
             <SolidColorBrush x:Key="AppFlatButtonPressedBackground" Color="#0AFFFFFF" />
         </ResourceDictionary>
@@ -37,6 +38,7 @@
             <SolidColorBrush x:Key="NewDeviceAltBorder" Color="#1B701B" />
             <SolidColorBrush x:Key="TempDriveAltBorder" Color="#813A82" />
             <SolidColorBrush x:Key="TrashDriveAltBorder" Color="#EB3324" />
+            <SolidColorBrush x:Key="HistoryDeviceBottomBorderBrush" Color="#FF7A7653" />
             <SolidColorBrush x:Key="AppFlatButtonHoverBackground" Color="#0A000000" />
             <SolidColorBrush x:Key="AppFlatButtonPressedBackground" Color="#06000000" />
         </ResourceDictionary>

@@ -2,137 +2,68 @@ using Microsoft.Extensions.Hosting;
 
 namespace ADB_Explorer.Services;
 
+/// <summary>Runs Core's <see cref="DevicePoller"/> for the Windows app while it's up.</summary>
 public class DevicePollingService : BackgroundService
 {
-    private static bool _isDevicesPage = true;
-
-    private static int pollingInterval => _isDevicesPage ? 500 : 2000;
+    // The app opens on the Devices page
+    private static readonly WpfDevicePoller Poller = new() { IsDevicesPage = true };
 
     public DevicePollingService()
     {
         Data.CurrentPage.PropertyChanged += (s, e) =>
         {
-            _isDevicesPage = Data.CurrentPage.Value == typeof(DevicesPage);
+            Poller.IsDevicesPage = Data.CurrentPage.Value == typeof(DevicesPage);
         };
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested && !App.IsShuttingDown)
-        {
-            try
-            {
-                if (!Data.RuntimeSettings.IsPollingStopped
-                    && AdbHelper.CurrentAdbState.Status is AdbStatus.Valid
-                    && Data.DevicesObject is not null)
-                {
-                    await PollAsync(stoppingToken);
-                }
+    // The host starts on the UI thread, which the polls must not run on
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.Run(() => Poller.RunAsync(stoppingToken), stoppingToken);
 
-                await Task.Delay(pollingInterval, stoppingToken);
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception e)
-            {
-                // A single failed poll must not fault the background service, which would stop polling permanently
-#if !DEPLOY
-                DebugLog.PrintLine($"Device polling failed: {e.Message}");
-#endif
-                try
-                {
-                    await Task.Delay(pollingInterval, stoppingToken);
-                }
-                catch (OperationCanceledException) { }
-            }
-        }
-    }
-
-    private static Task PollAsync(CancellationToken cancellationToken)
-    {
-        if (cancellationToken.IsCancellationRequested || App.IsShuttingDown)
-            return Task.CompletedTask;
-
-        if (Data.Settings.PollDevices)
-        {
-            RefreshDevices(cancellationToken);
-        }
-
-        if (Data.Settings.PollBattery)
-        {
-            DeviceHelper.UpdateDevicesBatInfo(cancellationToken);
-        }
-
-        if (Data.FileActions.IsDriveViewVisible && Data.Settings.PollDrives)
-        {
-            FileActionLogic.RefreshDrives(true, cancellationToken);
-        }
-
-        return Task.CompletedTask;
-    }
-
+    /// <inheritdoc cref="DevicePoller.RefreshDevices"/>
     public static void RefreshDevices(CancellationToken cancellationToken)
     {
-        if (Data.DevicesObject is null)
-            return;
+        if (Data.DevicesObject is not null)
+            Poller.RefreshDevices(cancellationToken);
+    }
 
-        var snapshots = AdbService.GetDevices(cancellationToken)?.ToList();
-        if (snapshots is null)
-            return;
+    /// <summary>What only the Windows app does around the shared poll: WSA, its device list setup and drive refresh.</summary>
+    private sealed class WpfDevicePoller() : DevicePoller(null!)
+    {
+        // The devices object is made only once ADB is valid, after the poller
+        protected override Devices Devices => Data.DevicesObject;
 
-        ListDevices(snapshots);
-        DeviceHelper.HandleEmulatorPostPoll(snapshots);
+        protected override MdnsService? Mdns => Data.MdnsService;
 
-        if (Data.Settings.EnableWsa)
-            DeviceHelper.ConnectWsaDevice();
+        protected override LogicalDeviceViewModel? ActiveDevice => Data.ActiveDevice;
 
-        DeviceHelper.UpdateDevicesRootAccess();
-        DeviceHelper.RecoverWifiTransports();
+        protected override bool CanPoll => !App.IsShuttingDown
+            && !Data.RuntimeSettings.IsPollingStopped
+            && AdbHelper.CurrentAdbState.Status is AdbStatus.Valid
+            && Data.DevicesObject is not null;
 
-        if (!_isDevicesPage)
-            return;
+        protected override void ShowDevices(List<LogicalDeviceViewModel> devices) => DeviceHelper.DeviceListSetup(devices);
 
-        Data.DevicesObject.UpdateLogicalIp();
-        DeviceHelper.UpdateDevicesLinks();
-
-        if (Data.MdnsService?.State is MdnsService.MdnsState.Running)
-            DeviceHelper.ListServices(WiFiPairingService.GetServices(cancellationToken), cancellationToken);
-
-        DeviceHelper.UpdateWsaPkgStatus();
-
-        if (Data.Settings.EnableEmulatorDiscovery)
+        protected override void OnDevicesPolled(IReadOnlyList<DeviceSnapshot> snapshots)
         {
-            DeviceHelper.UpdateEmulatorPackages();
-            DeviceHelper.UpdateEmulatorPackageStatus();
+            DeviceHelper.RefreshEmulatorPackageVisibility();
+
+            if (Data.Settings.EnableWsa)
+                DeviceHelper.ConnectWsaDevice();
+        }
+
+        protected override void OnDevicesPagePolled() => DeviceHelper.UpdateWsaPkgStatus();
+
+        protected override void PollDrives(CancellationToken cancellationToken)
+        {
+            if (Data.FileActions.IsDriveViewVisible)
+                FileActionLogic.RefreshDrives(true, cancellationToken);
+        }
+
+        protected override void OnPollFailed(Exception e)
+        {
+#if !DEPLOY
+            DebugLog.PrintLine($"Device polling failed: {e.Message}");
+#endif
         }
     }
-
-    private static void ListDevices(IEnumerable<DeviceSnapshot> snapshots)
-    {
-        if (snapshots is null)
-            return;
-
-        var list = snapshots.ToList();
-
-        // A serial read late (its first read failed) regroups the devices even if the list itself is unchanged
-        var serialsResolved = AdbService.ResolveRemoteSerials(list, CancellationToken.None);
-        list = AdbService.ApplyLockStates(list, CancellationToken.None);
-        if (!serialsResolved && !Data.DevicesObject.DevicesChanged(list))
-            return;
-
-        // Construct device VMs on the UI thread so InitDeviceDrives / CollectionViews stay dispatcher-affine.
-        App.SafeInvoke(() =>
-        {
-            var deviceVMs = list.Select(s => new LogicalDeviceViewModel(LogicalDevice.From(s))).ToList();
-            DeviceHelper.DeviceListSetup(deviceVMs);
-
-            if (!Data.Settings.AutoRoot)
-                return;
-
-            foreach (var item in Data.DevicesObject.LogicalDeviceViewModels.Where(device => device.Root is RootStatus.Unchecked).ToList())
-            {
-                item.EnableRoot(true);
-            }
-        });
-    }
 }
-

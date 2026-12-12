@@ -170,6 +170,10 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
     [ObservableProperty]
     public partial FileOpFilter.FilterType[] FileOpFilters { get; set; } = [];
 
+    /// <summary>The Operations page's columns: shown, order and width.</summary>
+    [ObservableProperty]
+    public partial FileOpColumnState[] FileOpColumns { get; set; } = [];
+
     /// <summary>Files per second each phone creates in shared storage, keyed like <see cref="CustomDeviceNames"/>; see <see cref="Services.SharedStorageRates"/>.</summary>
     public Dictionary<string, double> SharedStorageFileRates { get; set; } = [];
 

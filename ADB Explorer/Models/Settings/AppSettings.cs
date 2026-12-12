@@ -125,9 +125,6 @@ public partial class AppSettings : AppSettingsBase
         }
     }
 
-    [ObservableProperty]
-    public partial FileOpColumnState[] FileOpColumns { get; set; } = [];
-
     #region graphics
 
     [JsonIgnore]

@@ -245,7 +245,8 @@ public static class PathHelper
 
     private static readonly Func<string, bool> FileNamePredicateUnix = (name) =>
         name.Length > 0
-        && name is not "." and not "..";
+        && name is not "." and not ".."
+        && !name.Contains('/');
 
     public static bool FileNameLegal(string fileName, RenameTarget target)
         => FileNameLegal([fileName], target);

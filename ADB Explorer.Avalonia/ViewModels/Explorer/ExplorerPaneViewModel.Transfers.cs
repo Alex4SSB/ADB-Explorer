@@ -26,16 +26,27 @@ public sealed partial class ExplorerPaneViewModel
         if (items.Count == 0 || await Prompts.PickPathAsync(Strings.Resources.S_PULL_ACTION, file: false) is not { } folder)
             return;
 
-        var taken = items.Where(i => Path.Exists(Path.Combine(folder, i.FullName))).Select(i => i.FullName).ToList();
-        if (taken.Count > 0 && !await ConfirmReplace(taken))
-            return;
-
         var parent = items[0].ParentPath;
+        var asked = items.Count;
+        var conflicts = items.Select(i => LocalConflict(i, folder)).OfType<ConflictComparisonInfo>().ToList();
+        if (conflicts.Count > 0)
+        {
+            if (await Prompts.ResolveConflictsAsync(parent, folder, conflicts) is not { } replace)
+                return;
+
+            items = [.. items.Where(i => replace.Contains(i.FullName) || !conflicts.Any(c => c.Name == i.FullName))];
+            if (items.Count == 0)
+                return;
+        }
+
         var title = Title(Strings.Resources.S_PULL_ACTION, items.Count, items[0].FullName);
         if (!items.Any(i => ArchivePath.IsArchivePath(i.FullPath, device.ID)))
         {
             Enqueue(new(FileOperationBase.OperationType.Pull, device, title, parent, folder,
-                token => BatchRoot(parent, FilePathType.Android, items.Select(i => SyncTransfer.DeviceTree(device.ID, i, token)))));
+                token => BatchRoot(parent, FilePathType.Android, items.Select(i => SyncTransfer.DeviceTree(device.ID, i, token))))
+            {
+                FilesSkipped = asked - items.Count,
+            });
 
             return;
         }
@@ -46,6 +57,7 @@ public sealed partial class ExplorerPaneViewModel
             token => BatchRoot(stagingRoot, FilePathType.Android, items.Select(i => SyncTransfer.DeviceTree(device.ID, StageMember(device, i, stagingRoot, token), token))))
         {
             Cleanup = () => ArchiveStaging.CleanupStaging(device.ID, stagingRoot),
+            FilesSkipped = asked - items.Count,
         });
     }
 
@@ -85,13 +97,21 @@ public sealed partial class ExplorerPaneViewModel
     /// <param name="listing">The folder's items, or null to read its names from the device.</param>
     private async Task PushPaths(LogicalDeviceViewModel device, IReadOnlyList<string> paths, string folder, IReadOnlyList<FileItem>? listing)
     {
-        var names = paths.Select(Path.GetFileName).OfType<string>().ToList();
-        var existing = await FolderNames(device, folder, listing);
-        var taken = names.Where(existing.Contains).ToList();
-        if (taken.Count > 0 && !await ConfirmReplace(taken))
-            return;
-
         var parent = Path.GetDirectoryName(paths[0]) ?? "";
+        var asked = paths.Count;
+        var existing = await FolderEntries(device, folder, listing);
+        List<ConflictComparisonInfo> conflicts = [.. paths.Select(p => PushConflict(p, existing)).OfType<ConflictComparisonInfo>()];
+        if (conflicts.Count > 0)
+        {
+            if (Prompts is null || await Prompts.ResolveConflictsAsync(parent, folder, conflicts) is not { } replace)
+                return;
+
+            paths = [.. paths.Where(p => replace.Contains(Path.GetFileName(p)) || !existing.ContainsKey(Path.GetFileName(p)))];
+            if (paths.Count == 0)
+                return;
+        }
+
+        var names = paths.Select(Path.GetFileName).OfType<string>().ToList();
         var title = Title(Strings.Resources.S_BUTTON_PUSH, paths.Count, names[0]);
         TransferOperation operation;
         if (ArchivePath.TryParse(folder, out var archive, out var inside, device.ID))
@@ -117,6 +137,8 @@ public sealed partial class ExplorerPaneViewModel
                 _ => BatchRoot(parent, FilePathType.Windows, paths.Select(SyncFile.FromLocal)));
         }
 
+        operation.FilesSkipped = asked - paths.Count;
+
         // The open folder shows what was pushed into it
         operation.WhenFinished(_ =>
         {
@@ -141,14 +163,55 @@ public sealed partial class ExplorerPaneViewModel
         }
     }
 
-    private Task<bool> ConfirmReplace(List<string> names)
+    /// <summary>What the conflict dialogs show of an item and the one its name is taken by.</summary>
+    private static ConflictComparisonInfo Conflict(string name, bool isDirectory, long? sourceSize, DateTime? sourceTime, long? destSize, DateTime? destTime)
     {
-        var shown = string.Join(Environment.NewLine, names.Take(5));
-        if (names.Count > 5)
-            shown += Environment.NewLine + "…";
+        var sourceUtc = sourceTime?.ToUniversalTime();
+        var destUtc = destTime?.ToUniversalTime();
+        var identical = !isDirectory
+            && sourceSize is not null && sourceSize == destSize
+            && sourceUtc is { } s && destUtc is { } d && Math.Abs((s - d).TotalSeconds) < 2;
 
-        return Prompts!.ConfirmAsync(Strings.Resources.S_MERGE_OR_REPLACE, shown, Strings.Resources.S_REPLACE);
+        return new(name, isDirectory, sourceSize, sourceUtc, destSize, destUtc, identical);
     }
+
+    /// <summary>The conflict of a pulled item with what's in the local folder, if its name is taken there.</summary>
+    private static ConflictComparisonInfo? LocalConflict(FileClassBase item, string folder)
+    {
+        var target = Path.Combine(folder, item.FullName);
+        if (Directory.Exists(target))
+            return Conflict(item.FullName, true, null, item.ModifiedTime, null, Directory.GetLastWriteTimeUtc(target));
+
+        if (!File.Exists(target))
+            return null;
+
+        var local = new FileInfo(target);
+
+        return Conflict(item.FullName, item.IsDirectory, item.Size, item.ModifiedTime, local.Length, local.LastWriteTimeUtc);
+    }
+
+    /// <summary>The conflict of a pushed local item with the device folder's item of its name, if there is one.</summary>
+    private static ConflictComparisonInfo? PushConflict(string path, IReadOnlyDictionary<string, FolderEntry> existing)
+    {
+        var name = Path.GetFileName(path);
+        if (!existing.TryGetValue(name, out var dest))
+            return null;
+
+        if (Directory.Exists(path))
+            return Conflict(name, true, null, Directory.GetLastWriteTimeUtc(path), null, dest.Modified);
+
+        var local = new FileInfo(path);
+
+        return Conflict(name, dest.IsDirectory, local.Length, local.LastWriteTimeUtc, dest.Size, dest.Modified);
+    }
+
+    /// <summary>The conflicts of items moved on the device with the folder's items of their names.</summary>
+    private static List<ConflictComparisonInfo> DeviceConflicts(IEnumerable<FileItem> items, IReadOnlyDictionary<string, FolderEntry> existing)
+        => [.. items.Where(i => existing.ContainsKey(i.Name)).Select(i =>
+        {
+            var dest = existing[i.Name];
+            return Conflict(i.Name, i.IsFolderLike || dest.IsDirectory, i.Size, i.Modified, dest.Size, dest.Modified);
+        })];
 
     /// <summary>A folder standing for the items' parent, so several items go as one tree, as the Windows app's batches do.</summary>
     private static SyncFile BatchRoot(string parentPath, FilePathType pathType, IEnumerable<SyncFile> items)

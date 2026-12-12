@@ -100,6 +100,7 @@ public partial class ExplorerPaneView : UserControl
             ("Ctrl+V", pane.PasteCommand),
             ("Ctrl+Shift+C", pane.CopyItemPathCommand),
             ("Shift+F10", pane.InstallPackagesCommand),
+            ("Ctrl+O", pane.SearchApkOnWebCommand),
         ];
 
         FileList.KeyBindings.Clear();

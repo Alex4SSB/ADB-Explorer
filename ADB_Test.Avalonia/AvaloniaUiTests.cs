@@ -248,6 +248,63 @@ public partial class AvaloniaUiTests
         }
     }
 
+    /// <summary>
+    /// A pull onto a taken name, skipped, says so on the Operations page as "1 of 2",
+    /// and the entry's source link opens its device folder, as the Windows app's.
+    /// </summary>
+    [TestMethod]
+    public void Operations_SkippedCountAndSourceLink()
+    {
+        var target = Directory.CreateTempSubdirectory("adbx-ui-ops-").FullName;
+
+        try
+        {
+            File.WriteAllText(Path.Combine(target, FileA), "taken");
+            Select($"{FileA}|{FileB}");
+            Assert.AreEqual("ok", App.Send($"pull {target}"));
+            Assert.AreNotEqual("none", WaitDialog(open: true), "The pull didn't ask about the taken name");
+            Assert.AreEqual("ok", App.Send("conflict Skip"));
+
+            var operations = App.SendUntil("operations", r => r.Split('|').Last().StartsWith($"Pull:Completed:Pull: {FileB}:"), ActionTimeout);
+            StringAssert.EndsWith(operations, ":1", operations);
+            Assert.AreEqual("taken", File.ReadAllText(Path.Combine(target, FileA)));
+            Assert.IsTrue(File.Exists(Path.Combine(target, FileB)), $"{FileB} wasn't pulled");
+
+            Assert.AreEqual("ok", App.Send("page Operations"));
+            Assert.AreEqual("ok", App.Send("opsopen source"));
+            StringAssert.Contains(App.SendUntil("state", r => r.Contains("page=Explorer "), ActionTimeout), $"location=:{_root} ");
+        }
+        finally
+        {
+            Directory.Delete(target, true);
+        }
+    }
+
+    /// <summary>Dot-named items show only with Show hidden items on, as in the Windows app.</summary>
+    [TestMethod]
+    public void List_HiddenItemsFollowTheToggle()
+    {
+        Shell($"touch '{_root}/.hidden_item'");
+
+        try
+        {
+            Assert.AreEqual("ok", App.Send("showhidden false"));
+            GoTo(_root, TopCount);
+
+            Assert.AreEqual("ok", App.Send("showhidden true"));
+            App.SendUntil("state", r => r.Contains($" items={TopCount + 1} "), ActionTimeout);
+            StringAssert.Contains(App.Send("state"), $" items={TopCount + 1} ");
+
+            Assert.AreEqual("ok", App.Send("showhidden false"));
+            StringAssert.Contains(App.SendUntil("state", r => r.Contains($" items={TopCount} "), ActionTimeout), $" items={TopCount} ");
+        }
+        finally
+        {
+            App.Send("showhidden false");
+            Shell($"rm -f '{_root}/.hidden_item'");
+        }
+    }
+
     [TestMethod]
     public void Key_CtrlA_SelectsAllInListOnly()
     {

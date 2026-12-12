@@ -31,72 +31,6 @@ public static partial class DeviceHelper
         collectionView.SortDescriptions.Add(new SortDescription(nameof(DeviceViewModel.Type), ListSortDirection.Ascending));
     }
 
-    public static void UpdateDevicesBatInfo(CancellationToken cancellationToken)
-    {
-        var active = Data.ActiveDevice;
-        active?.UpdateBattery(cancellationToken);
-
-        if (DateTime.Now - Data.DevicesObject.LastUpdate <= AdbExplorerConst.BATTERY_UPDATE_INTERVAL && Data.CurrentPage.Value != typeof(DevicesPage))
-            return;
-
-        var items = Data.DevicesObject.LogicalDeviceViewModels.Where(device => device.ID != active?.ID).ToList();
-        foreach (var item in items)
-        {
-            item.UpdateBattery(cancellationToken);
-        }
-
-        Data.DevicesObject.LastUpdate = DateTime.Now;
-    }
-
-    private static int _linksRefreshing;
-
-    /// <summary>Reads all devices' Wi-Fi rates and MTP state at once, off the poll; skipped while the previous round still runs.</summary>
-    public static void UpdateDevicesLinks()
-    {
-        if (Interlocked.Exchange(ref _linksRefreshing, 1) == 1)
-            return;
-
-        // Snapshot on the UI thread, where UIList changes
-        List<LogicalDeviceViewModel> devices = [];
-        App.SafeInvoke(() => devices = Data.DevicesObject.LogicalDeviceViewModels.ToList());
-
-        Task.Run(() =>
-        {
-            try
-            {
-                Parallel.ForEach(devices, device =>
-                {
-                    device.RefreshWifiSpeeds();
-                    device.RefreshMtp();
-                });
-            }
-            finally
-            {
-                Volatile.Write(ref _linksRefreshing, 0);
-            }
-        });
-    }
-
-    public static void UpdateDevicesRootAccess()
-    {
-        var devices = Data.DevicesObject.LogicalDeviceViewModels
-            .Where(d => d.Status is DeviceStatus.Ok && d.Root is RootStatus.Unchecked && d.IsShellIdentityStale())
-            .ToList();
-        foreach (var device in devices)
-        {
-            var identity = AdbService.GetShellIdentity(device.ID);
-            bool root = identity?.IsRoot ?? false;
-            bool rootDisabled = Data.DevicesObject.RootDevices.Contains(device.ID);
-            App.SafeInvoke(() =>
-            {
-                device.SetShellIdentity(identity);
-                device.SetRootStatus(root ? RootStatus.Enabled
-                    : rootDisabled ? RootStatus.Disabled
-                        : RootStatus.Unchecked);
-            });
-        }
-    }
-
     /// <summary>Devices of past file ops, so a reconnecting device gets its old object (and its ops) back.</summary>
     private static IEnumerable<LogicalDeviceViewModel> PastFileOpDevices()
     {
@@ -205,13 +139,7 @@ public static partial class DeviceHelper
 
         if (Data.DevicesObject.Current is null)
         {
-            var available = devices.ToList();
-            if (available.Count == 1)
-                device = available[0];
-            else if (string.IsNullOrEmpty(Data.Settings.LastDevice))
-                device = available.FirstOrDefault();
-            else
-                device = available.FirstOrDefault(d => d.Name == Data.Settings.LastDevice);
+            device = Devices.PickDeviceToOpen(devices.ToList());
         }
         else
             device = Data.DevicesObject.Current;
@@ -253,9 +181,7 @@ public static partial class DeviceHelper
         // Props (getprop) is needed by CombineDisplayNames (BrandName) and SetAndroidVersion.
         // AdbFeatures is needed for sync/list size capability checks.
         // GetInternalStorage (readlink) is independent and updates the internal drive path.
-        var propsTask = Task.Run(device.LoadProps);
-        var featuresTask = Task.Run(() => device.AdbFeatures);
-        var shellTask = Task.Run(() => device.GetOrLoadShellIdentity());
+        var detailsTask = device.LoadOpenDetailsAsync();
 
         internalDrive.UpdateInternalStorage(device.ID);
 
@@ -266,9 +192,7 @@ public static partial class DeviceHelper
         // Suspend until Props is loaded without blocking the UI thread.
         // CombineDisplayNames and DriveViewNav must run after Props so that
         // BrandName and CurrentDisplayNames are populated before breadcrumbs render.
-        await propsTask;
-        await featuresTask;
-        await shellTask;
+        await detailsTask;
 
         // Not Data.DevicesObject.Current - this tab's own device never changes underneath it, and
         // checking the app-wide current device would abandon this tab whenever another one opened

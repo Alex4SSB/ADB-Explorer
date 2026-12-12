@@ -70,8 +70,8 @@ public partial class MainWindow
         }
 
         var focused = ViewModel?.Pane;
-        MarkFocused(FirstPaneView, split is not null && ReferenceEquals(focused, tab));
-        MarkFocused(SecondPaneView, split is not null && ReferenceEquals(focused, split));
+        MarkFocused(FirstPaneView, split is not null, ReferenceEquals(focused, tab));
+        MarkFocused(SecondPaneView, split is not null, ReferenceEquals(focused, split));
     }
 
     /// <summary>Whether the split host shows a split, and stacked; changed only when that does, so a resized split keeps its sizes.</summary>
@@ -177,11 +177,10 @@ public partial class MainWindow
         Grid.SetColumn(control, stacked ? 0 : index);
     }
 
-    private static void MarkFocused(ExplorerPaneView view, bool focused)
+    /// <summary>In a split view the focused pane is tinted and the other shadowed at its edges; a single pane shows neither.</summary>
+    private static void MarkFocused(ExplorerPaneView view, bool hasSplit, bool focused)
     {
-        view.BorderThickness = new Thickness(focused ? 1 : 0);
-        view.BorderBrush = focused && Application.Current?.TryFindResource("AccentFillColorDefaultBrush", Application.Current.ActualThemeVariant, out var brush) is true
-            ? brush as Avalonia.Media.IBrush
-            : null;
+        view.ActivePaneTint.IsVisible = hasSplit && focused;
+        view.InactivePaneShadow.IsVisible = hasSplit && !focused;
     }
 }

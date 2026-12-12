@@ -109,22 +109,11 @@ public static partial class DeviceHelper
         }
     }
 
-    public static void UpdateEmulatorPackages() => EmulatorDiscovery.UpdatePackages(Data.DevicesObject);
-
-    public static void UpdateEmulatorPackageStatus() => EmulatorDiscovery.UpdatePackageStatus(Data.DevicesObject);
-
-    public static void HandleEmulatorPostPoll(IEnumerable<DeviceSnapshot> snapshots)
-    {
-        EmulatorDiscovery.HandlePostPoll(Data.DevicesObject, snapshots);
-
-        RefreshEmulatorPackageVisibility();
-    }
-
     private static bool[] _lastEmulatorPackageVisibility = [];
 
     /// <summary>A launch package hides once its logical emulator is online and named, which
     /// is a property change, not a UIList change - so the view must be refreshed explicitly.</summary>
-    private static void RefreshEmulatorPackageVisibility()
+    public static void RefreshEmulatorPackageVisibility()
     {
         App.SafeInvoke(() =>
         {

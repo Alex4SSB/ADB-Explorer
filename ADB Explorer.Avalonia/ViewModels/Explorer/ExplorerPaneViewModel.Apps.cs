@@ -23,6 +23,8 @@ public sealed partial class ExplorerPaneViewModel
         OnPropertyChanged(nameof(DateColumnHeader));
         OnPropertyChanged(nameof(TypeColumnHeader));
         OnPropertyChanged(nameof(SizeColumnHeader));
+        OnPropertyChanged(nameof(IsSearchCurrentFolder));
+        OnPropertyChanged(nameof(IsSearchAllSubfolders));
     }
 
     /// <summary>Lists the packages (system ones only when the setting shows them), then counts them on the drive.</summary>
@@ -117,4 +119,16 @@ public sealed partial class ExplorerPaneViewModel
     }
 
     private bool CanOpenApkLocation() => Actions.IsOpenApkLocationEnabled;
+
+    /// <summary>Searches the web for the selected app's package name, as the Windows app's Search on the web.</summary>
+    [RelayCommand(CanExecute = nameof(CanOpenApkLocation))]
+    private void SearchApkOnWeb()
+    {
+        if (SelectedPackages() is [var package])
+        {
+            // The default browser, through xdg-open on Linux
+            var url = $"https://www.google.com/search?q={Uri.EscapeDataString(package.Name)}";
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+        }
+    }
 }

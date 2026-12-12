@@ -35,7 +35,7 @@ public class FileRenameOperation : AbstractShellFileOperation
                     CancelTokenSource!.Token,
                     phases: 2);
 
-                ArchiveExtract.RenameTarMember(
+                ArchiveEditing.RenameTarMember(
                     Device.ID,
                     archivePath,
                     oldInternal,

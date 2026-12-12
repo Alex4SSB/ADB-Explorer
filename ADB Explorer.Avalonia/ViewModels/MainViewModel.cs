@@ -86,7 +86,7 @@ public sealed partial class MainViewModel : ObservableObject
         CoreData.Settings.PropertyChanged += OnDriveSettingsChanged;
 
         // The starting page is the property's initial value, so its change handler hasn't run
-        Polling.PollServices = IsDevicesPage;
+        Polling.IsDevicesPage = IsDevicesPage;
         UpdateSidebar();
         Pane.UpdateCrumbs();
         WireDetailsPane();
@@ -130,14 +130,24 @@ public sealed partial class MainViewModel : ObservableObject
             DeviceList.Add(device);
         }
 
-        // A pane whose device went away shows nothing until it's pointed at another
+        // As the Windows app: a pane whose device came back as a new object follows it, where it was;
+        // one whose device went away shows nothing until it's pointed at another
         foreach (var pane in Tabs.AllInstances.ToList())
         {
-            if (pane.SelectedDevice is not null && !DeviceList.Contains(pane.SelectedDevice))
+            if (pane.SelectedDevice is not { } stale || DeviceList.Contains(stale))
+                continue;
+
+            if (DeviceList.FirstOrDefault(d => d.Matches(stale.ID) && d.Status is DeviceStatus.Ok) is { } back)
+                pane.OpenAt(back, pane.IsSearchMode ? ExplorerPaneViewModel.DrivesLocation : pane.CurrentPath);
+            else
                 pane.SelectedDevice = null;
         }
 
-        SelectedDevice ??= DeviceList.FirstOrDefault(d => d.Status is DeviceStatus.Ok);
+        if (SelectedDevice is null)
+        {
+            List<LogicalDeviceViewModel> available = [.. DeviceList.Where(d => d.Status is DeviceStatus.Ok)];
+            SelectedDevice = Devices.PickDeviceToOpen(available) ?? available.FirstOrDefault();
+        }
 
         if (SelectedDevice is not null && !_autoOpenDone)
         {
@@ -163,6 +173,16 @@ public sealed partial class MainViewModel : ObservableObject
         if (e.PropertyName is nameof(AppSettingsBase.EnableLog))
         {
             UpdateSidebar();
+            return;
+        }
+
+        if (e.PropertyName is nameof(AppSettingsBase.ShowHiddenItems))
+        {
+            foreach (var pane in Tabs.AllInstances)
+            {
+                pane.RefreshHidden();
+            }
+
             return;
         }
 

@@ -132,12 +132,10 @@ public class AdbVirtualizingWrapPanel : VirtualizingPanel
         for (var index = start; index <= end; index++)
             Realize(index).Measure(Size.Infinity);
 
-        // A child whose size differs from the one used this pass leaves a stale layout, so measure again;
-        // a placeholder is smaller than the real cell and says nothing about it
-        if (_realized.TryGetValue(start, out var firstRealized) && !IsPlaceholder(start)
-            && firstRealized.DesiredSize != _childSize && firstRealized.DesiredSize != default)
+        // A cell size other than this pass's leaves a stale layout, so measure again
+        if (CellSize() is { } cell && cell != _childSize)
         {
-            _childSize = firstRealized.DesiredSize;
+            _childSize = cell;
             ScheduleRemeasure();
         }
 
@@ -211,6 +209,29 @@ public class AdbVirtualizingWrapPanel : VirtualizingPanel
             _resetRealizedRows++;
             InvalidateMeasure();
         }, DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// The tallest realized cell: names wrap to one line or two, and sizing rows from one cell
+    /// clipped the others, and changed the row height back and forth while scrolling. A new
+    /// cell width (another view size) starts over; placeholders say nothing about the real cell.
+    /// </summary>
+    private Size? CellSize()
+    {
+        var cells = _realized.Where(pair => !IsPlaceholder(pair.Key))
+            .Select(pair => pair.Value.DesiredSize)
+            .Where(size => size != default)
+            .ToList();
+
+        if (cells.Count == 0)
+            return null;
+
+        var width = cells[0].Width;
+        var height = cells.Where(size => size.Width == width).Max(size => size.Height);
+        if (width == _childSize.Width)
+            height = Math.Max(height, _childSize.Height);
+
+        return new Size(width, height);
     }
 
     /// <summary>Measures again once the current layout pass is over - invalidating from within it is ignored.</summary>
@@ -421,7 +442,8 @@ public class AdbVirtualizingWrapPanel : VirtualizingPanel
         foreach (var index in _realized.Keys.ToList())
             Recycle(index);
 
-        if (items.Count == 0)
+        // Another folder's names may all fit on one line
+        if (items.Count == 0 || e.Action is NotifyCollectionChangedAction.Reset)
             _childSize = default;
 
         InvalidateMeasure();

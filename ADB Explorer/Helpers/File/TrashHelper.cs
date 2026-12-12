@@ -48,7 +48,7 @@ internal static class TrashHelper
         if (device is null)
             return;
 
-        var countTask = Task.Run(() => CountRecycleOnDevice(device), cancellationToken);
+        var countTask = Task.Run(() => RecycleBin.Count(device.ID), cancellationToken);
         countTask.ContinueWith((t) =>
         {
             if (t.IsCanceled || t.IsFaulted)
@@ -74,26 +74,9 @@ internal static class TrashHelper
         if (device is null)
             return -1;
 
-        var count = CountRecycleOnDevice(device);
+        var count = RecycleBin.Count(device.ID);
         trash.SetItemsCount(count);
         return count;
-    }
-
-    private static long CountRecycleOnDevice(LogicalDeviceViewModel device)
-    {
-        var count = AdbService.CountRecycle(device.ID);
-        if (count >= 1)
-            return count;
-
-        try
-        {
-            AdbService.TranslateDevicePath(device.ID, AdbExplorerConst.RECYCLE_PATH);
-            return 0;
-        }
-        catch
-        {
-            return -1;
-        }
     }
 
     public static Task ParseIndexersAsync(CancellationToken cancellationToken = default)

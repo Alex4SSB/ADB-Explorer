@@ -8,6 +8,7 @@ using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 
 namespace ADB_Explorer.AvaloniaUI.Views;
@@ -96,10 +97,28 @@ public partial class MainWindow
         SelectionBar.Transitions = Motion.Enabled ? _barTransitions : null;
         _barTarget = target;
 
-        Canvas.SetLeft(SelectionBar, 4);
+        PlaceBarHorizontally(target);
         _barFlight?.MoveTo(top, animate);
 
         SelectionBar.Opacity = 1;
+    }
+
+    /// <summary>On a tree row the pill scrolls sideways with the tree and is clipped to its viewport.</summary>
+    private void PlaceBarHorizontally(Control row)
+    {
+        var left = 4.0;
+        Geometry? clip = null;
+
+        if (row.FindAncestorOfType<TreeView>() is { } tree && tree.TranslatePoint(default, Sidebar) is { } treeTop)
+        {
+            left -= tree.FindDescendantOfType<ScrollViewer>()?.Offset.X ?? 0;
+            clip = new RectangleGeometry(new Rect(treeTop.X, treeTop.Y, tree.Bounds.Width, tree.Bounds.Height));
+        }
+
+        Canvas.SetLeft(SelectionBar, left);
+
+        if (SelectionBar.Parent is Canvas canvas && !Equals(canvas.Clip?.Bounds, clip?.Bounds))
+            canvas.Clip = clip;
     }
 
     /// <summary>The active page's footer row, or the selected tree row on the explorer.</summary>
@@ -112,7 +131,7 @@ public partial class MainWindow
         {
             var item = viewModel.Sidebar.FooterItems.FirstOrDefault(i => i.Page == viewModel.ActivePage);
 
-            return item is null ? null : FooterList.ContainerFromItem(item);
+            return item is null ? null : FooterContainer(item);
         }
 
         if (NavigationTree.SelectedItem is not { } selected || NavigationTree.TreeContainerFromItem(selected) is not TreeViewItem container)
@@ -144,6 +163,9 @@ public partial class MainWindow
         return true;
     }
 
+    private Control? FooterContainer(SidebarItem item)
+        => FooterList.ContainerFromItem(item) ?? SettingsList.ContainerFromItem(item);
+
     private void UpdateFooterHighlight()
     {
         if (ViewModel is not { } viewModel)
@@ -151,7 +173,7 @@ public partial class MainWindow
 
         foreach (var item in viewModel.Sidebar.FooterItems)
         {
-            if (FooterList.ContainerFromItem(item) is not { } container)
+            if (FooterContainer(item) is not { } container)
                 continue;
 
             var active = !viewModel.IsExplorerPage && item.Page == viewModel.ActivePage && item.Kind is SidebarItemKind.Page;

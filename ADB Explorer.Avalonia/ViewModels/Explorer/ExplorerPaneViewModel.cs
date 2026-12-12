@@ -63,6 +63,10 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     [ObservableProperty]
     public partial string Status { get; set; } = "";
 
+    /// <summary>The selection's part of the status, after a separator as in the Windows app; empty with nothing selected.</summary>
+    [ObservableProperty]
+    public partial string SelectionStatus { get; set; } = "";
+
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
@@ -205,14 +209,41 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         }
 
         _ = _host.Polling.PollDrivesAsync(value, CancellationToken.None);
+        _ = LoadDeviceDetailsAsync(value);
         ThumbnailLoader.Preload(value, AppSettingsBase.ThumbnailMode.OnConnect);
         Navigate(_host.TakePendingPath() ?? _host.StartPath ?? DrivesLocation);
+    }
+
+    /// <summary>The brand name and Android version, as the Windows app reads them when a device opens.</summary>
+    private async Task LoadDeviceDetailsAsync(LogicalDeviceViewModel device)
+    {
+        try
+        {
+            await device.LoadOpenDetailsAsync();
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"Reading the device's details failed: {e.Message}");
+            return;
+        }
+
+        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            device.SetAndroidVersion();
+            device.UpdateName();
+
+            if (!ReferenceEquals(SelectedDevice, device))
+                return;
+
+            UpdateCrumbs();
+            NotifyTabChanged();
+        });
     }
 
     /// <summary>Goes where <paramref name="source"/> is, on its device, as a split or duplicated tab starts.</summary>
     public void NavigateLike(ExplorerPaneViewModel source)
     {
-        var path = source.IsSearchMode ? source._searchOrigin ?? DrivesLocation : source.CurrentPath;
+        var path = source.IsSearchMode ? source.SearchOrigin ?? DrivesLocation : source.CurrentPath;
         OpenAt(source.SelectedDevice, path);
     }
 
@@ -437,6 +468,10 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         Items.Clear();
         SelectedItems.Clear();
 
+        // As the Windows app's new listing, with new folder items: their sizes are counted again
+        if (SelectedDevice is { } listed)
+            FolderSizes.ForgetChildrenOf(listed.ID, path);
+
         if (path == DrivesLocation || SelectedDevice is not { } device)
         {
             UpdateStatus();
@@ -576,9 +611,30 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     /// <summary>Natural name order, as the Windows app sorts names.</summary>
     private static readonly IComparer<string> NameComparer = Comparer<string>.Create(FileNameSort.Compare);
 
+    /// <summary>Shows or hides the hidden items at once, as the View menu's toggle does in the Windows app.</summary>
+    internal void RefreshHidden()
+    {
+        if (!IsDrivesView && !IsAppDrive)
+            ApplySort();
+    }
+
+    /// <summary>
+    /// As the Windows app's list: the Trash folder and its index files are never shown, and
+    /// dot-named items only with Show hidden items on.
+    /// </summary>
+    private bool IsHiddenItem(FileItem item)
+    {
+        if (IsAppDrive)
+            return false;
+
+        FilePath path = new(item.FullPath, item.Name);
+
+        return PathHelper.IsHiddenRecycleItem(path) || (!CoreData.Settings.ShowHiddenItems && path.IsHidden);
+    }
+
     private void ApplySort()
     {
-        var shown = _listing.Where(PassesFilter);
+        var shown = _listing.Where(i => !IsHiddenItem(i) && PassesFilter(i));
         IEnumerable<FileItem> sorted = SortColumn switch
         {
             _ when IsAppDrive => SortPackages(shown),
@@ -621,9 +677,9 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
             return;
 
         // Search results are one crumb naming them, as the Windows app's breadcrumb label
-        if (IsSearchMode && _searchOrigin is not null)
+        if (IsSearchMode && SearchOrigin is { } origin)
         {
-            Crumbs.Add(new(AdbLocation.ForSearch(SearchQueryText, _searchOrigin).GetBreadcrumbLabel(SelectedDevice), "", IsPage: true));
+            Crumbs.Add(new(AdbLocation.ForSearch(SearchQueryText, origin).GetBreadcrumbLabel(SelectedDevice), "", IsPage: true));
             return;
         }
 
@@ -669,23 +725,29 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
 
     internal void UpdateStatus()
     {
-        if (SelectedDevice is null)
-        {
-            Status = _host.DeviceList.Count == 0
-                ? "No device. Connect one with USB debugging allowed."
-                : "Select a device.";
-            return;
-        }
-
-        if (IsDrivesView)
+        SelectionStatus = "";
+        if (SelectedDevice is null || IsDrivesView)
         {
             Status = "";
             return;
         }
 
-        // As the Windows app's status: the count, and the selection's when there is one
-        Status = SelectedItems.Count > 0
-            ? $"{Plurals.ItemCount(Items.Count)}    {Plurals.ItemsSelected(SelectedItems.Count)}"
-            : Plurals.ItemCount(Items.Count);
+        // As the Windows app's status: the count, and the selection's with its size when there is one
+        Status = Plurals.ItemCount(Items.Count);
+        if (SelectedItems.Count == 0)
+            return;
+
+        SelectionStatus = Plurals.ItemsSelected(SelectedItems.Count);
+        if (SelectedTotalSize() is > 0 and var size)
+            SelectionStatus += $"  {size.BytesToSize(true)}";
+    }
+
+    /// <summary>As the Windows app's FileHelper.TotalSize: nothing unless every selected item is a file, not a link.</summary>
+    private long SelectedTotalSize()
+    {
+        if (IsAppDrive || SelectedItems.Any(i => i.Type is not AbstractFile.FileType.File || i.File?.IsLink is true))
+            return 0;
+
+        return SelectedItems.Sum(i => i.Size ?? 0);
     }
 }

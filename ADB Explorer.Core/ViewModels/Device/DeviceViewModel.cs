@@ -34,6 +34,8 @@ public abstract class DeviceViewModel : ObservableObject
 
     public DeviceType Type => Device.Type;
 
+    public bool IsRecovery => Device.Type is DeviceType.Recovery;
+
     public DeviceStatus Status => Device.Status;
 
     /// <summary>The device type's icon; null where the UI draws its own (WSA keeps a Windows-only glyph).</summary>

@@ -186,18 +186,23 @@ public static partial class ThumbnailStore
     /// The cache entry of <paramref name="file"/> (by its media DB path, else as listed), with its local image
     /// when it's there; a missing or stale image is pulled again and the entry comes back without one.
     /// </summary>
-    public static ThumbnailLookup? Find(LogicalDeviceViewModel device, FileClassBase file)
+    /// <param name="loadCache">False on the UI thread: a cache that isn't loaded yet gives no entry, instead of waiting for the device.</param>
+    public static ThumbnailLookup? Find(LogicalDeviceViewModel device, FileClassBase file, bool loadCache = true)
     {
-        var found = Find(device, file.ParsedFullPath);
+        var found = Find(device, file.ParsedFullPath, loadCache);
         if (found?.LocalFile is not null || file.FullPath == file.ParsedFullPath)
             return found;
 
-        return Find(device, file.FullPath) ?? found;
+        return Find(device, file.FullPath, loadCache) ?? found;
     }
 
-    public static ThumbnailLookup? Find(LogicalDeviceViewModel device, string filePath)
+    /// <inheritdoc cref="Find(LogicalDeviceViewModel, FileClassBase, bool)"/>
+    public static ThumbnailLookup? Find(LogicalDeviceViewModel device, string filePath, bool loadCache = true)
     {
         if (GetDeviceThumbsInfo(device.SerialNumber) is not DeviceThumbnailInfo deviceInfo)
+            return null;
+
+        if (deviceInfo.ThumbnailPathCache is null && !loadCache)
             return null;
 
         UpdateDeviceCache(deviceInfo);

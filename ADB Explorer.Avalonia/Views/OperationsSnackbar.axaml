@@ -1,0 +1,113 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.OperationsSnackbar"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:icons="using:ADB_Explorer.Models.Icons"
+    xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
+    x:DataType="vm:OperationsSnackbarViewModel">
+    <!--  The Windows app's operations snackbar: a title, each device's operations, and the queue's progress at the bottom  -->
+    <Border
+        MinWidth="300"
+        Margin="24"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Bottom"
+        Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
+        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        BoxShadow="0 8 16 0 #33000000"
+        ClipToBounds="True"
+        CornerRadius="8"
+        IsVisible="{Binding IsOpen}">
+        <DockPanel>
+            <ProgressBar
+                Height="3"
+                MinHeight="3"
+                CornerRadius="0"
+                DockPanel.Dock="Bottom"
+                Maximum="1"
+                Value="{Binding Progress}" />
+            <StackPanel Margin="16,12,16,12">
+                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                <ItemsControl Margin="0,4,0,0" ItemsSource="{Binding Groups}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OperationGroup">
+                            <StackPanel>
+                                <TextBlock
+                                    Margin="2,2,0,4"
+                                    FontWeight="SemiBold"
+                                    IsVisible="{Binding $parent[ItemsControl].((vm:OperationsSnackbarViewModel)DataContext).IsMultiDevice}"
+                                    Opacity="0.7"
+                                    Text="{Binding DeviceName}" />
+                                <ItemsControl ItemsSource="{Binding Operations}">
+                                    <ItemsControl.ItemTemplate>
+                                        <!--  The Windows app's FileOpRowTemplate: compact status, operation icon, name  -->
+                                        <DataTemplate x:DataType="vm:TransferOperation">
+                                            <Grid Margin="0,2" ColumnDefinitions="Auto,40,*">
+                                                <Panel Margin="4,0" VerticalAlignment="Center">
+                                                    <StackPanel
+                                                        IsVisible="{Binding IsRunning}"
+                                                        Orientation="Horizontal"
+                                                        Spacing="8">
+                                                        <c:ProgressRing
+                                                            Width="20"
+                                                            Height="20"
+                                                            IsIndeterminate="{Binding IsIndeterminate}"
+                                                            Maximum="100"
+                                                            Value="{Binding Percentage}" />
+                                                        <TextBlock
+                                                            MinWidth="40"
+                                                            VerticalAlignment="Center"
+                                                            IsVisible="{Binding !IsIndeterminate}"
+                                                            Text="{Binding Percentage, StringFormat='{}{0:0.0}%'}"
+                                                            TextAlignment="Right" />
+                                                        <TextBlock
+                                                            MinWidth="48"
+                                                            VerticalAlignment="Center"
+                                                            IsVisible="{Binding !IsIndeterminate}"
+                                                            Text="{Binding RemainingTime}"
+                                                            TextAlignment="Right" />
+                                                    </StackPanel>
+                                                    <c:AppIconView
+                                                        Foreground="{DynamicResource NewDeviceAltBorder}"
+                                                        Icon="StatusCheckmark"
+                                                        IsVisible="{Binding IsCompleted}"
+                                                        Size="16" />
+                                                    <c:AppIconView
+                                                        Foreground="{DynamicResource TrashDriveAltBorder}"
+                                                        Icon="StatusDismiss"
+                                                        IsVisible="{Binding IsFailedOrCanceled}"
+                                                        Size="16" />
+                                                </Panel>
+                                                <ContentControl
+                                                    Grid.Column="1"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    Content="{Binding OperationName, Converter={x:Static c:OperationIcons.Converter}}" />
+                                                <StackPanel
+                                                    Grid.Column="2"
+                                                    Margin="4,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Orientation="Horizontal"
+                                                    Spacing="4">
+                                                    <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.DocumentMultiple}" Size="16" />
+                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock
+                    Margin="4,2,4,0"
+                    HorizontalAlignment="Center"
+                    IsVisible="{Binding HasOverflow}"
+                    Opacity="0.6"
+                    Text="{Binding OverflowText}" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

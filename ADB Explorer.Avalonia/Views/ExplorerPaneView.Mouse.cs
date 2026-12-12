@@ -315,6 +315,7 @@ public partial class ExplorerPaneView
         _bandOrigin = origin;
         _preBandSelection = [.. FileList.Selection.SelectedIndexes];
         _bandActive = true;
+        PaintSelectionRect();
         SelectionRect.IsVisible = true;
         UpdateBand(e);
     }
@@ -370,5 +371,18 @@ public partial class ExplorerPaneView
         {
             FileList.Selection.EndBatchUpdate();
         }
+    }
+
+    /// <summary>
+    /// As Nautilus's rubberband: its file views set the accent to gray #959595, which libadwaita lightens to
+    /// OKLab L 0.85 in dark mode and darkens to L 0.5 in light; a 1 px border of it, a 20% fill, 6 px corners.
+    /// </summary>
+    private void PaintSelectionRect()
+    {
+        var isDark = Avalonia.Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+        var gray = isDark ? Avalonia.Media.Color.FromRgb(0xCD, 0xCD, 0xCD) : Avalonia.Media.Color.FromRgb(0x63, 0x63, 0x63);
+        SelectionRect.BorderBrush = new Avalonia.Media.SolidColorBrush(gray);
+        SelectionRect.Background = new Avalonia.Media.SolidColorBrush(gray, 0.2);
+        SelectionRect.CornerRadius = new(6);
     }
 }

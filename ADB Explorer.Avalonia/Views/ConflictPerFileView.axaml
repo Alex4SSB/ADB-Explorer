@@ -1,0 +1,144 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.ConflictPerFileView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:helpers="using:ADB_Explorer.Helpers"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
+    x:DataType="views:ConflictPerFileView">
+    <UserControl.Styles>
+        <!--  The Windows app's choice cards: outlined, accented when picked  -->
+        <Style Selector="Button.card">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.card:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.card:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+        </Style>
+        <Style Selector="Button.card.picked /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="Button.card TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.85" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style Selector="TextBlock.path">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Width="600" Spacing="12">
+        <TextBlock Text="{x:Static strings:Resources.S_PER_FILE_CONFLICT_TABLE_TITLE}" TextWrapping="Wrap" />
+        <Grid
+            Margin="0,0,14,0"
+            ColumnDefinitions="*,Auto,*"
+            RowDefinitions="Auto,4,Auto,Auto">
+            <TextBlock HorizontalAlignment="Center" Text="{x:Static strings:Resources.S_COLUMN_SOURCE}" />
+            <TextBlock
+                Grid.Row="2"
+                Classes="path"
+                Text="{Binding SourcePath}"
+                ToolTip.Tip="{Binding SourcePath}" />
+            <Separator
+                Grid.RowSpan="3"
+                Grid.Column="1"
+                Width="1"
+                Height="NaN"
+                Margin="0" />
+            <TextBlock
+                Grid.Column="2"
+                HorizontalAlignment="Center"
+                Text="{x:Static strings:Resources.S_COLUMN_DESTINATION}" />
+            <TextBlock
+                Grid.Row="2"
+                Grid.Column="2"
+                Classes="path"
+                Text="{Binding DestinationPath}"
+                ToolTip.Tip="{Binding DestinationPath}" />
+            <Separator
+                Grid.Row="3"
+                Grid.ColumnSpan="3"
+                Margin="0,2,0,0"
+                VerticalAlignment="Bottom" />
+        </Grid>
+        <ScrollViewer
+            MaxHeight="300"
+            Margin="0,-10,0,0"
+            VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="helpers:ConflictItemDecision">
+                        <StackPanel Margin="0,0,14,14" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock VerticalAlignment="Top" Text="{Binding Index}" />
+                                <TextBlock
+                                    FontSize="14"
+                                    Text="{Binding Name}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="*,8,*">
+                                <Button
+                                    Classes="card"
+                                    Classes.picked="{Binding Replace}"
+                                    Click="OnSourceCard"
+                                    ToolTip.Tip="{x:Static strings:Resources.S_TOOLTIP_REPLACED}">
+                                    <Grid ColumnDefinitions="*,8,Auto" RowDefinitions="Auto,Auto">
+                                        <TextBlock Text="{Binding SourceSizeText}" />
+                                        <TextBlock Grid.Row="1" Text="{Binding SourceModifiedText}" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            HorizontalAlignment="Right"
+                                            Text="{Binding SourceSizeComparison}" />
+                                        <TextBlock
+                                            Grid.Row="1"
+                                            Grid.Column="2"
+                                            HorizontalAlignment="Right"
+                                            Text="{Binding SourceDateComparison}" />
+                                    </Grid>
+                                </Button>
+                                <Button
+                                    Grid.Column="2"
+                                    Classes="card"
+                                    Classes.picked="{Binding Skip}"
+                                    Click="OnDestCard"
+                                    ToolTip.Tip="{x:Static strings:Resources.S_TOOLTIP_SKIPPED}">
+                                    <Grid ColumnDefinitions="*,8,Auto" RowDefinitions="Auto,Auto">
+                                        <TextBlock Text="{Binding DestSizeText}" />
+                                        <TextBlock Grid.Row="1" Text="{Binding DestModifiedText}" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            HorizontalAlignment="Right"
+                                            Text="{Binding DestSizeComparison}" />
+                                        <TextBlock
+                                            Grid.Row="1"
+                                            Grid.Column="2"
+                                            HorizontalAlignment="Right"
+                                            Text="{Binding DestDateComparison}" />
+                                    </Grid>
+                                </Button>
+                                <Separator
+                                    Grid.ColumnSpan="3"
+                                    Margin="0,0,0,-8"
+                                    VerticalAlignment="Bottom"
+                                    IsVisible="{Binding !IsLast}" />
+                            </Grid>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </StackPanel>
+</UserControl>

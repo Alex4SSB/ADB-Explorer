@@ -1,4 +1,5 @@
-﻿using ADB_Explorer.AvaloniaUI.Models;
+﻿using ADB_Explorer.Helpers;
+using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.ViewModels;
@@ -28,6 +29,26 @@ public partial class MainWindow : Window, IUserPrompts
         InitializeDetailsPane();
         InitializeSplit();
         InitializeMotion();
+
+        Activated += (_, _) => _ = ReadSystemClipboardAsync();
+    }
+
+    /// <summary>Files copied in another app while this window was in the background become what Paste pushes.</summary>
+    private async Task ReadSystemClipboardAsync()
+    {
+        if (Clipboard is not { } clipboard || ViewModel is not { } viewModel)
+            return;
+
+        try
+        {
+            var files = await clipboard.TryGetFilesAsync();
+            List<string> paths = [.. (files ?? []).Select(f => f.TryGetLocalPath()).OfType<string>()];
+            viewModel.OnSystemClipboardRead(paths);
+        }
+        catch
+        {
+            // Another app's clipboard data that can't be read is no files
+        }
     }
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
@@ -148,6 +169,47 @@ public partial class MainWindow : Window, IUserPrompts
             FAContentDialogResult.Secondary => PromptChoice.Secondary,
             _ => PromptChoice.Cancel,
         };
+    }
+
+    public async Task<IReadOnlySet<string>?> ResolveConflictsAsync(string sourcePath, string destinationPath, IReadOnlyList<ConflictComparisonInfo> conflicts)
+    {
+        var folderName = destinationPath.TrimEnd('/', '\\').Split('/', '\\').LastOrDefault(s => s.Length > 0) ?? destinationPath;
+        var options = new ConflictResolutionView(Strings.Plurals.ConflictingItemsIn(conflicts.Count, folderName), conflicts.Count);
+        var dialog = new FAContentDialog
+        {
+            Title = Strings.Plurals.ReplaceOrSkipFiles(conflicts.Count),
+            Content = options,
+            CloseButtonText = Strings.Resources.S_CANCEL,
+            DefaultButton = FAContentDialogButton.Close,
+        };
+
+        options.Host = dialog;
+        if (await dialog.ShowAsync(this) is not FAContentDialogResult.Primary)
+            return null;
+
+        if (options.Choice is ConflictResolutionView.Resolution.Replace)
+            return conflicts.Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
+
+        if (options.Choice is ConflictResolutionView.Resolution.Skip)
+            return new HashSet<string>(StringComparer.Ordinal);
+
+        var perFile = new ConflictPerFileView(conflicts, sourcePath, destinationPath);
+        var perFileDialog = new FAContentDialog
+        {
+            Title = Strings.Plurals.ResolveConflicts(conflicts.Count),
+            Content = perFile,
+            PrimaryButtonText = Strings.Resources.S_CONFIRM,
+            CloseButtonText = Strings.Resources.S_CANCEL,
+            DefaultButton = FAContentDialogButton.Primary,
+        };
+
+        // Wider than a plain dialog, for the two columns of cards
+        perFileDialog.Resources["ContentDialogMaxWidth"] = 680d;
+
+        if (await perFileDialog.ShowAsync(this) is not FAContentDialogResult.Primary)
+            return null;
+
+        return perFile.NamesToReplace();
     }
 
     public async Task ShowMessageAsync(string title, string message)

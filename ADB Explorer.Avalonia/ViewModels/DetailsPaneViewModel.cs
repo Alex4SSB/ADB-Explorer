@@ -20,7 +20,17 @@ namespace ADB_Explorer.AvaloniaUI.ViewModels;
 /// <summary>One label and value in the details pane.</summary>
 /// <param name="IsLtr">A path, number or code, kept left to right in a right-to-left UI.</param>
 /// <param name="IsMono">Shown in the console font, as permissions and checksums.</param>
-public sealed record DetailRow(string Label, string Value, bool IsLtr = false, bool IsMono = false);
+public sealed record DetailRow(string Label, string Value, bool IsLtr = false, bool IsMono = false)
+{
+    /// <summary>A link shown in place of the value, as the folder's "View size".</summary>
+    public System.Windows.Input.ICommand? Action { get; init; }
+
+    public object? ActionParameter { get; init; }
+
+    public string? ActionText { get; init; }
+
+    public string? ActionTip { get; init; }
+}
 
 /// <summary>What the preview pane shows for the selection.</summary>
 public enum PreviewKind
@@ -69,6 +79,7 @@ public sealed partial class DetailsPaneViewModel : ObservableObject
         SelectedSyntax = SyntaxOptions[0];
 
         CoreData.Settings.PropertyChanged += OnSettingsChanged;
+        FolderSizes.Changed += OnFolderSizeChanged;
     }
 
     public Func<IUserPrompts?> Prompts { get; set; } = () => null;
@@ -363,6 +374,7 @@ public sealed partial class DetailsPaneViewModel : ObservableObject
         if (file.Type is AbstractFile.FileType.File && (file.ShellLsSize ?? file.Size) is long size)
             Add(Rows, Strings.Resources.S_COLUMN_SIZE, UnitFormatter.BytesToSize(size));
 
+        AddFolderSize(context, file);
         AddDates(context, file);
 
         if (context.IsRecycleBin && item.TrashIndex is { } deleted)
@@ -413,8 +425,20 @@ public sealed partial class DetailsPaneViewModel : ObservableObject
 
     private void AddMediaInfo(PaneContext context, FileClassBase file)
     {
-        if (context.Device is not { } device || ThumbnailStore.Find(device, file) is not { } found)
+        if (context.Device is not { } device)
             return;
+
+        // Not loaded here: loading may read the device's media database, so it runs in the background
+        if (ThumbnailStore.Find(device, file, loadCache: false) is not { } found)
+        {
+            _ = Task.Run(() =>
+            {
+                if (ThumbnailStore.Find(device, file) is not null)
+                    OnFileChanged(file, new(nameof(FileClassBase.FullPath)));
+            });
+
+            return;
+        }
 
         var info = found.Info;
         Add(Rows, Strings.Resources.S_PICTURE_DIMENSIONS, info.ResolutionString, isLtr: true);
