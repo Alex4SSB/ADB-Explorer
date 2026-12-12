@@ -40,6 +40,7 @@ public sealed partial class ExplorerPaneViewModel
 
         device.Drives.OfType<VirtualDriveViewModel>().FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Package)?.SetItemsCount(packages.Count);
         WatchPackages(packages);
+        KnownPackages = packages;
         ShowListing([.. packages.Select(FileItem.From)]);
 
         // Cached icons and names show at once; the rest load as rows show, or all now when preloading
@@ -50,6 +51,9 @@ public sealed partial class ExplorerPaneViewModel
 
     /// <summary>The apps listed in the Apps drive, which the icon service reads.</summary>
     public IReadOnlyList<PackageBase> ListedPackages { get; private set; } = [];
+
+    /// <summary>As the Windows app's Data.Packages: the last listed apps, kept after leaving the Apps drive for APK file icons.</summary>
+    public IReadOnlyList<PackageBase> KnownPackages { get; private set; } = [];
 
     private void WatchPackages(IReadOnlyList<PackageBase> packages)
     {

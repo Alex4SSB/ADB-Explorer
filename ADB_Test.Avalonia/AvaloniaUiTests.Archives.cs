@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ADB_Test.Avalonia;
@@ -46,6 +47,26 @@ public partial class AvaloniaUiTests
         {
             Shell($"rm -rf '{folder}'");
         }
+    }
+
+    /// <summary>
+    /// The archive menus offer the formats whose compression the phone's tar names and whose tool it has,
+    /// read here from the phone itself; a phone without zstd gets no .tar.zst.
+    /// </summary>
+    [TestMethod]
+    public void Archive_OffersOnlyTheDevicesFormats()
+    {
+        GoTo(_root, TopCount);
+
+        var help = Shell("tar --help 2>&1");
+        List<string> expected = [".tar"];
+        foreach (var (extension, tool) in new[] { (".tar.gz", "gzip"), (".tar.bz2", "bzip2"), (".tar.xz", "xz"), (".tar.zst", "zstd") })
+        {
+            if (Regex.IsMatch(help, $@"\b{tool}\b") && Shell($"command -v {tool}").Trim().Length > 0)
+                expected.Add(extension);
+        }
+
+        Assert.AreEqual(string.Join(' ', expected), App.Send("tarformats"));
     }
 
     /// <summary>Compress to makes a .tar.gz of the selection; inside it, paste, rename, new folder and delete repack it.</summary>

@@ -87,6 +87,9 @@ public sealed partial class MainViewModel : ObservableObject
 
         // The starting page is the property's initial value, so its change handler hasn't run
         Polling.IsDevicesPage = IsDevicesPage;
+        if (AdbLocation.PageLocations.Contains(ActivePage))
+            Pane.RecordPage(ActivePage);
+
         UpdateSidebar();
         Pane.UpdateCrumbs();
         WireDetailsPane();

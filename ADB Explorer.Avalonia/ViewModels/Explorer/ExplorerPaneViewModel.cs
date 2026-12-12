@@ -74,6 +74,9 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     [ObservableProperty]
     public partial DriveViewModel? SelectedDrive { get; set; }
 
+    // The bin's card, selected, enables Delete as Empty recycle bin
+    partial void OnSelectedDriveChanged(DriveViewModel? value) => UpdateFileActions();
+
     /// <summary>Column widths are the window's, shared by every pane.</summary>
     public DetailsColumns Columns => _host.Columns;
 
@@ -162,6 +165,10 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     {
         if (!IsDrivesView && e.PropertyName is nameof(DriveViewModel.DisplayName) or nameof(DriveViewModel.HasDriveRestrictions))
             Avalonia.Threading.Dispatcher.UIThread.Post(UpdateCrumbs);
+
+        // The bin's count decides whether Delete can empty it from its selected card
+        if (ReferenceEquals(sender, SelectedDrive) && e.PropertyName is nameof(VirtualDriveViewModel.ItemsCount) or nameof(DriveViewModel.IsTrashEmpty))
+            Avalonia.Threading.Dispatcher.UIThread.Post(UpdateFileActions);
     }
 
     // The friendly name loads after the device appears; the first crumb follows it
@@ -197,7 +204,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     {
         Device = value;
         TracksAppWideCurrentDevice = false;
-        History.Reset();
+        KnownPackages = [];
         SetLister(value);
         SyncDrives();
         _host.OnPaneDeviceChanged(this);
@@ -211,8 +218,20 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         _ = _host.Polling.PollDrivesAsync(value, CancellationToken.None);
         _ = LoadDeviceDetailsAsync(value);
         ThumbnailLoader.Preload(value, AppSettingsBase.ThumbnailMode.OnConnect);
+
+        // A history step on another device opens it without recording a new step
+        if (_historyStep is { } step)
+        {
+            _historyStep = null;
+            ShowHistoryLocation(step);
+            return;
+        }
+
         Navigate(_host.TakePendingPath() ?? _host.StartPath ?? DrivesLocation);
     }
+
+    /// <summary>A history step whose device is being selected, shown once it is.</summary>
+    private AdbLocation? _historyStep;
 
     /// <summary>The brand name and Android version, as the Windows app reads them when a device opens.</summary>
     private async Task LoadDeviceDetailsAsync(LogicalDeviceViewModel device)
@@ -298,6 +317,15 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
             return;
         }
 
+        // As the Windows app, one tab's history spans devices
+        if (location.DeviceId is { } id && SelectedDevice?.Matches(id) is not true
+            && _host.DeviceList.FirstOrDefault(d => d.Matches(id)) is { } owner)
+        {
+            _historyStep = location;
+            SelectedDevice = owner;
+            return;
+        }
+
         if (location.Location is Navigation.SpecialLocation.SearchMode)
             RestoreSearch(location);
         else
@@ -315,7 +343,12 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     }
 
     /// <summary>Back to the explorer from a page, by any way but history: the folder again, as a new step.</summary>
-    internal void LeavePage() => Navigate(CurrentPath);
+    internal void LeavePage()
+    {
+        // With no device yet, the one about to be opened records its own first step
+        if (SelectedDevice is not null)
+            Navigate(CurrentPath);
+    }
 
     private void OnPageStep()
     {
@@ -398,32 +431,45 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
             Navigate(drive.Path);
     }
 
-    /// <summary>The tab's visited locations, newest first, named as their crumbs are; the current one is marked.</summary>
-    public IEnumerable<(string Name, string Path, bool IsCurrent)> HistoryEntries()
+    /// <summary>
+    /// As the Windows app's history menu: the tab's other steps, oldest first, named by Core's history names,
+    /// with their device's name once the history spans devices.
+    /// </summary>
+    public IEnumerable<(string Name, AdbLocation Location)> HistoryEntries()
     {
-        var current = History.Current;
-        foreach (var location in Enumerable.Reverse(History.PathHistory).Distinct())
+        var spansDevices = History.PathHistory.Select(l => l.DeviceId).OfType<string>().Distinct().Skip(1).Any();
+        foreach (var location in History.PathHistory.Distinct().Where(l => !l.Equals(History.Current)))
         {
-            if (location.Location is not (Navigation.SpecialLocation.None or Navigation.SpecialLocation.DriveView or Navigation.SpecialLocation.PackageDrive))
-                continue;
+            var device = DeviceOf(location);
+            var name = location.GetHistoryName(device);
+            if (spansDevices && !location.IsPage && device is not null)
+                name = $"{name} - {device.Name}";
 
-            var path = PathOf(location);
-
-            yield return (LocationName(path), path, Equals(location, current));
+            yield return (name, location);
         }
     }
 
-    private string LocationName(string path)
+    /// <summary>The connected device a history step was on; the open one for a step without a device.</summary>
+    private LogicalDeviceViewModel? DeviceOf(AdbLocation location)
     {
-        if (path == DrivesLocation)
-            return SelectedDevice?.Name ?? "";
+        if (location.DeviceId is not { } id)
+            return SelectedDevice;
 
-        if (Drives.FirstOrDefault(d => d.Path.TrimEnd('/') == path.TrimEnd('/')) is { } drive)
-            return drive.DisplayName;
+        return _host.DeviceList.FirstOrDefault(d => d.Matches(id));
+    }
 
-        var trimmed = path.TrimEnd('/');
+    /// <summary>Goes to a step picked from the history menu, as a new step: a page, or a folder on its device.</summary>
+    public void OpenHistoryEntry(AdbLocation location)
+    {
+        if (location.IsPage)
+        {
+            _host.ActivePage = location.Location;
+            return;
+        }
 
-        return trimmed.Length == 0 ? "/" : trimmed[(trimmed.LastIndexOf('/') + 1)..];
+        // A new step, shown as a history step is: on its device, a search restored
+        History.Navigate(location, SelectedDevice);
+        ShowHistoryLocation(location);
     }
 
     /// <summary>Goes to a folder (or <see cref="DrivesLocation"/>) as a new history step, as the location box does.</summary>

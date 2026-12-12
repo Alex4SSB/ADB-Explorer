@@ -61,7 +61,6 @@ public sealed partial class ExplorerPaneViewModel
         var editableArchive = listingPath is not null && device is not null && ArchiveEditing.CanEditInside(listingPath, device.ID);
         if (editableArchive)
             listingCanWrite = !DrivePaths.GetRestrictions(ArchivePath.GetArchivePath(listingPath!, device!.ID), device).ReadOnly;
-        var originCanWrite = IsFolderFilter ? listingCanWrite : Files.SearchOriginCanWrite;
 
         var context = new FileActionContext
         {
@@ -84,18 +83,23 @@ public sealed partial class ExplorerPaneViewModel
             HasPackageSelection = packageCount > 0,
             SinglePackageSelected = packageCount == 1,
             IsSearchMode = searching,
-            SearchOriginCanWrite = searching && originCanWrite,
+            IsFolderFilter = scope is null && IsFolderFilter,
+            SearchOriginCanWrite = searching && Files.SearchOriginCanWrite,
         }.Derive();
 
         FileActionRules.ApplyAll(context, Actions);
 
-        // A folder's results are all in it: they have no other location to open
-        if (scope is null && IsFolderFilter)
-            Actions.IsOpenItemLocationEnabled = false;
-
         // The shared rules leave the recycle bin's own to the app
         Actions.IsRecycleBin = context.IsRecycleBin;
         Actions.RestoreEnabled = context.IsRecycleBin && RestoreSource().Any(IsRestorable);
+
+        // As in the Windows app, Delete with nothing selected in the bin empties it; so does the bin's own menu
+        if (context.IsRecycleBin && scope is null)
+            Actions.DeleteEnabled = RestoreSource().Count > 0;
+        else if (scope is { IsRecycleBin: true, Items.Count: 0 })
+            Actions.DeleteEnabled = TrashDrive(scope.Device) is { ItemsCount: > 0 };
+        else if (IsBinCardSelected && SelectedDevice is { } binDevice)
+            Actions.DeleteEnabled = TrashDrive(binDevice) is { ItemsCount: > 0 };
 
         // Items of this device into a writable folder, not into themselves or back where they were cut from
         Actions.PasteEnabled = folderOpen
@@ -114,7 +118,13 @@ public sealed partial class ExplorerPaneViewModel
         if (scope is not null)
         {
             if (scope.ForbidDestructive)
-                Actions.DeleteEnabled = Actions.RenameEnabled = Actions.CutEnabled = false;
+            {
+                Actions.RenameEnabled = Actions.CutEnabled = false;
+
+                // The bin's own menu keeps Delete, which empties it
+                if (scope is not { IsRecycleBin: true, Items.Count: 0 })
+                    Actions.DeleteEnabled = false;
+            }
 
             if (scope.ForbidPaste)
                 Actions.PasteEnabled = false;
@@ -373,8 +383,16 @@ public sealed partial class ExplorerPaneViewModel
         if (Prompts is null || ActionDevice is not { } device)
             return;
 
-        var items = ActionItems.ToList();
+        // The bin's own menu (its node or drive card) empties it without a listing
+        if (_scope is { IsRecycleBin: true, Items.Count: 0 } || IsBinCardSelected)
+        {
+            await EmptyRecycleBin(device);
+            return;
+        }
+
         var inBin = _scope is null && IsRecycleBin;
+        var emptying = inBin && ActionItems.Count == 0;
+        var items = emptying ? Items.ToList() : ActionItems.ToList();
         var inArchive = ArchivePath.IsArchivePath(ActionFolder, device.ID);
 
         if (CoreData.Settings.EnableRecycle && !inBin && !inArchive)
@@ -386,7 +404,8 @@ public sealed partial class ExplorerPaneViewModel
 
         // The Windows app's wording: the names (or how many), then Delete
         var what = items is [var single] ? single.Name : Strings.Plurals.Items(items.Count);
-        if (!await Prompts.ConfirmAsync(Strings.Resources.S_DEL_CONF_TITLE, string.Format(Strings.Resources.S_DELETE_PERMANENT, what), Strings.Resources.S_DELETE_ACTION))
+        var verb = emptying ? Strings.Resources.S_EMPTY_TRASH : Strings.Resources.S_DELETE_ACTION;
+        if (!await Prompts.ConfirmAsync(Strings.Resources.S_DEL_CONF_TITLE, string.Format(Strings.Resources.S_DELETE_PERMANENT, what), verb))
             return;
 
         var paths = items.Select(i => i.FullPath);
@@ -414,6 +433,36 @@ public sealed partial class ExplorerPaneViewModel
                 _ => Ensure(DeviceFileCommands.Delete(device.ID, paths, out var error), error));
         }
     }
+
+    /// <summary>As the Windows app's Empty recycle bin from the drive view: the bin's items, then its index files.</summary>
+    private async Task EmptyRecycleBin(LogicalDeviceViewModel device)
+    {
+        if (Prompts is null)
+            return;
+
+        var paths = await Task.Run(() => AdbService.FindFilesInPath(device.ID, AdbExplorerConst.RECYCLE_PATH,
+            excludeNames: ["*" + AdbExplorerConst.RECYCLE_INDEX_SUFFIX]));
+        if (paths.Length == 0)
+            return;
+
+        var what = Strings.Plurals.Items(paths.Length);
+        if (!await Prompts.ConfirmAsync(Strings.Resources.S_DEL_CONF_TITLE, string.Format(Strings.Resources.S_DELETE_PERMANENT, what), Strings.Resources.S_EMPTY_TRASH))
+            return;
+
+        await RunDeviceOperation(device, FileOperationBase.OperationType.Delete, Strings.Resources.S_EMPTY_TRASH, [], AdbExplorerConst.RECYCLE_PATH, _ =>
+        {
+            var emptied = DeviceFileCommands.Delete(device.ID, paths, out var error);
+            if (emptied && RecycleBin.IndexFiles(device.ID) is { Length: > 0 } indexes)
+                emptied = DeviceFileCommands.Delete(device.ID, indexes, out error);
+
+            UpdateTrashCount(device);
+
+            Ensure(emptied, error);
+        });
+    }
+
+    private static VirtualDriveViewModel? TrashDrive(LogicalDeviceViewModel device)
+        => device.Drives.OfType<VirtualDriveViewModel>().FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Trash);
 
     private static void RecycleItems(LogicalDeviceViewModel device, List<FileItem> items, CancellationToken token)
     {
@@ -490,7 +539,7 @@ public sealed partial class ExplorerPaneViewModel
     private bool CanRestore() => Actions.RestoreEnabled;
 
     /// <summary>Recounts the bin for its drive card and tree icon; safe off the UI thread.</summary>
-    private static void UpdateTrashCount(LogicalDeviceViewModel device)
+    internal static void UpdateTrashCount(LogicalDeviceViewModel device)
     {
         var count = RecycleBin.Count(device.ID);
         PlatformServices.Dispatcher.Post(() =>

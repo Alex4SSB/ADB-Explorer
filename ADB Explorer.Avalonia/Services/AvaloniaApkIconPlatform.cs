@@ -32,7 +32,7 @@ public class AvaloniaApkIconPlatform : ApkIconPlatform
 
     public override LogicalDeviceViewModel? ActiveDevice => _pane()?.SelectedDevice;
 
-    public override IReadOnlyList<PackageBase>? Packages => _pane()?.ListedPackages;
+    public override IReadOnlyList<PackageBase>? Packages => _pane()?.KnownPackages;
 
     public override bool IsAppDrive => _pane()?.IsAppDrive is true;
 

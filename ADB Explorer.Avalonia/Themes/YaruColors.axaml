@@ -9,6 +9,10 @@
             <SolidColorBrush x:Key="AppDividerBrush" Color="#24FFFFFF" />
             <SolidColorBrush x:Key="AppRowHoverBackground" Color="#12FFFFFF" />
             <SolidColorBrush x:Key="AppRowActiveBackground" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="AppSidebarActiveBackground" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="AppSidebarHoverBackground" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="AppSidebarForeground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AppSidebarActiveForeground" Color="#FFFFFF" />
             <SolidColorBrush x:Key="AppHeaderButtonBackground" Color="#1AFFFFFF" />
             <SolidColorBrush x:Key="AppHeaderButtonHoverBackground" Color="#2EFFFFFF" />
             <SolidColorBrush x:Key="AppHeaderButtonPressedBackground" Color="#4DFFFFFF" />
@@ -30,12 +34,16 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="AppWindowBackground" Color="#FAFAFA" />
-            <SolidColorBrush x:Key="AppSidebarBackground" Color="#EBEBEB" />
+            <SolidColorBrush x:Key="AppSidebarBackground" Color="#FFFFFF" />
             <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#EBEBEB" />
             <SolidColorBrush x:Key="AppContentBackground" Color="#FFFFFF" />
             <SolidColorBrush x:Key="AppDividerBrush" Color="#1F000000" />
             <SolidColorBrush x:Key="AppRowHoverBackground" Color="#0D000000" />
             <SolidColorBrush x:Key="AppRowActiveBackground" Color="#1A000000" />
+            <SolidColorBrush x:Key="AppSidebarActiveBackground" Color="#1A000000" />
+            <SolidColorBrush x:Key="AppSidebarHoverBackground" Color="#0D000000" />
+            <SolidColorBrush x:Key="AppSidebarForeground" Color="#E4000000" />
+            <SolidColorBrush x:Key="AppSidebarActiveForeground" Color="#E4000000" />
             <SolidColorBrush x:Key="AppHeaderButtonBackground" Color="#14000000" />
             <SolidColorBrush x:Key="AppHeaderButtonHoverBackground" Color="#24000000" />
             <SolidColorBrush x:Key="AppHeaderButtonPressedBackground" Color="#4D000000" />

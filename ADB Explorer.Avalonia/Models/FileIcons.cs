@@ -25,6 +25,9 @@ public static class FileIcons
         if (item.Package is { } package)
             return new Controls.PackageIconView(package, size);
 
+        if (ApkFileIcons.IsApk(item))
+            return ApkFileIcons.For(item, size);
+
         var names = IconNames(item);
         var image = names[0].StartsWith("folder", StringComparison.Ordinal)
             ? DriveVisuals.CreateThemeImage(size, FolderArtworkPixels, names)

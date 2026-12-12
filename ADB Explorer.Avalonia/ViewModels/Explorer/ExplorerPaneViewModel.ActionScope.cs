@@ -19,7 +19,8 @@ public sealed record ActionScope(
     bool IsRecycleBin = false,
     bool ForbidDestructive = false,
     bool ForbidPaste = false,
-    bool ForbidNew = false);
+    bool ForbidNew = false,
+    bool ForbidSavedLocation = false);
 
 public sealed partial class ExplorerPaneViewModel
 {
@@ -31,6 +32,15 @@ public sealed partial class ExplorerPaneViewModel
     /// <summary>The items the file actions run on: the menu's target, else the list's selection.</summary>
     public IReadOnlyList<FileItem> ActionItems => _scope?.Items ?? SelectedItems;
 
+    /// <summary>Whether the menu offers to save or remove the folder as a saved location; not a drive card's.</summary>
+    public bool CanSaveLocation => _scope is not { ForbidSavedLocation: true };
+
+    /// <summary>Whether Delete empties the recycle bin: nothing selected in it, or the bin's own menu.</summary>
+    public bool DeleteEmptiesBin => _scope is { IsRecycleBin: true, Items.Count: 0 } || (_scope is null && IsRecycleBin && SelectedItems.Count == 0) || IsBinCardSelected;
+
+    /// <summary>The drive view with the recycle bin's card selected, where Delete empties the bin.</summary>
+    private bool IsBinCardSelected => _scope is null && IsDrivesView && SelectedDrive is VirtualDriveViewModel { Type: AbstractDrive.DriveType.Trash };
+
     /// <summary>The folder New, Paste and Push go into.</summary>
     public string ActionFolder => _scope?.Folder ?? CurrentPath;
 
@@ -39,12 +49,13 @@ public sealed partial class ExplorerPaneViewModel
 
     /// <summary>Makes the file actions apply to a tree node until <see cref="EndActionScope"/>.</summary>
     /// <returns>False for nodes with no file menu (devices, apps).</returns>
-    public bool BeginActionScope(NavigationTreeNode node)
+    /// <param name="forbidNew">For a drive card's menu: no New, as the drive view has no place to show it.</param>
+    public bool BeginActionScope(NavigationTreeNode node, bool forbidNew = false)
     {
         if (ScopeOf(node) is not { } scope)
             return false;
 
-        _scope = scope;
+        _scope = forbidNew ? scope with { ForbidNew = true, ForbidSavedLocation = true } : scope;
         UpdateFileActions();
 
         return true;

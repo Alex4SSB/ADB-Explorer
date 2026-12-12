@@ -225,12 +225,26 @@ public partial class MainWindow
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
+    /// <summary>
+    /// Selects through the owning list, as its own click would: a container's IsSelected alone adds to the
+    /// selection, leaving the last selected tree row selected too.
+    /// </summary>
     private static void Select(Control item)
     {
         if (item is TreeViewItem treeItem)
-            treeItem.IsSelected = true;
+        {
+            if (treeItem.FindAncestorOfType<TreeView>() is { } tree && treeItem.DataContext is { } node)
+                tree.SelectedItem = node;
+            else
+                treeItem.IsSelected = true;
+        }
         else if (item is ListBoxItem listItem)
-            listItem.IsSelected = true;
+        {
+            if (listItem.FindAncestorOfType<ListBox>() is { } list && listItem.DataContext is { } data)
+                list.SelectedItem = data;
+            else
+                listItem.IsSelected = true;
+        }
     }
 
     private async void StartTabDrag(PointerPressedEventArgs press, ExplorerPaneViewModel tab)
@@ -280,7 +294,7 @@ public partial class MainWindow
         node.IsDragSource = true;
         try
         {
-            await AppDrag.DragLocationAsync(NavigationTree, press, new(device, location));
+            await AppDrag.DragLocationAsync(NavigationTree, press, new(device, location), LocationImage(node));
         }
         finally
         {
@@ -290,6 +304,20 @@ public partial class MainWindow
             if (isFolder)
                 pane.EndDrag();
         }
+    }
+
+    /// <summary>A drive node's drag image is the drive's icon and name; a device's is a picture of its own row.</summary>
+    private DragGhost? LocationImage(NavigationTreeNode node)
+    {
+        if (node.Drive is { } drive)
+            return DragGhost.BeginDrive(NavigationTree, drive);
+
+        if (NavigationTree.TreeContainerFromItem(node) is not TreeViewItem item
+            || item.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "PART_LayoutRoot") is not { } row
+            || DragGhost.Snapshot(row) is not { } picture)
+            return null;
+
+        return DragGhost.BeginPicture(row, picture, row.Bounds.Size, new Point(row.Bounds.Width / 2, row.Bounds.Height / 2));
     }
 
     private async void StartPageDrag(PointerPressedEventArgs press, SidebarItem item)

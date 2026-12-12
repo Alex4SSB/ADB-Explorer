@@ -7,9 +7,7 @@ public static class UISettings
 {
     public static ObservableList<AbstractGroup> SettingsList { get; set; } = [];
 
-    public static IEnumerable<AbstractSetting> SortSettings => SettingsList.SelectMany(group => group.Children)
-        .Where(set => set.IsShown && set.Description != Data.AppDisplayName)
-        .OrderBy(sett => sett.Description).Prepend(SettingsList.SelectMany(group => group.Children).First(s => s.Description == Data.AppDisplayName));
+    public static IEnumerable<AbstractSetting> SortSettings => SettingsCatalog.SortForSearch(SettingsList, Data.AppDisplayName);
 
     public static void Init()
     {

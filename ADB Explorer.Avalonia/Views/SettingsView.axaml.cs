@@ -41,7 +41,7 @@ public partial class SettingsView : UserControl
     {
         _pillFlight ??= new PillFlight(GroupPill, GroupPill.Height);
         if (GroupList.SelectedItem is not { } selected || GroupList.ContainerFromItem(selected) is not { IsEffectivelyVisible: true } row
-            || row.TranslatePoint(new Point(0, (row.Bounds.Height - _pillFlight.Height) / 2), this) is not { } point)
+            || row.TranslatePoint(new Point(0, (row.Bounds.Height - _pillFlight.Height) / 2), PillCanvas) is not { } point)
         {
             GroupPill.Opacity = 0;
             return;
@@ -62,5 +62,29 @@ public partial class SettingsView : UserControl
         _pillFlight.MoveTo(Math.Round(point.Y), fly);
 
         GroupPill.Opacity = 1;
+    }
+
+    /// <summary>
+    /// For UI tests: the selected row and the pill as drawn, in <paramref name="window"/>'s pixels, the pill's look,
+    /// and how many rows show their own pill.
+    /// </summary>
+    internal string DescribePill(Visual window)
+    {
+        var rowText = "none";
+        if (GroupList.ContainerFromIndex(GroupList.SelectedIndex) is { } row && row.TranslatePoint(default, window) is { } rowTop)
+            rowText = FormattableString.Invariant($"{rowTop.X:0.#},{rowTop.Y:0.#},{row.Bounds.Width:0.#},{row.Bounds.Height:0.#}");
+
+        var pillText = "none";
+        if (GroupPill.TranslatePoint(default, window) is { } pillTop)
+            pillText = FormattableString.Invariant($"{pillTop.X:0.#},{pillTop.Y:0.#},{GroupPill.Bounds.Width:0.#},{GroupPill.Bounds.Height:0.#}");
+
+        var fill = (GroupPill.Fill as Avalonia.Media.ISolidColorBrush)?.Color.ToString() ?? "none";
+        var accent = this.TryFindResource("AccentFillColorDefaultBrush", ActualThemeVariant, out var brush) && brush is Avalonia.Media.ISolidColorBrush solid
+            ? solid.Color.ToString()
+            : "none";
+        var rowPills = GroupList.GetVisualDescendants().OfType<Rectangle>().Count(r => r.Name == "SelectionIndicator" && r.IsEffectivelyVisible);
+
+        return FormattableString.Invariant(
+            $"index={GroupList.SelectedIndex} row={rowText} pill={pillText} opacity={GroupPill.Opacity} radius={GroupPill.RadiusX} fill={fill} accent={accent} rowpills={rowPills} groups={GroupList.ItemCount}");
     }
 }

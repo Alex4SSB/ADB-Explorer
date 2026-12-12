@@ -14,34 +14,33 @@ public sealed partial class ExplorerPaneViewModel
     private const double TabIconSize = 16;
 
     /// <summary>A new control on each read, as one can't have two parents.</summary>
-    public Control? TabIcon
+    public Control? TabIcon => IconOf(History.Current);
+
+    /// <summary>A location's icon, as the tab and the history menu show it.</summary>
+    public Control? IconOf(AdbLocation? location)
     {
-        get
+        if (location is null || location.Location is Navigation.SpecialLocation.DriveView)
+            return DriveVisuals.CreateThemeImage(TabIconSize, "phone");
+
+        if (location.IsPage)
+            return PageIcon(location.Location);
+
+        if (location.Location is Navigation.SpecialLocation.SearchMode)
+            return new AppIconView { Icon = AppIcon.Search, Size = TabIconSize };
+
+        if (location.Path == AdbExplorerConst.RECYCLE_PATH)
+            return DriveVisuals.CreateIcon(DriveType.Trash, Drives.FirstOrDefault(d => d.Type is DriveType.Trash)?.IsTrashEmpty ?? true, TabIconSize);
+
+        if (Drives.FirstOrDefault(d => d.Path == location.Path) is { } drive)
         {
-            var location = History.Current;
-            if (location is null || location.Location is Navigation.SpecialLocation.DriveView)
-                return DriveVisuals.CreateThemeImage(TabIconSize, "phone");
+            var type = drive.Type is DriveType.Unknown ? DriveType.Internal : drive.Type;
 
-            if (location.IsPage)
-                return PageIcon(location.Location);
-
-            if (location.Location is Navigation.SpecialLocation.SearchMode)
-                return new AppIconView { Icon = AppIcon.Search, Size = TabIconSize };
-
-            if (location.Path == AdbExplorerConst.RECYCLE_PATH)
-                return DriveVisuals.CreateIcon(DriveType.Trash, Drives.FirstOrDefault(d => d.Type is DriveType.Trash)?.IsTrashEmpty ?? true, TabIconSize);
-
-            if (Drives.FirstOrDefault(d => d.Path == location.Path) is { } drive)
-            {
-                var type = drive.Type is DriveType.Unknown ? DriveType.Internal : drive.Type;
-
-                return DriveVisuals.CreateIcon(type, drive.IsTrashEmpty, TabIconSize);
-            }
-
-            var name = location.Path[(location.Path.TrimEnd('/').LastIndexOf('/') + 1)..];
-
-            return DriveVisuals.CreateThemeImage(TabIconSize, 48, TreeIcons.FolderIconNames(name, location.Path, SelectedDevice));
+            return DriveVisuals.CreateIcon(type, drive.IsTrashEmpty, TabIconSize);
         }
+
+        var name = location.Path[(location.Path.TrimEnd('/').LastIndexOf('/') + 1)..];
+
+        return DriveVisuals.CreateThemeImage(TabIconSize, 48, TreeIcons.FolderIconNames(name, location.Path, SelectedDevice));
     }
 
     private static Control? PageIcon(Navigation.SpecialLocation page)

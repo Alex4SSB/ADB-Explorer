@@ -26,6 +26,24 @@ public sealed partial class ExplorerPaneViewModel
         if (items.Count == 0 || await Prompts.PickPathAsync(Strings.Resources.S_PULL_ACTION, file: false) is not { } folder)
             return;
 
+        await PullInto(device, items, folder);
+    }
+
+    /// <summary>Pulls dragged items into the folder a file manager named for an XDS drop.</summary>
+    public Task PullDropped(IReadOnlyList<FileItem> dragged, string folder)
+    {
+        List<FileClassBase> items = [.. dragged.Select(i => i.File).OfType<FileClassBase>()];
+        if (ActionDevice is not { } device || items.Count == 0)
+            return Task.CompletedTask;
+
+        return PullInto(device, items, folder);
+    }
+
+    private async Task PullInto(LogicalDeviceViewModel device, List<FileClassBase> items, string folder)
+    {
+        if (Prompts is null)
+            return;
+
         var parent = items[0].ParentPath;
         var asked = items.Count;
         var conflicts = items.Select(i => LocalConflict(i, folder)).OfType<ConflictComparisonInfo>().ToList();

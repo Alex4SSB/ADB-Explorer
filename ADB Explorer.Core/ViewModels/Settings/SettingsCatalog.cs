@@ -12,6 +12,19 @@ public class SettingsCatalog
 {
     protected static AppSettingsBase Settings => CoreData.Settings;
 
+    /// <summary>
+    /// The settings search's list: every shown card of every group, by name, after the app's own card
+    /// (<paramref name="appName"/>) at the top.
+    /// </summary>
+    public static IEnumerable<AbstractSetting> SortForSearch(IEnumerable<AbstractGroup> groups, string appName)
+    {
+        var all = groups.SelectMany(group => group.Children).ToList();
+
+        return all.Where(set => set.IsShown && set.Description != appName)
+            .OrderBy(set => set.Description)
+            .Prepend(all.First(s => s.Description == appName));
+    }
+
     /// <summary>All groups, top to bottom; a group method returning <see langword="null"/> leaves its group out.</summary>
     public List<AbstractGroup> Build()
     {

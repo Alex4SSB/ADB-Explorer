@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using ADB_Explorer.AvaloniaUI.Controls;
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
@@ -50,10 +51,10 @@ public partial class ExplorerPaneView
         }, handledEventsToo: true);
 
         // A drive drags onto the tab strip, which opens it in a new tab
-        AppDrag.Attach(DriveList, source => (source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext as DriveViewModel, async (press, drive) =>
+        AppDrag.Attach(DriveList, source => (source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: DriveViewModel } card ? card : null, async (press, card) =>
         {
-            if (Pane is { } pane)
-                await AppDrag.DragLocationAsync(DriveList, press, new(pane.SelectedDevice, new(drive.Path)));
+            if (Pane is { } pane && card.DataContext is DriveViewModel drive)
+                await AppDrag.DragLocationAsync(DriveList, press, new(pane.SelectedDevice, new(drive.Path)), DragGhost.BeginDrive(card, drive));
         });
     }
 
@@ -74,7 +75,12 @@ public partial class ExplorerPaneView
         try
         {
             DragTrace = "dragging";
-            var result = await InAppDrag.RunAsync(FileList, press, data, DragDropEffects.Copy | DragDropEffects.Move);
+            // Out of the window, a file manager that takes XDS names the folder, and the items are pulled there
+            var dragged = pane.DraggedItems;
+            var external = XdsDragSource.TryStart(dragged.FirstOrDefault()?.Name ?? "", folder =>
+                Dispatcher.UIThread.Post(() => _ = pane.PullDropped(dragged, folder)));
+
+            var result = await InAppDrag.RunAsync(FileList, press, data, DragDropEffects.Copy | DragDropEffects.Move, external);
             DragTrace += $" result={result}";
         }
         finally

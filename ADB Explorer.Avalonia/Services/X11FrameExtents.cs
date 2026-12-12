@@ -39,6 +39,33 @@ internal static partial class X11FrameExtents
         }
     }
 
+    /// <summary>
+    /// Sets the window's <c>_NET_WM_ICON</c> to every size of the icon, so the taskbar and switcher pick the art
+    /// drawn for their size; Avalonia passes a single bitmap, which they scale down.
+    /// </summary>
+    public static void SetIcon(nint window, nint[] netWmIcon)
+    {
+        if (window == 0 || netWmIcon.Length == 0 || !OperatingSystem.IsLinux())
+            return;
+
+        try
+        {
+            if (_display == 0)
+                _display = XOpenDisplay(0);
+
+            if (_display == 0)
+                return;
+
+            var atom = XInternAtom(_display, "_NET_WM_ICON", false);
+            XChangeProperty(_display, window, atom, XA_CARDINAL, 32, PropModeReplace, netWmIcon, netWmIcon.Length);
+            XFlush(_display);
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // Not an X11 session
+        }
+    }
+
     [LibraryImport("libX11.so.6")]
     private static partial nint XOpenDisplay(nint name);
 

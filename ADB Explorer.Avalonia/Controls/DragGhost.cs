@@ -106,6 +106,27 @@ public sealed class DragGhost
         return new DragGhost(topLevel, layer, picture, FileThumbnailView.BoxSize(ThumbnailSize.Large), null, SourcePill(items));
     }
 
+    /// <summary>Shows a drive's own icon and name, as the Windows app drags a drive card or node.</summary>
+    public static DragGhost? BeginDrive(Visual origin, ADB_Explorer.ViewModels.DriveViewModel drive)
+    {
+        if (TopLevel.GetTopLevel(origin) is not { } topLevel || AdornerLayer.GetAdornerLayer(origin) is not { } layer)
+            return null;
+
+        var size = FileThumbnailView.BoxSize(ThumbnailSize.Large);
+        var icon = DriveVisuals.CreateIcon(drive.Type, drive.IsTrashEmpty, Math.Min(size.Width, size.Height) * 0.8);
+        var picture = new Panel { Width = size.Width, Height = size.Height, Opacity = 0.9 };
+        if (icon is not null)
+        {
+            icon.HorizontalAlignment = HorizontalAlignment.Center;
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            picture.Children.Add(icon);
+        }
+
+        var name = drive.DisplayName;
+
+        return new DragGhost(topLevel, layer, picture, size, null, name.Length > PillNameLength ? name[..PillNameLength] + "\u2026" : name);
+    }
+
     /// <summary>Shows a snapshot of <paramref name="source"/> as the drag image, held at <paramref name="grab"/> as the Windows app's tab drag.</summary>
     /// <summary>A drag of something drawn for it, as a tab's header: <paramref name="picture"/> held where it was grabbed.</summary>
     public static DragGhost? BeginPicture(Visual origin, Control picture, Size size, Point grab)

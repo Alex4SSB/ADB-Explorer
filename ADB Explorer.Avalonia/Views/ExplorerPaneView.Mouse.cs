@@ -374,15 +374,41 @@ public partial class ExplorerPaneView
     }
 
     /// <summary>
-    /// As Nautilus's rubberband: its file views set the accent to gray #959595, which libadwaita lightens to
-    /// OKLab L 0.85 in dark mode and darkens to L 0.5 in light; a 1 px border of it, a 20% fill, 6 px corners.
+    /// As the default file manager draws it, from the CSS it runs with: libadwaita ones (Nautilus) from libadwaita's
+    /// and their own stylesheets in their binaries, GTK 3 ones (Nemo, Caja, Thunar) from the GTK theme's rubberband rule.
+    /// Without either, a 1 px border of the accent over a 20% fill of it.
     /// </summary>
     private void PaintSelectionRect()
     {
         var isDark = Avalonia.Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
-        var gray = isDark ? Avalonia.Media.Color.FromRgb(0xCD, 0xCD, 0xCD) : Avalonia.Media.Color.FromRgb(0x63, 0x63, 0x63);
-        SelectionRect.BorderBrush = new Avalonia.Media.SolidColorBrush(gray);
-        SelectionRect.Background = new Avalonia.Media.SolidColorBrush(gray, 0.2);
-        SelectionRect.CornerRadius = new(6);
+        var appearance = Services.LinuxLook.Appearance;
+
+        string? program = null;
+        if (Platform.Linux.DirectSaveSupport.Current is { IsCompletedSuccessfully: true } probe)
+            program = probe.Result.Program;
+
+        var band = Platform.Linux.AdwaitaRubberband.ForProgram(program, isDark, appearance.Accent)
+            ?? Platform.Linux.GtkRubberband.ForTheme(appearance.GtkTheme);
+
+        if (band is not null)
+        {
+            SelectionRect.BorderBrush = band.Border is { } border ? Brush(border) : null;
+            SelectionRect.BorderThickness = new(band.Border is null ? 0 : 1);
+            SelectionRect.Background = band.Fill is { } fill ? Brush(fill) : null;
+            SelectionRect.CornerRadius = new(band.CornerRadius);
+
+            return;
+        }
+
+        var accent = this.TryFindResource("AccentFillColorDefaultBrush", ActualThemeVariant, out var resource) && resource is Avalonia.Media.ISolidColorBrush solid
+            ? solid.Color
+            : Avalonia.Media.Colors.Gray;
+        SelectionRect.BorderBrush = new Avalonia.Media.SolidColorBrush(accent);
+        SelectionRect.BorderThickness = new(1);
+        SelectionRect.Background = new Avalonia.Media.SolidColorBrush(accent, 0.2);
+        SelectionRect.CornerRadius = new(0);
     }
+
+    private static Avalonia.Media.SolidColorBrush Brush(Platform.Linux.CssColor color)
+        => new(Avalonia.Media.Color.FromArgb((byte)Math.Round(color.Alpha * 255), color.Red, color.Green, color.Blue));
 }

@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using static ADB_Explorer.ViewModels.SettingsAction;
 
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
@@ -20,26 +21,90 @@ public sealed partial class SettingsPageViewModel : ObservableObject
     public static Uri AdbPage { get; } = new("https://developer.android.com/tools/releases/platform-tools");
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GroupCards))]
     public partial SettingsGroup? SelectedGroup { get; set; }
 
-    /// <summary>The settings search, as the Windows app's: every group's cards, by name, filtered.</summary>
+    /// <summary>The open group's cards; none while the search list shows them, as a card's icon can have one parent.</summary>
+    public IReadOnlyList<AbstractSetting> GroupCards => IsSearching ? [] : SelectedGroup?.Children ?? [];
+
+    /// <summary>The About group's first card, which the search list puts on top.</summary>
+    private const string AppName = "ADB Explorer";
+
+    /// <summary>As the Windows app's SortedView: the search button swaps the groups for one sorted list of every card.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(SearchResults))]
+    public partial bool IsSearching { get; set; }
+
+    // The list giving the cards up updates first, so no card is in both at once
+    partial void OnIsSearchingChanged(bool value)
+    {
+        if (value)
+        {
+            OnPropertyChanged(nameof(GroupCards));
+            OnPropertyChanged(nameof(SearchResults));
+        }
+        else
+        {
+            OnPropertyChanged(nameof(SearchResults));
+            OnPropertyChanged(nameof(GroupCards));
+        }
+    }
+
+    /// <summary>Filters the search list, as the Windows app's SettingsFilterPredicate.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SearchResults))]
     public partial string SearchText { get; set; } = "";
 
-    public bool IsSearching => SearchText.Length > 0;
-
     public IReadOnlyList<AbstractSetting> SearchResults => IsSearching
-        ? [.. Groups.SelectMany(g => g.Children).Where(s => s.Matches(SearchText)).OrderBy(s => s.Description, StringComparer.CurrentCultureIgnoreCase)]
+        ? [.. SettingsCatalog.SortForSearch(Groups, AppName).Where(s => s.Matches(SearchText))]
         : [];
+
+    [RelayCommand]
+    private void ToggleSearch() => IsSearching ^= true;
+
+    /// <summary>Set by Reset app settings: the settings file is deleted on exit instead of saved.</summary>
+    public static bool ResetOnExit { get; private set; }
+
+    private readonly Func<string, string, string, string?, Task<PromptChoice>> _choose;
+
+    /// <summary>As the Windows app's: Confirm resets on the next start, Restart resets and restarts now.</summary>
+    [RelayCommand]
+    private async Task ResetSettingsAsync()
+    {
+        var choice = await _choose(Strings.Resources.S_RESET_SETTINGS_TITLE, Strings.Resources.S_RESET_SETTINGS, Strings.Resources.S_CONFIRM, Strings.Resources.S_RESTART);
+        if (choice is PromptChoice.Cancel)
+            return;
+
+        ResetOnExit = true;
+
+        if (choice is PromptChoice.Secondary)
+        {
+            // Deleted now: the new instance starts before this one's exit would delete it
+            DeleteSettingsFile();
+            AppRestart.Restart();
+        }
+    }
+
+    public static void DeleteSettingsFile()
+    {
+        try
+        {
+            File.Delete(Program.SettingsPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // As the Windows app: a file that can't be deleted keeps the settings
+        }
+    }
 
     /// <summary>What's wrong with adb, shown under the settings; null when it's valid.</summary>
     [ObservableProperty]
     public partial string? AdbStatus { get; set; }
 
     /// <param name="pickFolder">Asks for a folder, or for a file when the flag is set; null when cancelled.</param>
-    public SettingsPageViewModel(Func<string, bool, Task<string?>> pickFolder)
+    /// <param name="choose">Asks a question with two answers besides Cancel.</param>
+    public SettingsPageViewModel(Func<string, bool, Task<string?>> pickFolder, Func<string, string, string, string?, Task<PromptChoice>> choose)
     {
+        _choose = choose;
         Groups = [.. new AvaloniaSettingsCatalog(pickFolder).Build().OfType<SettingsGroup>()];
         SelectedGroup = Groups.FirstOrDefault();
 
@@ -100,7 +165,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject
 
         protected override List<AbstractSetting>? AboutGroup() =>
         [
-            new InfoSetting("ADB Explorer", altText: $"v{typeof(App).Assembly.GetName().Version?.ToString(3)}", fontSize: 18,
+            new InfoSetting(AppName, altText: $"v{typeof(App).Assembly.GetName().Version?.ToString(3)}", fontSize: 18,
                 headerAlignment: SettingHeaderAlignment.Center),
             new LinkSetting(Strings.Resources.S_DONATE, new("https://github.com/sponsors/Alex4SSB"), SponsorIcon()),
             new LinkSetting(Strings.Resources.S_APP_DATA_FOLDER, new(SettingsStore.DefaultFolder), new ComposedIconView { Icon = PlatformIcons.ItemPathMono, Size = BrandIconFactory.SettingsIconSize }),

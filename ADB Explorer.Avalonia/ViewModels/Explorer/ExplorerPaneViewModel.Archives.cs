@@ -75,12 +75,23 @@ public sealed partial class ExplorerPaneViewModel
     internal bool CanCompress
         => _scope is null && Actions.NewEnabled && !Actions.IsArchive && ActionDevice is { } device && ShellCommands.TarExists(device.ID);
 
-    /// <summary>Whether the device can write the given tar format.</summary>
-    /// <summary>The tar formats an archive can be made in, when the device's tar supports them.</summary>
-    public static IReadOnlyList<string> TarExtensions { get; } = [".tar", ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst"];
+    /// <summary>The tar formats an archive can be made in, each with its compression, when the device's tar supports them.</summary>
+    private static readonly (string Extension, TarCompression Compression)[] TarFormats =
+    [
+        (".tar", TarCompression.None),
+        (".tar.gz", TarCompression.Gzip),
+        (".tar.bz2", TarCompression.Bzip2),
+        (".tar.xz", TarCompression.Xz),
+        (".tar.zst", TarCompression.Zstd),
+    ];
 
+    public static IReadOnlyList<string> TarExtensions { get; } = [.. TarFormats.Select(f => f.Extension)];
+
+    /// <summary>As the Windows app's IsTar*Supported: the device's probed support for the format's compression.</summary>
     internal bool CanCreateArchive(string extension)
-        => ActionDevice is { } device && ArchiveEditing.CanCreateTar(extension, device.ID);
+        => ActionDevice is { } device
+        && TarFormats.FirstOrDefault(f => f.Extension == extension) is { Extension: not null } format
+        && ShellCommands.CanCreateTar(device.ID, format.Compression);
 
     /// <summary>
     /// As the Windows app: a new archive row named after the first selected item (or "New archive"), renamed inline;

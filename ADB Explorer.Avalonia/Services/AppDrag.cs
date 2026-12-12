@@ -72,12 +72,20 @@ internal static class AppDrag
         control.AddHandler(InputElement.PointerReleasedEvent, (_, _) => pending = null, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
-    /// <summary>Runs a drag of a place, which drops onto the tab strip.</summary>
-    public static async Task DragLocationAsync(Control source, PointerPressedEventArgs press, DraggedLocation location)
+    /// <summary>
+    /// Runs a drag of a place, which drops onto the tab strip. <paramref name="image"/> is shown while it runs, unless the
+    /// drag already has one of its own (a folder's), and ended with it.
+    /// </summary>
+    public static async Task DragLocationAsync(Control source, PointerPressedEventArgs press, DraggedLocation location, DragGhost? image = null)
     {
         Location = location;
         DataTransfer data = new();
         data.Add(DataTransferItem.Create(LocationFormat, "location"));
+
+        if (Ghost is null)
+            Ghost = image;
+        else
+            image?.End();
 
         try
         {
@@ -86,6 +94,11 @@ internal static class AppDrag
         finally
         {
             Location = null;
+            if (image is not null && ReferenceEquals(Ghost, image))
+            {
+                image.End();
+                Ghost = null;
+            }
         }
     }
 }

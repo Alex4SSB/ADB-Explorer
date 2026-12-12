@@ -35,10 +35,10 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="QRCoder" Version="1.8.1" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="AlphaOmega.ApkReader" Version="2.0.10" />
     <!-- Avalonia 12's version; the Windows app references a newer one, which wins there -->
-    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
 
   <!-- Count-dependent strings (Strings.Plurals), translated in Weblate as i18next v4 JSON.

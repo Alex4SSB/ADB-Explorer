@@ -37,7 +37,8 @@ public static class FileContextMenu
         _showGestures = !isTreeMenu;
         flyout.Items.Clear();
 
-        List<List<Entry>> groups = [Sorting(vm), Opening(vm), Transfers(vm), New(vm), Clipboard(vm), Archive(vm), ItemActions(vm), Package(vm), Deleting(vm)];
+        // Sort and view are the list's own, as in the Windows app: a tree node's or drive card's menu has none
+        List<List<Entry>> groups = [isTreeMenu ? [] : Sorting(vm), Opening(vm), Transfers(vm), New(vm), Clipboard(vm), Archive(vm), ItemActions(vm), Package(vm), Deleting(vm)];
         var visible = groups.Where(g => g.Count > 0).ToList();
 
         for (var i = 0; i < visible.Count; i++)
@@ -266,7 +267,7 @@ public static class FileContextMenu
         if (vm.Pane.Actions.IsCopyItemPathEnabled)
             entries.Add(new(copyPathHeader, Composed(PlatformIcons.ItemPath), () => vm.Pane.CopyItemPathCommand.Execute(null), "Ctrl+Shift+C"));
 
-        if (selection is [{ IsFolderLike: true } folder] && vm.Pane.ActionDevice is { } device)
+        if (selection is [{ IsFolderLike: true } folder] && vm.Pane.CanSaveLocation && vm.Pane.ActionDevice is { } device)
         {
             var key = device.SavedLocationsKey;
             var saved = CoreData.Settings.SavedLocations.FirstOrDefault(e => e.DeviceId == key && e.Path == folder.FullPath);
@@ -325,7 +326,7 @@ public static class FileContextMenu
             entries.Add(new(R.S_RESTORE_ACTION, Composed(ComposedIcons.Restore), () => vm.Pane.RestoreCommand.Execute(null)));
 
         if (vm.Pane.DeleteCommand.CanExecute(null))
-            entries.Add(new(R.S_DELETE_ACTION, Composed(ComposedIcons.Delete), () => vm.Pane.DeleteCommand.Execute(null), "Delete"));
+            entries.Add(new(vm.Pane.DeleteEmptiesBin ? R.S_EMPTY_TRASH : R.S_DELETE_ACTION, Composed(ComposedIcons.Delete), () => vm.Pane.DeleteCommand.Execute(null), "Delete"));
 
         return entries;
     }

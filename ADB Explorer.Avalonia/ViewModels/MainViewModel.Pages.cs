@@ -175,10 +175,13 @@ public sealed partial class MainViewModel
     private SettingsPageViewModel? _settingsPage;
 
     /// <summary>Created on first use, after the window can show pickers.</summary>
-    public SettingsPageViewModel SettingsPage => _settingsPage ??= new(PickPathAsync);
+    public SettingsPageViewModel SettingsPage => _settingsPage ??= new(PickPathAsync, ChooseAsync);
 
     private Task<string?> PickPathAsync(string title, bool file)
         => Prompts?.PickPathAsync(title, file) ?? Task.FromResult<string?>(null);
+
+    private Task<Services.PromptChoice> ChooseAsync(string title, string message, string primary, string? secondary)
+        => Prompts?.ChooseAsync(title, message, primary, secondary) ?? Task.FromResult(Services.PromptChoice.Cancel);
 
     public string ActivePageTitle => Sidebar.FooterItems.FirstOrDefault(i => i.Page == ActivePage)?.Title ?? "";
 

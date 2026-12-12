@@ -24,8 +24,11 @@ internal sealed class InAppDrag
     private DragDropEffects _effect = DragDropEffects.None;
     private KeyModifiers _modifiers;
 
-    private InAppDrag(TopLevel topLevel, Control source, IPointer pointer, IDataTransfer data, DragDropEffects allowed)
+    private readonly XdsDragSource? _external;
+
+    private InAppDrag(TopLevel topLevel, Control source, IPointer pointer, IDataTransfer data, DragDropEffects allowed, XdsDragSource? external)
     {
+        _external = external;
         _topLevel = topLevel;
         _source = source;
         _pointer = pointer;
@@ -40,14 +43,18 @@ internal sealed class InAppDrag
     public static InAppDrag? Current { get; private set; }
 
     /// <summary>Runs a drag of <paramref name="data"/> from the press that started it; returns the effect of the drop, None if cancelled.</summary>
-    public static Task<DragDropEffects> RunAsync(Control source, PointerEventArgs press, IDataTransfer data, DragDropEffects allowed)
+    /// <remarks>With <paramref name="external"/>, the drag goes on outside the window as an X11 drag offering XDS.</remarks>
+    public static Task<DragDropEffects> RunAsync(Control source, PointerEventArgs press, IDataTransfer data, DragDropEffects allowed, XdsDragSource? external = null)
     {
         if (TopLevel.GetTopLevel(source) is not { } topLevel)
+        {
+            external?.Dispose();
             return Task.FromResult(DragDropEffects.None);
+        }
 
         Current?.Finish(DragDropEffects.None);
 
-        var drag = new InAppDrag(topLevel, source, press.Pointer, data, allowed);
+        var drag = new InAppDrag(topLevel, source, press.Pointer, data, allowed, external);
         Current = drag;
         drag.Start(press);
 
@@ -92,8 +99,25 @@ internal sealed class InAppDrag
             Drop(e.GetPosition(_topLevel));
     }
 
+    private bool IsOutside(Point point) => _external is not null && !new Rect(_topLevel.ClientSize).Contains(point);
+
     private void Drop(Point point)
     {
+        if (IsOutside(point))
+        {
+            if (_external is { Accepting: true })
+            {
+                _ = _external.DropAsync();
+                Finish(DragDropEffects.Copy);
+            }
+            else
+            {
+                Cancel();
+            }
+
+            return;
+        }
+
         if (_target is null || _effect is DragDropEffects.None)
         {
             Cancel();
@@ -162,7 +186,12 @@ internal sealed class InAppDrag
     {
         _lastPoint = point;
         _modifiers = modifiers;
-        var target = TargetAt(point);
+        var outside = IsOutside(point);
+        if (_external is not null)
+            _external.Active = outside;
+
+        // Outside the window the X11 source finds the target; the effect follows what it answered
+        var target = outside ? null : TargetAt(point);
 
         if (!ReferenceEquals(target, _target))
         {
@@ -180,6 +209,9 @@ internal sealed class InAppDrag
         // The window gets the event too, wherever the pointer is, so its drag image follows
         if (target is null)
             Raise(DragDrop.DragOverEvent, _topLevel, point);
+
+        if (outside && _external is { Accepting: true })
+            _effect = DragDropEffects.Copy;
 
         UpdateCursor();
     }
@@ -248,6 +280,7 @@ internal sealed class InAppDrag
         _topLevel.RemoveHandler(InputElement.PointerCaptureLostEvent, OnCaptureLost);
         _source.Cursor = null;
         _pointer.Capture(null);
+        _external?.Dispose();
         _result.TrySetResult(effect);
     }
 }

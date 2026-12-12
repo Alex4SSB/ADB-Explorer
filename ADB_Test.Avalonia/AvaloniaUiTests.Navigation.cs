@@ -48,6 +48,37 @@ public partial class AvaloniaUiTests
         Assert.Contains($"{FolderName}=", App.Send("tabs"));
     }
 
+    /// <summary>
+    /// The Devices page is a history step too: it's listed in the history menu, and Back from a folder reaches it.
+    /// As the Windows app's menu, the current step isn't listed.
+    /// </summary>
+    [TestMethod]
+    public void DevicesPage_IsInHistory()
+    {
+        Assert.AreEqual("ok", App.Send("page Devices"));
+        Assert.AreEqual("ok", App.Send("page None"));
+        GoTo($"{_root}/{FolderName}", 1);
+
+        const string devices = "Devices";
+        var history = App.Send("history").Split('|');
+        Assert.Contains(devices, history, string.Join('|', history));
+        Assert.DoesNotContain($"{_root}/{FolderName}", history, string.Join('|', history));
+
+        // Leaving the page may have recorded the folder it showed before as a step of its own
+        for (var step = 0; step < 2 && !App.Send("state").Contains("page=Devices"); step++)
+            Assert.AreEqual("ok", App.Send("nav back"));
+
+        Assert.Contains("page=Devices", App.SendUntil("state", r => r.Contains("page=Devices"), ActionTimeout));
+        history = App.Send("history").Split('|');
+        Assert.DoesNotContain(devices, history, string.Join('|', history));
+        Assert.Contains($"{_root}/{FolderName}", history, string.Join('|', history));
+
+        for (var step = 0; step < 2 && !App.Send("state").Contains($"location=:{_root}/{FolderName} "); step++)
+            Assert.AreEqual("ok", App.Send("nav forward"));
+
+        WaitAt($"{_root}/{FolderName}", 1);
+    }
+
     /// <summary>An action run from its key moves its button's icon, as the Windows app's: F5 turns Refresh's.</summary>
     [TestMethod]
     public void ActionAnimation_PlaysOnShortcut()

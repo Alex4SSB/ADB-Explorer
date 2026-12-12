@@ -11,6 +11,7 @@
     xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
     xmlns:icons="using:ADB_Explorer.Models.Icons"
     x:DataType="vm:MainViewModel"
+    Icon="avares://adb-explorer/Assets/app_icon.ico"
     Title="ADB Explorer"
     Width="1100"
     Height="680"
@@ -430,8 +431,20 @@
                                     <Setter Property="Padding" Value="0,6" />
                                     <Setter Property="CornerRadius" Value="{DynamicResource AppRowCornerRadius}" />
                                 </Style>
+                                <Style Selector="Button.sidebarItem">
+                                    <Setter Property="Foreground" Value="{DynamicResource AppSidebarForeground}" />
+                                </Style>
+                                <Style Selector="Button.sidebarItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                    <Setter Property="Background" Value="{DynamicResource AppSidebarHoverBackground}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppSidebarForeground}" />
+                                </Style>
                                 <Style Selector="Button.sidebarItem.active">
-                                    <Setter Property="Background" Value="{DynamicResource AppRowActiveBackground}" />
+                                    <Setter Property="Background" Value="{DynamicResource AppSidebarActiveBackground}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppSidebarActiveForeground}" />
+                                </Style>
+                                <Style Selector="Button.sidebarItem.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                    <Setter Property="Background" Value="{DynamicResource AppSidebarActiveBackground}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppSidebarActiveForeground}" />
                                 </Style>
                             </StackPanel.Styles>
                             <StackPanel.Resources>

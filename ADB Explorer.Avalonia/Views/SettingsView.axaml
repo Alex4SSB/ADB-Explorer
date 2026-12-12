@@ -46,6 +46,16 @@
             <Setter Property="Opacity" Value="0.7" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
+        <!--  Wpf.Ui's Danger button: its palette red, 90% over, 70% pressed  -->
+        <Style Selector="Button.danger">
+            <Setter Property="Background" Value="#F44336" />
+        </Style>
+        <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#E6F44336" />
+        </Style>
+        <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#B3F44336" />
+        </Style>
     </UserControl.Styles>
 
     <UserControl.DataTemplates>
@@ -321,22 +331,69 @@
         </DataTemplate>
     </UserControl.DataTemplates>
 
-    <Grid ColumnDefinitions="220,*">
+    <!--  As the Windows app's page: the search toggle, the title or the search box, and Reset app settings  -->
+    <Grid RowDefinitions="Auto,*">
+    <Border
+        Margin="8,8,8,8"
+        BorderBrush="Gray"
+        BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <Button
+                x:Name="SearchToggle"
+                Margin="4,0,8,0"
+                Padding="11,5"
+                Command="{Binding ToggleSearchCommand}"
+                IsVisible="{Binding !IsSearching}"
+                ToolTip.Tip="{x:Static strings:Resources.S_SEARCH_VIEW}">
+                <c:AppIconView Icon="{x:Static icons:AppIcon.Search}" Size="20" />
+            </Button>
+            <Button
+                x:Name="SearchExit"
+                Margin="4,0,8,0"
+                Padding="11,5"
+                Command="{Binding ToggleSearchCommand}"
+                IsVisible="{Binding IsSearching}"
+                ToolTip.Tip="{x:Static strings:Resources.S_EXIT_SEARCH}">
+                <c:AppIconView Icon="{x:Static icons:AppIcon.Dismiss}" Size="20" />
+            </Button>
+            <TextBlock
+                Grid.Column="1"
+                Margin="0,0,0,4"
+                VerticalAlignment="Center"
+                FontSize="24"
+                FontWeight="SemiBold"
+                IsVisible="{Binding !IsSearching}"
+                Text="{x:Static strings:Resources.S_SETTINGS_TITLE}" />
+            <TextBox
+                x:Name="SearchBox"
+                Grid.Column="1"
+                Height="32"
+                VerticalAlignment="Center"
+                IsVisible="{Binding IsSearching}"
+                Text="{Binding SearchText}"
+                Watermark="{x:Static strings:Resources.S_SEARCH_SETTINGS}">
+                <TextBox.InnerLeftContent>
+                    <c:AppIconView
+                        Margin="8,0,0,0"
+                        Icon="{x:Static icons:AppIcon.Search}"
+                        Opacity="0.7" />
+                </TextBox.InnerLeftContent>
+            </TextBox>
+            <Button
+                x:Name="ResetSettingsButton"
+                Grid.Column="2"
+                Margin="8,4,4,4"
+                Padding="8,4"
+                Classes="danger"
+                Command="{Binding ResetSettingsCommand}"
+                ToolTip.Tip="{x:Static strings:Resources.S_RESET_SETTINGS_TITLE}">
+                <c:VectorIconView Icon="{x:Static icons:VectorIcons.ResetSettings}" Size="24" />
+            </Button>
+        </Grid>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
         <!--  The theme's pill shrinks in place; ours flies from the old group to the new one, as WinUI's (SettingsView.axaml.cs)  -->
-        <Grid RowDefinitions="Auto,*">
-        <TextBox
-            x:Name="SearchBox"
-            Margin="8,8,8,0"
-            Text="{Binding SearchText}"
-            Watermark="{x:Static strings:Resources.S_SEARCH_SETTINGS}">
-            <TextBox.InnerLeftContent>
-                <c:AppIconView
-                    Margin="8,0,0,0"
-                    Icon="{x:Static icons:AppIcon.Search}"
-                    Opacity="0.7" />
-            </TextBox.InnerLeftContent>
-        </TextBox>
-        <Panel Grid.Row="1">
+        <Panel Width="220" IsVisible="{Binding !IsSearching}">
         <ListBox
             x:Name="GroupList"
             Margin="8"
@@ -357,7 +414,7 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-        <Canvas IsHitTestVisible="False">
+        <Canvas x:Name="PillCanvas" IsHitTestVisible="False">
             <Rectangle
                 x:Name="GroupPill"
                 Width="3"
@@ -368,7 +425,6 @@
                 RadiusY="2" />
         </Canvas>
         </Panel>
-        </Grid>
 
         <ScrollViewer Grid.Column="1" Padding="8,8,24,24">
             <StackPanel Spacing="4">
@@ -381,7 +437,7 @@
                 <ItemsControl
                     IsVisible="{Binding !IsSearching}"
                     ItemTemplate="{StaticResource SettingCard}"
-                    ItemsSource="{Binding SelectedGroup.Children}">
+                    ItemsSource="{Binding GroupCards}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="4" />
@@ -433,5 +489,6 @@
                 </Border>
             </StackPanel>
         </ScrollViewer>
+    </Grid>
     </Grid>
 </UserControl>

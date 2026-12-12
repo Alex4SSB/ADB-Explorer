@@ -42,7 +42,10 @@ public partial class App : Application
             desktop.Exit += (_, _) =>
             {
                 LinuxLook.Stop();
-                SettingsStore.Write(settingsPath, CoreData.Settings);
+                if (ViewModels.SettingsPageViewModel.ResetOnExit)
+                    ViewModels.SettingsPageViewModel.DeleteSettingsFile();
+                else
+                    SettingsStore.Write(settingsPath, CoreData.Settings);
 
                 // Resolutions read while browsing only reach the thumbnail index here, as in the Windows app
                 ThumbnailStore.SaveAllThumbsToCsv();

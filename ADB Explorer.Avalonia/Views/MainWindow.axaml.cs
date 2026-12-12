@@ -31,6 +31,26 @@ public partial class MainWindow : Window, IUserPrompts
         InitializeMotion();
 
         Activated += (_, _) => _ = ReadSystemClipboardAsync();
+
+        // Copies in other apps update Paste right away, not only when the window is activated
+        X11ClipboardWatcher.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = ReadSystemClipboardAsync());
+        X11ClipboardWatcher.Start();
+
+        if (OperatingSystem.IsLinux())
+            Opened += (_, _) => SetIconSizes();
+
+        ExecutableIcon.Apply();
+    }
+
+    /// <summary>Every size of the app icon on the X11 window, for the taskbar to pick from, instead of Avalonia's one bitmap.</summary>
+    private void SetIconSizes()
+    {
+        using var stream = Avalonia.Platform.AssetLoader.Open(new Uri("avares://adb-explorer/Assets/app_icon.ico"));
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+
+        var (frames, _) = Platform.Linux.IcoFrames.Read(bytes.ToArray());
+        X11FrameExtents.SetIcon(TryGetPlatformHandle()?.Handle ?? 0, Platform.Linux.IcoFrames.NetWmIcon(frames));
     }
 
     /// <summary>Files copied in another app while this window was in the background become what Paste pushes.</summary>
@@ -52,9 +72,6 @@ public partial class MainWindow : Window, IUserPrompts
     }
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
-
-
-
 
     private void OnTreeChevronClick(object? sender, RoutedEventArgs e)
     {
@@ -232,11 +249,10 @@ public partial class MainWindow : Window, IUserPrompts
             return;
 
         var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        foreach (var (name, path, isCurrent) in viewModel.Pane.HistoryEntries())
+        foreach (var (name, location) in viewModel.Pane.HistoryEntries())
         {
-            var item = new MenuItem { Header = name, FontWeight = isCurrent ? Avalonia.Media.FontWeight.SemiBold : Avalonia.Media.FontWeight.Normal };
-            ToolTip.SetTip(item, path == MainViewModel.DrivesLocation ? null : path);
-            item.Click += (_, _) => viewModel.Pane.NavigateToPath(path);
+            var item = new MenuItem { Header = name, Icon = viewModel.Pane.IconOf(location) };
+            item.Click += (_, _) => viewModel.Pane.OpenHistoryEntry(location);
             flyout.Items.Add(item);
         }
 

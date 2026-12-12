@@ -38,6 +38,15 @@ public partial class ExplorerPaneView
     /// <summary>A middle click on a folder or drive opens it in a new tab; in search results, any item's folder.</summary>
     private void OnMiddleReleased(object? sender, PointerReleasedEventArgs e)
     {
+        // A right click on a drive card selects it and opens its menu
+        if (e.InitialPressMouseButton is MouseButton.Right && ItemUnder(e.Source) is DriveViewModel card && TopLevel.GetTopLevel(this) is MainWindow window)
+        {
+            e.Handled = true;
+            DriveList.SelectedItem = card;
+            window.ShowDriveMenu(card, DriveList);
+            return;
+        }
+
         if (e.InitialPressMouseButton is not MouseButton.Middle || ViewModel is not { } main || Pane is not { } pane)
             return;
 

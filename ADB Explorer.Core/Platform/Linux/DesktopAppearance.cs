@@ -25,7 +25,8 @@ public sealed partial record DesktopAppearance(
     string? FontFamily,
     double? FontSizePoints,
     string ButtonLayout,
-    string? IconTheme = null)
+    string? IconTheme = null,
+    string? GtkTheme = null)
 {
     /// <summary>GNOME's default: close on the right.</summary>
     public const string DefaultButtonLayout = "appmenu:close";
@@ -44,6 +45,12 @@ public sealed partial record DesktopAppearance(
         var font = Task.Run(() => CallPortal("Read", "org.gnome.desktop.interface", "font-name"));
         var buttons = Task.Run(() => CallPortal("Read", "org.gnome.desktop.wm.preferences", "button-layout"));
         var icons = Task.Run(() => CallPortal("Read", "org.gnome.desktop.interface", "icon-theme"));
+        var gtk = Task.Run(() => CallPortal("Read", "org.gnome.desktop.interface", "gtk-theme"));
+
+        // Cinnamon and MATE keep their themes in their own schemas; the GNOME keys stay at GNOME's defaults there
+        var schema = InterfaceSchema(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"));
+        var ownIcons = schema is null ? null : Task.Run(() => GSettings(schema, "icon-theme"));
+        var ownGtk = schema is null ? null : Task.Run(() => GSettings(schema, "gtk-theme"));
 
         var appearance = ParseAppearance(all.Result ?? "");
         var (family, size) = ParseFont(ParseString(font.Result));
@@ -54,8 +61,22 @@ public sealed partial record DesktopAppearance(
             FontFamily = family,
             FontSizePoints = size,
             ButtonLayout = layout ?? DefaultButtonLayout,
-            IconTheme = ParseString(icons.Result),
+            IconTheme = ParseGSettingsString(ownIcons?.Result) ?? ParseString(icons.Result),
+            GtkTheme = ParseGSettingsString(ownGtk?.Result) ?? ParseString(gtk.Result),
         };
+    }
+
+    /// <summary>The desktop's own interface schema for <c>XDG_CURRENT_DESKTOP</c>, when it isn't GNOME's.</summary>
+    public static string? InterfaceSchema(string? currentDesktop)
+    {
+        var desktops = (currentDesktop ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries);
+        if (desktops.Any(d => d.EndsWith("Cinnamon", StringComparison.OrdinalIgnoreCase)))
+            return "org.cinnamon.desktop.interface";
+
+        if (desktops.Any(d => d.Equals("MATE", StringComparison.OrdinalIgnoreCase)))
+            return "org.mate.interface";
+
+        return null;
     }
 
     /// <summary>Parses the reply of <c>Settings.ReadAll(['org.freedesktop.appearance'])</c>.</summary>
@@ -93,6 +114,16 @@ public sealed partial record DesktopAppearance(
             return null;
 
         return match.Groups[1].Value.Replace("\\'", "'");
+    }
+
+    /// <summary>Takes the string out of a <c>gsettings get</c> reply such as <c>'Mint-Y-Aqua'</c>; null when empty.</summary>
+    public static string? ParseGSettingsString(string? reply)
+    {
+        var text = reply?.Trim();
+        if (text is not { Length: > 2 } || text[0] != '\'' || text[^1] != '\'')
+            return null;
+
+        return text[1..^1].Replace("\\'", "'");
     }
 
     /// <summary>Splits a Pango font description like <c>Ubuntu Sans Bold 11</c> into family and size in points.</summary>
@@ -141,18 +172,24 @@ public sealed partial record DesktopAppearance(
         => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value is >= 0 and <= 1;
 
     private static string? CallPortal(string method, params string[] arguments)
+        => Run("gdbus", ["call", "--session", "--dest", Portal, "--object-path", PortalPath,
+            "--method", $"org.freedesktop.portal.Settings.{method}", .. arguments]);
+
+    /// <summary>A <c>gsettings get</c> value, such as <c>'Mint-Y-Aqua'</c>.</summary>
+    private static string? GSettings(string schema, string key) => Run("gsettings", ["get", schema, key]);
+
+    private static string? Run(string program, string[] arguments)
     {
         try
         {
-            ProcessStartInfo info = new("gdbus")
+            ProcessStartInfo info = new(program)
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             };
 
-            foreach (var argument in (string[])["call", "--session", "--dest", Portal, "--object-path", PortalPath,
-                         "--method", $"org.freedesktop.portal.Settings.{method}", .. arguments])
+            foreach (var argument in arguments)
             {
                 info.ArgumentList.Add(argument);
             }

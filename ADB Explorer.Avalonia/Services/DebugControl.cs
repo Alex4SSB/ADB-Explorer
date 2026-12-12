@@ -112,6 +112,8 @@ public static class DebugControl
                 "path" => Task.FromResult(Navigate(arg)),
                 // The page, device, location and listed and selected item counts
                 "state" => Task.FromResult(State()),
+                // The history menu's entries, oldest first, |-separated
+                "history" => Task.FromResult(string.Join('|', _viewModel.Pane.HistoryEntries().Select(HistoryEntry))),
                 // The search box's scope, as its options set it: "all" subfolders or the current "folder"
                 "searchscope" => Task.FromResult(SetSearchScope(arg)),
                 // back, forward or up, as the navigation buttons
@@ -122,6 +124,8 @@ public static class DebugControl
                 "activate" => Task.FromResult(Activate(arg)),
                 // Compress to (with "sel") or New > Archive: "<extension> sel|new"
                 "compress" => Task.FromResult(Compress(arg)),
+                // The tar formats the archive menus offer here, space-separated
+                "tarformats" => Task.FromResult(string.Join(' ', ExplorerPaneViewModel.TarExtensions.Where(_viewModel.Pane.CanCreateArchive))),
                 // Ends the inline edit with this name, as Enter in its box does
                 "commitname" => Task.FromResult(CommitName(arg)),
                 // The names of the file action flags that are on
@@ -148,6 +152,10 @@ public static class DebugControl
                 "dialog" => Task.FromResult(DescribeDialog()),
                 // Answers the open dialog with its primary button
                 "dialogaccept" => Task.FromResult(AcceptDialog()),
+                // Closes the open dialog as its Cancel button does
+                "dialogcancel" => Task.FromResult(CancelDialog()),
+                // The open dialog's title, primary and secondary buttons as resource names, |-separated, or none
+                "dialogkeys" => Task.FromResult(DialogKeys()),
                 // Picks Replace, Skip or PerFile in the open conflict dialog
                 "conflict" => Task.FromResult(PickConflictOption(arg)),
                 // Runs the focused pane's <name>Command, as its toolbar button or menu item does
@@ -180,6 +188,11 @@ public static class DebugControl
                 // A point inside pane view 0 (first) or 1 (split), as "x y" in window pixels, for a real click
                 "panepoint" => Task.FromResult(PanePoint(arg)),
                 // The middle of the focused pane's row for a name, as "x y" in window pixels, for a real drag
+                "bincount" => Task.FromResult($"{_viewModel.Pane.SelectedDevice?.Drives.OfType<ADB_Explorer.ViewModels.VirtualDriveViewModel>().FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Trash)?.ItemsCount}"),
+                "recycle" => Task.FromResult(SetRecycle(arg == "on")),
+                "drivemenu" => Task.FromResult(string.Join('|', _window.TreeMenuHeaders)),
+                "ghost" => Task.FromResult(AppDrag.Ghost is null ? "none" : "shown"),
+                "drivepoint" => Task.FromResult(DrivePoint(arg)),
                 "rowpoint" => Task.FromResult(RowPoint(arg)),
                 // The middle of the shown button whose tooltip is the given resource string, as "x y" in window pixels
                 "buttonpoint" => Task.FromResult(ButtonPoint(arg)),
@@ -191,9 +204,19 @@ public static class DebugControl
                 "page" => Task.FromResult(OpenPage(arg)),
                 // Searches the settings; answers with the cards found, |-separated
                 "settingssearch" => Task.FromResult(SearchSettings(arg)),
+                // The GTK theme, default file manager, and the side pane's resolved colors (pane, selected row, selected text, pill)
+                "sidebarlook" => Task.FromResult(SidebarLook()),
+                // Each shown tree row as "x y selected name", |-separated, in window pixels; "top" scrolls the tree to its top
+                "treerows" => Task.FromResult(arg == "top" ? TreeToTop() : TreeRows()),
+                // The page drawer's list: drawn height, set height, whether the footer is hovered; "point" for the middle of the footer's last row
+                "footer" => Task.FromResult(arg == "point" ? FooterPoint() : FormattableString.Invariant($"height={_window.FooterList.Bounds.Height:0.##} set={_window.FooterList.Height} hovered={_viewModel.IsFooterHovered}")),
+                // Selects settings group <n> when given; answers the group pill as drawn next to its row, in window pixels
+                "settingspill" => Task.FromResult(SettingsPill(arg)),
                 // Turns Show hidden items on or off, as the View menu's toggle
                 "showhidden" => Task.FromResult(SetShowHidden(arg)),
                 // How far the last drag from a list got
+                "sysclip" => Task.FromResult(string.Join('|', _viewModel.SystemClipboardFiles.Select(Path.GetFileName))),
+                "xdstrace" => Task.FromResult(XdsDragSource.LastTrace),
                 "dragtrace" => Task.FromResult(ExplorerPaneView.DragTrace + " | " + InAppDrag.LastTrace),
                 // Whether any context menu or flyout in the window is open
                 "menu" => Task.FromResult(OpenMenu()),
@@ -352,6 +375,10 @@ public static class DebugControl
         return $"{(int)(point.X * scale)} {(int)(point.Y * scale)}";
     }
 
+    /// <summary>A page by its location's name, a folder by its shown name.</summary>
+    private static string HistoryEntry((string Name, AdbLocation Location) entry)
+        => entry.Location.IsPage ? entry.Location.Location.ToString() : entry.Name;
+
     private static string OpenPage(string name)
     {
         if (!Enum.TryParse<Navigation.SpecialLocation>(name, true, out var page))
@@ -416,6 +443,40 @@ public static class DebugControl
         var scale = _window.RenderScaling;
 
         return $"{(int)(point.X * scale)} {(int)(point.Y * scale)}";
+    }
+
+    // The tests run with the bin off, so deletes are permanent; a test of the bin's card turns it on for a while
+    private static string SetRecycle(bool on)
+    {
+        CoreData.Settings.EnableRecycle = on;
+        _viewModel.Pane.SyncDrives();
+        if (_viewModel.Pane.SelectedDevice is { } device)
+            ExplorerPaneViewModel.UpdateTrashCount(device);
+
+        return "ok";
+    }
+
+    // The middle of a drive card in the focused pane, by index
+    private static string DrivePoint(string arg)
+    {
+        var list = _window.FocusedPaneView.DriveList;
+
+        // "trash" for the recycle bin's card
+        int index;
+        if (arg == "trash")
+            index = list.Items.Cast<object>().ToList().FindIndex(d => d is ADB_Explorer.ViewModels.DriveViewModel { Type: AbstractDrive.DriveType.Trash });
+        else if (!int.TryParse(arg, out index))
+            index = -1;
+
+        if (index < 0 || list.ContainerFromIndex(index) is not Control card || !card.IsEffectivelyVisible)
+            return $"error: no drive {arg} at {index} of {string.Join(",", list.Items.OfType<ADB_Explorer.ViewModels.DriveViewModel>().Select(d => d.Type))}";
+
+        if (card.TranslatePoint(new Point(card.Bounds.Width / 2, card.Bounds.Height / 2), _window) is not { } at)
+            return "error: no drive " + arg;
+
+        var scale = _window.RenderScaling;
+
+        return $"{(int)(at.X * scale)} {(int)(at.Y * scale)}";
     }
 
     private static string RowPoint(string arg)
@@ -793,6 +854,37 @@ public static class DebugControl
         return "ok";
     }
 
+    private static string CancelDialog()
+    {
+        if (OpenDialog() is not { } dialog)
+            return "error: no dialog";
+
+        dialog.Hide(FAContentDialogResult.None);
+
+        return "ok";
+    }
+
+    private static string DialogKeys()
+    {
+        if (OpenDialog() is not { } dialog)
+            return "none";
+
+        return string.Join('|', new[] { dialog.Title as string, dialog.PrimaryButtonText, dialog.SecondaryButtonText }.Select(KeyOf));
+    }
+
+    /// <summary>The resource name of a shown string, so the tests don't depend on the UI language.</summary>
+    private static string KeyOf(string? text)
+    {
+        var set = Strings.Resources.ResourceManager.GetResourceSet(Strings.Resources.Culture ?? System.Globalization.CultureInfo.CurrentUICulture, true, true);
+        foreach (System.Collections.DictionaryEntry entry in set!)
+        {
+            if (entry.Value as string == text)
+                return (string)entry.Key;
+        }
+
+        return text ?? "";
+    }
+
     private static string PickConflictOption(string option)
     {
         if (OpenDialog()?.Content is not ConflictResolutionView view)
@@ -806,11 +898,89 @@ public static class DebugControl
         return "ok";
     }
 
+    private static string SidebarLook()
+    {
+        string Color(string key)
+            => _window.TryFindResource(key, _window.ActualThemeVariant, out var value) && value is Avalonia.Media.ISolidColorBrush brush ? $"#{brush.Color.ToUInt32():x8}" : "none";
+
+        var pill = "none";
+        if (_window.SelectionBar.Fill is Avalonia.Media.ISolidColorBrush pillBrush)
+            pill = $"#{pillBrush.Color.ToUInt32():x8}";
+
+        var variant = Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? "dark" : "light";
+        return $"variant={variant} pane={Color("AppSidebarBackground")} selected={Color("TreeViewItemBackgroundSelected")} selectedtext={Color("TreeViewItemForegroundSelected")} pill={pill}";
+    }
+
+    private static string TreeToTop()
+    {
+        if (_window.NavigationTree.FindDescendantOfType<ScrollViewer>() is { } scroller)
+            scroller.Offset = default;
+
+        return "ok";
+    }
+
+    private static string TreeRows()
+    {
+        var scale = _window.RenderScaling;
+        var rows = _window.NavigationTree.GetVisualDescendants().OfType<TreeViewItem>()
+            .Where(r => r.IsEffectivelyVisible)
+            // The row's own line is its top; an expanded row's bounds hold its children too
+            .Select(r => (Row: r, Point: r.TranslatePoint(new Point(r.Bounds.Width / 2, 14), _window)))
+            // Only rows the tree shows, not those scrolled out of its viewport
+            .Where(r => r.Point is { } p && _window.NavigationTree.TranslatePoint(default, _window) is { } top
+                && p.Y >= top.Y && p.Y <= top.Y + _window.NavigationTree.Bounds.Height)
+            .Select(r => $"{(int)(r.Point!.Value.X * scale)} {(int)(r.Point.Value.Y * scale)} {r.Row.IsSelected} {(r.Row.DataContext as ADB_Explorer.ViewModels.NavigationTreeNode)?.DisplayName}");
+
+        return string.Join('|', rows);
+    }
+
+    private static string FooterPoint()
+    {
+        var footer = _window.Footer;
+        if (footer.TranslatePoint(new Point(footer.Bounds.Width / 2, footer.Bounds.Height - 12), _window) is not { } point)
+            return "error: no footer";
+
+        var scale = _window.RenderScaling;
+
+        return $"{(int)(point.X * scale)} {(int)(point.Y * scale)}";
+    }
+
+    private static string SettingsPill(string index)
+    {
+        if (_window.GetVisualDescendants().OfType<SettingsView>().FirstOrDefault(v => v.IsEffectivelyVisible) is not { } view)
+            return "error: settings not shown";
+
+        if (index.Length > 0)
+        {
+            if (!int.TryParse(index, out var n) || n < 0 || n >= view.GroupList.ItemCount)
+                return $"error: no group {index}";
+
+            view.GroupList.SelectedIndex = n;
+
+            return "ok";
+        }
+
+        return view.DescribePill(_window);
+    }
+
+    /// <summary>"?" tells whether the search view is shown, "off" leaves it; anything else opens it and searches for it.</summary>
     private static string SearchSettings(string query)
     {
-        _viewModel.SettingsPage.SearchText = query;
+        var page = _viewModel.SettingsPage;
+        if (query == "?")
+            return $"searching={page.IsSearching}";
 
-        return string.Join('|', _viewModel.SettingsPage.SearchResults.Select(s => s.Description));
+        if (query == "off")
+        {
+            page.IsSearching = false;
+            page.SearchText = "";
+            return "ok";
+        }
+
+        page.IsSearching = true;
+        page.SearchText = query;
+
+        return string.Join('|', page.SearchResults.Select(s => s.Description));
     }
 
     private static FAContentDialog? OpenDialog()

@@ -615,7 +615,10 @@ public partial class AvaloniaUiTests
         _app = null;
 
         if (_serial is not null && _root.StartsWith("/sdcard/Download/adbx_ui_test_"))
+        {
             Shell($"rm -rf '{_root}'");
+            RemoveStrayPushes();
+        }
     }
 
     [GeneratedRegex(@"items=(\d+)")]

@@ -80,9 +80,12 @@ internal static class Motion
             return;
         }
 
+        // A layout pass, not a Measure call: items shown or hidden by the change only invalidate their
+        // ancestors' measure during layout, so measuring here would return the old height
         control.Height = double.NaN;
-        control.Measure(new Size(control.Bounds.Width, double.PositiveInfinity));
-        var to = control.DesiredSize.Height - control.Margin.Top - control.Margin.Bottom;
+        TopLevel.GetTopLevel(control)?.UpdateLayout();
+        var to = control.Bounds.Height;
+        control.Height = from;
 
         control.ClipToBounds = true;
         Tween(control, from, to, h => control.Height = h, () => control.Height = double.NaN);

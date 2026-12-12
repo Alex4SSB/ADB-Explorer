@@ -18,6 +18,9 @@ public partial class MainWindow
 
     private NavigationTreeNode? _treeMenuTarget;
 
+    /// <summary>The open tree or drive card menu's items, for the debug pipe.</summary>
+    internal IEnumerable<string> TreeMenuHeaders => _treeMenu.IsOpen ? _treeMenu.Items.OfType<MenuItem>().Select(m => m.Header?.ToString() ?? "") : [];
+
     private void InitializeTreeMenu()
     {
         // Tree items select on a right press; the menu must leave the selection (and the open folder) alone
@@ -71,6 +74,27 @@ public partial class MainWindow
         _treeMenuTarget = node;
         node.IsContextTarget = true;
         _treeMenu.ShowAt(NavigationTree, showAtPointer: true);
+    }
+
+    /// <summary>
+    /// A drive card's menu, as the Windows app's: its tree node's file menu, without New or saved locations,
+    /// which the drive view has no place to show.
+    /// </summary>
+    public void ShowDriveMenu(DriveViewModel drive, Control anchor)
+    {
+        EndTreeMenu();
+        if (ViewModel is not { } viewModel || viewModel.Tree.FindDriveNode(drive) is not { } node || !viewModel.Pane.BeginActionScope(node, forbidNew: true))
+            return;
+
+        FileContextMenu.Fill(_treeMenu, viewModel, isTreeMenu: true);
+        if (_treeMenu.Items.Count == 0)
+        {
+            viewModel.Pane.EndActionScope();
+            return;
+        }
+
+        _treeMenuTarget = node;
+        _treeMenu.ShowAt(anchor, showAtPointer: true);
     }
 
     private static NavigationTreeNode? NodeUnder(object? source)

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Diagnostics;
 using System.IO.Pipes;
@@ -155,6 +156,9 @@ public sealed class AvaloniaApp : IDisposable
         Run("xdotool", "click", $"{button}");
     }
 
+    /// <summary>Moves the pointer to a point of the app's window, in its own coordinates, without clicking.</summary>
+    public void Move(int x, int y) => Run("xdotool", "mousemove", "--window", WindowId(), $"{x}", $"{y}");
+
     /// <summary>Drags with the left button between two points of the app's window, in steps as a hand would.</summary>
     /// <summary>Clicks a button where the pointer is, without moving it: a press during a drag.</summary>
     public void ClickHere(int button) => Run("xdotool", "click", $"{button}");
@@ -174,6 +178,19 @@ public sealed class AvaloniaApp : IDisposable
         Thread.Sleep(100);
         whileHeld?.Invoke();
         Run("xdotool", "mouseup", "1");
+    }
+
+    /// <summary>An X property of the app's window as <c>xprop</c> prints it; empty without xprop.</summary>
+    public string WindowProperty(string name)
+    {
+        try
+        {
+            return Run("xprop", "-id", WindowId(), name);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return "";
+        }
     }
 
     private string WindowId()
@@ -217,6 +234,118 @@ public sealed class AvaloniaApp : IDisposable
         catch (IOException)
         {
             // A thumbnail file still held by an exiting thread; the temp folder cleanup gets it later
+        }
+    }
+
+    /// <summary>Starts another program on the test display, with its own data folders; the caller kills it.</summary>
+    public Process StartOnDisplay(string file, params string[] args)
+    {
+        var info = new ProcessStartInfo(file, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        info.Environment["DISPLAY"] = _display;
+        info.Environment["GDK_BACKEND"] = "x11";
+        info.Environment["XDG_CONFIG_HOME"] = Path.Combine(DataFolder, "other-config");
+        info.Environment["XDG_CACHE_HOME"] = Path.Combine(DataFolder, "other-cache");
+        info.Environment.Remove("DBUS_SESSION_BUS_ADDRESS");
+
+        return Process.Start(info)!;
+    }
+
+    /// <summary>A visible window of the given class, waited for; null if none showed.</summary>
+    public string? WindowOfClass(string className, TimeSpan timeout)
+    {
+        for (var wait = Stopwatch.StartNew(); wait.Elapsed < timeout; Thread.Sleep(200))
+        {
+            if (Run("xdotool", "search", "--onlyvisible", "--class", className).Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() is { } id)
+                return id;
+        }
+
+        return null;
+    }
+
+    /// <summary>A window's title, by id.</summary>
+    public string WindowName(string window) => Run("xdotool", "getwindowname", window).Trim();
+
+    /// <summary>Moves and sizes a window by id; null for the app's own.</summary>
+    public void Place(string? window, int x, int y, int width, int height)
+    {
+        window ??= WindowId();
+        Run("xdotool", "windowsize", "--sync", window, $"{width}", $"{height}");
+        Run("xdotool", "windowmove", "--sync", window, $"{x}", $"{y}");
+    }
+
+    /// <summary>Drags from a point of the app's window to a point of the screen, out of the window.</summary>
+    public void DragOut(int fromX, int fromY, int toScreenX, int toScreenY)
+    {
+        var window = WindowId();
+        Run("xdotool", "windowfocus", "--sync", window);
+        Run("xdotool", "mousemove", "--window", window, $"{fromX}", $"{fromY}");
+        Run("xdotool", "mousedown", "1");
+        Run("xdotool", "mousemove", "--window", window, $"{fromX + 20}", $"{fromY + 5}");
+        Thread.Sleep(100);
+        var (left, top) = ScreenOrigin();
+        var startX = left + fromX + 20;
+        var startY = top + fromY + 5;
+        for (var step = 1; step <= 12; step++)
+        {
+            Run("xdotool", "mousemove", $"{startX + (toScreenX - startX) * step / 12}", $"{startY + (toScreenY - startY) * step / 12}");
+            Thread.Sleep(60);
+        }
+
+        // Wiggle so the target answers a position at its final place
+        Thread.Sleep(300);
+        Run("xdotool", "mousemove", $"{toScreenX + 2}", $"{toScreenY}");
+        Thread.Sleep(300);
+        Run("xdotool", "mousemove", $"{toScreenX}", $"{toScreenY}");
+        Thread.Sleep(300);
+        Run("xdotool", "mouseup", "1");
+    }
+
+    /// <summary>Where the app's window is on the screen.</summary>
+    public (int X, int Y) ScreenOrigin()
+    {
+        var origin = Run("xdotool", "getwindowgeometry", "--shell", WindowId()).Split('\n');
+        var left = int.Parse(origin.First(l => l.StartsWith("X=", StringComparison.Ordinal))[2..], CultureInfo.InvariantCulture);
+        var top = int.Parse(origin.First(l => l.StartsWith("Y=", StringComparison.Ordinal))[2..], CultureInfo.InvariantCulture);
+
+        return (left, top);
+    }
+
+    /// <summary>Focuses a window by id and sends it keys.</summary>
+    public void KeyTo(string window, string keys)
+    {
+        Run("xdotool", "windowfocus", "--sync", window);
+        Thread.Sleep(200);
+        Run("xdotool", "key", "--clearmodifiers", keys);
+    }
+
+    /// <summary>Drags with the left button between two points of the screen, in steps as a hand would.</summary>
+    public void DragScreen(int fromX, int fromY, int toX, int toY)
+    {
+        Run("xdotool", "mousemove", $"{fromX}", $"{fromY}");
+        Run("xdotool", "mousedown", "1");
+        for (var step = 1; step <= 12; step++)
+        {
+            Run("xdotool", "mousemove", $"{fromX + (toX - fromX) * step / 12}", $"{fromY + (toY - fromY) * step / 12}");
+            Thread.Sleep(60);
+        }
+
+        Thread.Sleep(300);
+        Run("xdotool", "mousemove", $"{toX + 2}", $"{toY}");
+        Thread.Sleep(300);
+        Run("xdotool", "mousemove", $"{toX}", $"{toY}");
+        Thread.Sleep(300);
+        Run("xdotool", "mouseup", "1");
+    }
+
+    /// <summary>The screen as a PNG in <paramref name="path"/>, when ImageMagick's import or xwd is there; for failed runs.</summary>
+    public void Screenshot(string path)
+    {
+        try
+        {
+            Run("sh", "-c", $"xwd -root -silent > '{path}.xwd' 2>/dev/null || import -window root '{path}'");
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
         }
     }
 

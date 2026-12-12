@@ -105,6 +105,24 @@ public partial class AvaloniaUiTests
         });
     }
 
+    /// <summary>A drive card from the drive view dropped on the tab strip opens that drive in a new tab.</summary>
+    [TestMethod]
+    public void Tabs_DriveDroppedOnStripOpens()
+    {
+        WithTabs(() =>
+        {
+            Assert.AreEqual("ok", App.Send("command ShowDrives"));
+            App.SendUntil("drivepoint 0", r => !r.StartsWith("error", StringComparison.Ordinal), ActionTimeout);
+            var drive = Point("drivepoint 0");
+            var tab = Point("tabpoint 0");
+
+            App.Drag(drive.X, drive.Y, tab.X, tab.Y);
+
+            var tabs = App.SendUntil("tabs", r => r.StartsWith("count=2 "), ActionTimeout);
+            StringAssert.StartsWith(tabs, "count=2 ", $"{tabs} trace: {App.Send("dragtrace")}");
+        });
+    }
+
     /// <summary>A tab dropped on its own pane splits that tab.</summary>
     [TestMethod]
     public void Tabs_DragOntoPaneSplits()
