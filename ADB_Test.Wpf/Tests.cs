@@ -483,7 +483,16 @@ namespace ADB_Test
             Data.DevicesObject = new Devices();
             // Remove the default VMs added by Devices() so tests start with a clean UIList
             Data.DevicesObject.UIList.Clear();
+
+            // Setting DeviceToOpen would open the device in the app; these tests only need the predicate
+            _appDeviceActions = CoreData.DeviceActions;
+            CoreData.DeviceActions = new DeviceUiActions();
         }
+
+        private DeviceUiActions _appDeviceActions = null!;
+
+        [TestCleanup]
+        public void Cleanup() => CoreData.DeviceActions = _appDeviceActions;
 
         // ── MdnsDeviceViewModel ────────────────────────────────────────────────
 

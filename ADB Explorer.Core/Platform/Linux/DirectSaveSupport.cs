@@ -161,7 +161,7 @@ public static class DirectSaveSupport
         if (Path.IsPathRooted(command))
             return File.Exists(command) ? command : null;
 
-        foreach (var dir in (path ?? "/usr/local/bin:/usr/bin:/bin").Split(':', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var dir in (path ?? "/usr/local/bin:/usr/bin:/bin").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
             var candidate = Path.Combine(dir, command);
             if (File.Exists(candidate))

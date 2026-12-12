@@ -177,7 +177,17 @@ public class ShellEscapeEmulatorTests
 
     private static string? ResolveDeviceId()
     {
-        var result = RunAdb(["devices"]);
+        ProcessResult result;
+        try
+        {
+            result = RunAdb(["devices"]);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // No adb on PATH
+            return null;
+        }
+
         if (result.ExitCode != 0)
             return null;
 

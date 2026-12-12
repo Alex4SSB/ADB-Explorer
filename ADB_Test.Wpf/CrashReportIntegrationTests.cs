@@ -38,7 +38,9 @@ public class CrashReportIntegrationTests
     private static Uri RequireGrafanaCollectorUri()
     {
         var collectorUrl = ResolveGrafanaCollectorUrl();
-        Assert.IsNotNull(collectorUrl, "FaroCollector.url not found. Copy FaroCollector.url.example to ADB Explorer/FaroCollector.url with your Grafana Cloud collector URL.");
+        if (collectorUrl is null)
+            Assert.Inconclusive("FaroCollector.url not found. Copy FaroCollector.url.example to ADB Explorer/FaroCollector.url with your Grafana Cloud collector URL.");
+
         Assert.IsTrue(Uri.TryCreate(collectorUrl, UriKind.Absolute, out var uri), $"Invalid collector URL: {collectorUrl}");
         Assert.AreEqual(Uri.UriSchemeHttps, uri.Scheme, "Integration test must target Grafana Cloud over HTTPS, not local Alloy.");
         Assert.IsFalse(uri.IsLoopback, "Integration test must target Grafana Cloud, not local Alloy.");

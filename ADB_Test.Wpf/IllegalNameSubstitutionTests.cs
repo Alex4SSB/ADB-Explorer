@@ -163,6 +163,10 @@ public class IllegalNameSubstitutionTests
 
     private static List<DeviceData> Devices()
     {
+        // Without adb, asking its server for devices takes longer than the tests' timeout
+        if (string.IsNullOrEmpty(AdbHelper.CurrentAdbState.Path))
+            Assert.Inconclusive("An online adb device is required.");
+
         List<DeviceData> devices;
         try
         {
@@ -173,7 +177,7 @@ public class IllegalNameSubstitutionTests
             devices = [];
         }
 
-        if (devices.Count == 0 || string.IsNullOrEmpty(AdbHelper.CurrentAdbState.Path))
+        if (devices.Count == 0)
             Assert.Inconclusive("An online adb device is required.");
 
         return devices;
