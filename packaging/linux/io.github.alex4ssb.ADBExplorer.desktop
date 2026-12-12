@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ADB Explorer
+Comment=Browse and manage files on Android devices over ADB
+Exec=adb-explorer
+Icon=io.github.alex4ssb.ADBExplorer
+Terminal=false
+Categories=Utility;FileManager;FileTools;
+Keywords=android;adb;phone;files;transfer;
+StartupWMClass=adb-explorer

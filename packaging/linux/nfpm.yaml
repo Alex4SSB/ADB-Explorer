@@ -1,0 +1,64 @@
+# .deb of the self-contained Linux build. The release workflow sets VERSION and ARCH (amd64/arm64)
+# and puts the published app in out/app (nfpm doesn't expand variables in paths).
+name: adb-explorer
+version: ${VERSION}
+arch: ${ARCH}
+platform: linux
+section: utils
+priority: optional
+maintainer: Alex4SSB <noreply@github.com>
+homepage: https://github.com/Alex4SSB/ADB-Explorer
+license: MIT
+description: |
+  Browse and manage files on Android devices over ADB.
+  A file explorer for Android devices connected by USB or Wi-Fi.
+
+# adb and its udev rules; the rest are what .NET and Avalonia's X11 backend load
+depends:
+  - adb
+  - android-sdk-platform-tools-common
+  - libc6
+  - libgcc-s1
+  - libstdc++6
+  - zlib1g
+  - libicu76 | libicu74 | libicu72 | libicu70
+  - libssl3t64 | libssl3
+  - libfontconfig1
+  - libx11-6
+  - libice6
+  - libsm6
+
+contents:
+  - src: out/app/
+    dst: /opt/adb-explorer/
+    type: tree
+  - src: /opt/adb-explorer/adb-explorer
+    dst: /usr/bin/adb-explorer
+    type: symlink
+  - src: packaging/linux/io.github.alex4ssb.ADBExplorer.desktop
+    dst: /usr/share/applications/io.github.alex4ssb.ADBExplorer.desktop
+  - src: packaging/linux/io.github.alex4ssb.ADBExplorer.metainfo.xml
+    dst: /usr/share/metainfo/io.github.alex4ssb.ADBExplorer.metainfo.xml
+  - src: packaging/linux/icons/16.png
+    dst: /usr/share/icons/hicolor/16x16/apps/io.github.alex4ssb.ADBExplorer.png
+  - src: packaging/linux/icons/24.png
+    dst: /usr/share/icons/hicolor/24x24/apps/io.github.alex4ssb.ADBExplorer.png
+  - src: packaging/linux/icons/32.png
+    dst: /usr/share/icons/hicolor/32x32/apps/io.github.alex4ssb.ADBExplorer.png
+  - src: packaging/linux/icons/48.png
+    dst: /usr/share/icons/hicolor/48x48/apps/io.github.alex4ssb.ADBExplorer.png
+  - src: packaging/linux/icons/64.png
+    dst: /usr/share/icons/hicolor/64x64/apps/io.github.alex4ssb.ADBExplorer.png
+  - src: packaging/linux/icons/128.png
+    dst: /usr/share/icons/hicolor/128x128/apps/io.github.alex4ssb.ADBExplorer.png
+  - src: packaging/linux/icons/256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/io.github.alex4ssb.ADBExplorer.png
+  # The Windows package's monochrome icon, which panels and themes recolor
+  - src: packaging/linux/icons/16-symbolic.png
+    dst: /usr/share/icons/hicolor/16x16/apps/io.github.alex4ssb.ADBExplorer-symbolic.png
+  - src: packaging/linux/icons/24-symbolic.png
+    dst: /usr/share/icons/hicolor/24x24/apps/io.github.alex4ssb.ADBExplorer-symbolic.png
+  - src: packaging/linux/icons/32-symbolic.png
+    dst: /usr/share/icons/hicolor/32x32/apps/io.github.alex4ssb.ADBExplorer-symbolic.png
+  - src: packaging/linux/icons/48-symbolic.png
+    dst: /usr/share/icons/hicolor/48x48/apps/io.github.alex4ssb.ADBExplorer-symbolic.png

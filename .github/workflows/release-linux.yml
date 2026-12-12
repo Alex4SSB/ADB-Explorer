@@ -1,7 +1,8 @@
 name: Linux release
 
-# Builds the Avalonia app for Linux when a release is published, and attaches self-contained
-# tar.gz archives plus SHA256SUMS signed with the release key (public key: release-key.asc).
+# When a release is published: builds the Avalonia app for Linux, attaches self-contained tar.gz archives
+# and .deb packages with SHA256SUMS signed by the release key (public key: release-key.asc), then rebuilds
+# the APT repository on GitHub Pages from the newest release's .debs (beta suite only, for now).
 on:
   release:
     types: [published]
@@ -24,15 +25,21 @@ jobs:
     name: Build, sign and upload
     runs-on: ubuntu-latest
     steps:
+      # A release builds its tag; a manual run builds this workflow's commit under the given tag's version
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.TAG }}
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
-      - name: Publish and archive
+      - name: Install nfpm
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R goreleaser/nfpm -p 'nfpm_*_amd64.deb' -O nfpm.deb
+          sudo apt-get install -y ./nfpm.deb
+
+      - name: Publish, archive and package
         run: |
           version="${TAG#v}"
           mkdir -p dist
@@ -40,9 +47,14 @@ jobs:
             name="ADB_Explorer_${version}_linux_${arch}"
             dotnet publish "ADB Explorer.Avalonia/ADB Explorer.Avalonia.csproj" -c Deploy -r "linux-$arch" --self-contained -o "out/$name"
             tar -C out -czf "dist/$name.tar.gz" "$name"
+
+            debarch=amd64
+            [ "$arch" = arm64 ] && debarch=arm64
+            rm -rf out/app && cp -r "out/$name" out/app
+            VERSION="$version" ARCH="$debarch" nfpm package -f packaging/linux/nfpm.yaml -p deb -t "dist/adb-explorer_${version}_${debarch}.deb"
           done
           cd dist
-          sha256sum *.tar.gz > SHA256SUMS
+          sha256sum *.tar.gz *.deb > SHA256SUMS
 
       - name: Sign checksums
         env:
@@ -65,3 +77,71 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" dist/* --clobber
+
+  apt:
+    name: APT repository on GitHub Pages
+    needs: linux
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # A release builds its tag; a manual run builds this workflow's commit under the given tag's version
+      - uses: actions/checkout@v4
+
+      # The site is rebuilt from the release assets each time, so Pages holds no history of its own
+      - name: Collect the newest release's packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site/pool/main/a/adb-explorer
+          for tag in $(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts -L 20 --json tagName -q '.[].tagName'); do
+            if gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*.deb' -D site/pool/main/a/adb-explorer 2>/dev/null; then
+              echo "beta suite: $tag"
+              break
+            fi
+          done
+          ls site/pool/main/a/adb-explorer/*.deb
+
+      - name: Build and sign the repository
+        env:
+          SIGNING_KEY: ${{ secrets.LINUX_SIGNING_KEY }}
+          SIGNING_PASSPHRASE: ${{ secrets.LINUX_SIGNING_PASSPHRASE }}
+        run: |
+          cd site
+          for arch in amd64 arm64; do
+            mkdir -p "dists/beta/main/binary-$arch"
+            apt-ftparchive --arch "$arch" packages pool > "dists/beta/main/binary-$arch/Packages"
+            gzip -9k "dists/beta/main/binary-$arch/Packages"
+          done
+          apt-ftparchive \
+            -o APT::FTPArchive::Release::Origin="ADB Explorer" \
+            -o APT::FTPArchive::Release::Label="ADB Explorer" \
+            -o APT::FTPArchive::Release::Suite=beta \
+            -o APT::FTPArchive::Release::Codename=beta \
+            -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
+            -o APT::FTPArchive::Release::Components=main \
+            release dists/beta > dists/beta/Release
+
+          export GNUPGHOME="$(mktemp -d)"
+          printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
+          sign() { printf '%s' "$SIGNING_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 "$@"; }
+          sign --clearsign --output dists/beta/InRelease dists/beta/Release
+          sign --armor --detach-sign --output dists/beta/Release.gpg dists/beta/Release
+          rm -rf "$GNUPGHOME"
+
+          cp ../release-key.asc .
+          cp ../packaging/linux/apt-index.html index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

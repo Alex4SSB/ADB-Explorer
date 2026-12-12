@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ADB Explorer APT repository</title>
+<style>body{font-family:sans-serif;max-width:46em;margin:2em auto;padding:0 1em;line-height:1.5}pre{background:#f3f3f3;padding:1em;overflow-x:auto}</style>
+</head>
+<body>
+<h1>ADB Explorer APT repository</h1>
+<p>Linux builds of <a href="https://github.com/Alex4SSB/ADB-Explorer">ADB Explorer</a> for Debian, Ubuntu, Linux Mint and other apt-based distributions (amd64, arm64). Only the <b>beta</b> channel exists for now.</p>
+<pre>sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://alex4ssb.github.io/ADB-Explorer/release-key.asc | sudo tee /etc/apt/keyrings/adb-explorer.asc &gt; /dev/null
+echo "deb [signed-by=/etc/apt/keyrings/adb-explorer.asc] https://alex4ssb.github.io/ADB-Explorer beta main" | sudo tee /etc/apt/sources.list.d/adb-explorer.list
+sudo apt update
+sudo apt install adb-explorer</pre>
+<p>Release key fingerprint: <code>E76B 878E 05EF DEA0 6B44 2207 5B3C 2802 B19C AED9</code></p>
+</body>
+</html>

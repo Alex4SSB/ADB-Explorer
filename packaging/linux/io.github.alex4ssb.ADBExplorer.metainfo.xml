@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.alex4ssb.ADBExplorer</id>
+  <name>ADB Explorer</name>
+  <summary>Browse and manage files on Android devices over ADB</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.alex4ssb">
+    <name>Alex4SSB</name>
+  </developer>
+  <description>
+    <p>A file explorer for Android devices, connected by USB or Wi-Fi through ADB: browse, copy, move, rename and delete files, drag them to and from the desktop, open archives, and manage installed apps.</p>
+  </description>
+  <launchable type="desktop-id">io.github.alex4ssb.ADBExplorer.desktop</launchable>
+  <url type="homepage">https://github.com/Alex4SSB/ADB-Explorer</url>
+  <url type="bugtracker">https://github.com/Alex4SSB/ADB-Explorer/issues</url>
+  <url type="translate">https://hosted.weblate.org/engage/adb-explorer/</url>
+  <content_rating type="oars-1.1" />
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+</component>
