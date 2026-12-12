@@ -1,0 +1,28 @@
+<Project>
+
+  <!-- The app's display name and version each have one source, in ADB Package:
+       - AppDisplayName in Strings\en-us\Resources.resw (the manifest's ms-resource:AppDisplayName) -> Product attribute
+       - Identity/@Version in Package.appxmanifest -> assembly, file and informational versions
+       Both apps import this; they read the assembly's attributes at runtime. -->
+  <Target Name="ReadPackageInfo" BeforeTargets="GetAssemblyVersion">
+    <PropertyGroup>
+      <_PackageDir>$(MSBuildThisFileDirectory)ADB Package\</_PackageDir>
+    </PropertyGroup>
+    <XmlPeek XmlInputPath="$(_PackageDir)Strings\en-us\Resources.resw" Query="/root/data[@name='AppDisplayName']/value/text()">
+      <Output TaskParameter="Result" PropertyName="_AppDisplayName" />
+    </XmlPeek>
+    <XmlPeek XmlInputPath="$(_PackageDir)Package.appxmanifest" Query="/m:Package/m:Identity/@Version" Namespaces="&lt;Namespace Prefix='m' Uri='http://schemas.microsoft.com/appx/manifest/foundation/windows10' /&gt;">
+      <Output TaskParameter="Result" PropertyName="_PackageVersion" />
+    </XmlPeek>
+    <Error Condition="'$(_AppDisplayName)' == ''" Text="AppDisplayName not found in $(_PackageDir)Strings\en-us\Resources.resw" />
+    <Error Condition="'$(_PackageVersion)' == ''" Text="Identity Version not found in $(_PackageDir)Package.appxmanifest" />
+    <PropertyGroup>
+      <Product>$(_AppDisplayName)</Product>
+      <Version>$(_PackageVersion)</Version>
+      <AssemblyVersion>$(_PackageVersion)</AssemblyVersion>
+      <FileVersion>$(_PackageVersion)</FileVersion>
+      <InformationalVersion>$(_PackageVersion)</InformationalVersion>
+    </PropertyGroup>
+  </Target>
+
+</Project>

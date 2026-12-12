@@ -24,6 +24,9 @@
     <AvaloniaResource Include="..\ADB Explorer\Assets\APK_icon_256px_vecteezy.ico" Link="Assets\apk_large.ico" />
   </ItemGroup>
 
+  <!-- The Windows app's name and version, from ADB Package -->
+  <Import Project="..\PackageInfo.targets" />
+
   <PropertyGroup Condition="'$(Configuration)' == 'Deploy'">
     <DefineConstants>$(DefineConstants);DEPLOY</DefineConstants>
   </PropertyGroup>

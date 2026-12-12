@@ -206,6 +206,10 @@ public static class Network
                         archiveUrl = asset["browser_download_url"]?.ToString();
                         break;
                     }
+
+                    // A release for other platforms only (Linux, macOS) isn't an update for this app
+                    if (archiveUrl is null && assets.Any(asset => asset["name"]?.ToString().EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) is true))
+                        continue;
                 }
 
                 return new(version, archiveUrl);

@@ -58,30 +58,7 @@
     <Content Include="Assets\app_icon_2023_combined.ico" />
   </ItemGroup>
 
-  <!-- The app's display name and version each have one source, in ADB Package:
-       - AppDisplayName in Strings\en-us\Resources.resw (the manifest's ms-resource:AppDisplayName) -> Product attribute
-       - Identity/@Version in Package.appxmanifest -> assembly, file and informational versions
-       Data.AppDisplayName and Data.AppVersion read them at runtime. -->
-  <Target Name="ReadPackageInfo" BeforeTargets="GetAssemblyVersion">
-    <PropertyGroup>
-      <_PackageDir>$(MSBuildProjectDirectory)\..\ADB Package\</_PackageDir>
-    </PropertyGroup>
-    <XmlPeek XmlInputPath="$(_PackageDir)Strings\en-us\Resources.resw" Query="/root/data[@name='AppDisplayName']/value/text()">
-      <Output TaskParameter="Result" PropertyName="_AppDisplayName" />
-    </XmlPeek>
-    <XmlPeek XmlInputPath="$(_PackageDir)Package.appxmanifest" Query="/m:Package/m:Identity/@Version" Namespaces="&lt;Namespace Prefix='m' Uri='http://schemas.microsoft.com/appx/manifest/foundation/windows10' /&gt;">
-      <Output TaskParameter="Result" PropertyName="_PackageVersion" />
-    </XmlPeek>
-    <Error Condition="'$(_AppDisplayName)' == ''" Text="AppDisplayName not found in $(_PackageDir)Strings\en-us\Resources.resw" />
-    <Error Condition="'$(_PackageVersion)' == ''" Text="Identity Version not found in $(_PackageDir)Package.appxmanifest" />
-    <PropertyGroup>
-      <Product>$(_AppDisplayName)</Product>
-      <Version>$(_PackageVersion)</Version>
-      <AssemblyVersion>$(_PackageVersion)</AssemblyVersion>
-      <FileVersion>$(_PackageVersion)</FileVersion>
-      <InformationalVersion>$(_PackageVersion)</InformationalVersion>
-    </PropertyGroup>
-  </Target>
+  <Import Project="..\PackageInfo.targets" />
 
   <!-- Non-Deploy builds read the debug log location from DebugLog.path (gitignored, per machine).
        It's written on first launch, or can be created by hand with the log file's full path. -->

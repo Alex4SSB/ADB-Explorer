@@ -1,0 +1,67 @@
+name: Linux release
+
+# Builds the Avalonia app for Linux when a release is published, and attaches self-contained
+# tar.gz archives plus SHA256SUMS signed with the release key (public key: release-key.asc).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach to, e.g. v1.1.26121
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  linux:
+    name: Build, sign and upload
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish and archive
+        run: |
+          version="${TAG#v}"
+          mkdir -p dist
+          for arch in x64 arm64; do
+            name="ADB_Explorer_${version}_linux_${arch}"
+            dotnet publish "ADB Explorer.Avalonia/ADB Explorer.Avalonia.csproj" -c Deploy -r "linux-$arch" --self-contained -o "out/$name"
+            tar -C out -czf "dist/$name.tar.gz" "$name"
+          done
+          cd dist
+          sha256sum *.tar.gz > SHA256SUMS
+
+      - name: Sign checksums
+        env:
+          SIGNING_KEY: ${{ secrets.LINUX_SIGNING_KEY }}
+          SIGNING_PASSPHRASE: ${{ secrets.LINUX_SIGNING_PASSPHRASE }}
+        run: |
+          export GNUPGHOME="$(mktemp -d)"
+          printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
+          printf '%s' "$SIGNING_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --armor --detach-sign --output dist/SHA256SUMS.asc dist/SHA256SUMS
+          rm -rf "$GNUPGHOME"
+
+          # Checked as a user would: with only the published public key
+          export GNUPGHOME="$(mktemp -d)"
+          gpg --batch --import release-key.asc
+          gpg --batch --verify dist/SHA256SUMS.asc dist/SHA256SUMS
+          rm -rf "$GNUPGHOME"
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/* --clobber
