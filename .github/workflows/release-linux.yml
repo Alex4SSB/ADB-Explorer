@@ -112,6 +112,7 @@ jobs:
           SIGNING_KEY: ${{ secrets.LINUX_SIGNING_KEY }}
           SIGNING_PASSPHRASE: ${{ secrets.LINUX_SIGNING_PASSPHRASE }}
         run: |
+          sudo apt-get install -y apt-utils  # apt-ftparchive
           cd site
           for arch in amd64 arm64; do
             mkdir -p "dists/beta/main/binary-$arch"
