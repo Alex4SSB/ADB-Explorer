@@ -179,7 +179,7 @@ public static class Network
         if (!json.HasValues)
             return null;
 
-        var archSuffix = RuntimeInformation.ProcessArchitecture is Architecture.Arm64 ? "ARM64" : "x64";
+        var archSuffix = RuntimeInformation.ProcessArchitecture is Architecture.Arm64 ? "arm64" : "x64";
 
         foreach (var release in json)
         {

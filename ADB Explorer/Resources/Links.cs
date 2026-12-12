@@ -25,6 +25,7 @@ public static class Links
     public static readonly Uri JSON = new("https://www.newtonsoft.com/json");
     public static readonly Uri QR_CODER = new("https://github.com/Shane32/QRCoder");
     public static readonly Uri VANARA = new("https://github.com/dahall/vanara");
+    public static readonly Uri VIRTUAL_FILE_DATA_OBJECT = new("https://dlaa.me/blog/post/9913083");
     public static readonly Uri VECTEEZY = new("https://www.vecteezy.com/free-vector/apk");
     public static readonly Uri AVALONEDIT = new("https://github.com/icsharpcode/AvalonEdit");
     public static readonly Uri GRAFANA_INSTANCE = new("https://adbexplorer.grafana.net");

@@ -113,6 +113,7 @@ public class WpfSettingsCatalog : SettingsCatalog
             new("WpfUi", Resources.Links.WPF_UI),
             new("AdvancedSharpAdb", Resources.Links.ADVANCED_SHARP_ADB),
             new("Vanara", Resources.Links.VANARA),
+            new("VirtualFileDataObject", Resources.Links.VIRTUAL_FILE_DATA_OBJECT),
             new("QRCoder", Resources.Links.QR_CODER),
             new("Emoji.Wpf", Resources.Links.EMOJI_WPF),
             new("AvalonEdit", Resources.Links.AVALONEDIT),

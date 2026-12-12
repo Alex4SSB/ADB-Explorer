@@ -1,6 +1,7 @@
 ﻿// Virtual File Data Object library by David Anson
 // https://dlaa.me/blog/post/9913083
-// Used and modified under the MIT license
+// Copyright (c) 2009 David Anson, used and modified under the MIT license
+// (see licences/VirtualFileDataObject license.txt)
 
 using System.Runtime.InteropServices.ComTypes;
 using Vanara.Extensions;
