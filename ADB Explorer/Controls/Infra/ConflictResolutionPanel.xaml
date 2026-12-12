@@ -35,7 +35,7 @@
         <Style
             x:Key="ConflictOptionIconStyle"
             BasedOn="{StaticResource GlyphFont}"
-            TargetType="ui:FontIcon">
+            TargetType="local:FluentIcon">
             <Setter Property="FontSize" Value="20" />
             <Setter Property="Margin" Value="0,0,4,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -56,10 +56,10 @@
 
         <ui:CardAction Click="Replace_Click" Style="{StaticResource ConflictOptionStyle}">
             <ui:CardAction.Icon>
-                <ui:FontIcon
+                <local:FluentIcon
                     FontWeight="Bold"
                     Foreground="#0F7B0F"
-                    Glyph="&#xE73E;"
+                    Icon="Checkmark"
                     Style="{StaticResource ConflictOptionIconStyle}" />
             </ui:CardAction.Icon>
             <TextBlock Style="{StaticResource ConflictOptionTextStyle}" Text="{Binding ReplaceText}" />
@@ -67,9 +67,9 @@
 
         <ui:CardAction Click="Skip_Click" Style="{StaticResource ConflictOptionStyle}">
             <ui:CardAction.Icon>
-                <ui:FontIcon
+                <local:FluentIcon
                     Foreground="#0078D4"
-                    Glyph="&#xE7A7;"
+                    Icon="Undo"
                     Style="{StaticResource ConflictOptionIconStyle}" />
             </ui:CardAction.Icon>
             <TextBlock Style="{StaticResource ConflictOptionTextStyle}" Text="{Binding SkipText}" />

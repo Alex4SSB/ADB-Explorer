@@ -2,17 +2,6 @@ namespace ADB_Explorer.Models;
 
 public class FileOpColumnConfig : ObservableObject
 {
-    public enum ColumnType
-    {
-        OpType,
-        FileName,
-        Progress,
-        Source,
-        Dest,
-        TimeStamp,
-        Device,
-    }
-
     /// <summary>
     /// Shared count of visible columns — used to drive <see cref="IsEnabled"/>.
     /// Updated by <see cref="ViewModels.Pages.OperationsViewModel.UpdateCheckedColumns"/>.
@@ -60,9 +49,9 @@ public class FileOpColumnConfig : ObservableObject
 
     #region Read-only properties
 
-    public ColumnType Type { get; }
+    public FileOpColumnType Type { get; }
 
-    public string Name => TypeString(Type);
+    public string Name => FileOpColumnState.TypeString(Type);
 
     public bool IsEnabled => IsChecked is false || CheckedColumnsCount > 1;
 
@@ -84,7 +73,7 @@ public class FileOpColumnConfig : ObservableObject
             col.DisplayIndex = _index;
     }
 
-    public FileOpColumnConfig(ColumnType type, int defaultIndex, double defaultWidth = 0, bool visibleByDefault = true, double? constWidth = null)
+    public FileOpColumnConfig(FileOpColumnType type, int defaultIndex, double defaultWidth = 0, bool visibleByDefault = true, double? constWidth = null)
     {
         Type = type;
 
@@ -92,7 +81,7 @@ public class FileOpColumnConfig : ObservableObject
         int idx = defaultIndex;
         double width = defaultWidth;
 
-        if (Retrieve() is FileOpColumnState saved)
+        if (FileOpColumnState.Retrieve(Type) is FileOpColumnState saved)
         {
             isChecked = saved.IsChecked ?? visibleByDefault;
             idx = saved.Index >= 0 ? saved.Index : defaultIndex;
@@ -107,30 +96,4 @@ public class FileOpColumnConfig : ObservableObject
 
         CheckedColumnsCount.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsEnabled));
     }
-
-    private FileOpColumnState? Retrieve()
-    {
-        var arr = Data.Settings.FileOpColumns;
-        if (arr is null) return null;
-        var i = Array.FindIndex(arr, s => s.Type == Type);
-        return i >= 0 ? arr[i] : null;
-    }
-
-    public static string TypeString(ColumnType columnType) => columnType switch
-    {
-        ColumnType.OpType => Strings.Resources.S_COLUMN_OP_TYPE,
-        ColumnType.FileName => Strings.Resources.S_COLUMN_FILE_NAME,
-        ColumnType.Progress => Strings.Resources.S_COLUMN_PROGRESS,
-        ColumnType.Source => Strings.Resources.S_COLUMN_SOURCE,
-        ColumnType.Dest => Strings.Resources.S_COLUMN_DESTINATION,
-        ColumnType.TimeStamp => Strings.Resources.S_COLUMN_ADDED,
-        ColumnType.Device => Strings.Resources.S_SETTINGS_GROUP_DEVICE,
-        _ => throw new NotSupportedException(),
-    };
 }
-
-public record struct FileOpColumnState(
-    FileOpColumnConfig.ColumnType Type,
-    bool? IsChecked,
-    int Index,
-    double Width);

@@ -2,42 +2,9 @@ using AdvancedSharpAdbClient;
 
 namespace ADB_Explorer.Helpers;
 
-public partial class AdbState : ObservableObject
-{
-    [ObservableProperty]
-    public partial string Path { get; set; }
-
-    [ObservableProperty]
-    public partial AdbHelper.AdbStatus Status { get; set; } = AdbHelper.AdbStatus.NotFound;
-
-    [ObservableProperty]
-    public partial Version Version { get; set; }
-
-    public string VersionString => $"v{Version}";
-
-    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
-    {
-        base.OnPropertyChanged(e);
-        if (e.PropertyName == nameof(Version))
-        {
-            OnPropertyChanged(nameof(VersionString));
-        }
-    }
-}
-
 public static class AdbHelper
 {
-    public enum AdbStatus
-    {
-        NotFound,       // we don't know where to look
-        PathInvalid,    // we know where to look but we'd rather not
-        Compromised,    // we found it but we'd rather not execute it
-        VersionUnknown, // it is safe but it doesn't report its version
-        Outdated,       // it is definitely ADB but it is too old
-        Valid           // all good
-    }
-
-    public static AdbState CurrentAdbState { get; } = new();
+    public static AdbState CurrentAdbState => AdbState.Current;
 
     public static Task<bool> CheckAdbVersion() => Task.Run(() =>
     {
@@ -197,25 +164,16 @@ public static class AdbHelper
         var sw = Stopwatch.StartNew();
 #endif
 
-        MemoryStream stream = new();
-        using (SyncService service = new(device.Device.DeviceData))
+        var stream = await DeviceFileContent.ReadAsync(device, path, cancellationToken);
+        if (stream is null)
         {
-            try
-            {
-                await service.PullAsync(path, stream, cancellationToken: cancellationToken);
-                SyncTransferTracker.AddPullBytes(stream.Position);
-            }
-            catch
-            {
 #if DEBUG
-                ApkIconService.MarkLoadStep(
-                    $"SyncService.PullAsync failed ({sw.ElapsedMilliseconds}ms): {path}");
+            ApkIconService.MarkLoadStep(
+                $"SyncService.PullAsync failed ({sw.ElapsedMilliseconds}ms): {path}");
 #endif
-                return null;
-            }
+            return null;
         }
 
-        stream.Position = 0;
 #if DEBUG
         ApkIconService.MarkLoadStep(
             $"SyncService.PullAsync done ({stream.Length}B, {sw.ElapsedMilliseconds}ms): {path}");
@@ -241,62 +199,12 @@ public static class AdbHelper
 
     private static async Task PushFileStreamAsync(LogicalDeviceViewModel device, FileClass file, MemoryStream stream, CancellationToken cancellationToken)
     {
-        stream.Position = 0;
-
-        if (ArchivePath.TryParse(file.FullPath, out var archivePath, out var internalPath, device.ID)
-            && !string.IsNullOrEmpty(internalPath))
-        {
-            await WriteArchiveMemberAsync(device, archivePath, internalPath, stream, file, cancellationToken);
-            return;
-        }
-
-        using SyncService service = new(device.Device.DeviceData);
-        await service.PushAsync(stream, file.FullPath, file.Permissions ?? (UnixFileMode)0x1ED, DateTime.Now, cancellationToken: cancellationToken); // 0x1ED = 0777 in octal
-        SyncTransferTracker.AddPushBytes(stream.Length);
-    }
-
-    private static async Task WriteArchiveMemberAsync(
-        LogicalDeviceViewModel device,
-        string archivePath,
-        string internalPath,
-        MemoryStream content,
-        FileClass file,
-        CancellationToken cancellationToken)
-    {
-        if (ArchiveHelper.IsMemberPreviewReadOnly(file.FullPath, device.ID))
+        var isMember = ArchivePath.TryParse(file.FullPath, out _, out var internalPath, device.ID) && !string.IsNullOrEmpty(internalPath);
+        if (isMember && ArchiveHelper.IsMemberPreviewReadOnly(file.FullPath, device.ID))
             throw new InvalidOperationException(Strings.Resources.S_ARCHIVE_READ_ONLY);
 
-        var stagingRoot = ArchiveExtract.CreateStagingRoot(device.ID, cancellationToken);
-        try
-        {
-            var contentRoot = FileHelper.ConcatPaths(stagingRoot, "content");
-            var memberPath = FileHelper.ConcatPaths(contentRoot, internalPath);
-            var memberParent = FileHelper.GetParentPath(memberPath);
-            await ShellFileOperation.MakeDirs(device.ID, [memberParent]);
-
-            content.Position = 0;
-            using (SyncService service = new(device.Device.DeviceData))
-            {
-                await service.PushAsync(
-                    content,
-                    memberPath,
-                    file.Permissions ?? (UnixFileMode)0x1ED,
-                    DateTime.Now,
-                    cancellationToken: cancellationToken);
-                SyncTransferTracker.AddPushBytes(content.Length);
-            }
-
-            if (ArchiveHelper.GetFamily(archivePath) is ArchiveFamily.Tar)
-                ArchiveExtract.UpdateTarMember(device.ID, archivePath, internalPath, contentRoot, cancellationToken);
-            else
-                ArchiveExtract.UpdateZipMember(device.ID, archivePath, internalPath, contentRoot, cancellationToken);
-
-            ArchiveListing.InvalidateToc(archivePath);
-        }
-        finally
-        {
-            ArchiveExtract.CleanupStaging(device.ID, stagingRoot, CancellationToken.None);
-        }
+        // A tar member is repacked into its archive, which runs synchronously: keep it off the caller's thread
+        await Task.Run(() => DeviceFileContent.WriteAsync(device, file.FullPath, file.Permissions, stream, cancellationToken), cancellationToken);
     }
 
     public static async Task FetchDumpsysInfoAsync(LogicalDeviceViewModel device, Package package, CancellationToken cancellationToken = default)
@@ -349,74 +257,12 @@ public static class AdbHelper
         }
     }
 
-    public static bool NeedsMountInfo(LogicalDeviceViewModel? device)
-    {
-        if (device is null)
-            return false;
-
-        if (device.HasRootShell && device.Mounts.IsEmpty)
-            return true;
-
-        var root = device.Drives.FirstOrDefault(d => d.Type is AbstractDrive.DriveType.Root);
-        return root?.FSInfo is null;
-    }
+    public static bool NeedsMountInfo(LogicalDeviceViewModel? device) => DriveMounts.NeedsMountInfo(device);
 
     public static void ApplyMountInfo(LogicalDeviceViewModel device, CancellationToken cancellationToken)
-    {
-        AdbService.ExecuteDeviceAdbShellCommand(device.ID, "mount", out string stdout, out _, cancellationToken);
-        if (cancellationToken.IsCancellationRequested)
-            return;
-
-        var table = MountTable.Parse(stdout);
-        device.GetOrLoadShellIdentity();
-
-        DriveViewModel[] drives = [];
-        App.SafeInvoke(() => drives = [.. device.Drives]);
-
-        List<(DriveViewModel Drive, Models.FileSystemInfo? Info)> assignments = [];
-
-        foreach (var drive in drives.OfType<LogicalDriveViewModel>())
+        => DriveMounts.Apply(device, cancellationToken, () =>
         {
-            if (cancellationToken.IsCancellationRequested)
-                return;
-
-            Models.FileSystemInfo? info;
-            if (drive.Type is AbstractDrive.DriveType.Root)
-            {
-                info = table.Find("/", includeRoot: true);
-            }
-            else
-            {
-                var path = string.IsNullOrEmpty(drive.LinkTargetPath)
-                    ? drive.Path
-                    : drive.LinkTargetPath;
-                info = table.Find(path, includeRoot: false);
-            }
-
-            assignments.Add((drive, info));
-        }
-
-        foreach (var drive in drives.OfType<VirtualDriveViewModel>().Where(d => d.Type is AbstractDrive.DriveType.Temp))
-        {
-            if (cancellationToken.IsCancellationRequested)
-                return;
-
-            Models.FileSystemInfo? info = null;
-            var mountPoint = drive.DfMountPoint;
-            if (!string.IsNullOrEmpty(mountPoint))
-                info = table.Find(mountPoint, includeRoot: false);
-
-            assignments.Add((drive, info));
-        }
-
-        App.SafeInvoke(() =>
-        {
-            device.Mounts = table;
-            foreach (var (drive, info) in assignments)
-                drive.FSInfo = info;
-
             Data.DirList?.RefreshLocationAccess();
             FileActionLogic.UpdateFileActions();
         });
-    }
 }

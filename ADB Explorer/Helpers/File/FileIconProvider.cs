@@ -202,7 +202,7 @@ public class FileIconProvider
                 ? SmallRootDriveBadgeSize
                 : (int)Math.Round(size * RootDriveBadgeSizeRatio);
 
-            var badge = AndroidRobotHeadIcon.Render(badgeWidth);
+            var badge = AndroidRobotHeadIcon.Render(badgeWidth).ToBitmapSource();
 
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
@@ -267,7 +267,7 @@ public class FileIconProvider
     public static BitmapSource GetDriveIcon(AbstractDrive.DriveType type, int size, bool trashEmpty = false)
     {
         if (type is AbstractDrive.DriveType.Package)
-            return DefaultAndroidPackageIcon.Bitmap;
+            return DefaultAndroidPackageIcon.Bitmap.ToBitmapSource();
 
         if (type is AbstractDrive.DriveType.Trash)
             return trashEmpty
@@ -631,7 +631,7 @@ public class FileIconProvider
         if (drive is not null)
             return drive.Type is AbstractDrive.DriveType.Internal;
 
-        return AppConst.IsInternalStoragePath(path);
+        return AdbExplorerConst.IsInternalStoragePath(path);
     }
 
     private static SpecialIcon SpecialTypeIndex(AbstractFile.SpecialFileType specialType, string? fileName = null, string? filePath = null)
@@ -641,22 +641,17 @@ public class FileIconProvider
 
         if (specialType is AbstractFile.SpecialFileType.Folder)
         {
-            if (Data.Settings.SpecialFolderIcons && IsOnInternalStorage(filePath))
+            return SpecialFolders.Kind(fileName, filePath ?? Data.CurrentPath) switch
             {
-                return fileName switch
-                {
-                    "Music" => MusicFolderIcon,
-                    "Documents" => DocumentsFolderIcon,
-                    "Downloads" or "Download" => DownloadsFolderIcon,
-                    "Videos" or "Movies" => VideosFolderIcon,
-                    "Pictures" => PicturesFolderIcon,
-                    "DCIM" when Data.RuntimeSettings.IsWindows10 => PicturesFolderIcon,
-                    "DCIM" => GalleryIcon,
-                    _ => FolderIcon,
-                };
-            }
-            else
-                return FolderIcon;
+                SpecialFolderKind.Music => MusicFolderIcon,
+                SpecialFolderKind.Documents => DocumentsFolderIcon,
+                SpecialFolderKind.Downloads => DownloadsFolderIcon,
+                SpecialFolderKind.Videos => VideosFolderIcon,
+                SpecialFolderKind.Pictures => PicturesFolderIcon,
+                SpecialFolderKind.Gallery when Data.RuntimeSettings.IsWindows10 => PicturesFolderIcon,
+                SpecialFolderKind.Gallery => GalleryIcon,
+                _ => FolderIcon,
+            };
         }
 
         return specialType switch

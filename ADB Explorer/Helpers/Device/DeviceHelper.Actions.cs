@@ -149,16 +149,7 @@ public static partial class DeviceHelper
     }
 
     public static DeviceAction ConnectDeviceCommand(NewDeviceViewModel device) => new(
-        () => {
-            if (!device.IsConnectPortValid)
-                return false;
-
-            if (!device.IsIpAddressValid && !device.IsHostNameValid)
-                return false;
-
-            return !device.IsPairingEnabled
-                   || (device.IsPairingCodeValid && device.IsPairingPortValid);
-        },
+        () => ManualDeviceConnect.CanConnect(device),
         () => Data.DevicesObject.DeviceToConnect = device);
 
     public static DeviceAction LaunchWsa(WsaPkgDeviceViewModel device) => new(
@@ -218,15 +209,28 @@ public static partial class DeviceHelper
             }
         });
 
-    public static void ConnectDevice(NewDeviceViewModel device)
+    public static async void ConnectDevice(NewDeviceViewModel device)
     {
-        Data.DevicesObject.IsManualPairingInProgress = true;
-        Data.DevicesObject.CurrentNewDevice = device;
+        var result = await ManualDeviceConnect.RunAsync(Data.DevicesObject, device);
 
-        if (device.IsPairingEnabled)
-            PairNewDevice();
-        else
-            ConnectNewDevice();
+        if (result.Success)
+        {
+            DeviceListSetup(result.ConnectedAddress);
+            return;
+        }
+
+        if (result.ErrorTitle is null)
+            return;
+
+        var error = result.Failed is ManualDeviceConnect.Failure.Pairing
+            ? DialogError.PairingFailed
+            : DialogError.ConnectionFailed;
+
+        DialogService.ShowMessage(result.Error ?? "",
+                                  result.ErrorTitle,
+                                  DialogService.DialogIcon.Critical,
+                                  copyToClipboard: true,
+                                  error: error);
     }
 
     public static void RemoveDevice(DeviceViewModel device)

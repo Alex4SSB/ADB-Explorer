@@ -155,15 +155,58 @@ public static partial class Data
 
     /// <summary>Friendly display names for special/drive paths, keyed by owning device so two
     /// devices open in different tabs don't clobber each other's entries for the same path.</summary>
-    public static Dictionary<(string? DeviceId, string Path), string> CurrentDisplayNames { get; set; } = [];
+    public static Dictionary<(string? DeviceId, string Path), string> CurrentDisplayNames
+    {
+        get => CoreData.CurrentDisplayNames;
+        set => CoreData.CurrentDisplayNames = value;
+    }
 
-    public static AppSettings Settings { get; set; } = new();
+    private static AppSettings _settings = Share(new());
+
+    private static readonly bool _coreHooked = HookCore();
+
+    /// <summary>Gives Core code what it reads from the app: the active device and app reactions to Core events.</summary>
+    private static bool HookCore()
+    {
+        CoreData.GetActiveDevice = () => ActiveDevice;
+        CoreData.IsRightToLeft = () => RuntimeSettings.IsRTL;
+        CoreData.GetSearchOriginPath = () => SearchOriginPath;
+        CoreData.GetDeviceToken = () => DeviceCts.Token;
+        CoreData.DeviceActions = new WpfDeviceUiActions();
+        CoreData.TreeActions = new WpfNavigationTreeActions();
+        CoreData.GetActiveTab = () => ActiveExplorerInstance;
+        CoreData.IsHiddenByFilter = FileHelper.IsHiddenByFilter;
+        CoreData.LoadStepMarker = step => ApkIconService.MarkLoadStep(step);
+        AdbService.DeviceRootChanged += (id, isRoot) => DevicesObject?.UpdateDeviceRoot(id, isRoot);
+        AdbService.AdbSetupRequired += AdbHelper.EnterAdbSetupMode;
+        ShellCommands.CommandsFound += id =>
+        {
+            if (ActiveDevice?.ID == id)
+                App.SafeBeginInvoke(() => FileActions.NotifyAppDriveThumbsLocked());
+        };
+
+        return true;
+    }
+
+    /// <summary>Also shared with Core code as <see cref="CoreData.Settings"/>.</summary>
+    public static AppSettings Settings
+    {
+        get => _settings;
+        set => _settings = Share(value);
+    }
+
+    private static AppSettings Share(AppSettings settings)
+    {
+        CoreData.Settings = settings;
+
+        return settings;
+    }
 
     public static AppRuntimeSettings RuntimeSettings { get; set; } = new();
 
     public static CopyPasteService CopyPaste { get; } = new();
 
-    public static ObservableCollection<Log> CommandLog { get; set; } = [];
+    public static ObservableCollection<Log> CommandLog => CoreData.CommandLog;
 
     public static ObservableList<TrashIndexer> RecycleIndex { get; set; } = [];
 
@@ -190,7 +233,12 @@ public static partial class Data
     public static string AppDataPath { get; set; } = "";
 
     // Created in MainWindow.Initialize after CheckAdbVersion succeeds; not available before then.
-    public static Devices DevicesObject { get; set; } = null!;
+    /// <summary>Also shared with Core code as <see cref="CoreData.Devices"/>.</summary>
+    public static Devices DevicesObject
+    {
+        get => CoreData.Devices!;
+        set => CoreData.Devices = value;
+    }
 
     public static event EventHandler? DevicesObjectCreated;
 
@@ -212,7 +260,7 @@ public static partial class Data
 
     public static ObservableProperty<Type> CurrentPage { get; set; } = new();
 
-    public static ObservableProperty<bool> IsLogPaused { get; set; } = new();
+    public static ObservableProperty<bool> IsLogPaused => CoreData.IsLogPaused;
 
     public static ObservableProperty<IBrowserItem?> ItemToSelect { get; set; } = new();
 

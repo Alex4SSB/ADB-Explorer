@@ -1,0 +1,52 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.BatteryStatusView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:core="using:ADB_Explorer.ViewModels"
+    xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    x:DataType="core:LogicalDeviceViewModel">
+    <!--  The Windows app's status bar battery: the level and icon, with the rest of the readings in the tooltip  -->
+    <StackPanel
+        VerticalAlignment="Center"
+        Orientation="Horizontal"
+        Spacing="6"
+        ToolTip.Placement="Top"
+        ToolTip.ShowDelay="0">
+        <StackPanel.IsVisible>
+            <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryShown}">
+                <Binding Path="Status" />
+                <Binding Path="Battery.ChargeState" />
+            </MultiBinding>
+        </StackPanel.IsVisible>
+        <ToolTip.Tip>
+            <StackPanel Spacing="4">
+                <StackPanel.Styles>
+                    <Style Selector="TextBlock">
+                        <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </Style>
+                </StackPanel.Styles>
+                <TextBlock Text="{Binding Battery.BatteryStateString}" />
+                <TextBlock Text="{Binding Battery.BatteryHealthString}" />
+                <TextBlock Text="{Binding Battery.VoltageString}" />
+                <TextBlock Text="{Binding Battery.CurrentConsumption}" />
+                <TextBlock Text="{Binding Battery.TemperatureString}" />
+            </StackPanel>
+        </ToolTip.Tip>
+        <TextBlock VerticalAlignment="Center" Text="{Binding Battery.LevelString}" />
+        <c:VectorIconView Size="24">
+            <c:VectorIconView.Icon>
+                <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryIcon}">
+                    <Binding Path="Battery.Level" />
+                    <Binding Path="Battery.ChargeState" />
+                </MultiBinding>
+            </c:VectorIconView.Icon>
+            <c:VectorIconView.Foreground>
+                <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryBrush}">
+                    <Binding Path="Battery.FullyCharged" />
+                    <Binding Path="Battery.BatteryLow" />
+                </MultiBinding>
+            </c:VectorIconView.Foreground>
+        </c:VectorIconView>
+    </StackPanel>
+</UserControl>

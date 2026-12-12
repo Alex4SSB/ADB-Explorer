@@ -3,92 +3,12 @@ using static ADB_Explorer.Services.FileAction;
 
 namespace ADB_Explorer.Services;
 
-public abstract class FileOperation : ObservableObject
+/// <summary>The Windows app's operation: <see cref="FileOperationBase"/> plus its progress view-models, icons and locations.</summary>
+public abstract class FileOperation : FileOperationBase
 {
-    public enum OperationStatus
-    {
-        InProgress,
-        Waiting,
-        Completed,
-        Failed,
-        Canceled,
-        None,
-    }
-
-    public enum OperationType
-    {
-        Push,
-        Pull,
-        Move,
-        Delete,
-        Recycle,
-        Copy,
-        Restore,
-        Install,
-        Update,
-        Rename,
-        Compress,
-        Extract,
-    }
-
     #region Notifiable Properties
 
-    private OperationType _operationType;
-    public OperationType OperationName
-    {
-        get => _operationType;
-        protected set
-        {
-            if (SetProperty(ref _operationType, value))
-            {
-                OnPropertyChanged(nameof(OpIcon));
-            }
-        }
-    }
-
-    // Volatile so the spin-wait on the UI thread can see updates written by background pull threads
-    // without going through the dispatcher (which would deadlock while Thread.Sleep is running).
-    private volatile OperationStatus _status = OperationStatus.None;
-    public OperationStatus Status
-    {
-        get => _status;
-        protected set
-        {
-            if (_status == value) return;
-
-            // Recorded before the volatile write below so it's safely visible to any thread that
-            // observes the new Status (e.g. to know when a finished operation's grace period, for
-            // things like a "just completed" snackbar, is up).
-            FinishedAt = value is OperationStatus.InProgress or OperationStatus.Waiting or OperationStatus.None
-                ? null
-                : DateTime.UtcNow;
-
-            _status = value; // Immediately visible to any thread reading the volatile field
-            CancelTokenSource = value is OperationStatus.InProgress or OperationStatus.Waiting ? new() : null;
-
-            App.SafeBeginInvoke(() =>
-            {
-
-                LastProgress = 0;
-
-                OnPropertyChanged(nameof(Status));
-            });
-        }
-    }
-
-    /// <summary>
-    /// When this operation last left the <see cref="OperationStatus.InProgress"/> state (i.e. when
-    /// it completed, failed, or was canceled). <see langword="null"/> while waiting or in progress.
-    /// </summary>
-    public DateTime? FinishedAt { get; private set; }
-
-    /// <summary>
-    /// Whether this operation should appear in the file-operation snackbar: while actively running,
-    /// or for a short grace period after it finishes.
-    /// </summary>
-    public bool IsSnackbarVisible(TimeSpan gracePeriod) =>
-        Status is OperationStatus.InProgress
-        || (FinishedAt is { } finishedAt && DateTime.UtcNow - finishedAt < gracePeriod);
+    protected override void OnOperationNameChanged() => OnPropertyChanged(nameof(OpIcon));
 
     private FileOpProgressViewModel _statusInfo = new WaitingOpProgressViewModel();
     public FileOpProgressViewModel StatusInfo
@@ -105,104 +25,21 @@ public abstract class FileOperation : ObservableObject
         });
     }
 
-    private bool _isPastOp = false;
-    public bool IsPastOp
-    {
-        get => _isPastOp;
-        set => SetProperty(ref _isPastOp, value);
-    }
-
-    private bool _isValidated = false;
-    public bool IsValidated
-    {
-        get => _isValidated;
-        set => SetProperty(ref _isValidated, value);
-    }
-
     #endregion
 
     #region Base Properties
 
-    public CancellationTokenSource? CancelTokenSource;
-
     public Dispatcher Dispatcher { get; }
 
-    public LogicalDeviceViewModel Device { get; }
-
-    private LogicalDeviceViewModel? _targetDevice;
-    /// <summary>
-    /// The device receiving the files when it differs from <see cref="Device"/> (device to device transfers).
-    /// </summary>
-    public LogicalDeviceViewModel? TargetDevice
+    protected override void OnTargetDeviceChanged()
     {
-        get => _targetDevice;
-        protected set
-        {
-            _targetDevice = value;
-
-            if (value is not null)
-                PropertyChangedEventManager.AddHandler(value, OnDeviceNameChanged, nameof(LogicalDeviceViewModel.Name));
-        }
+        if (TargetDevice is not null)
+            PropertyChangedEventManager.AddHandler(TargetDevice, OnDeviceNameChanged, nameof(LogicalDeviceViewModel.Name));
     }
-
-    public virtual FilePath FilePath { get; }
-
-    public virtual SyncFile TargetPath { get; protected set; } = null!;
-
-    public AdbLocation AltSource { get; protected set; } = new(Navigation.SpecialLocation.None);
-
-    public AdbLocation AltTarget { get; protected set; } = new(Navigation.SpecialLocation.None);
-
-    public double LastProgress = 0.0;
-
-    public DateTime TimeStamp { get; }
 
     #endregion
 
     #region Read-only Properties
-
-    public string Time => TabularDateFormatter.Format(TimeOnly.FromDateTime(TimeStamp), Thread.CurrentThread.CurrentCulture);
-
-    public FileOpFilter.FilterType Filter
-    {
-        get
-        {
-            if (IsValidated) return FileOpFilter.FilterType.Validated;
-            if (IsPastOp) return FileOpFilter.FilterType.Previous;
-
-            return Status switch
-            {
-                OperationStatus.InProgress => FileOpFilter.FilterType.Running,
-                OperationStatus.Waiting or OperationStatus.None => FileOpFilter.FilterType.Pending,
-                OperationStatus.Completed => FileOpFilter.FilterType.Completed,
-                OperationStatus.Failed => FileOpFilter.FilterType.Failed,
-                OperationStatus.Canceled => FileOpFilter.FilterType.Canceled,
-                _ => throw new NotSupportedException(),
-            };
-        }
-    }
-
-    /// <summary>
-    /// The type of operation and the device ID it is being performed on.
-    /// </summary>
-    public string TypeOnDevice => TargetDevice is null
-        ? $"{OperationName}@{Device?.ID}"
-        : $"{OperationName}@{Device?.ID}>{TargetDevice.ID}";
-
-    /// <summary>
-    /// The device the operation is performed on, or "source → target" for a device to device transfer.
-    /// </summary>
-    public string DeviceName => TargetDevice is null
-        ? Device.Name
-        : $"{Device.Name} → {TargetDevice.Name}";
-
-    public ObservableList<SyncFile> Children => AndroidPath?.Children;
-
-    /// <summary>Whether this op carries several selected items, its <see cref="FilePath"/> and <see cref="TargetPath"/> being their parent folders.</summary>
-    public virtual bool IsBatch => false;
-
-    /// <summary>The folder holding the target - the target itself for a batch.</summary>
-    public string TargetFolderPath => IsBatch ? TargetPath.FullPath : TargetPath.ParentPath;
 
     private string ContainingFolder(FilePath path) => IsBatch ? path.FullPath : path.ParentPath;
 
@@ -252,7 +89,6 @@ public abstract class FileOperation : ObservableObject
         }
     }
 
-    public abstract SyncFile AndroidPath { get; }
 
     public virtual string Tooltip => OperationName switch
     {
@@ -276,11 +112,11 @@ public abstract class FileOperation : ObservableObject
         OperationType.Pull => CreateOpIcon(new PullIcon()),
         OperationType.Push => CreateOpIcon(new PushIcon()),
         OperationType.Recycle => new RecycleIcon(),
-        OperationType.Move => new FontIcon() { Glyph = "\uE8DE" },
+        OperationType.Move => new FluentIcon() { Icon = AppIcon.FolderMove },
         OperationType.Delete => CreateOpIcon(new DeleteIcon()),
         OperationType.Copy => new CopyIcon(),
         OperationType.Restore => CreateOpIcon(new RestoreIcon()),
-        OperationType.Update => new FontIcon() { Glyph = AppActions.Icons[FileActionType.UpdateModified] },
+        OperationType.Update => new FluentIcon() { Icon = AppActions.Icons[FileActionType.UpdateModified] },
         OperationType.Install => null, // gets overridden
         OperationType.Rename => new RenameAIcon(),
         OperationType.Compress => CreateOpIcon(new ZipIcon()),
@@ -390,12 +226,9 @@ public abstract class FileOperation : ObservableObject
     public BaseAction TargetAction { get; private set; }
 
     public FileOperation(FilePath filePath, LogicalDeviceViewModel device, Dispatcher dispatcher)
+        : base(filePath, device)
     {
-        TimeStamp = DateTime.Now;
-
         Dispatcher = dispatcher;
-        Device = device;
-        FilePath = filePath;
 
         if (device is not null)
             PropertyChangedEventManager.AddHandler(device, OnDeviceNameChanged, nameof(LogicalDeviceViewModel.Name));
@@ -459,69 +292,5 @@ public abstract class FileOperation : ObservableObject
         StatusInfo ??= new CompletedShellProgressViewModel();
 
         StatusInfo.IsValidationInProgress = value;
-    }
-
-    public abstract void Start();
-
-    /// <summary>
-    /// Runs <paramref name="onFinished"/> once the operation completes, fails or is canceled -
-    /// and once more after each retry of it.
-    /// </summary>
-    public void WhenFinished(Action<OperationStatus> onFinished)
-    {
-        var isArmed = true;
-
-        void Handler(object? sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName is not nameof(Status))
-                return;
-
-            // Waiting again means a retry, whose end is reported too
-            if (Status is OperationStatus.None or OperationStatus.Waiting or OperationStatus.InProgress)
-            {
-                isArmed = true;
-                return;
-            }
-
-            if (!isArmed)
-                return;
-
-            isArmed = false;
-            onFinished(Status);
-        }
-
-        PropertyChanged += Handler;
-    }
-
-    /// <summary>Runs <paramref name="onCompleted"/> once, if the operation completes successfully.</summary>
-    public void WhenCompleted(Action onCompleted) => WhenFinished(status =>
-    {
-        if (status is OperationStatus.Completed)
-            onCompleted();
-    });
-
-    /// <summary>
-    /// Changes the operation status from None to Waiting.
-    /// </summary>
-    public void BeginWaiting()
-    {
-        if (Status is OperationStatus.None)
-            Status = OperationStatus.Waiting;
-    }
-
-    public abstract void ClearChildren();
-
-    public abstract void AddUpdates(IEnumerable<FileOpProgressInfo> newUpdates);
-
-    public abstract void AddUpdates(params FileOpProgressInfo[] newUpdates);
-
-    public virtual void Cancel()
-    {
-        if (Status != OperationStatus.InProgress)
-        {
-            throw new Exception("Cannot cancel a deactivated operation!");
-        }
-
-        CancelTokenSource!.Cancel();
     }
 }

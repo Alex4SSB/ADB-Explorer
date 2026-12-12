@@ -7,4 +7,7 @@ namespace ADB_Explorer.Platform;
 public static class PlatformServices
 {
     public static IPlatformShell? Shell { get; set; }
+
+    /// <summary>The UI thread; runs actions inline until the app sets its own.</summary>
+    public static IUiDispatcher Dispatcher { get; set; } = new InlineUiDispatcher();
 }

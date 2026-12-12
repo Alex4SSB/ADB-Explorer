@@ -138,171 +138,20 @@ public static class FileHelper
             || MatchesSearchQuery(pkg.ToString(), Data.FileActions.ExplorerFilter);
     };
 
-    public static bool IsHiddenRecycleItem(FileClass file)
-    {
-        if (POSSIBLE_RECYCLE_PATHS.Contains(file.FullPath) || file.Extension == RECYCLE_INDEX_SUFFIX)
-            return true;
+    public static bool IsHiddenRecycleItem(FilePath file) => PathHelper.IsHiddenRecycleItem(file);
 
-        if (!string.IsNullOrEmpty(Data.FileActions.ExplorerFilter)
-            && Data.Settings.SearchBox is Controls.SearchBox.SearchBoxMode.CurrentFolder
-            && !MatchesSearchQuery(file.ToString(), Data.FileActions.ExplorerFilter)
-            && Data.ContentSearchMatches?.Contains(file.FullPath) is not true)
-            return true;
+    /// <summary>What the explorer filter hides; Core's <see cref="CoreData.IsHiddenByFilter"/>.</summary>
+    public static bool IsHiddenByFilter(FilePath file)
+        => !string.IsNullOrEmpty(Data.FileActions.ExplorerFilter)
+        && Data.Settings.SearchBox is SearchBoxMode.CurrentFolder
+        && !MatchesSearchQuery(file.ToString(), Data.FileActions.ExplorerFilter)
+        && Data.ContentSearchMatches?.Contains(file.FullPath) is not true;
 
-        return false;
-    }
+    public static bool ContainsWildcard(string query) => PathHelper.ContainsWildcard(query);
 
-    private static readonly char[] WildcardChars = ['*', '?', '['];
-
-    /// <summary>Whether <paramref name="query"/> contains an unescaped wildcard char (<c>* ? [</c>).</summary>
-    public static bool ContainsWildcard(string query)
-    {
-        for (int i = 0; i < query.Length; i++)
-        {
-            if (query[i] == '\\')
-                i++;
-            else if (WildcardChars.Contains(query[i]))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>Matches a search query: plain substring, or (if it has an unescaped <c>* ? [...]</c>)
-    /// the same glob dialect as device-side <c>find</c>.</summary>
+    /// <summary>Core's <see cref="SearchQuery.Matches"/>, case-sensitive as the search setting says.</summary>
     public static bool MatchesSearchQuery(string text, string query)
-    {
-        if (string.IsNullOrEmpty(query))
-            return true;
-
-        var caseSensitive = Data.Settings.SearchCaseSensitive;
-
-        if (!ContainsWildcard(query))
-            return text.Contains(query, caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
-
-        return GetWildcardRegex(query, caseSensitive).IsMatch(text);
-    }
-
-    private static (string Query, bool CaseSensitive, Regex Regex)? _cachedWildcardRegex;
-
-    private static Regex GetWildcardRegex(string query, bool caseSensitive)
-    {
-        if (_cachedWildcardRegex is { } cached && cached.Query == query && cached.CaseSensitive == caseSensitive)
-            return cached.Regex;
-
-        var options = RegexOptions.Singleline | (caseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase);
-        var regex = new Regex(WildcardToRegexPattern(query), options);
-        _cachedWildcardRegex = (query, caseSensitive, regex);
-
-        return regex;
-    }
-
-    /// <summary>Translates a POSIX <c>fnmatch</c>-style glob (<c>* ? [...] [!...] \x</c>) to an anchored regex pattern.</summary>
-    private static string WildcardToRegexPattern(string query)
-    {
-        var sb = new StringBuilder("^");
-
-        for (int i = 0; i < query.Length; i++)
-        {
-            var c = query[i];
-
-            if (c == '\\' && i + 1 < query.Length)
-                sb.Append(Regex.Escape(query[++i].ToString()));
-            else if (c == '*')
-                sb.Append(".*");
-            else if (c == '?')
-                sb.Append('.');
-            else if (c == '[' && query.IndexOf(']', i + 1) is var end && end > i)
-            {
-                var cls = query[(i + 1)..end];
-                sb.Append('[').Append(cls.StartsWith('!') ? "^" + cls[1..] : cls).Append(']');
-                i = end;
-            }
-            else
-                sb.Append(Regex.Escape(c.ToString()));
-        }
-
-        return sb.Append('$').ToString();
-    }
-
-    /// <summary>Same translation as <see cref="WildcardToRegexPattern"/>, except every run of literal
-    /// (non-wildcard) characters is wrapped in its own capturing group, so a successful match can report
-    /// where in the text each literal segment of the query landed - <c>* ? [...]</c> match "anything", so
-    /// they aren't part of any group and don't get highlighted.</summary>
-    private static string WildcardToHighlightRegexPattern(string query)
-    {
-        var sb = new StringBuilder("^");
-        var literal = new StringBuilder();
-
-        void FlushLiteral()
-        {
-            if (literal.Length == 0)
-                return;
-
-            sb.Append('(').Append(literal).Append(')');
-            literal.Clear();
-        }
-
-        for (int i = 0; i < query.Length; i++)
-        {
-            var c = query[i];
-
-            if (c == '\\' && i + 1 < query.Length)
-                literal.Append(Regex.Escape(query[++i].ToString()));
-            else if (c == '*')
-            {
-                FlushLiteral();
-                sb.Append(".*");
-            }
-            else if (c == '?')
-            {
-                FlushLiteral();
-                sb.Append('.');
-            }
-            else if (c == '[' && query.IndexOf(']', i + 1) is var end && end > i)
-            {
-                FlushLiteral();
-                var cls = query[(i + 1)..end];
-                sb.Append('[').Append(cls.StartsWith('!') ? "^" + cls[1..] : cls).Append(']');
-                i = end;
-            }
-            else
-                literal.Append(Regex.Escape(c.ToString()));
-        }
-
-        FlushLiteral();
-        return sb.Append('$').ToString();
-    }
-
-    private static (string Query, bool CaseSensitive, Regex Regex)? _cachedWildcardHighlightRegex;
-
-    private static Regex GetWildcardHighlightRegex(string query, bool caseSensitive)
-    {
-        if (_cachedWildcardHighlightRegex is { } cached && cached.Query == query && cached.CaseSensitive == caseSensitive)
-            return cached.Regex;
-
-        var options = RegexOptions.Singleline | (caseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase);
-        var regex = new Regex(WildcardToHighlightRegexPattern(query), options);
-        _cachedWildcardHighlightRegex = (query, caseSensitive, regex);
-
-        return regex;
-    }
-
-    /// <summary>For a wildcard <paramref name="query"/>, the (Start, Length) ranges of its literal segments
-    /// as they appear in <paramref name="text"/>. Empty if the query doesn't actually match the text.</summary>
-    public static IEnumerable<(int Start, int Length)> GetWildcardHighlightRanges(string text, string query, bool caseSensitive)
-    {
-        var match = GetWildcardHighlightRegex(query, caseSensitive).Match(text);
-        if (!match.Success)
-            yield break;
-
-        for (int i = 1; i < match.Groups.Count; i++)
-        {
-            var group = match.Groups[i];
-            if (group.Success && group.Length > 0)
-                yield return (group.Index, group.Length);
-        }
-    }
+        => SearchQuery.Matches(text, query, Data.Settings.SearchCaseSensitive);
 
     public static void RenameFile(FileClass file, string newName, LogicalDeviceViewModel? device = null)
     {
@@ -322,13 +171,7 @@ public static class FileHelper
 
     public static string ConcatPaths(ShellItem path1, string path2) =>
         ConcatPaths(path1.FileSystemPath, path2, '\\');
-
-    public static string ConcatPaths(string path1, string path2, char separator = '/')
-    {
-        string result = $"{path1.TrimEnd('/', '\\')}{separator}{path2.TrimStart('/', '\\')}";
-
-        return result.Replace(separator is '/' ? '\\' : '/', separator);
-    }
+    public static string ConcatPaths(string path1, string path2, char separator = '/') => PathHelper.ConcatPaths(path1, path2, separator);
 
     public static string ExtractRelativePath(string fullPath, string parent, bool includeSelf = true, bool isSearchMode = false)
     {
@@ -361,18 +204,7 @@ public static class FileHelper
             ? $"./{result.TrimEnd('/')}"
             : result;
     }
-
-    public static string GetParentPath(string fullPath, string? deviceId = null)
-    {
-        if (ArchivePath.IsArchivePath(fullPath, deviceId))
-            return ArchivePath.GetParent(fullPath, deviceId);
-
-        var index = LastSeparatorIndex(fullPath);
-        if (index.Value == 0)
-            index = 1;
-
-        return fullPath[..index];
-    }
+    public static string GetParentPath(string fullPath, string? deviceId = null) => PathHelper.GetParentPath(fullPath, deviceId);
 
     public static string GetShortFileName(string fullName, int length = -1)
     {
@@ -385,54 +217,17 @@ public static class FileHelper
 
         return name.Length > length ? name[..length] + "…" : name;
     }
+    public static string GetFullName(string fullPath) => PathHelper.GetFullName(fullPath);
 
-    public static string GetFullName(string fullPath)
-    {
-        if (string.IsNullOrEmpty(fullPath))
-            return fullPath;
+    public static char GetSeparator(string path) => PathHelper.GetSeparator(path);
 
-        var separator = GetSeparator(fullPath);
-        if (fullPath.IndexOf(separator) == fullPath.Length - 1)
-            return fullPath;
+    public static Index LastSeparatorIndex(string path) => PathHelper.LastSeparatorIndex(path);
 
-        fullPath = fullPath.TrimEnd(separator);
-        var index = LastSeparatorIndex(fullPath);
+    public static Index NextSeparatorIndex(string parentPath, string childPath) => PathHelper.NextSeparatorIndex(parentPath, childPath);
 
-        return index.IsFromEnd
-            ? fullPath
-            : fullPath[(index.Value + 1)..];
-    }
+    public static Index IndexAdjust(int originalIndex) => PathHelper.IndexAdjust(originalIndex);
 
-    public static char GetSeparator(string path)
-    {
-        if (path.Contains('/'))
-            return '/';
-
-        return path.Contains('\\')
-            ? '\\'
-            : '\0';
-    }
-
-    public static Index LastSeparatorIndex(string path)
-        => IndexAdjust(path.LastIndexOf(GetSeparator(path)));
-
-    public static Index NextSeparatorIndex(string parentPath, string childPath)
-        => IndexAdjust(childPath.IndexOf(GetSeparator(childPath), parentPath.Length + 1));
-
-    public static Index IndexAdjust(int originalIndex) => originalIndex switch
-    {
-        < 0 => ^0,
-        _ => originalIndex,
-    };
-
-    public static string DirectChildPath(string parentPath, string childPath)
-    {
-        if (childPath is null || !childPath.Contains(parentPath) || childPath.Length - parentPath.Length < 2)
-            return null;
-
-        var index = NextSeparatorIndex(parentPath, childPath);
-        return childPath[..index];
-    }
+    public static string DirectChildPath(string parentPath, string childPath) => PathHelper.DirectChildPath(parentPath, childPath);
 
     public static long TotalSize(IEnumerable<FileClass> files)
     {
@@ -442,26 +237,7 @@ public static class FileHelper
         return files.Select(f => f.Size.GetValueOrDefault(0)).Sum();
     }
 
-    /// <summary>
-    /// Returns the extension (including the period ".").<br />
-    /// Returns an empty string if file has no extension.
-    /// </summary>
-    public static string GetExtension(string fullName)
-    {
-        if (string.IsNullOrEmpty(fullName))
-            return "";
-
-        var lastDot = fullName.LastIndexOf('.');
-        if (lastDot < 1)
-            return "";
-
-        var secondLast = fullName[..lastDot].LastIndexOf('.');
-
-        if (secondLast > 0 && fullName[(secondLast + 1)..lastDot] == "tar")
-            return fullName[secondLast..];
-
-        return fullName[lastDot..];
-    }
+    public static string GetExtension(string fullName) => PathHelper.GetExtension(fullName);
 
     /// <summary>
     /// When the extension is a Unicode icon (emoji, symbol, private-use), returns the glyph
@@ -489,49 +265,10 @@ public static class FileHelper
         => DuplicateFile(fileList.Select(f => f.FullName), fullName, cutType);
 
     public static string DuplicateFile(IEnumerable<string> fileList, string fullName, DragDropEffects cutType = DragDropEffects.None)
-    {
-        // None - new file
-        var copySuffix = cutType is DragDropEffects.None ? "" : $" - {Strings.Resources.S_COPY_NAME_SUFFIX}";
-        var extension = GetExtension(fullName);
-        var noExtName = fullName[..^extension.Length];
-
-        // Has the exact same name before the suffix, optionally has the suffix which is optionally iterated, and has the exact same extension
-        Regex re = new($"^{Regex.Escape(noExtName)}(?:{Regex.Escape(copySuffix)}(?: (?<iter>\\d+))?)?{Regex.Escape(extension)}$");
-
-        var items = from i in fileList
-                    let match = re.Match(i)
-                    where match.Success
-                    select match.Groups["iter"].Value;
-
-        return $"{noExtName}{ExistingIndexes(items, copySuffix)}{extension}";
-    }
+        => PathHelper.DuplicateFile(fileList, fullName, cutType is not DragDropEffects.None);
 
     public static string ExistingIndexes(IEnumerable<string> suffixes, string copySuffix = "")
-    {
-        var indexes = (from i in suffixes
-                       where int.TryParse(i, out _)
-                       select int.Parse(i)).ToList();
-        if (suffixes.Any(s => s == ""))
-            indexes.Add(0);
-
-        indexes.Sort();
-        if (indexes.Count == 0 || indexes[0] != 0)
-            return "";
-
-        var result = "";
-        for (int i = 0; i < indexes.Count; i++)
-        {
-            if (indexes[i] <= i)
-                continue;
-
-            result = $"{copySuffix} {i}";
-            break;
-        }
-        if (result == "")
-            result = $"{copySuffix} {indexes.Count}";
-
-        return result;
-    }
+        => PathHelper.ExistingIndexes(suffixes, copySuffix);
 
     /// <summary>Whether names a target doesn't allow get lookalikes there (the app setting), rather than being refused.</summary>
     public static bool SubstitutesIllegalNames => Data.Settings?.SubstituteIllegalNames is true;
@@ -552,60 +289,17 @@ public static class FileHelper
     public static string DeviceTargetRelativePath(string relativePath, bool restrictedNaming)
         => restrictedNaming && SubstitutesIllegalNames ? FileNameEncoding.ForPath(relativePath, '/', FileNameEncoding.ForRestrictedNaming) : relativePath;
 
-    public enum RenameTarget
-    {
-        Unix,
-        RestrictedNaming,
-        Windows,
-        WinRoot,
-    }
-
-    private static readonly Func<string, bool> FileNamePredicateWindows = (name) => 
-        !INVALID_WINDOWS_FILENAMES.Contains(name)
-        && !name.Any(c => INVALID_NTFS_CHARS.Any(chr => chr == c))
-        && name.Length > 0
-        && name[^1] is not ' ' and not '.'
-        && name[0] is not ' ';
-
-    private static readonly Func<string, bool> FileNamePredicateWinRoot = (name) =>
-        !INVALID_WINDOWS_ROOT_PATHS.Contains(name)
-        && !INVALID_WINDOWS_FILENAMES.Contains(name)
-        && !name.Any(c => INVALID_NTFS_CHARS.Any(chr => chr == c))
-        && name.Length > 0
-        && name[^1] is not ' ' and not '.'
-        && name[0] is not ' ';
-
-    private static readonly Func<string, bool> FileNamePredicateRestrictedNaming = (name) =>
-        !name.Any(c => INVALID_NTFS_CHARS.Contains(c))
-        && name.Length > 0
-        && name is not "." and not "..";
-
-    private static readonly Func<string, bool> FileNamePredicateUnix = (name) =>
-        name.Length > 0
-        && name is not "." and not "..";
-
     /// <summary>An incoming name or path that steps up a folder (".."), so it could land outside where it's put.</summary>
     public static bool HasParentReference(string path) => path.Split('\\', '/').Any(segment => segment == "..");
 
     public static bool FileNameLegal(string fileName, RenameTarget target)
-        => FileNameLegal([fileName], target);
+        => PathHelper.FileNameLegal(fileName, target);
 
     public static bool FileNameLegal(IEnumerable<FilePath> files, RenameTarget target)
-        => FileNameLegal(files.Select(f => f.FullName), target);
+        => PathHelper.FileNameLegal(files, target);
 
     public static bool FileNameLegal(IEnumerable<string> names, RenameTarget target)
-    {
-        var predicate = target switch
-        {
-            RenameTarget.Unix => FileNamePredicateUnix,
-            RenameTarget.RestrictedNaming => FileNamePredicateRestrictedNaming,
-            RenameTarget.Windows => FileNamePredicateWindows,
-            RenameTarget.WinRoot => FileNamePredicateWinRoot,
-            _ => throw new NotSupportedException(),
-        };
-
-        return names.AnyAll(predicate);
-    }
+        => PathHelper.FileNameLegal(names, target);
 
     public static string[] ApkExtensions => [.. APK_NAMES.Select(n => n[1..])];
 
@@ -619,21 +313,7 @@ public static class FileHelper
     /// <param name="self"></param>
     /// <param name="other"></param>
     /// <returns></returns>
-    public static RelationType RelationFrom(string self, string other)
-    {
-        var separator = GetSeparator(self);
-
-        if (other == self)
-            return RelationType.Self;
-
-        if (other.StartsWith(self) && other[self.Length..(self.Length + 1)][0] == separator)
-            return RelationType.Descendant;
-
-        if (self.StartsWith(other))
-            return RelationType.Ancestor;
-
-        return RelationType.Unrelated;
-    }
+    public static RelationType RelationFrom(string self, string other) => PathHelper.RelationFrom(self, other);
 
     /// <summary>The path is the recycle bin or one of its subfolders.</summary>
     public static bool IsInTrash(string path)
@@ -641,14 +321,10 @@ public static class FileHelper
 
     public static IEnumerable<FileClass> GetFilesFromTree(FolderTree[] tree) => tree.Select(t => new FileClass(t));
 
-    private const string FOLDER_TREE_OTHER = "o";
-
     public static FolderTree[] GetFolderTree(IEnumerable<string> paths, bool isFolder = true, CancellationToken cancellationToken = default, string? deviceId = null)
         => GetFolderTree(paths, out _, isFolder, cancellationToken, deviceId);
 
-    /// <param name="otherCount">Entries left out: unstatable ones, and others (links, sockets, devices…) unless <paramref name="includeOther"/>.</param>
-    /// <param name="modifiedAfter">Lists only files modified after this device Unix time - where the device's find supports it, else all of them.</param>
-    /// <param name="includeOther">Keeps entries that are neither folders nor regular files, as size-0 files.</param>
+    /// <inheritdoc cref="FolderTrees.Get"/>
     public static FolderTree[] GetFolderTree(IEnumerable<string> paths, out int otherCount, bool isFolder = true, CancellationToken cancellationToken = default, string? deviceId = null, long? modifiedAfter = null, bool includeOther = false)
     {
         otherCount = 0;
@@ -656,141 +332,7 @@ public static class FileHelper
         if (string.IsNullOrEmpty(deviceId))
             return [];
 
-        // Without find -printf, a folder-by-folder sync listing beats a shell stat per file many times over
-        if (!ShellCommands.FindExists(deviceId) || !ShellCommands.FindPrintf(deviceId))
-            return GetFolderTreeViaListing(deviceId, paths, out otherCount, isFolder, cancellationToken, modifiedAfter, includeOther);
-
-        var files = string.Join(" ", paths.Select(p => AdbService.EscapeAdbShellString(p)));
-        var depth = isFolder ? "-mindepth 1" : "";
-        var newerThan = modifiedAfter is { } after ? $"-newermt @{after}" : "";
-
-        // get absolute paths, sizes and dates of all files, directries are marked with 'd', anything else with 'o'.
-        // Toybox's -mindepth is a test in place, so the alternatives are grouped under it - or the root falls through to 'o'
-        string[] args =
-        [
-            files,
-            depth,
-            """\(""",
-            $"""\( -type d -printf '%p{ADB_FIELD_SEP}d{ADB_FIELD_SEP}d{ADB_FIELD_SEP}\n' \)""",
-            "-o",
-            $"""\( -type f {newerThan} -printf '%p{ADB_FIELD_SEP}%s{ADB_FIELD_SEP}{(Data.Settings.KeepDateModified ? "%T@" : "d")}{ADB_FIELD_SEP}\n' \)""",
-            "-o",
-            $"""-printf '%p{ADB_FIELD_SEP}{FOLDER_TREE_OTHER}{ADB_FIELD_SEP}{FOLDER_TREE_OTHER}{ADB_FIELD_SEP}\n'""",
-            """\)""",
-        ];
-
-        var exitCode = AdbService.ExecuteDeviceAdbShellCommand(deviceId, "find", out var stdout, out var stderr, cancellationToken, args);
-
-        if (exitCode != 0 && string.IsNullOrWhiteSpace(stdout) && !cancellationToken.IsCancellationRequested)
-        {
-            // A find without -newermt (older toybox) fails outright - list everything instead
-            if (modifiedAfter is not null)
-                return GetFolderTree(paths, out otherCount, isFolder, cancellationToken, deviceId, includeOther: includeOther);
-
-            // So does one without -printf, when the connection probe hasn't run or was wrong
-            return GetFolderTreeViaListing(deviceId, paths, out otherCount, isFolder, cancellationToken, null, includeOther);
-        }
-
-        var lines = stdout.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries);
-        otherCount = CountUnstatableEntries(stdout + '\n' + stderr, paths);
-        if (!includeOther)
-            otherCount += lines.Count(line => line.Split(ADB_FIELD_SEP) is [_, FOLDER_TREE_OTHER, ..]);
-
-        return [.. lines
-            .Select(line => ParseFolderTreeLine(line, includeOther))
-            .Where(line => line.HasValue)
-            .Select(line => line!.Value)];
-    }
-
-    /// <summary>Entries find listed but couldn't stat (e.g. denied by SELinux) - reported only as errors, which may arrive on either stream.</summary>
-    private static int CountUnstatableEntries(string output, IEnumerable<string> roots)
-        => output.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => AdbRegEx.RE_FIND_STAT_ERROR().Match(line))
-            .Count(match => match.Success && !roots.Contains(match.Groups["Path"].Value));
-
-    /// <summary><see cref="GetFolderTree(IEnumerable{string}, out int, bool, CancellationToken, string?, long?, bool)"/> from one listing per folder, with find's semantics.</summary>
-    private static FolderTree[] GetFolderTreeViaListing(string deviceId, IEnumerable<string> paths, out int otherCount, bool isFolder, CancellationToken cancellationToken, long? modifiedAfter, bool includeOther)
-    {
-        List<FolderTree> results = [];
-        var leftOut = 0;
-
-        void Add(FileStat stat)
-        {
-            if (stat.Type is FileType.Folder)
-            {
-                results.Add(new(stat.FullPath, null, null));
-            }
-            else if (stat.Type is FileType.File && !stat.IsLink)
-            {
-                var date = stat.ModifiedTime.ToUnixTime();
-                if (modifiedAfter is { } after && date <= after)
-                    return;
-
-                results.Add(new(stat.FullPath, stat.Size ?? 0, Data.Settings.KeepDateModified ? date : null));
-            }
-            else if (includeOther)
-            {
-                results.Add(new(stat.FullPath, 0, null));
-            }
-            else
-            {
-                leftOut++;
-            }
-        }
-
-        foreach (var path in paths)
-        {
-            if (!isFolder)
-            {
-                // find lists a missing root only as an error, which isn't counted
-                if (AdbService.TryGetFileStat(deviceId, path) is not { } root)
-                    continue;
-
-                Add(root);
-                if (root.Type is not FileType.Folder)
-                    continue;
-            }
-
-            foreach (var entry in AdbService.ListDirectoryRecursive(deviceId, path, cancellationToken, () => leftOut++))
-                Add(entry);
-        }
-
-        otherCount = leftOut;
-
-        return [.. results];
-    }
-
-    private static FolderTree? ParseFolderTreeLine(string line, bool includeOther)
-    {
-        var parts = line.Split(ADB_FIELD_SEP, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 3)
-            return null;
-
-        if (parts[1] == FOLDER_TREE_OTHER)
-        {
-            if (!includeOther)
-                return null;
-
-            return new FolderTree(parts[0], 0, null);
-        }
-
-        long? size = null;
-        if (parts[1] != "d")
-        {
-            if (!long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedSize))
-                return null;
-            size = parsedSize;
-        }
-
-        double? date = null;
-        if (parts[2] != "d")
-        {
-            if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedDate))
-                return null;
-            date = parsedDate;
-        }
-
-        return new FolderTree(parts[0], size, date);
+        return FolderTrees.Get(deviceId, paths, out otherCount, isFolder, cancellationToken, modifiedAfter, includeOther);
     }
 
     public static (long? Size, DateTime? ModifiedTime) GetShellSizeDate(ShellItem shellItem, bool isDirectory)
@@ -820,56 +362,11 @@ public static class FileHelper
         return (size, modifiedTime);
     }
 
-    public static bool IsSupportedImageFile(FileClass file) =>
-        file.Type is FileType.File
-        && !file.IsLink
-        && COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.InvariantCultureIgnoreCase);
+    public static bool IsSupportedImageFile(FileClass file) => PathHelper.IsSupportedImageFile(file);
 
-    public static bool IsPhotoDir()
-    {
-        float photos = Data.DirList.FileList.Count(f =>
-            COMMON_PHOTO_EXT.Contains(f.Extension, StringComparer.InvariantCultureIgnoreCase));
+    public static bool IsPhotoDir() => PathHelper.IsPhotoDir(Data.DirList.FileList);
 
-        return photos / Data.DirList.FileList.Count > PHOTO_DIR_THRESHOLD;
-    }
-
-    /// <summary>
-    /// Resolves an executable name (e.g. "adb") to its full path by searching the system PATH directories.
-    /// </summary>
-    /// <returns>The full path to the executable if found; otherwise, <see langword="null"/>.</returns>
-    public static string ResolveExecutableFromPath(string fileName)
-    {
-        var pathEnv = Environment.GetEnvironmentVariable("PATH");
-        if (string.IsNullOrEmpty(pathEnv))
-            return null;
-
-        // PATHEXT defines executable extensions to try (e.g. ".EXE;.CMD")
-        var extensions = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE")
-            .Split(';', StringSplitOptions.RemoveEmptyEntries);
-
-        bool hasExtension = Path.HasExtension(fileName);
-
-        foreach (var dir in pathEnv.Split(';', StringSplitOptions.RemoveEmptyEntries))
-        {
-            if (hasExtension)
-            {
-                var candidate = Path.Combine(dir, fileName);
-                if (File.Exists(candidate))
-                    return Path.GetFullPath(candidate);
-            }
-            else
-            {
-                foreach (var ext in extensions)
-                {
-                    var candidate = Path.Combine(dir, fileName + ext);
-                    if (File.Exists(candidate))
-                        return Path.GetFullPath(candidate);
-                }
-            }
-        }
-
-        return null;
-    }
+    public static string? ResolveExecutableFromPath(string fileName) => PathHelper.ResolveExecutableFromPath(fileName);
 
     /// <summary>Decodes text bytes, honoring a byte order mark when present.</summary>
     public static string DecodeText(byte[] bytes)

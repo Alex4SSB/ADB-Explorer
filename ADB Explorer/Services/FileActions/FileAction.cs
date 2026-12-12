@@ -45,23 +45,23 @@ public static class AppActions
         { FileActionType.Paste, new(Key.V, ModifierKeys.Control) },
     };
 
-    public static readonly Dictionary<FileActionType, string> Icons = new()
+    public static readonly Dictionary<FileActionType, AppIcon> Icons = new()
     {
-        { FileActionType.PushFolders, "\uE8B7" },
-        { FileActionType.NewFile, "\uE8A5" },
-        { FileActionType.Copy, "\uE8C8" },
-        { FileActionType.Restore, "\uE845" },
-        { FileActionType.Delete, "\uE74D" },
-        { FileActionType.More, "\uE712" },
-        { FileActionType.UpdateModified, "\uE787" },
-        { FileActionType.EditCurrentPath, "\uE70F" },
-        { FileActionType.FileOpRemove, "\uE711" },
-        { FileActionType.PauseLogs, "\uE769" },
-        { FileActionType.FollowLink, "\uE838" },
-        { FileActionType.Refresh, "\uE72C" },
-        { FileActionType.FileOpStop, "\uE768" },
-        { FileActionType.ContextAddSavedLocation, "\uE734" },
-        { FileActionType.ContextRemoveSavedLocation, "\uE8D9" },
+        { FileActionType.PushFolders, AppIcon.Folder },
+        { FileActionType.NewFile, AppIcon.Document },
+        { FileActionType.Copy, AppIcon.Copy },
+        { FileActionType.Restore, AppIcon.ArrowHookUpLeft },
+        { FileActionType.Delete, AppIcon.Delete },
+        { FileActionType.More, AppIcon.More },
+        { FileActionType.UpdateModified, AppIcon.Calendar },
+        { FileActionType.EditCurrentPath, AppIcon.Edit },
+        { FileActionType.FileOpRemove, AppIcon.Dismiss },
+        { FileActionType.PauseLogs, AppIcon.Pause },
+        { FileActionType.FollowLink, AppIcon.FolderOpen },
+        { FileActionType.Refresh, AppIcon.Refresh },
+        { FileActionType.FileOpStop, AppIcon.Play },
+        { FileActionType.ContextAddSavedLocation, AppIcon.Star },
+        { FileActionType.ContextRemoveSavedLocation, AppIcon.StarOffFilled },
     };
 
     public static BaseIcon Icon(FileActionType type, double size = 18) => type switch
@@ -530,7 +530,7 @@ public static class AppActions
             FileActionLogic.OpenInWindowsExplorer,
             Strings.Formatted.S_MENU_OPEN_IN_WINDOWS_EXPLORER),
         new(FileActionType.NewTab,
-            () => Tabs is not null && AdbHelper.CurrentAdbState.Status is AdbHelper.AdbStatus.Valid,
+            () => Tabs is not null && AdbHelper.CurrentAdbState.Status is AdbStatus.Valid,
             () => Tabs?.AddTab(),
             Strings.Resources.S_NEW_TAB,
             new(Key.T, ModifierKeys.Control),
@@ -564,6 +564,19 @@ public static class AppActions
             .SelectMany(action => action.ExtraKeyBindings.Prepend(action.KeyBinding))
             .OfType<KeyBinding>()];
 
+}
+
+/// <summary>
+/// A file action's shortcut, which a text box, the preview editor or a password box keeps to itself:
+/// Alt+Up or Ctrl+R typed while renaming or searching must not navigate or refresh.
+/// </summary>
+public class FileActionGesture(KeyGesture gesture) : KeyGesture(gesture.Key, gesture.Modifiers, gesture.DisplayString)
+{
+    public override bool Matches(object targetElement, InputEventArgs inputEventArgs)
+        => base.Matches(targetElement, inputEventArgs) && !IsTextEditor(Keyboard.FocusedElement);
+
+    public static bool IsTextEditor(IInputElement? element)
+        => element is System.Windows.Controls.Primitives.TextBoxBase or PasswordBox or ICSharpCode.AvalonEdit.Editing.TextArea;
 }
 
 public class FileAction : ObservableObject
@@ -679,7 +692,7 @@ public class FileAction : ObservableObject
     /// <summary>Additional shortcuts for the same command; listed in the tooltip.</summary>
     public KeyGesture[] ExtraGestures { get; init; } = [];
 
-    public IEnumerable<KeyBinding> ExtraKeyBindings => ExtraGestures.Select(gesture => new KeyBinding(Command.Command, gesture));
+    public IEnumerable<KeyBinding> ExtraKeyBindings => ExtraGestures.Select(gesture => new KeyBinding(Command.Command, new FileActionGesture(gesture)));
 
     public string GestureString => Gesture is null ? null : FormatGesture(Gesture);
 
@@ -687,28 +700,11 @@ public class FileAction : ObservableObject
 
     private static string FormatGesture(KeyGesture gesture)
     {
-        string result = "";
-        if (gesture.Modifiers is not ModifierKeys.None)
-        {
-            result = gesture.Modifiers.ToString();
+        var modifiers = gesture.Modifiers is ModifierKeys.None
+            ? []
+            : gesture.Modifiers.ToString().Split(',', StringSplitOptions.TrimEntries);
 
-            result = result.Replace("Control", "Ctrl");
-            result = result.Replace(",", "+");
-            result = result.Replace(" ", "");
-
-            result += "+";
-        }
-
-        string key = gesture.Key.ToString();
-        if (key.Length > 1 && key[0] == 'D' && char.IsDigit(key[1]))
-            key = key[1..];
-
-        result += key;
-
-        result = result.Replace("Delete", "Del");
-        result = result.Replace("Return", "Enter");
-
-        return result;
+        return GestureText.Format(modifiers, gesture.Key.ToString());
     }
 
     public string? Info { get; }
@@ -728,7 +724,7 @@ public class FileAction : ObservableObject
         Info = info;
 
         if (gesture is not null)
-            KeyBinding = new(Command.Command, gesture);
+            KeyBinding = new(Command.Command, new FileActionGesture(gesture));
 
         UseForGesture = useForGesture;
 

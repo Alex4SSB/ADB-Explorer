@@ -1,0 +1,494 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.SettingsView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:core="using:ADB_Explorer.ViewModels"
+    xmlns:glob="using:System.Globalization"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    xmlns:icons="using:ADB_Explorer.Models.Icons"
+    xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
+    x:DataType="vm:SettingsPageViewModel">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="SettingCard" x:DataType="core:AbstractSetting">
+            <Border
+                Classes="card"
+                Classes.caution="{Binding CardAppearance, Converter={x:Static m:SettingsConverters.IsCaution}}"
+                Classes.danger="{Binding CardAppearance, Converter={x:Static m:SettingsConverters.IsDanger}}"
+                Classes.link="{Binding Converter={x:Static m:SettingsConverters.IsLink}}"
+                IsEnabled="{Binding IsEnabled}"
+                IsVisible="{Binding IsShown}"
+                ToolTip.Tip="{Binding Info}">
+                <ContentControl Content="{Binding}" />
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource AppRowHoverBackground}" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="MinHeight" Value="64" />
+        </Style>
+        <Style Selector="Border.card.link">
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="Border.card.caution">
+            <Setter Property="Background" Value="#26F2C661" />
+        </Style>
+        <Style Selector="Border.card.danger">
+            <Setter Property="Background" Value="#26E01B24" />
+        </Style>
+        <Style Selector="TextBlock.secondary">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <!--  Wpf.Ui's Danger button: its palette red, 90% over, 70% pressed  -->
+        <Style Selector="Button.danger">
+            <Setter Property="Background" Value="#F44336" />
+        </Style>
+        <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#E6F44336" />
+        </Style>
+        <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#B3F44336" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="icons:AppIcon">
+            <c:AppIconView Icon="{Binding}" Size="{x:Static c:BrandIconFactory.SettingsIconSize}" />
+        </DataTemplate>
+
+        <DataTemplate x:DataType="core:InfoSetting">
+            <StackPanel HorizontalAlignment="Center" Spacing="2">
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    FontSize="{Binding FontSize}"
+                    FontWeight="Bold"
+                    Text="{Binding Description}" />
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Classes="secondary"
+                    Text="{Binding AltText}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:DataType="core:LongDescriptionSetting">
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                <ContentControl
+                    Grid.RowSpan="2"
+                    Margin="0,0,16,0"
+                    VerticalAlignment="Top"
+                    Content="{Binding IconContent}" />
+                <TextBlock Grid.Column="1" Text="{Binding Description}" />
+                <TextBlock
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Margin="0,4,0,0"
+                    Classes="secondary"
+                    Text="{Binding AltText}" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:DataType="core:MultiLinkSetting">
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                <ContentControl
+                    Grid.RowSpan="2"
+                    Margin="0,0,16,0"
+                    VerticalAlignment="Top"
+                    Content="{Binding IconContent}" />
+                <TextBlock Grid.Column="1" Text="{Binding Description}" />
+                <ItemsControl
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Margin="-8,4,0,0"
+                    ItemsSource="{Binding Links}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="core:LinkSetting">
+                            <HyperlinkButton
+                                Command="{Binding Command.Command}"
+                                Content="{Binding Description}"
+                                ToolTip.Tip="{Binding ToolTip}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:DataType="core:LinkSetting">
+            <!--  The card has no padding of its own (Border.card.link), so the whole card lights up on hover  -->
+            <Button
+                Padding="16,12"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                VerticalContentAlignment="Center"
+                Background="Transparent"
+                BorderThickness="0"
+                Command="{Binding Command.Command}"
+                CornerRadius="{DynamicResource ControlCornerRadius}"
+                ToolTip.Tip="{Binding ToolTip}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Text="{Binding Description}" />
+                    <!--  The Windows app's link mark  -->
+                    <c:AppIconView
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Icon="OpenInNewWindow"
+                        Size="16" />
+                </Grid>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:DataType="core:BoolSetting">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Text="{Binding Description}"
+                    TextWrapping="Wrap" />
+                <StackPanel
+                    Grid.Column="2"
+                    IsVisible="{Binding IsEnabled}"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <ItemsControl ItemsSource="{Binding Commands}" />
+                    <ToggleSwitch
+                        IsChecked="{Binding Value}"
+                        OffContent="{Binding Label}"
+                        OnContent="{Binding Label}" />
+                </StackPanel>
+                <!--  As the Windows app's: a setting this system can't use says so instead of a dead switch  -->
+                <TextBlock
+                    Grid.Column="2"
+                    MaxWidth="260"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding !IsEnabled}"
+                    Text="{x:Static strings:Resources.S_SETTINGS_UNAVAILABLE_ON_SYSTEM}"
+                    TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+
+        <!--  The accent swatch; picking a color isn't connected yet  -->
+        <DataTemplate x:DataType="vm:AccentColorSetting">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Text="{Binding Description}"
+                    TextWrapping="Wrap" />
+                <Border
+                    Grid.Column="2"
+                    Width="48"
+                    Height="32"
+                    Padding="4"
+                    BorderBrush="{DynamicResource AppDividerBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource ControlCornerRadius}">
+                    <Panel>
+                        <Border Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="2" IsVisible="{Binding !HasStoredColor}" />
+                        <Border Background="{Binding Swatch}" CornerRadius="2" IsVisible="{Binding HasStoredColor}" />
+                    </Panel>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:DataType="core:NumericSetting">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Text="{Binding Description}"
+                    TextWrapping="Wrap" />
+                <StackPanel
+                    Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <NumericUpDown
+                        Width="140"
+                        FormatString="0"
+                        Increment="1"
+                        Maximum="{Binding MaxValue}"
+                        Minimum="{Binding MinValue}"
+                        Value="{Binding Value, Converter={x:Static m:SettingsConverters.IntToDecimal}}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Unit}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:DataType="core:TextboxSetting">
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                <ContentControl
+                    Grid.RowSpan="2"
+                    Margin="0,0,16,0"
+                    Content="{Binding IconContent}" />
+                <TextBlock Grid.Column="1" Text="{Binding Description}" />
+                <Grid
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Margin="0,8,0,0"
+                    ColumnDefinitions="*,Auto"
+                    ColumnSpacing="8">
+                    <TextBox
+                        IsReadOnly="True"
+                        Text="{Binding Value}"
+                        Watermark="{x:Static strings:Resources.S_PLACEHOLDER_NOT_SET}" />
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Commands}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:DataType="core:SettingsAction">
+            <Button Command="{Binding Command}" ToolTip.Tip="{Binding Tooltip}">
+                <c:AppIconView Icon="{Binding Icon}" />
+            </Button>
+        </DataTemplate>
+
+        <!--  The UI language  -->
+        <DataTemplate x:DataType="core:IComboSetting">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+                <ContentControl Margin="0,0,8,0" Content="{Binding IconContent}" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Text="{Binding Description}"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Opacity="0.7"
+                    Text="{Binding AltLabel}" />
+                <ItemsControl Grid.Column="3" ItemsSource="{Binding Commands}" />
+                <ComboBox
+                    Grid.Column="4"
+                    MinWidth="220"
+                    ItemsSource="{Binding ItemsSource}"
+                    SelectedItem="{Binding SelectedItem}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="glob:CultureInfo">
+                            <Panel>
+                                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ., Converter={x:Static m:SettingsConverters.IsNotInvariant}}">
+                                    <TextBlock Text="{Binding NativeName}" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Margin="16,2,0,0"
+                                        VerticalAlignment="Center"
+                                        FontFamily="monospace"
+                                        FontSize="12"
+                                        Text="{Binding Name}" />
+                                </Grid>
+                                <TextBlock IsVisible="{Binding ., Converter={x:Static m:SettingsConverters.IsInvariant}}" Text="{x:Static strings:Resources.S_SETTINGS_THEME_DEFAULT}" />
+                            </Panel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </Grid>
+        </DataTemplate>
+
+        <!--  Any SimpleComboSetting<T>  -->
+        <DataTemplate x:DataType="core:IEnumSetting">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Text="{Binding Description}"
+                    TextWrapping="Wrap" />
+                <ComboBox
+                    Grid.Column="2"
+                    MinWidth="180"
+                    ItemsSource="{Binding Options}"
+                    SelectedItem="{Binding SelectedOption}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="core:EnumComboboxItem">
+                            <TextBlock IsEnabled="{Binding IsEnabled}" Text="{Binding Name}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </Grid>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <!--  As the Windows app's page: the search toggle, the title or the search box, and Reset app settings  -->
+    <Grid RowDefinitions="Auto,*">
+    <Border
+        Margin="8,8,8,8"
+        BorderBrush="Gray"
+        BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <Button
+                x:Name="SearchToggle"
+                Margin="4,0,8,0"
+                Padding="11,5"
+                Command="{Binding ToggleSearchCommand}"
+                IsVisible="{Binding !IsSearching}"
+                ToolTip.Tip="{x:Static strings:Resources.S_SEARCH_VIEW}">
+                <c:AppIconView Icon="{x:Static icons:AppIcon.Search}" Size="20" />
+            </Button>
+            <Button
+                x:Name="SearchExit"
+                Margin="4,0,8,0"
+                Padding="11,5"
+                Command="{Binding ToggleSearchCommand}"
+                IsVisible="{Binding IsSearching}"
+                ToolTip.Tip="{x:Static strings:Resources.S_EXIT_SEARCH}">
+                <c:AppIconView Icon="{x:Static icons:AppIcon.Dismiss}" Size="20" />
+            </Button>
+            <TextBlock
+                Grid.Column="1"
+                Margin="0,0,0,4"
+                VerticalAlignment="Center"
+                FontSize="24"
+                FontWeight="SemiBold"
+                IsVisible="{Binding !IsSearching}"
+                Text="{x:Static strings:Resources.S_SETTINGS_TITLE}" />
+            <TextBox
+                x:Name="SearchBox"
+                Grid.Column="1"
+                Height="32"
+                VerticalAlignment="Center"
+                IsVisible="{Binding IsSearching}"
+                Text="{Binding SearchText}"
+                Watermark="{x:Static strings:Resources.S_SEARCH_SETTINGS}">
+                <TextBox.InnerLeftContent>
+                    <c:AppIconView
+                        Margin="8,0,0,0"
+                        Icon="{x:Static icons:AppIcon.Search}"
+                        Opacity="0.7" />
+                </TextBox.InnerLeftContent>
+            </TextBox>
+            <Button
+                x:Name="ResetSettingsButton"
+                Grid.Column="2"
+                Margin="8,4,4,4"
+                Padding="8,4"
+                Classes="danger"
+                Command="{Binding ResetSettingsCommand}"
+                ToolTip.Tip="{x:Static strings:Resources.S_RESET_SETTINGS_TITLE}">
+                <c:VectorIconView Icon="{x:Static icons:VectorIcons.ResetSettings}" Size="24" />
+            </Button>
+        </Grid>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+        <!--  The theme's pill shrinks in place; ours flies from the old group to the new one, as WinUI's (SettingsView.axaml.cs)  -->
+        <Panel Width="220" IsVisible="{Binding !IsSearching}">
+        <ListBox
+            x:Name="GroupList"
+            Margin="8"
+            Background="Transparent"
+            ItemsSource="{Binding Groups}"
+            SelectedItem="{Binding SelectedGroup}">
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem /template/ Rectangle#SelectionIndicator">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="core:SettingsGroup">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <ContentControl Content="{Binding IconContent}" />
+                        <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <Canvas x:Name="PillCanvas" IsHitTestVisible="False">
+            <Rectangle
+                x:Name="GroupPill"
+                Width="3"
+                Height="16"
+                Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                Opacity="0"
+                RadiusX="2"
+                RadiusY="2" />
+        </Canvas>
+        </Panel>
+
+        <ScrollViewer Grid.Column="1" Padding="8,8,24,24">
+            <StackPanel Spacing="4">
+                <TextBlock
+                    Margin="0,8,0,12"
+                    FontSize="24"
+                    FontWeight="SemiBold"
+                    IsVisible="{Binding !IsSearching}"
+                    Text="{Binding SelectedGroup.Name}" />
+                <ItemsControl
+                    IsVisible="{Binding !IsSearching}"
+                    ItemTemplate="{StaticResource SettingCard}"
+                    ItemsSource="{Binding GroupCards}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <ItemsControl
+                    Margin="0,8,0,0"
+                    IsVisible="{Binding IsSearching}"
+                    ItemTemplate="{StaticResource SettingCard}"
+                    ItemsSource="{Binding SearchResults}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+
+                <!--  As the Windows app's: what's wrong with adb, with help and where to get it  -->
+                <Border
+                    Margin="0,12,0,0"
+                    Classes="card"
+                    IsVisible="{Binding AdbStatus, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="10">
+                        <c:AppIconView
+                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                            Icon="{x:Static icons:AppIcon.DismissCircleFilled}"
+                            Size="24" />
+                        <TextBlock
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Text="{Binding AdbStatus}"
+                            TextWrapping="Wrap" />
+                        <Button
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Click="OnAdbHelp"
+                            ToolTip.Tip="{x:Static strings:Resources.S_TOOLTIP_MORE_INFO}">
+                            <c:AppIconView Icon="{x:Static icons:AppIcon.Question}" />
+                        </Button>
+                        <HyperlinkButton
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            HorizontalAlignment="Center"
+                            Content="{x:Static strings:Resources.S_ADB_DOWNLOAD}"
+                            NavigateUri="{x:Static vm:SettingsPageViewModel.AdbPage}"
+                            ToolTip.Tip="{x:Static vm:SettingsPageViewModel.AdbPage}" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+    </Grid>
+</UserControl>

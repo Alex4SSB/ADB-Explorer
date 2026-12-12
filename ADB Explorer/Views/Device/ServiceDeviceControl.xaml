@@ -1,15 +1,17 @@
 ﻿<UserControl
     x:Class="ADB_Explorer.Views.ServiceDeviceControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:coreViewModels="clr-namespace:ADB_Explorer.ViewModels;assembly=ADB_Explorer.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:ADB_Explorer.Controls"
+    xmlns:converters="clr-namespace:ADB_Explorer.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:helpers="clr-namespace:ADB_Explorer.Helpers"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:strings="clr-namespace:ADB_Explorer.Strings;assembly=ADB_Explorer.Core"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:viewmodels="clr-namespace:ADB_Explorer.ViewModels"
-    d:DataContext="{d:DesignInstance Type=viewmodels:ServiceDeviceViewModel}"
+    d:DataContext="{d:DesignInstance Type=coreViewModels:ServiceDeviceViewModel}"
     mc:Ignorable="d">
     <ui:CardControl Style="{StaticResource DeviceExpanderStyle}">
         <helpers:ExpanderHelper.HeaderBottomContent>
@@ -37,8 +39,15 @@
                     ToolTip="{Binding Tooltip}">
                     <ContentPresenter
                         HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Content="{Binding TypeIconContent}" />
+                        VerticalAlignment="Center">
+                        <ContentPresenter.Content>
+                            <MultiBinding Converter="{x:Static converters:DeviceTypeIconConverter.Instance}">
+                                <Binding Path="Type" />
+                                <Binding Path="TypeIcon" />
+                                <Binding Path="IsQrCodeService" />
+                            </MultiBinding>
+                        </ContentPresenter.Content>
+                    </ContentPresenter>
                 </Grid>
                 <StackPanel Grid.Column="1" Margin="4">
                     <Grid>

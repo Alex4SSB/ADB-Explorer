@@ -272,8 +272,9 @@ public static partial class ShellFileOperation
         // write or delete indexer, even if not current device
         if (op.OperationName is FileOperation.OperationType.Recycle)
         {
-            TrashIndexer indexer = new(op);
-            WriteLine(op.Device, op.IndexerPath, AdbService.EscapeAdbShellString(indexer.ToString()));
+            TrashIndexer indexer = new(op.RecycleName, op.FilePath.FullPath, op.DateModified);
+            var deviceId = op.Device.ID;
+            Task.Run(() => RecycleBin.WriteIndex(deviceId, indexer));
 
             if (TrashHelper.GetTrashDrive(op.Device) is { } trash)
             {

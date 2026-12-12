@@ -87,7 +87,7 @@ public class TransferLanesTests
     {
         var (usb, wifi) = Lanes();
         var large = File(1L << 30);
-        var queue = new TransferQueue([File(1), large]);
+        var queue = new SyncLaneQueue([File(1), large]);
 
         var reserved = queue.Reserve(1, usb);
         Assert.AreSame(large, reserved.Single());
@@ -123,7 +123,7 @@ public class TransferLanesTests
     public void Queue_LastLargeFile_GoesToFasterLane()
     {
         var (usb, wifi) = Lanes();
-        var queue = new TransferQueue([File(1L << 30)]);
+        var queue = new SyncLaneQueue([File(1L << 30)]);
 
         Assert.AreEqual(TakeResult.Empty, queue.TryTake(wifi, usb, out _));
         Assert.AreEqual(TakeResult.Taken, queue.TryTake(usb, wifi, out var file));
@@ -134,7 +134,7 @@ public class TransferLanesTests
     public void Queue_WifiSkipsTooBigFiles_TakesTheNextLargest()
     {
         var (usb, wifi) = Lanes();
-        var queue = new TransferQueue([.. Enumerable.Range(0, 100).Select(_ => File(10L << 20)), File(1L << 30)]);
+        var queue = new SyncLaneQueue([.. Enumerable.Range(0, 100).Select(_ => File(10L << 20)), File(1L << 30)]);
 
         Assert.AreEqual(TakeResult.Taken, queue.TryTake(wifi, usb, out var file));
         Assert.AreEqual(10L << 20, file!.Size);
@@ -144,7 +144,7 @@ public class TransferLanesTests
     public void Queue_FileTooBigForWifi_UsbStartsItFirst()
     {
         var (usb, wifi) = Lanes();
-        var queue = new TransferQueue([.. Enumerable.Range(0, 100).Select(_ => File(10L << 20)), File(1L << 30)]);
+        var queue = new SyncLaneQueue([.. Enumerable.Range(0, 100).Select(_ => File(10L << 20)), File(1L << 30)]);
 
         Assert.AreEqual(TakeResult.Taken, queue.TryTake(usb, wifi, out var first));
         Assert.AreEqual(1L << 30, first!.Size);
@@ -165,17 +165,17 @@ public class TransferLanesTests
     [TestMethod]
     public void SharedStorage_AppFoldersAreNotShared()
     {
-        Assert.IsNull(MtpDevice.SharedRelativePath("/sdcard/Android/data/com.example/files/a"));
-        Assert.IsNull(MtpDevice.SharedRelativePath("/storage/emulated/0/Android/obb/"));
-        Assert.IsNull(MtpDevice.SharedRelativePath("/sdcard/android/DATA"));
-        Assert.AreEqual("Android/media/a", MtpDevice.SharedRelativePath("/sdcard/Android/media/a"));
-        Assert.AreEqual("Android/database", MtpDevice.SharedRelativePath("/sdcard/Android/database"));
+        Assert.IsNull(SharedStorage.RelativePath("/sdcard/Android/data/com.example/files/a"));
+        Assert.IsNull(SharedStorage.RelativePath("/storage/emulated/0/Android/obb/"));
+        Assert.IsNull(SharedStorage.RelativePath("/sdcard/android/DATA"));
+        Assert.AreEqual("Android/media/a", SharedStorage.RelativePath("/sdcard/Android/media/a"));
+        Assert.AreEqual("Android/database", SharedStorage.RelativePath("/sdcard/Android/database"));
     }
 
     [TestMethod]
     public void SharedStorageRates_MeasureOnlyFileBoundPushes()
     {
-        List<TransferLane> usb2 = [new(new DeviceData { Serial = "SERIALABC" }, true, Usb2, "USB")];
+        List<SyncLane> usb2 = [new(new DeviceData { Serial = "SERIALABC" }, true, Usb2, "USB")];
 
         // A USB 2 phone measured at 65 files/s: 300 x 80 KiB in 4.6 s
         Assert.AreEqual(65, SharedStorageRates.Measure(usb2, 32, 300, 300 * (80L << 10), TimeSpan.FromSeconds(300 / 65.0))!.Value, 0.01);
@@ -191,19 +191,22 @@ public class TransferLanesTests
     public void SharedStorageRates_AverageTheNewestWithTheLast()
     {
         var key = "SERIALABC-rate-test";
-        var rates = Data.Settings.SharedStorageFileRates;
+        var before = CoreData.Settings.SharedStorageFileRates;
 
         try
         {
             SharedStorageRates.Store(key, 170);
-            Assert.AreEqual(170, rates[key]);
+            Assert.AreEqual(170, CoreData.Settings.SharedStorageFileRates[key]);
 
             SharedStorageRates.Store(key, 66);
-            Assert.AreEqual(118, rates[key]);
+            Assert.AreEqual(118, CoreData.Settings.SharedStorageFileRates[key]);
+
+            // Each store swaps in a new dictionary, so a save already enumerating the old one isn't disturbed
+            Assert.IsFalse(before.ContainsKey(key));
         }
         finally
         {
-            rates.Remove(key);
+            CoreData.Settings.SharedStorageFileRates = before;
         }
     }
 
@@ -211,14 +214,14 @@ public class TransferLanesTests
     public void Queue_WifiRetired_UsbTakesEverything()
     {
         var (usb, _) = Lanes();
-        var queue = new TransferQueue([File(1), File(2)]);
+        var queue = new SyncLaneQueue([File(1), File(2)]);
 
         Assert.AreEqual(TakeResult.Taken, queue.TryTake(usb, null, out _));
         Assert.AreEqual(TakeResult.Taken, queue.TryTake(usb, null, out _));
         Assert.AreEqual(TakeResult.Empty, queue.TryTake(usb, null, out _));
     }
 
-    private static (TransferLane Usb, TransferLane Wifi) Lanes()
+    private static (SyncLane Usb, SyncLane Wifi) Lanes()
         => (new(new DeviceData { Serial = "SERIALABC" }, false, Usb3, "USB"),
             new(new DeviceData { Serial = "adb-SERIALABC-QXjCrW._adb-tls-connect._tcp" }, true, Wifi1200, "Wi-Fi"));
 

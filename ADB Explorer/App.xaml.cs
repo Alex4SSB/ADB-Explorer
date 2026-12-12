@@ -111,6 +111,9 @@ public partial class App
     {
         AppDispatcher = Current.Dispatcher;
         PlatformServices.Shell = new WindowsPlatformShell();
+        PlatformServices.Dispatcher = new WpfUiDispatcher();
+        CommandHandler.SubscribeRequery = handler => CommandManager.RequerySuggested += handler;
+        CommandHandler.UnsubscribeRequery = handler => CommandManager.RequerySuggested -= handler;
 
         // A shader the GPU/driver rejects would otherwise crash the app; WPF just skips the effect when handled.
         System.Windows.Media.Effects.PixelShader.InvalidPixelShaderEncountered += (_, _) => { };
@@ -164,13 +167,23 @@ public partial class App
             oldPath = FileHelper.ConcatPaths(Data.AppDataPath, "App.txt", '\\');
         }
 
+        ThumbnailStore.Platform = new WpfThumbnailPlatform();
+        ApkIconService.Platform = new WpfApkIconPlatform();
+
         var settings = Services.GetRequiredService<SettingsService>();
         settings.Load(settingsPath, oldPath);
+
+        if (Data.Settings.SwRender)
+            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
 
         AppCulture.ApplyThreadCultures();
 
 #if !DEPLOY
-        DebugLog.Init();
+        DebugLogSetup.Init();
+#endif
+
+#if DEBUG
+        DebugControl.Start();
 #endif
 
         ClearFoldersInAppData();

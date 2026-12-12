@@ -1,0 +1,71 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.HistoryDeviceCard"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:core="using:ADB_Explorer.ViewModels"
+    xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
+    Width="250"
+    Margin="5"
+    x:DataType="core:HistoryDeviceViewModel">
+    <!--  A saved Wi-Fi device: its address is fixed, its port can change before connecting again  -->
+    <Border Classes="deviceCard">
+        <StackPanel>
+            <Grid Margin="0,2" ColumnDefinitions="Auto,*,Auto">
+                <ContentControl
+                    Width="28"
+                    Height="28"
+                    ToolTip.Tip="{Binding Tooltip}">
+                    <ContentControl.Content>
+                        <MultiBinding Converter="{x:Static m:DeviceCardConverters.TypeIcon}">
+                            <Binding Path="Type" />
+                            <Binding Path="TypeIcon" />
+                        </MultiBinding>
+                    </ContentControl.Content>
+                </ContentControl>
+                <TextBlock
+                    Grid.Column="1"
+                    Margin="8,0"
+                    VerticalAlignment="Center"
+                    TextWrapping="Wrap">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{x:Static m:DeviceCardConverters.HistoryTitle}">
+                            <Binding Path="DeviceName" />
+                            <Binding Path="DisplayAddress" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+                <Button
+                    Grid.Column="2"
+                    Classes="cardIcon"
+                    Command="{Binding RemoveCommand.Command}"
+                    ToolTip.Tip="{x:Static strings:Resources.S_REM_HIST_DEV}">
+                    <c:AppIconView Icon="Delete" Size="14" />
+                </Button>
+            </Grid>
+
+            <Panel Margin="0,6,0,10">
+                <Separator Margin="0" IsVisible="{Binding !IsDeviceConnectionInProgress}" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsDeviceConnectionInProgress}" />
+            </Panel>
+
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="Auto,*">
+                    <c:AppIconView
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        Icon="Globe"
+                        Size="18"
+                        ToolTip.Tip="{x:Static strings:Resources.S_PLACEHOLDER_HOST}" />
+                    <TextBox
+                        Grid.Column="1"
+                        IsReadOnly="True"
+                        Text="{Binding DisplayAddress, Mode=OneWay}" />
+                </Grid>
+                <views:DevicePairingFields />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

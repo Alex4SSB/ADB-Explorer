@@ -71,7 +71,7 @@ public partial class ExplorerListHost
             // Windows shell APK glyph or a selected package's parsed launcher icon.
             if (!CopyPaste.IsSelf && FileHelper.AllFilesAreApks(CopyPaste.DragFiles))
             {
-                CopyPaste.DragBitmap = DefaultAndroidPackageIcon.Bitmap;
+                CopyPaste.DragBitmap = DefaultAndroidPackageIcon.Bitmap.ToBitmapSource();
             }
             else
             {

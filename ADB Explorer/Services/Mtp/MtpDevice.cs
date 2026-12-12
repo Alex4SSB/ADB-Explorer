@@ -5,28 +5,13 @@ using static Vanara.PInvoke.PortableDeviceApi;
 
 namespace ADB_Explorer.Services;
 
-/// <summary>Whether a phone's MTP connection can transfer files right now.</summary>
-public enum MtpState
-{
-    /// <summary>No MTP interface for the phone (e.g. USB mode isn't File transfer, or no USB at all).</summary>
-    None,
-
-    /// <summary>The MTP interface is there, but lists no storage - the phone is locked, or hasn't allowed access yet.</summary>
-    NoStorage,
-
-    Ready,
-}
-
 /// <summary>
 /// A phone's MTP connection, through Windows Portable Devices: its shared storage, files pushed and pulled by device path.
 /// One transfer at a time, as MTP runs a single session.
 /// </summary>
-internal sealed class MtpDevice : IDisposable
+internal sealed class MtpDevice : IMtpTransport, IDisposable
 {
     private const int ChunkSize = 1 << 20;
-
-    // Shared storage paths, all the internal storage MTP shows
-    private static readonly string[] SharedRoots = ["/sdcard/", "/storage/emulated/0/", "/storage/self/primary/", "/mnt/sdcard/"];
 
     private readonly IPortableDevice _device;
     private readonly IPortableDeviceContent _content;
@@ -81,29 +66,7 @@ internal sealed class MtpDevice : IDisposable
     }
 
     /// <summary>The path under shared storage, e.g. <c>DCIM/a.jpg</c> for <c>/sdcard/DCIM/a.jpg</c>; null if MTP can't reach it.</summary>
-    // App folders: not indexed by MediaProvider (no per-file cost, see LanePlanner.SharedStorageFileCap), and hidden from MTP since Android 11
-    private static readonly string[] AppFolders = ["Android/data", "Android/obb"];
-
-    /// <summary>The path under shared storage, or <see langword="null"/> when it's elsewhere (app folders under Android/ included).</summary>
-    public static string? SharedRelativePath(string devicePath)
-    {
-        foreach (var root in SharedRoots)
-        {
-            if (!devicePath.StartsWith(root, StringComparison.Ordinal))
-                continue;
-
-            var relative = devicePath[root.Length..].Trim('/');
-
-            return AppFolders.Any(f => IsUnder(relative, f)) ? null : relative;
-        }
-
-        return null;
-    }
-
-    // Shared storage is case-insensitive
-    private static bool IsUnder(string relative, string folder)
-        => relative.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
-            && (relative.Length == folder.Length || relative[folder.Length] == '/');
+    public static string? SharedRelativePath(string devicePath) => SharedStorage.RelativePath(devicePath);
 
     public static bool CanReach(string devicePath) => SharedRelativePath(devicePath) is { Length: > 0 };
 

@@ -388,7 +388,7 @@ public class DummySubMenu : SubMenu
     }
 
     public DummySubMenu()
-        : base(new(FileAction.FileActionType.None, () => true, _dummyAction, Strings.Resources.S_MENU_EMPTY), new BaseIcon("\uF141", 16))
+        : base(new(FileAction.FileActionType.None, () => true, _dummyAction, Strings.Resources.S_MENU_EMPTY), new BaseIcon(AppIcon.Subtract, 16))
     { }
 }
 

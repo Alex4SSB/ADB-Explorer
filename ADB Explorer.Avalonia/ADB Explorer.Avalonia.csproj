@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Cross-platform UI (Linux first, then macOS). Proof of concept: browses device folders. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Not ADB_Explorer.Avalonia: that namespace would hide Avalonia's own inside the app -->
+    <RootNamespace>ADB_Explorer.AvaloniaUI</RootNamespace>
+    <AssemblyName>adb-explorer</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Platforms>x64;ARM64</Platforms>
+    <Configurations>Debug;Release;Deploy</Configurations>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- LibraryImport (X11 frame extents) generates unsafe marshalling code -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The Windows app's icon: the executable's on Windows, the window's everywhere (MainWindow.axaml) -->
+    <ApplicationIcon>..\ADB Explorer\Assets\app_icon_2023_combined.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="..\ADB Explorer\Assets\app_icon_2023_combined.ico" Link="Assets\app_icon.ico" />
+    <AvaloniaResource Include="..\ADB Explorer\Assets\APK_format_icon_2014-2019_.ico" Link="Assets\apk_small.ico" />
+    <AvaloniaResource Include="..\ADB Explorer\Assets\APK_icon_256px_vecteezy.ico" Link="Assets\apk_large.ico" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Deploy'">
+    <DefineConstants>$(DefineConstants);DEPLOY</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ADB Explorer.Core\ADB Explorer.Core.csproj" />
+  </ItemGroup>
+
+  <!-- The same AdvancedSharpAdbClient fork as the Windows app (stat v2 time offsets fix, upstream PR #141),
+       built for plain net10.0: the Windows app's copy targets net10.0-windows and won't run elsewhere. -->
+  <ItemGroup>
+    <Reference Include="AdvancedSharpAdbClient">
+      <HintPath>..\ADB Explorer\Libs\AdvancedSharpAdbClient\net10.0\AdvancedSharpAdbClient.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+    <PackageReference Include="FluentAvaloniaUI" Version="3.1.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Svg.Skia" Version="5.2.5" />
+    <PackageReference Include="PDFtoImage" Version="6.0.0" />
+    <!-- Core's SkiaSharp 4 needs its own Linux library; Avalonia's 3.x one would otherwise land in the output -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
+  </ItemGroup>
+
+</Project>

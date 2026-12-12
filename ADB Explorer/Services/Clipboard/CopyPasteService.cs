@@ -4,16 +4,8 @@ using static Vanara.PInvoke.User32;
 
 namespace ADB_Explorer.Services;
 
-public partial class CopyPasteService : ObservableObject
+public partial class CopyPasteService : CopyPasteServiceBase
 {
-    [Flags]
-    public enum DataSource
-    {
-        None = 0x8000,
-        Android = 0x1,      // 0 for Windows
-        Virtual = 0x4,      // 0 for immediately available files
-    }
-
     public enum DragState
     {
         None,
@@ -23,16 +15,15 @@ public partial class CopyPasteService : ObservableObject
 
     public DragDropEffects PasteState
     {
-        get;
-        set
-        {
-            if (FieldHelper.TrySet(ref field, value))
-            {
-                Data.FileActions.IsCutState.Value = value is DragDropEffects.Move;
-                Data.FileActions.IsCopyState.Value = value is DragDropEffects.Copy;
-            }
-        }
-    } = DragDropEffects.None;
+        get => (DragDropEffects)PasteEffect;
+        set => PasteEffect = (ClipboardEffect)value;
+    }
+
+    protected override void OnPasteEffectChanged()
+    {
+        Data.FileActions.IsCutState.Value = PasteEffect is ClipboardEffect.Move;
+        Data.FileActions.IsCopyState.Value = PasteEffect is ClipboardEffect.Copy;
+    }
 
     [ObservableProperty]
     public partial DragDropEffects DropEffect { get; set; } = DragDropEffects.None;
@@ -60,21 +51,6 @@ public partial class CopyPasteService : ObservableObject
         }
     }
 
-    public DataSource PasteSource
-    {
-        get;
-        set
-        {
-            if (FieldHelper.TrySet(ref field, value)
-                && field.HasFlag(DataSource.None)
-                && value is not DataSource.None)
-            {
-                // Remove the none flag when setting something else
-                field &= ~DataSource.None;
-            }
-        }
-    } = DataSource.None;
-
     public DataSource DragPasteSource
     {
         get;
@@ -94,7 +70,7 @@ public partial class CopyPasteService : ObservableObject
 
     public bool IsDrag => DragPasteSource is not DataSource.None;
     public bool IsClipboard => PasteSource is not DataSource.None && !IsDrag;
-    public bool HasFiles => PasteSource is not DataSource.None && Files.Length > 0;
+    public bool HasFiles => HasClipboardFiles;
     
     public DataSource CurrentSource
     {
@@ -230,11 +206,7 @@ public partial class CopyPasteService : ObservableObject
     public bool IsWindows => !CurrentSource.HasFlag(DataSource.None) && !CurrentSource.HasFlag(DataSource.Android);
     public bool IsVirtual => CurrentSource.HasFlag(DataSource.Virtual);
 
-    public string ParentFolder { get; set; } = "";
-
     public string DragParent { get; set; } = "";
-
-    public string[] Files { get; set; } = [];
 
     /// <summary>
     /// True when the clipboard holds an image and no files, as last seen by <see cref="GetClipboardPasteItems"/>.
@@ -350,8 +322,6 @@ public partial class CopyPasteService : ObservableObject
         }
     }
 
-    public LogicalDeviceViewModel? SourceDevice { get; private set; }
-
     public static string UserTemp => $"{Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)}\\Temp\\";
 
     public void UpdateUI()
@@ -404,23 +374,6 @@ public partial class CopyPasteService : ObservableObject
         DragFiles = [];
         DragParent = "";
         ArchiveExtract.BeginCleanupAllStaging();
-    }
-
-    public bool IsFromDevice(LogicalDeviceViewModel? device)
-        => SourceDevice is not null && device is not null && SourceDevice.ID == device.ID;
-
-    public bool ContainsPath(string? path)
-    {
-        if (string.IsNullOrEmpty(path) || Files.Length == 0)
-            return false;
-
-        foreach (var file in Files)
-        {
-            if (NavigationTreeNode.PathsEqual(file, path))
-                return true;
-        }
-
-        return false;
     }
 
     /// <summary>

@@ -14,8 +14,6 @@ public class PackageInstallOperation : AbstractShellFileOperation
 
     public override FrameworkElement OpIcon => IsUninstall ? new UninstallIcon() : new InstallIcon();
 
-    private string? _tempInstallPath;
-
     public PackageInstallOperation(Dispatcher dispatcher,
                                    LogicalDeviceViewModel device,
                                    FileClass? path = null,
@@ -43,67 +41,15 @@ public class PackageInstallOperation : AbstractShellFileOperation
     {
         BeginInProgress();
 
-        var args = new string[1];
-        int index = 0;
-
+        var token = CancelTokenSource!.Token;
+        Task<string> operationTask;
         if (IsUninstall)
-        {
-            args = new string[2];
-            args[0] = "uninstall";
-            args[1] = PackageName;
-            index = 1;
-        }
-        // install (pm / adb)
+            operationTask = PackageCommands.UninstallAsync(Device.ID, PackageName, token);
+        else if (PushPackage)
+            operationTask = PackageCommands.InstallFromHostAsync(Device.ID, FilePath.FullPath, token);
         else
-        {
-            var installPath = FilePath.FullPath;
+            operationTask = PackageCommands.InstallAsync(Device.ID, FilePath.FullPath, token);
 
-            if (!PushPackage && DriveHelper.RequiresTempForApkInstall(installPath))
-            {
-                _tempInstallPath = FileHelper.ConcatPaths(AdbExplorerConst.TEMP_PATH, $"{Guid.NewGuid():N}_{FilePath.FullName}");
-                if (!ShellFileOperation.SilentCopy(Device, installPath, _tempInstallPath, out var copyStderr))
-                {
-                    _tempInstallPath = null;
-                    SetFailed(copyStderr);
-                    return;
-                }
-
-                installPath = _tempInstallPath!;
-            }
-
-            if (!PushPackage)
-            {
-                args = new string[4];
-                args[0] = "install";
-                args[1] = "-r";
-                args[2] = "-d";
-                index = 3;
-            }
-
-            args[index] = installPath;
-        }
-
-        args[index] = PushPackage
-            ? AdbService.EscapeAdbString(args[index])
-            : AdbService.EscapeAdbShellString(args[index]);
-
-        var operationTask = PushPackage
-                ? AdbService.ExecuteDeviceAdbCommand(Device.ID, CancelTokenSource!.Token, "install", args)
-                : AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, "pm", args);
-
-        TrackTask(operationTask, "Install failed", result =>
-        {
-            CleanupTempInstallPath();
-            SetShellResult(result);
-        }, onAborted: CleanupTempInstallPath);
-    }
-
-    private void CleanupTempInstallPath()
-    {
-        if (string.IsNullOrEmpty(_tempInstallPath))
-            return;
-
-        ShellFileOperation.SilentDelete(Device, _tempInstallPath);
-        _tempInstallPath = null;
+        TrackTask(operationTask, "Install failed", SetShellResult);
     }
 }

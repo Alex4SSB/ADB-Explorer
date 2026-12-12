@@ -6,8 +6,11 @@ public partial class FileIconViewModel : FileViewModelBase
     private Action<string, string>? _thumbnailUpdatedHandler;
 
     private BitmapSource? _cachedThumbnail;
-    private ThumbnailService.ThumbnailSize _cachedSize;
-    private ThumbnailService.ThumbnailSize _currentlyLoadingSize;
+    private ThumbnailSize _cachedSize;
+    private ThumbnailSize _currentlyLoadingSize;
+
+    /// <summary>Whether a device thumbnail replaced the file type icon.</summary>
+    internal bool HasThumbnail => _cachedThumbnail is not null;
 
     private BitmapSource LargeFileIcon => FileIconProvider.GetImage(_file, (int)(ThumbnailService.GetPixelSize(Data.RuntimeSettings.ThumbsSize) / Data.RuntimeSettings.MainWindowScalingFactor)).First();
     public BitmapSource? LargeIcon
@@ -17,7 +20,7 @@ public partial class FileIconViewModel : FileViewModelBase
             if (_file.IsApk)
             {
                 if (_file.ApkIcon is null)
-                    ApkIconService.BeginLoadForFile(_file);
+                    ApkFileIcons.BeginLoadForFile(_file);
 
                 return _file.ApkIcon ?? LargeFileIcon;
             }
@@ -63,7 +66,7 @@ public partial class FileIconViewModel : FileViewModelBase
         }
     }
 
-    private void BeginLoadThumbnail(ThumbnailService.ThumbnailSize size)
+    private void BeginLoadThumbnail(ThumbnailSize size)
     {
         CancelLoading();
         _currentlyLoadingSize = size;
@@ -150,7 +153,8 @@ public partial class FileIconViewModel : FileViewModelBase
                     ApplyLoadedThumbnail(thumb, size);
                 }, DispatcherPriority.Background);
             }
-            else if (!requestedCustom)
+            // An entry with an ID but no image is being pulled; keep waiting for ThumbnailUpdated
+            else if (!requestedCustom && thumbnail is not { Info.IsInfoOnly: false })
             {
                 App.SafeBeginInvoke(() =>
                 {
@@ -175,7 +179,7 @@ public partial class FileIconViewModel : FileViewModelBase
         }, token);
     }
 
-    private void ApplyLoadedThumbnail(ThumbnailService.Thumbnail thumb, ThumbnailService.ThumbnailSize size)
+    private void ApplyLoadedThumbnail(ThumbnailService.Thumbnail thumb, ThumbnailSize size)
     {
         if (_thumbnailUpdatedHandler is not null)
         {
@@ -197,7 +201,7 @@ public partial class FileIconViewModel : FileViewModelBase
 
     private void UpdateVideoOverlay(ThumbnailService.Thumbnail thumb)
     {
-        if (thumb.Info.Type is ThumbnailService.MediaType.video)
+        if (thumb.Info.Type is MediaType.video)
         {
             VideoIconOverlay = FileIconProvider.GetImage(_file, 32).FirstOrDefault();
         }
@@ -211,13 +215,13 @@ public partial class FileIconViewModel : FileViewModelBase
 
         result.Add(IconViewTypeString());
 
-        if (thumb.Info.Type is ThumbnailService.MediaType.video)
+        if (thumb.Info.Type is MediaType.video)
         {
             result.Add($"{Strings.Resources.S_COLUMN_SIZE}: {SizeString}");
             if (thumb.Info.Duration is not null)
                 result.Add($"{Strings.Resources.S_VIDEO_DURATION}: {thumb.Info.DurationString}");
         }
-        else if (thumb.Info.Type is ThumbnailService.MediaType.images)
+        else if (thumb.Info.Type is MediaType.images)
         {
             if (thumb.Info.Resolution is not null)
                 result.Add($"{Strings.Resources.S_PICTURE_DIMENSIONS}: {thumb.Info.ResolutionString}");
@@ -310,7 +314,7 @@ public partial class FileIconViewModel : FileViewModelBase
     public void SetImmediatePreview(BitmapSource image)
     {
         _cachedThumbnail = image;
-        _cachedSize = ThumbnailService.ThumbnailSize.Drag;
+        _cachedSize = ThumbnailSize.Drag;
         OnPropertyChanged(nameof(LargeIcon));
     }
 

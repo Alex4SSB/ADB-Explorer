@@ -1,0 +1,139 @@
+﻿using ADB_Explorer.AvaloniaUI.Controls;
+using ADB_Explorer.AvaloniaUI.Services;
+using ADB_Explorer.AvaloniaUI.ViewModels;
+using ADB_Explorer.AvaloniaUI.Views;
+using ADB_Explorer.Helpers;
+using ADB_Explorer.Models;
+using ADB_Explorer.Platform;
+using ADB_Explorer.Services;
+using ADB_Explorer.ViewModels;
+using ADB_Explorer.Platform.Linux;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+
+namespace ADB_Explorer.AvaloniaUI;
+
+public partial class App : Application
+{
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        PlatformServices.Dispatcher = new AvaloniaUiDispatcher();
+        TrimmedTextToolTip.Register();
+
+        if (OperatingSystem.IsLinux())
+        {
+            PlatformServices.Shell = new LinuxPlatformShell();
+            LinuxLook.Apply(this);
+
+            // Whether drags out of the app can let the file manager save them (XDS), found on a pool thread
+            _ = DirectSaveSupport.Current;
+        }
+
+        var settingsPath = Program.SettingsPath;
+        ThumbnailStore.Platform = new AvaloniaThumbnailPlatform();
+
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.Exit += (_, _) =>
+            {
+                LinuxLook.Stop();
+                if (ViewModels.SettingsPageViewModel.ResetOnExit)
+                    ViewModels.SettingsPageViewModel.DeleteSettingsFile();
+                else
+                    SettingsStore.Write(settingsPath, CoreData.Settings);
+
+                // Resolutions read while browsing only reach the thumbnail index here, as in the Windows app
+                ThumbnailStore.SaveAllThumbsToCsv();
+            };
+
+            var args = desktop.Args ?? [];
+            var actions = new AppDeviceActions();
+            CoreData.DeviceActions = actions;
+
+            var devices = new Devices();
+            CoreData.Devices = devices;
+
+            var mdns = new MdnsService();
+            actions.Mdns = mdns;
+
+            var polling = new DevicePolling(devices) { MdnsService = mdns };
+            var viewModel = new MainViewModel(devices, polling, actions, Argument(args, "--open")) { Mdns = mdns };
+            ApkIconService.Platform = new AvaloniaApkIconPlatform(() => viewModel.Pane);
+            var window = new MainWindow { DataContext = viewModel };
+
+            // Developer aid: start on a page, such as --page Settings
+            if (Enum.TryParse<Navigation.SpecialLocation>(Argument(args, "--page"), ignoreCase: true, out var page))
+                viewModel.ActivePage = page;
+
+            // Developer aid: open a settings group, such as --settings-group About
+            if (Argument(args, "--settings-group") is { } groupName)
+            {
+                viewModel.SettingsPage.SelectedGroup = viewModel.SettingsPage.Groups.FirstOrDefault(g => g.Name.Equals(groupName, StringComparison.OrdinalIgnoreCase));
+                viewModel.ActivePage = Navigation.SpecialLocation.Settings;
+            }
+
+            desktop.MainWindow = window;
+
+#if DEBUG
+            DebugControl.Start(window, viewModel);
+#endif
+
+            var shutdown = new CancellationTokenSource();
+            desktop.ShutdownRequested += (_, _) => shutdown.Cancel();
+            _ = Task.Run(() => StartAdb(polling, mdns, shutdown.Token));
+
+            if (Argument(args, "--snapshot") is { } snapshot)
+                window.Opened += (_, _) => SaveSnapshotThenExit(window, desktop, snapshot);
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>Checks adb and starts its server off the UI thread, then begins polling devices.</summary>
+    private static void StartAdb(DevicePolling polling, MdnsService mdns, CancellationToken cancellationToken)
+    {
+        AdbService.VerifyAdbVersion(AdbLocator.Find() ?? "");
+        if (AdbState.Current.Status is not AdbStatus.Valid)
+        {
+            Console.Error.WriteLine($"adb unavailable: {AdbState.Current.Status}");
+            return;
+        }
+
+        AdbService.ExecuteAdbCommand("start-server", out _, out _, cancellationToken);
+
+        // As the Windows app: discovery is checked once adb runs, unless the user turned it off for adb
+        if (!AdbService.IsMdnsDisabledByUser)
+            Dispatcher.UIThread.Post(mdns.Enable);
+
+        polling.Start(cancellationToken);
+    }
+
+    private static string? Argument(string[] args, string name)
+    {
+        var index = Array.IndexOf(args, name);
+
+        return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+    }
+
+    /// <summary>Developer aid: renders the window to a PNG once the first listing has had time to load.</summary>
+    private static void SaveSnapshotThenExit(MainWindow window, IClassicDesktopStyleApplicationLifetime desktop, string path)
+    {
+        DispatcherTimer.RunOnce(() =>
+        {
+            var scale = window.RenderScaling;
+            var size = new PixelSize((int)(window.Bounds.Width * scale), (int)(window.Bounds.Height * scale));
+            using (var bitmap = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale)))
+            {
+                bitmap.Render(window);
+                bitmap.Save(path, PngBitmapEncoderOptions.Default);
+            }
+
+            desktop.Shutdown();
+        }, TimeSpan.FromSeconds(5));
+    }
+}

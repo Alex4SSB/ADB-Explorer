@@ -8,7 +8,7 @@
     xmlns:helpers="clr-namespace:ADB_Explorer.Helpers"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    xmlns:viewmodels="clr-namespace:ADB_Explorer.ViewModels"
+    xmlns:coreviewmodels="clr-namespace:ADB_Explorer.ViewModels;assembly=ADB_Explorer.Core"
     x:Name="pane"
     d:DesignHeight="800"
     d:DesignWidth="400"
@@ -23,7 +23,7 @@
                     PreviewMouseLeftButtonUp="Tree_PreviewMouseLeftButtonUp"
                     PreviewMouseMove="Tree_PreviewMouseMove">
                     <TreeView.ItemTemplate>
-                        <HierarchicalDataTemplate DataType="{x:Type viewmodels:NavigationTreeNode}" ItemsSource="{Binding Children}">
+                        <HierarchicalDataTemplate DataType="{x:Type coreviewmodels:NavigationTreeNode}" ItemsSource="{Binding Children}">
                             <Grid>
                                 <Grid.Style>
                                     <Style TargetType="Grid">
@@ -80,21 +80,21 @@
                                         <Image RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding Icon}" />
                                         <Image RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding IconOverlay}" />
                                     </Grid>
-                                    <ui:FontIcon
+                                    <controls:FluentIcon
                                         FontFamily="{StaticResource FluentSymbolThemeFontFamily}"
                                         FontSize="14"
                                         Foreground="{DynamicResource AccentButtonBackground}"
-                                        Glyph="&#xE735;">
-                                        <ui:FontIcon.Style>
-                                            <Style TargetType="ui:FontIcon">
+                                        Icon="StarFilled">
+                                        <controls:FluentIcon.Style>
+                                            <Style TargetType="controls:FluentIcon">
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsSavedLocation}" Value="False">
                                                         <Setter Property="Visibility" Value="Collapsed" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </ui:FontIcon.Style>
-                                    </ui:FontIcon>
+                                        </controls:FluentIcon.Style>
+                                    </controls:FluentIcon>
                                 </Grid>
                                 <emoji:TextBlock
                                     Grid.Column="1"

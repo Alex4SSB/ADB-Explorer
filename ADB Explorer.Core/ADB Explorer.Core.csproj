@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!-- UI-free code shared by the WPF app and future non-Windows UIs.
        Must not reference WPF, WinRT, Vanara or other Windows-only APIs. -->
@@ -8,6 +8,7 @@
     <AssemblyName>ADB_Explorer.Core</AssemblyName>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Platforms>x64;ARM64</Platforms>
     <Configurations>Debug;Release;Deploy</Configurations>
     <!-- Use Roslyn (csc) instead of legacy al.exe for satellite assemblies; al.exe rejects /platform:arm64 (AL1012) -->
@@ -21,6 +22,23 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ADB Explorer" />
     <InternalsVisibleTo Include="ADB_Test" />
+    <InternalsVisibleTo Include="ADB_Test.Wpf" />
+  </ItemGroup>
+
+  <!-- AdvancedSharpAdbClient fork (github.com/Alex4SSB/AdvancedSharpAdbClient, branch fix/stat-v2-offsets),
+       built for plain net10.0 so it runs on every OS. All projects reference this same build. -->
+  <ItemGroup>
+    <Reference Include="AdvancedSharpAdbClient">
+      <HintPath>..\ADB Explorer\Libs\AdvancedSharpAdbClient\net10.0\AdvancedSharpAdbClient.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="AlphaOmega.ApkReader" Version="2.0.10" />
+    <!-- Avalonia 12's version; the Windows app references a newer one, which wins there -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
 
   <!-- Count-dependent strings (Strings.Plurals), translated in Weblate as i18next v4 JSON.

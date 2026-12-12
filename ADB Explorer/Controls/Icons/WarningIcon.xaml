@@ -9,15 +9,15 @@
     x:Name="WarningIconControl"
     mc:Ignorable="d">
     <Grid DataContext="{Binding ElementName=WarningIconControl}">
-        <ui:FontIcon
+        <local:FluentIcon
             FontSize="{Binding FontSize}"
             FontWeight="Bold"
             Foreground="{StaticResource EditorTextChangedBrush}"
-            Glyph="&#xF13A;" />
-        <ui:FontIcon
+            Icon="StatusTriangle" />
+        <local:FluentIcon
             FontSize="{Binding FontSize}"
             FontWeight="Bold"
             Foreground="Black"
-            Glyph="&#xF13B;" />
+            Icon="StatusExclamation" />
     </Grid>
 </UserControl>

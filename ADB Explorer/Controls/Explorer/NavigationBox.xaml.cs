@@ -172,15 +172,15 @@ public partial class NavigationBox : UserControl
         DependencyProperty.Register(nameof(RestrictionsTooltip), typeof(string),
           typeof(NavigationBox), new PropertyMetadata(""));
 
-    public string RestrictionsIconGlyph
+    public AppIcon RestrictionsAppIcon
     {
-        get => (string)GetValue(RestrictionsIconGlyphProperty);
-        set => SetValue(RestrictionsIconGlyphProperty, value);
+        get => (AppIcon)GetValue(RestrictionsAppIconProperty);
+        set => SetValue(RestrictionsAppIconProperty, value);
     }
 
-    public static readonly DependencyProperty RestrictionsIconGlyphProperty =
-        DependencyProperty.Register(nameof(RestrictionsIconGlyph), typeof(string),
-          typeof(NavigationBox), new PropertyMetadata("\uE7BA"));
+    public static readonly DependencyProperty RestrictionsAppIconProperty =
+        DependencyProperty.Register(nameof(RestrictionsAppIcon), typeof(AppIcon),
+          typeof(NavigationBox), new PropertyMetadata(AppIcon.Warning));
 
     public bool IsLoadingProgressVisible
     {
@@ -414,7 +414,7 @@ public partial class NavigationBox : UserControl
 
     private void TryCaptureExcessButtonWidth()
     {
-        var excess = new TextMenu(new FileAction(FileAction.FileActionType.None, () => true, () => { }, "\uE712"))
+        var excess = new TextMenu(new FileAction(FileAction.FileActionType.None, () => true, () => { }, ""))
         {
             Children = [],
         };
@@ -466,7 +466,7 @@ public partial class NavigationBox : UserControl
         else
         {
             var excessButton = new TextMenu(
-                new FileAction(FileAction.FileActionType.None, () => true, () => { }, "\uE712"))
+                new FileAction(FileAction.FileActionType.None, () => true, () => { }, ""))
             {
                 Children = _locations[1..(lastHiddenIndex + 1)].Select(item => item.GetExcessSubMenu(OwnerDevice))
             };
@@ -497,7 +497,7 @@ public partial class NavigationBox : UserControl
         }
         else if (e.Key == Key.Enter)
         {
-            Data.RequestPathNavigation(AppConst.POSSIBLE_RECYCLE_PATHS.Any(p => DisplayPath?.StartsWith(p) == true)
+            Data.RequestPathNavigation(AdbExplorerConst.POSSIBLE_RECYCLE_PATHS.Any(p => DisplayPath?.StartsWith(p) == true)
                 ? AdbExplorerConst.RECYCLE_PATH
                 : DisplayPath ?? "");
 
@@ -559,7 +559,7 @@ public partial class NavigationBox : UserControl
         if (!IsFolderLocation(location) || !NavigationTreeNode.PathsEqual(dirList.CurrentPath, location.Path, deviceId))
             return [];
 
-        return NavigationTreeViewModel.SubfoldersOf(items ?? dirList.FileList, deviceId, Instance.FileList.Actions.IsArchive);
+        return NavigationTreeViewModel.SubfoldersOf(items ?? dirList.FileList, deviceId, Instance.FileList.Actions.IsArchive).OfType<FileClass>();
     }
 
     private void TrackCurrentListing()
@@ -713,7 +713,7 @@ public partial class NavigationBox : UserControl
             folders = [.. CurrentFolderSubfolders().Select(folder => FolderEntry(folder, device.ID))];
         else if (App.Services.GetService<ExplorerViewModel>()?.Tree.LoadedSubfolders(device.ID, location.Path) is { } nodes)
             // The tree already listed this folder - listing it again can take seconds (e.g. /system/bin's hundreds of links)
-            folders = [.. nodes.Select(node => (node.Path, node.DisplayName, node.Icon))];
+            folders = [.. nodes.Select(node => (node.Path, node.DisplayName, node.IconImage))];
         else
         {
             var deviceId = device.ID;
@@ -721,7 +721,7 @@ public partial class NavigationBox : UserControl
             try
             {
                 var listed = await Task.Run(() => NavigationTreeViewModel.ListTreeSubfolders(deviceId, path, CancellationToken.None));
-                folders = [.. listed.Select(folder => FolderEntry(folder, deviceId))];
+                folders = [.. listed.OfType<FileClass>().Select(folder => FolderEntry(folder, deviceId))];
             }
             catch
             {
@@ -822,7 +822,7 @@ public partial class NavigationBox : UserControl
         var restrictions = DriveHelper.GetRestrictions(path ?? "", device);
 
         string tooltipText;
-        string iconGlyph;
+        AppIcon icon;
 
         if (isArchive)
         {
@@ -831,18 +831,18 @@ public partial class NavigationBox : UserControl
                 FileHelper.GetFullName(archiveDevicePath),
                 deviceId ?? "");
 
-            iconGlyph = "\uF012";
+            icon = AppIcon.FolderZip;
             HasDriveRestrictions = true;
         }
         else
         {
             tooltipText = restrictions.GetTooltipText();
-            iconGlyph = restrictions.IconGlyph;
+            icon = restrictions.Icon;
             HasDriveRestrictions = restrictions.HasAny;
         }
 
         RestrictionsTooltip = tooltipText;
-        RestrictionsIconGlyph = string.IsNullOrEmpty(iconGlyph) ? "\uE7BA" : iconGlyph;
+        RestrictionsAppIcon = icon;
 
         RestrictionsToolTip.Content = string.IsNullOrEmpty(tooltipText)
             ? null

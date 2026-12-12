@@ -91,21 +91,21 @@
             </local:AdbMenuItem.Style>
             <local:AdbMenuItem.Header>
                 <Grid Margin="-4" FlowDirection="LeftToRight">
-                    <ui:FontIcon
+                    <local:FluentIcon
                         Margin="0,0,0,0"
                         d:Foreground="White"
-                        FontSize="24"
-                        Glyph="&#xE965;">
-                        <ui:FontIcon.Style>
-                            <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="ui:FontIcon">
+                        FontSize="22"
+                        Icon="Server">
+                        <local:FluentIcon.Style>
+                            <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="local:FluentIcon">
                                 <Style.Triggers>
                                     <Trigger Property="IsEnabled" Value="True">
                                         <Setter Property="Foreground" Value="{DynamicResource SelectedForeground}" />
                                     </Trigger>
                                 </Style.Triggers>
                             </Style>
-                        </ui:FontIcon.Style>
-                    </ui:FontIcon>
+                        </local:FluentIcon.Style>
+                    </local:FluentIcon>
                     <Grid Margin="0,-10,-10,0" d:Visibility="Hidden">
                         <Grid.Style>
                             <Style TargetType="Grid">
@@ -116,17 +116,17 @@
                                 </Style.Triggers>
                             </Style>
                         </Grid.Style>
-                        <ui:FontIcon
+                        <local:FluentIcon
                             d:Foreground="#202020"
                             FontSize="16"
                             Foreground="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                            Glyph="&#xF136;" />
-                        <ui:FontIcon
+                            Icon="StatusCircle" />
+                        <local:FluentIcon
                             Margin="0,1.5,0,0"
                             d:Foreground="#FF99A4"
                             FontSize="14"
                             Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                            Glyph="&#xEB90;" />
+                            Icon="DismissCircleFilled" />
                     </Grid>
                     <Grid Margin="-27,0,0,0">
                         <Grid.Style>

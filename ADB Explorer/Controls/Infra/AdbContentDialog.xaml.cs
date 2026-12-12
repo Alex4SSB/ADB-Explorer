@@ -38,14 +38,14 @@ public partial class AdbContentDialog : UserControl
         MessageToCopy = "";
     });
 
-    private static string GetIcon(DialogIcon icon) => icon switch
+    private static AppIcon? GetIcon(DialogIcon icon) => icon switch
     {
-        DialogIcon.None => "",
-        DialogIcon.Critical => "\uEA39",
-        DialogIcon.Exclamation => "\uE783",
-        DialogIcon.Informational => "\uE946",
-        DialogIcon.Tip => "\uE82F",
-        DialogIcon.Delete => "\uE74D",
+        DialogIcon.None => null,
+        DialogIcon.Critical => AppIcon.DismissCircle,
+        DialogIcon.Exclamation => AppIcon.ErrorCircle,
+        DialogIcon.Informational => AppIcon.Info,
+        DialogIcon.Tip => AppIcon.Lightbulb,
+        DialogIcon.Delete => AppIcon.Delete,
         _ => throw new NotImplementedException(),
     };
 
@@ -66,7 +66,7 @@ public partial class AdbContentDialog : UserControl
         if (copyToClipboard)
             dialog.MessageToCopy = content;
 
-        dialog.Icon.Glyph = GetIcon(icon);
+        dialog.Icon.Icon = GetIcon(icon);
         dialog.ContentPresenter.Visibility = Visibility.Collapsed;
         dialog.DialogContent.Visibility = Visibility.Visible;
         dialog.DialogContent.Text = content;
@@ -88,5 +88,5 @@ public partial class AdbContentDialog : UserControl
         return dialog;
     }
 
-    public void SetDialogIcon(DialogIcon icon) => Icon.Glyph = GetIcon(icon);
+    public void SetDialogIcon(DialogIcon icon) => Icon.Icon = GetIcon(icon);
 }

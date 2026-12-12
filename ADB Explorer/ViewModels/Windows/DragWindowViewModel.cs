@@ -32,19 +32,20 @@ public partial class DragWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial IEnumerable<(int Start, int Length)>? TooltipInsertRanges { get; set; }
 
-    /// <summary>What the shown tooltip describes, which picks its glyph.</summary>
+    /// <summary>What the shown tooltip describes, which picks its icon.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TooltipGlyph))]
+    [NotifyPropertyChangedFor(nameof(TooltipIcon))]
     public partial DragEffect TooltipEffect { get; set; }
 
-    public string? TooltipGlyph => TooltipEffect switch
+    public AppIcon? TooltipIcon => TooltipEffect switch
     {
-        DragEffect.Copy => "\uE710",
-        DragEffect.Move => "\uE72A",
-        DragEffect.Link => "\uE8AD",
-        DragEffect.Install => "\uE896",
-        DragEffect.NewTab or DragEffect.SplitPane => "\uE8A0",
-        DragEffect.OpenInExplorer => "\uE8A7",
+        DragEffect.Copy => AppIcon.Add,
+        DragEffect.Move => AppIcon.ArrowRight,
+        DragEffect.Link => AppIcon.ArrowUpRight,
+        DragEffect.Install => AppIcon.Download,
+        DragEffect.NewTab or DragEffect.SplitPane when Data.RuntimeSettings.IsRTL => AppIcon.OpenPaneRtl,
+        DragEffect.NewTab or DragEffect.SplitPane => AppIcon.OpenPane,
+        DragEffect.OpenInExplorer => AppIcon.OpenInNewWindow,
         _ => null,
     };
 

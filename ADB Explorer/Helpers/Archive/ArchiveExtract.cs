@@ -8,9 +8,9 @@ namespace ADB_Explorer.Helpers;
 /// </summary>
 public static partial class ArchiveExtract
 {
-    public const string StagingFolderName = ".adb-explorer-extract";
+    public const string StagingFolderName = ArchiveStaging.StagingFolderName;
 
-    private static readonly ConcurrentDictionary<string, byte> ActiveStagingRoots = new(StringComparer.Ordinal);
+    private static ConcurrentDictionary<string, byte> ActiveStagingRoots => ArchiveStaging.ActiveRoots;
 
     public static bool IsArchiveSource(FileClass file, string? deviceId = null)
         => ArchivePath.IsArchivePath(file.FullPath, deviceId);
@@ -23,42 +23,12 @@ public static partial class ArchiveExtract
         => FileHelper.GetFullName(ArchivePath.NormalizeInternal(internalPath));
 
     public static string CreateStagingRoot(string deviceId, CancellationToken cancellationToken = default)
-    {
-        // mkdir -p on nested paths (via MakeDirs) creates this root; no need to mkdir here.
-        var root = $"{AdbExplorerConst.TEMP_PATH}/{StagingFolderName}-{Guid.NewGuid():N}";
-        ActiveStagingRoots.TryAdd(root, 0);
-        return root;
-    }
+        => ArchiveStaging.CreateStagingRoot(deviceId, cancellationToken);
 
     public static void CleanupStaging(string deviceId, string stagingRoot, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrEmpty(stagingRoot)
-            || !stagingRoot.StartsWith($"{AdbExplorerConst.TEMP_PATH}/{StagingFolderName}-", StringComparison.Ordinal))
-            return;
+        => ArchiveStaging.CleanupStaging(deviceId, stagingRoot, cancellationToken);
 
-        // Never cancel cleanup — a cancelled extract/pull token must not leave temp dirs behind.
-        _ = cancellationToken;
-#if DEBUG
-        ApkIconService.MarkLoadStep($"CleanupStaging: {stagingRoot}");
-#endif
-        RemoveDeviceTree(deviceId, stagingRoot);
-        ActiveStagingRoots.TryRemove(stagingRoot, out _);
-    }
-
-    private static void RemoveDeviceTree(string deviceId, string path)
-    {
-        if (string.IsNullOrEmpty(path))
-            return;
-
-        AdbService.ExecuteDeviceAdbShellCommand(
-            deviceId,
-            "rm",
-            out _,
-            out _,
-            CancellationToken.None,
-            "-rf",
-            AdbService.EscapeAdbShellString(path));
-    }
+    private static void RemoveDeviceTree(string deviceId, string path) => ArchiveStaging.RemoveDeviceTree(deviceId, path);
 
     /// <summary>
     /// Deletes every staging folder under <see cref="AdbExplorerConst.TEMP_PATH"/> matching the
@@ -257,44 +227,15 @@ public static partial class ArchiveExtract
         string internalPath,
         CancellationToken cancellationToken = default)
     {
-        internalPath = ArchivePath.NormalizeInternal(internalPath);
-        var toc = ArchiveListing.GetOrFetchToc(deviceId, archivePath, cancellationToken);
-        return BuildFolderTreeFromEntries(internalPath, ArchivePath.Join(archivePath, internalPath), toc.Entries);
+        return FolderTrees.InArchive(deviceId, archivePath, internalPath, cancellationToken);
     }
 
     /// <summary>Entries under <paramref name="internalDirectory"/> (files and nested dirs), excluding the directory marker itself.</summary>
     public static IEnumerable<ArchiveEntry> GetDescendantEntries(IReadOnlyList<ArchiveEntry> entries, string internalDirectory)
-    {
-        internalDirectory = ArchivePath.NormalizeInternal(internalDirectory);
-        if (string.IsNullOrEmpty(internalDirectory))
-            return entries;
+        => ArchiveExtraction.GetDescendantEntries(entries, internalDirectory);
 
-        var prefix = internalDirectory + "/";
-        return entries.Where(e => e.Path.StartsWith(prefix, StringComparison.Ordinal));
-    }
-
-    public static IReadOnlyList<string> GetMemberPathsToExtract(
-        IReadOnlyList<ArchiveEntry> entries,
-        string internalPath,
-        bool isDirectory)
-    {
-        internalPath = ArchivePath.NormalizeInternal(internalPath);
-
-        if (!isDirectory)
-            return [internalPath];
-
-        var members = new List<string>();
-        if (entries.Any(e => e.Path.Equals(internalPath, StringComparison.Ordinal) && e.IsDirectory))
-            members.Add(internalPath);
-
-        members.AddRange(GetDescendantEntries(entries, internalPath).Select(e => e.IsDirectory ? e.Path + "/" : e.Path));
-
-        // Directory with only implicit children (no dir marker in TOC)
-        if (members.Count == 0)
-            members.Add(internalPath + "/");
-
-        return members;
-    }
+    public static IReadOnlyList<string> GetMemberPathsToExtract(IReadOnlyList<ArchiveEntry> entries, string internalPath, bool isDirectory)
+        => ArchiveExtraction.GetMemberPathsToExtract(entries, internalPath, isDirectory);
 
     private static void ExtractMembers(
         string deviceId,
@@ -337,73 +278,6 @@ public static partial class ArchiveExtract
         }
     }
 
-    /// <summary>Extracts <paramref name="candidateMembers"/> to a temp staging dir and greps them for
-    /// <paramref name="query"/> (literal); returns the internal paths of members whose content matched.</summary>
-    public static IReadOnlyList<string> SearchMemberContents(
-        string deviceId,
-        ArchiveFamily family,
-        string archivePath,
-        IReadOnlyList<string> candidateMembers,
-        string query,
-        bool caseSensitive,
-        CancellationToken cancellationToken)
-    {
-        if (candidateMembers.Count == 0)
-            return [];
-
-        var stagingRoot = CreateStagingRoot(deviceId, cancellationToken);
-        var contentRoot = FileHelper.ConcatPaths(stagingRoot, "content");
-
-        try
-        {
-            ShellFileOperation.MakeDirs(deviceId, [contentRoot]).GetAwaiter().GetResult();
-
-            if (family is ArchiveFamily.Zip)
-            {
-                ExtractZipMembersInto(deviceId, archivePath, contentRoot, candidateMembers, cancellationToken, allowMissingMembers: true);
-            }
-            else
-            {
-                var toc = ArchiveListing.GetOrFetchToc(deviceId, archivePath, cancellationToken);
-                var members = candidateMembers;
-                if (toc.UsesDotSlashPrefix)
-                    members = [.. members.Select(m => m.StartsWith("./", StringComparison.Ordinal) ? m : "./" + m)];
-
-                ExtractTar(deviceId, archivePath, contentRoot, members, cancellationToken, out _, out _);
-            }
-
-            var grep = ShellCommands.TranslateCommand("grep");
-            string[] caseArg = caseSensitive ? [] : ["-i"];
-            string[] grepArgs =
-            [
-                "-r", "-l", "-I", "-F",
-                .. caseArg,
-                "--", AdbService.EscapeAdbShellString(query),
-                AdbService.EscapeAdbShellString(contentRoot),
-                "2>/dev/null",
-            ];
-
-            var prefix = contentRoot.TrimEnd('/') + "/";
-            List<string> matchedMembers = [];
-
-            foreach (var line in AdbService.ExecuteDeviceAdbCommandAsync(deviceId, "shell", cancellationToken, [grep, .. grepArgs]))
-            {
-                if (string.IsNullOrWhiteSpace(line))
-                    continue;
-
-                var staged = line.Trim();
-                if (staged.StartsWith(prefix, StringComparison.Ordinal))
-                    matchedMembers.Add(ArchivePath.NormalizeInternal(staged[prefix.Length..]));
-            }
-
-            return matchedMembers;
-        }
-        finally
-        {
-            CleanupStaging(deviceId, stagingRoot, CancellationToken.None);
-        }
-    }
-
     private static int ExtractTar(
         string deviceId,
         string archivePath,
@@ -414,84 +288,23 @@ public static partial class ArchiveExtract
         out string stderr,
         Action<string>? onVerbose = null)
     {
-        var tar = ShellCommands.TranslateCommand("tar");
-        // -o / --no-same-owner: skip restoring uid/gid. Rooted adb otherwise tries
-        // chown (e.g. 0:0) and fails with "Operation not permitted" on Android.
-        var flags = onVerbose is not null ? "-xvof" : "-xof";
-        var args = new List<string>
-        {
-            flags,
-            AdbService.EscapeAdbShellString(archivePath),
-            "-C",
-            AdbService.EscapeAdbShellString(contentRoot),
-        };
-        foreach (var member in members)
-            args.Add(AdbService.EscapeAdbShellString(member.TrimEnd('/')));
-
+        var (command, args) = ArchiveExtraction.ExtractCommand(ArchiveFamily.Tar, archivePath, contentRoot, members, onVerbose is not null);
         if (onVerbose is not null)
-            return RunStreamingExtract(deviceId, tar, args, onVerbose, cancellationToken, out stdout, out stderr);
+            return RunStreamingExtract(deviceId, command, args, onVerbose, cancellationToken, out stdout, out stderr);
 
-        return AdbService.ExecuteDeviceAdbShellCommand(deviceId, tar, out stdout, out stderr, cancellationToken, [.. args]);
+        return AdbService.ExecuteDeviceAdbShellCommand(deviceId, command, out stdout, out stderr, cancellationToken, [.. args]);
     }
 
-    /// <summary>
-    /// Extracts specific zip members into a staging content root (paths preserved under that root).
-    /// Caller must <see cref="CleanupStaging"/> the returned staging root.
-    /// </summary>
-    /// <remarks>
-    /// Unlike <see cref="ExtractSelectionForPull"/>, this does not <c>mv</c> members to a flat
-    /// <c>out/</c> basename — pull from <c>contentRoot/member</c> directly.
-    /// </remarks>
+    /// <inheritdoc cref="ArchiveStaging.ExtractZipMembersToStaging"/>
     public static (string StagingRoot, string ContentRoot) ExtractZipMembersToStaging(
         string deviceId,
         string archivePath,
         IReadOnlyList<string> members,
         CancellationToken cancellationToken = default,
         bool allowMissingMembers = false)
-    {
-        if (ArchiveHelper.GetFamily(archivePath) is not ArchiveFamily.Zip)
-            throw new InvalidOperationException($"Not a zip archive: {archivePath}");
+        => ArchiveStaging.ExtractZipMembersToStaging(deviceId, archivePath, members, cancellationToken, allowMissingMembers);
 
-        if (members is null || members.Count == 0)
-            throw new ArgumentException("At least one member is required.", nameof(members));
-
-#if DEBUG
-        ApkIconService.MarkLoadStep(
-            $"ExtractZipMembersToStaging start ({members.Count}): {string.Join(',', members)}");
-        var sw = Stopwatch.StartNew();
-#endif
-
-        var stagingRoot = CreateStagingRoot(deviceId, cancellationToken);
-        try
-        {
-            var contentRoot = FileHelper.ConcatPaths(stagingRoot, "content");
-            ShellFileOperation.MakeDirs(deviceId, [contentRoot]).GetAwaiter().GetResult();
-
-            ExtractZipMembersInto(
-                deviceId, archivePath, contentRoot, members, cancellationToken, allowMissingMembers);
-
-#if DEBUG
-            ApkIconService.MarkLoadStep(
-                $"ExtractZipMembersToStaging done ({sw.ElapsedMilliseconds}ms)");
-#endif
-            return (stagingRoot, contentRoot);
-        }
-        catch
-        {
-#if DEBUG
-            ApkIconService.MarkLoadStep(
-                $"ExtractZipMembersToStaging failed ({sw.ElapsedMilliseconds}ms)");
-#endif
-            CleanupStaging(deviceId, stagingRoot, CancellationToken.None);
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// Extracts named zip members into an existing content root (paths preserved).
-    /// When <paramref name="allowMissingMembers"/> is true, a non-zero unzip exit is tolerated
-    /// (Android/Info-ZIP still extract matches; absent names do not roll back prior files).
-    /// </summary>
+    /// <inheritdoc cref="ArchiveStaging.ExtractZipMembersInto"/>
     public static void ExtractZipMembersInto(
         string deviceId,
         string archivePath,
@@ -499,37 +312,7 @@ public static partial class ArchiveExtract
         IReadOnlyList<string> members,
         CancellationToken cancellationToken = default,
         bool allowMissingMembers = false)
-    {
-        if (ArchiveHelper.GetFamily(archivePath) is not ArchiveFamily.Zip)
-            throw new InvalidOperationException($"Not a zip archive: {archivePath}");
-
-        if (string.IsNullOrEmpty(contentRoot))
-            throw new ArgumentException("Content root is required.", nameof(contentRoot));
-
-        if (members is null || members.Count == 0)
-            throw new ArgumentException("At least one member is required.", nameof(members));
-
-#if DEBUG
-        ApkIconService.MarkLoadStep(
-            $"ExtractZipMembersInto ({members.Count}, allowMissing={allowMissingMembers}): {string.Join(',', members)}");
-#endif
-
-        var exitCode = ExtractZip(deviceId, archivePath, contentRoot, members, cancellationToken, out var stdout, out var stderr);
-        if (exitCode == 0)
-            return;
-
-        cancellationToken.ThrowIfCancellationRequested();
-        if (allowMissingMembers)
-        {
-#if DEBUG
-            ApkIconService.MarkLoadStep(
-                $"ExtractZipMembersInto non-zero exit={exitCode} (tolerated); stderr={stderr}");
-#endif
-            return;
-        }
-
-        throw new IOException(AdbService.ErrorOutput(stdout, stderr));
-    }
+        => ArchiveStaging.ExtractZipMembersInto(deviceId, archivePath, contentRoot, members, cancellationToken, allowMissingMembers);
 
     private static int ExtractZip(
         string deviceId,
@@ -541,73 +324,19 @@ public static partial class ArchiveExtract
         out string stderr,
         Action<string>? onVerbose = null)
     {
-        var unzip = ShellCommands.TranslateCommand("unzip");
-        var args = new List<string>
-        {
-            "-o",
-        };
-        if (onVerbose is null)
-            args.Add("-q");
-
-        args.Add(AdbService.EscapeAdbShellString(archivePath));
-        args.Add("-d");
-        args.Add(AdbService.EscapeAdbShellString(contentRoot));
-        args.AddRange(members.Select(m => AdbService.EscapeAdbShellString(m)));
-
-#if DEBUG
-        var quiet = onVerbose is null ? " -q" : "";
-        ApkIconService.MarkLoadStep($"ExtractZip (unzip -o{quiet}) {members.Count} member(s)");
-#endif
+        var (command, args) = ArchiveExtraction.ExtractCommand(ArchiveFamily.Zip, archivePath, contentRoot, members, onVerbose is not null);
         if (onVerbose is not null)
-            return RunStreamingExtract(deviceId, unzip, args, onVerbose, cancellationToken, out stdout, out stderr);
+            return RunStreamingExtract(deviceId, command, args, onVerbose, cancellationToken, out stdout, out stderr);
 
-        return AdbService.ExecuteDeviceAdbShellCommand(deviceId, unzip, out stdout, out stderr, cancellationToken, [.. args]);
+        return AdbService.ExecuteDeviceAdbShellCommand(deviceId, command, out stdout, out stderr, cancellationToken, [.. args]);
     }
 
     /// <summary>
     /// Maps TOC descendants of <paramref name="internalPath"/> onto absolute paths under <paramref name="extractedRoot"/>.
     /// Intermediate directories are included so nested folders are not mistaken for empty files.
     /// </summary>
-    public static FolderTree[] BuildFolderTreeFromEntries(
-        string internalPath,
-        string extractedRoot,
-        IReadOnlyList<ArchiveEntry> entries)
-    {
-        internalPath = ArchivePath.NormalizeInternal(internalPath);
-        var prefix = string.IsNullOrEmpty(internalPath) ? "" : internalPath + "/";
-        var result = new Dictionary<string, FolderTree>(StringComparer.Ordinal);
-
-        foreach (var entry in GetDescendantEntries(entries, internalPath))
-        {
-            string? relative;
-            if (string.IsNullOrEmpty(prefix))
-                relative = entry.Path;
-            else if (entry.Path.StartsWith(prefix, StringComparison.Ordinal))
-                relative = entry.Path[prefix.Length..];
-            else
-                relative = null;
-
-            if (string.IsNullOrEmpty(relative))
-                continue;
-
-            var segments = relative.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            var accumulated = "";
-            for (var i = 0; i < segments.Length; i++)
-            {
-                accumulated = i == 0 ? segments[0] : accumulated + "/" + segments[i];
-                var absolute = FileHelper.ConcatPaths(extractedRoot, accumulated);
-                var isLast = i == segments.Length - 1;
-                var isFolder = !isLast || entry.IsDirectory;
-
-                if (isFolder)
-                    result.TryAdd(absolute, new FolderTree(absolute, null, entry.Modified.ToUnixTime()));
-                else
-                    result[absolute] = new FolderTree(absolute, entry.Size, entry.Modified.ToUnixTime());
-            }
-        }
-
-        return [.. result.Values];
-    }
+    public static FolderTree[] BuildFolderTreeFromEntries(string internalPath, string extractedRoot, IReadOnlyList<ArchiveEntry> entries)
+        => FolderTrees.FromArchiveEntries(internalPath, extractedRoot, entries);
 
     /// <summary>
     /// Extracts named tar members into <paramref name="destDir"/> (created if needed).

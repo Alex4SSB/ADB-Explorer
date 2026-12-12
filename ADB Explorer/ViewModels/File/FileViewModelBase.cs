@@ -72,7 +72,7 @@ public partial class FileViewModelBase : ObservableObject
             if (_file.Permissions is null)
                 return "";
 
-            return GetPermissionsString(_file.Permissions.Value,
+            return PermissionText.Format(_file.Permissions.Value,
                                         UnixFileMode.UserRead,
                                         UnixFileMode.UserWrite,
                                         UnixFileMode.UserExecute);
@@ -86,7 +86,7 @@ public partial class FileViewModelBase : ObservableObject
             if (_file.Permissions is null)
                 return "";
 
-            return GetPermissionsString(_file.Permissions.Value,
+            return PermissionText.Format(_file.Permissions.Value,
                                         UnixFileMode.GroupRead,
                                         UnixFileMode.GroupWrite,
                                         UnixFileMode.GroupExecute);
@@ -100,7 +100,7 @@ public partial class FileViewModelBase : ObservableObject
             if (_file.Permissions is null)
                 return "";
 
-            return GetPermissionsString(_file.Permissions.Value,
+            return PermissionText.Format(_file.Permissions.Value,
                                         UnixFileMode.OtherRead,
                                         UnixFileMode.OtherWrite,
                                         UnixFileMode.OtherExecute);
@@ -150,10 +150,11 @@ public partial class FileViewModelBase : ObservableObject
 
     public void UpdateRenameLegality(string text, DriveRestrictions restrictions)
     {
-        IsRenameUnixLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.Unix);
-        IsRenameNamingLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.RestrictedNaming);
-        IsRenameWindowsLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.Windows);
-        IsRenameDriveRootLegal = FileHelper.FileNameLegal(text, FileHelper.RenameTarget.WinRoot);
+        var legality = RenameCheck.Legality(text);
+        IsRenameUnixLegal = legality.UnixLegal;
+        IsRenameNamingLegal = legality.NamingLegal;
+        IsRenameWindowsLegal = legality.WindowsLegal;
+        IsRenameDriveRootLegal = legality.DriveRootLegal;
 
         var fullName = Data.Settings.ShowExtensions
             ? text
@@ -172,7 +173,7 @@ public partial class FileViewModelBase : ObservableObject
         else
         {
             CancelUniqueNameCheck();
-            IsRenameUnique = !Data.DirList.FileList.Except([_file]).Any(f => f.FullName.Equals(fullName, comparison));
+            IsRenameUnique = RenameCheck.IsUnique(fullName, Data.DirList.FileList.Except([_file]).Select(f => f.FullName), restrictions);
         }
     }
 
@@ -322,29 +323,6 @@ public partial class FileViewModelBase : ObservableObject
         {
             return NativeMethods.GetShellFileType(ArchiveHelper.GetShellAssociationName(fileName));
         }
-    }
-
-    private static string GetPermissionsString(UnixFileMode fileMode, UnixFileMode read, UnixFileMode write, UnixFileMode execute)
-    {
-        var userPermissions = fileMode & (read | write | execute);
-        string result = "";
-
-        if (userPermissions.HasFlag(read))
-            result += "r";
-        else
-            result += "-";
-
-        if (userPermissions.HasFlag(write))
-            result += "w";
-        else
-            result += "-";
-
-        if (userPermissions.HasFlag(execute))
-            result += "x";
-        else
-            result += "-";
-
-        return result;
     }
 
     public void OnModifiedTimeChanged()

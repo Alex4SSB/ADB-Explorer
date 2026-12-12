@@ -22,9 +22,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     [ObservableProperty]
     public partial string SearchText { get; set; } = "";
 
-    Predicate<object> SettingsFilterPredicate => sett =>
-        ((AbstractSetting)sett).Description.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
-        || (sett is SimpleComboSetting<object> enumSett && enumSett.Options.Any(opt => opt.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase)));
+    Predicate<object> SettingsFilterPredicate => sett => ((AbstractSetting)sett).Matches(SearchText);
 
     public Task OnNavigatedToAsync()
     {
@@ -142,16 +140,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
     private void TranslateAdbStatus()
     {
-        AdbStatus = AdbHelper.CurrentAdbState.Status switch
-        {
-            AdbHelper.AdbStatus.NotFound => string.Format(Strings.Resources.S_ADB_NOT_FOUND, Strings.Resources.S_SETTINGS_OVERRIDE_ADB),
-            AdbHelper.AdbStatus.PathInvalid => string.Format(Strings.Resources.S_ADB_PATH_INVALID, "ADB"),
-            AdbHelper.AdbStatus.Compromised => Strings.Resources.S_ADB_COMPROMISED,
-            AdbHelper.AdbStatus.VersionUnknown => Strings.Resources.S_MISSING_ADB_OVERRIDE,
-            AdbHelper.AdbStatus.Outdated => Strings.Resources.S_ADB_VERSION_LOW_OVERRIDE,
-            AdbHelper.AdbStatus.Valid => null,
-            _ => throw new InvalidOperationException("Unknown ADB status")
-        };
+        AdbStatus = AdbHelper.CurrentAdbState.StatusMessage;
     }
 
     [ObservableProperty]

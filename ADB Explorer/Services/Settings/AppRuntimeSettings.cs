@@ -44,8 +44,8 @@ public partial class AppRuntimeSettings : ObservableObject
 
     public float MainWindowScalingFactor { get; set; } = 1.0f;
 
-    private ThumbnailService.ThumbnailSize _thumbsSize = ThumbnailService.ThumbnailSize.Disabled;
-    public ThumbnailService.ThumbnailSize ThumbsSize
+    private ThumbnailSize _thumbsSize = ThumbnailSize.Disabled;
+    public ThumbnailSize ThumbsSize
     {
         get => _thumbsSize;
         set
@@ -58,7 +58,7 @@ public partial class AppRuntimeSettings : ObservableObject
     /// <summary>
     /// The last size chosen outside search mode - what a location or new tab falls back to.
     /// </summary>
-    public ThumbnailService.ThumbnailSize BrowseThumbsSize { get; set; } = ThumbnailService.ThumbnailSize.Disabled;
+    public ThumbnailSize BrowseThumbsSize { get; set; } = ThumbnailSize.Disabled;
 
     public string? DefaultBrowserPath { get; set; }
 

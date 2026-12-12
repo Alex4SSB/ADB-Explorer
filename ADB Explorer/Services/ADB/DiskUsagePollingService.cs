@@ -6,11 +6,9 @@ public class DiskUsagePollingService(IServiceProvider serviceProvider) : Backgro
 {
     private MainWindowViewModel? _mainWindowVM;
 
-    public static DateTime LastServerResponse { get; set; } = DateTime.Now;
-
     public static bool ServerUnresponsive =>
         Data.Settings.PollDevices
-        && DateTime.Now.Subtract(LastServerResponse) > AdbExplorerConst.SERVER_RESPONSE_TIMEOUT
+        && DateTime.Now.Subtract(AdbService.LastServerResponse) > AdbExplorerConst.SERVER_RESPONSE_TIMEOUT
         && !AdbService.IsCommandActive
         && !SyncTransferTracker.HasRecentActivity(AdbExplorerConst.SERVER_RESPONSE_TIMEOUT);
 
@@ -33,7 +31,7 @@ public class DiskUsagePollingService(IServiceProvider serviceProvider) : Backgro
                 App.SafeInvoke(() =>
                 {
                     _mainWindowVM.ServerUnresponsive = ServerUnresponsive;
-                    _mainWindowVM.LastResponse = $"{Strings.Resources.S_TOOLTIP_UNRESPONSIVE}: {UnitFormatter.ToTime(DateTime.Now.Subtract(LastServerResponse).TotalSeconds, digits: 0)}";
+                    _mainWindowVM.LastResponse = $"{Strings.Resources.S_TOOLTIP_UNRESPONSIVE}: {UnitFormatter.ToTime(DateTime.Now.Subtract(AdbService.LastServerResponse).TotalSeconds, digits: 0)}";
                     
                     _mainWindowVM.AdbWriteRate = (pullRate is > 0 and < AdbExplorerConst.MAX_DISK_DISPLAY_RATE ? pullRate : 0).BytesToSize(true) + "/s";
                     _mainWindowVM.AdbReadRate  = (pushRate is > 0 and < AdbExplorerConst.MAX_DISK_DISPLAY_RATE ? pushRate : 0).BytesToSize(true) + "/s";
@@ -58,7 +56,7 @@ public class DiskUsagePollingService(IServiceProvider serviceProvider) : Backgro
     private void OnCommandActiveChanged(bool isActive)
     {
         if (isActive)
-            LastServerResponse = DateTime.Now;
+            AdbService.LastServerResponse = DateTime.Now;
 
         if (!isActive || ServerUnresponsive)
             return;

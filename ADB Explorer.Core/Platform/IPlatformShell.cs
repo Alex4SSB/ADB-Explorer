@@ -20,6 +20,9 @@ public interface IPlatformShell
     /// <summary>File name of the adb executable on this OS, e.g. <c>adb.exe</c>.</summary>
     string AdbExecutableName { get; }
 
+    /// <summary>Whether <paramref name="adbPath"/> is a genuine adb build this OS can vouch for.</summary>
+    bool VerifyAdbExecutable(string adbPath);
+
     /// <summary>
     /// The OS file manager's name (File Explorer, Files, Dolphin) in <paramref name="culture"/>,
     /// or <see langword="null"/> if the OS can't provide it in that language.

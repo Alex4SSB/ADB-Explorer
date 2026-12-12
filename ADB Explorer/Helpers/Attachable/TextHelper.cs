@@ -229,52 +229,20 @@ public static class TextHelper
     /// </summary>
     /// <param name="c"></param>
     /// <returns></returns>
-    public static bool IsRtlCharacter(char c)
-    {
-        // http://www.unicode.org/Public/6.0.0/ucd/UnicodeData.txt
-
-        int[][] ranges =
-        [
-            [0x0590, 0x07B1], // Hebrew, Arabic, Syriac, & Thaana
-            [0xFB1D, 0xFDFD], // Hebrew & Arabic ligatures
-            [0xFE70, 0xFEFC]  // More Arabic
-        ];
-
-        foreach (var range in ranges)
-        {
-            if (c >= range[0] && c <= range[1])
-                return true;
-        }
-        return false;
-    }
+    public static bool IsRtlCharacter(char c) => TextDirection.IsRtlCharacter(c);
 
     /// <summary>
     /// Checks if the text contains at least one right-to-left character, except for the RTL mark 200F
     /// </summary>
     /// <param name="text"></param>
     /// <returns></returns>
-    public static bool ContainsRtl(string text)
-    {
-        foreach (char c in text)
-        {
-            if (IsRtlCharacter(c))
-                return true;
-        }
-        return false;
-    }
+    public static bool ContainsRtl(string text) => TextDirection.ContainsRtl(text);
 
-    public const char LTR_MARK = '\u200E';
-    public const char RTL_MARK = '\u200F';
+    public const char LTR_MARK = TextDirection.LTR_MARK;
+    public const char RTL_MARK = TextDirection.RTL_MARK;
 
-    /// <summary>Wraps text with no RTL characters in LTR marks, so its edge punctuation
-    /// (e.g. a closing parenthesis) stays with it inside right-to-left text.</summary>
-    public static string GuardLtrInRtl(string text)
-    {
-        if (string.IsNullOrEmpty(text) || ContainsRtl(text))
-            return text;
-
-        return $"{LTR_MARK}{text}{LTR_MARK}";
-    }
+    /// <inheritdoc cref="TextDirection.GuardLtrInRtl"/>
+    public static string GuardLtrInRtl(string text) => TextDirection.GuardLtrInRtl(text);
 
     public static void BuildLocalizedInlines(object sender, RoutedEventArgs e)
     {

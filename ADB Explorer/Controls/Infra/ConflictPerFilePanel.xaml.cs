@@ -28,7 +28,7 @@ public partial class ConflictPerFilePanel : UserControl
     }
 
     public void SetConflicts(
-        IEnumerable<FileMergeHelper.ConflictComparisonInfo> comparisons,
+        IEnumerable<ConflictComparisonInfo> comparisons,
         string sourcePath,
         string destinationPath)
     {
@@ -36,9 +36,8 @@ public partial class ConflictPerFilePanel : UserControl
         DestinationPath = destinationPath ?? string.Empty;
 
         Items.Clear();
-        var list = comparisons.ToList();
-        for (var i = 0; i < list.Count; i++)
-            Items.Add(new ConflictItemDecision(list[i], i, isLast: i == list.Count - 1));
+        foreach (var item in ConflictItemDecision.ListOf(comparisons))
+            Items.Add(item);
     }
 
     public IReadOnlyList<string> GetNamesToReplace()
@@ -57,114 +56,5 @@ public partial class ConflictPerFilePanel : UserControl
     {
         if (sender is FrameworkElement { DataContext: ConflictItemDecision item })
             item.Skip = true;
-    }
-}
-
-public partial class ConflictItemDecision : ObservableObject
-{
-    private const string EmptyFolderMarker = "—";
-
-    public string Name { get; }
-    public string SourceSizeText { get; }
-    public string SourceModifiedText { get; }
-    public string DestSizeText { get; }
-    public string DestModifiedText { get; }
-
-    public string? SourceSizeComparison { get; }
-    public string? DestSizeComparison { get; }
-    public string? SourceDateComparison { get; }
-    public string? DestDateComparison { get; }
-
-    public string Index { get; }
-
-    public bool IsLast { get; }
-
-    private bool _replace = true;
-    public bool Replace
-    {
-        get => _replace;
-        set
-        {
-            if (SetProperty(ref _replace, value) && value)
-                Skip = false;
-        }
-    }
-
-    private bool _skip;
-    public bool Skip
-    {
-        get => _skip;
-        set
-        {
-            if (SetProperty(ref _skip, value) && value)
-                Replace = false;
-        }
-    }
-
-    public ConflictItemDecision(FileMergeHelper.ConflictComparisonInfo info, int index, bool isLast = false)
-    {
-        Name = info.Name;
-        IsLast = isLast;
-        SourceSizeText = FormatSize(info.SourceSize, info.IsDirectory);
-        SourceModifiedText = FormatModified(info.SourceMtimeUtc, info.IsDirectory);
-        DestSizeText = FormatSize(info.DestSize, info.IsDirectory);
-        DestModifiedText = FormatModified(info.DestMtimeUtc, info.IsDirectory);
-        Index = $"{index + 1}.";
-
-        if (info.IsIdentical)
-        {
-            // Prefer keeping the destination when size and date already match.
-            _replace = false;
-            _skip = true;
-            return;
-        }
-
-        if (info.SourceSize < info.DestSize)
-        {
-            DestSizeComparison = Strings.Resources.S_BIGGER;
-        }
-        else if (info.SourceSize > info.DestSize)
-        {
-            SourceSizeComparison = Strings.Resources.S_BIGGER;
-        }
-
-        if (info.SourceMtimeUtc < info.DestMtimeUtc)
-        {
-            DestDateComparison = Strings.Resources.S_NEWER;
-            // Prefer the newer (destination).
-            _replace = false;
-            _skip = true;
-        }
-        else if (info.SourceMtimeUtc > info.DestMtimeUtc)
-        {
-            SourceDateComparison = Strings.Resources.S_NEWER;
-            // Prefer the newer (source).
-            _replace = true;
-            _skip = false;
-        }
-    }
-
-    private static string FormatSize(long? size, bool isDirectory)
-    {
-        if (isDirectory)
-            return EmptyFolderMarker;
-
-        if (size is null)
-            return string.Empty;
-
-        return size.Value.BytesToSize(true);
-    }
-
-    private static string FormatModified(DateTime? mtimeUtc, bool isDirectory)
-    {
-        if (isDirectory)
-            return EmptyFolderMarker;
-
-        if (mtimeUtc is null)
-            return string.Empty;
-
-        // Local time only — do not append a UTC offset suffix.
-        var local = DateTime.SpecifyKind(mtimeUtc.Value, DateTimeKind.Utc).ToLocalTime();
-        return TabularDateFormatter.Format(local, Data.Settings.ActualFormatCulture);
     }
 }

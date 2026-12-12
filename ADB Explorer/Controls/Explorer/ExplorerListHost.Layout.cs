@@ -147,7 +147,7 @@ public partial class ExplorerListHost
     internal void OnThumbsSizeChanged()
     {
         var size = RuntimeSettings.ThumbsSize;
-        if (size != ThumbnailService.ThumbnailSize.Disabled)
+        if (size != ThumbnailSize.Disabled)
             Owner.InvalidateFileIcons();
 
         if (ActiveSelectedItems.Count > 0)

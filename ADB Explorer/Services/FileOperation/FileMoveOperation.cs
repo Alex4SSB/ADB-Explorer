@@ -35,14 +35,18 @@ public class FileMoveOperation : AbstractShellFileOperation
 
         if (OperationName is OperationType.Recycle)
         {
-            RecycleName = $"{{{DateTimeOffset.Now.ToUnixTimeMilliseconds()}}}";
+            RecycleName = RecycleBin.NewRecycleName();
             TargetPath.UpdatePath(FileHelper.ConcatPaths(TargetPath.ParentPath, RecycleName));
-            IndexerPath = $"{AdbExplorerConst.RECYCLE_PATH}/.{RecycleName}{AdbExplorerConst.RECYCLE_INDEX_SUFFIX}";
+            IndexerPath = TrashIndexer.IndexerPathOf(RecycleName);
         }
         else if (OperationName is OperationType.Restore)
         {
             RecycleName = FilePath.TrashIndex!.RecycleName;
             IndexerPath = FilePath.TrashIndex!.IndexerPath;
+
+            // Core's restore: creates the folder and merges into an existing one
+            TrackShellResult(AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, RecycleBin.RestoreScript(FilePath.FullPath, TargetPath.FullPath)));
+            return;
         }
 
         var cmd = OperationName switch
@@ -70,10 +74,13 @@ public class FileMoveOperation : AbstractShellFileOperation
         if (OperationName is OperationType.Copy or OperationType.Recycle)
             DateModified = DateTime.Now;
 
-        var operationTask = AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, cmd, flag,
+        TrackShellResult(AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, cmd, flag,
             AdbService.EscapeAdbShellString(FilePath.FullPath),
-            AdbService.EscapeAdbShellString(TargetPath.FullPath));
+            AdbService.EscapeAdbShellString(TargetPath.FullPath)));
+    }
 
+    private void TrackShellResult(Task<string> operationTask)
+    {
         TrackTask(operationTask, "Move failed", result =>
         {
             SetParsedShellResult(result);

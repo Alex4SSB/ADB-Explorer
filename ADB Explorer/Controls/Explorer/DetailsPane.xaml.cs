@@ -135,7 +135,7 @@ public partial class DetailsPane : UserControl
         DependencyProperty.Register(nameof(RequestModeRefresh), typeof(Action),
           typeof(DetailsPane), new PropertyMetadata(null));
 
-    private static readonly BitmapSource AppIcon = DefaultAndroidPackageIcon.Bitmap;
+    private static readonly BitmapSource AppIcon = DefaultAndroidPackageIcon.Bitmap.ToBitmapSource();
 
     private CancellationTokenSource? _cancellationToken;
     private CancellationTokenSource? _extraInfoCts;
@@ -290,7 +290,7 @@ public partial class DetailsPane : UserControl
         InvalidSelectionBorder.Visibility = Visibility.Collapsed;
         file.BeginLoadCacheThumbnail();
         if (file.IsApk)
-            ApkIconService.BeginLoadForFile(file, ApkIconService.ApkLoadPriority.Selected);
+            ApkFileIcons.BeginLoadForFile(file, ApkIconService.ApkLoadPriority.Selected);
 
         // BeginLoad is async; if the pane cache was already warm, refresh now.
         if (file.CacheThumbnail?.Image is not null)
@@ -418,7 +418,7 @@ public partial class DetailsPane : UserControl
         if (sender is not Package package || !ReferenceEquals(Package, package))
             return;
 
-        if (e.PropertyName is nameof(Package.Icon) or nameof(Package.IconLoadCompleted))
+        if (e.PropertyName is nameof(Package.IconBitmap) or nameof(Package.IconLoadCompleted))
             LargeFileIcon.Source = package.IconViewModel.LargeIcon;
         else if (e.PropertyName is nameof(Package.Label) or nameof(Package.DisplayName) or nameof(Package.Name))
         {

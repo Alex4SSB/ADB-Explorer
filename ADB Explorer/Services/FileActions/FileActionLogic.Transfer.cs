@@ -86,7 +86,7 @@ internal static partial class FileActionLogic
         SyncFile source;
         try
         {
-            source = new SyncFile(item, true);
+            source = SyncFile.FromShell(item, true);
         }
         catch
         {

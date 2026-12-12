@@ -94,28 +94,29 @@ public partial class ThumbProgressTooltip : UserControl
         StartPullTimeoutTimer();
     }
 
-    private void OnThumbnailProgressChanged(ThumbnailService.ThumbnailStep step, bool isStarting)
+    private void OnThumbnailProgressChanged(ThumbnailStep step, bool isStarting)
     {
-        App.SafeInvoke(() =>
+        // Posted, not invoked: the thumbnail store reports while holding a lock the UI thread may be waiting for
+        App.SafeBeginInvoke(() =>
         {
             if (isStarting)
             {
                 _thumbnailProgressActive = true;
                 ProgressText = step switch
                 {
-                    ThumbnailService.ThumbnailStep.ReadingDatabase => Strings.Resources.S_THUMB_SNACKBAR_READING,
-                    ThumbnailService.ThumbnailStep.CheckingUpdates => Strings.Resources.S_THUMB_SNACKBAR_CHECKING,
-                    ThumbnailService.ThumbnailStep.Pulling => Strings.Resources.S_THUMB_SNACKBAR_PULLING,
+                    ThumbnailStep.ReadingDatabase => Strings.Resources.S_THUMB_SNACKBAR_READING,
+                    ThumbnailStep.CheckingUpdates => Strings.Resources.S_THUMB_SNACKBAR_CHECKING,
+                    ThumbnailStep.Pulling => Strings.Resources.S_THUMB_SNACKBAR_PULLING,
                     _ => string.Empty,
                 };
                 Visibility = Visibility.Visible;
 
-                if (step is ThumbnailService.ThumbnailStep.Pulling)
+                if (step is ThumbnailStep.Pulling)
                     StartPullTimeoutTimer();
             }
             else
             {
-                if (step is ThumbnailService.ThumbnailStep.Pulling)
+                if (step is ThumbnailStep.Pulling)
                     StopPullTimeoutTimer();
 
                 _thumbnailProgressActive = false;

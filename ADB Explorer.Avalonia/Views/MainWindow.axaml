@@ -1,0 +1,716 @@
+<Window
+    x:Class="ADB_Explorer.AvaloniaUI.Views.MainWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:FluentAvalonia.UI.Controls"
+    xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
+    xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    xmlns:core="using:ADB_Explorer.ViewModels"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
+    xmlns:icons="using:ADB_Explorer.Models.Icons"
+    x:DataType="vm:MainViewModel"
+    Icon="avares://adb-explorer/Assets/app_icon.ico"
+    Title="ADB Explorer"
+    Width="1100"
+    Height="680"
+    MinWidth="640"
+    MinHeight="360">
+
+    <Window.Styles>
+        <!--  Section headers (drive view) stay transparent; only hover tints them  -->
+        <Style Selector="ToggleButton.sectionHeader /template/ ContentPresenter, ToggleButton.sectionHeader:checked /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.sectionHeader:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppRowHoverBackground}" />
+        </Style>
+        <!--  libadwaita window controls: 24 px circles on a faint fill of the text color  -->
+        <Style Selector="Button.headerButton">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource AppHeaderButtonBackground}" />
+        </Style>
+        <Style Selector="Button.headerButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppHeaderButtonHoverBackground}" />
+        </Style>
+        <Style Selector="Button.headerButton:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppHeaderButtonPressedBackground}" />
+        </Style>
+        <!--  Chevrons turn down when open; they turn smoothly while animations are on (Services/Motion)  -->
+        <Style Selector="c|AppIconView.chevron">
+            <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+            <Setter Property="RenderTransform" Value="rotate(0deg)" />
+        </Style>
+        <Style Selector="c|AppIconView.chevron.open">
+            <Setter Property="RenderTransform" Value="rotate(90deg)" />
+        </Style>
+        <Style Selector="Window.motion c|AppIconView.chevron">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.167" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+    </Window.Styles>
+
+    <!-- The window's shortcuts are made in MainWindow.KeyGuard.cs, which keeps them out of text boxes and dialogs -->
+
+    <Panel>
+        <DockPanel Background="{DynamicResource AppWindowBackground}">
+            <!--  GNOME-style header bar on Linux, buttons placed by the desktop's button layout; Windows keeps the system title bar  -->
+            <Border
+                x:Name="HeaderBar"
+                Height="{DynamicResource AppHeaderBarHeight}"
+                Background="{DynamicResource AppHeaderBarBackground}"
+                BorderBrush="{DynamicResource AppDividerBrush}"
+                BorderThickness="0,0,0,1"
+                DockPanel.Dock="Top"
+                IsVisible="False">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <StackPanel
+                        x:Name="HeaderLeftButtons"
+                        Margin="10,0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="12" />
+                    <!--  The tab strip moves here on Linux (MainWindow.HeaderBar), as the Windows app's tabs sit in its title bar  -->
+                    <Panel x:Name="HeaderTabsHost" Grid.Column="1" />
+                    <TextBlock
+                        x:Name="HeaderTitle"
+                        Grid.Column="0"
+                        Grid.ColumnSpan="3"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        FontWeight="Bold"
+                        IsHitTestVisible="False"
+                        Text="{Binding $parent[Window].Title}" />
+                    <StackPanel
+                        x:Name="HeaderRightButtons"
+                        Grid.Column="2"
+                        Margin="10,0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="12" />
+                </Grid>
+            </Border>
+
+            <!--  Explorer tabs, as the Windows app's tab strip; selecting one focuses it (ExplorerTabsBase)  -->
+            <Border
+                x:Name="TabStrip"
+                Background="{DynamicResource AppWindowBackground}"
+                DockPanel.Dock="Top">
+                <Grid Margin="6,4,6,0" ColumnDefinitions="Auto,Auto">
+                    <ListBox
+                        x:Name="TabList"
+                        Padding="3,0"
+                        Background="Transparent"
+                        ClipToBounds="False"
+                        ItemsSource="{Binding Tabs.Tabs}"
+                        ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                        SelectedItem="{Binding Tabs.ActiveTab, Mode=TwoWay}">
+                        <!--  No ScrollViewer, as in the Windows app: it would clip the active tab's flares  -->
+                        <ListBox.Template>
+                            <ControlTemplate>
+                                <ItemsPresenter
+                                    Name="PART_ItemsPresenter"
+                                    Margin="{TemplateBinding Padding}"
+                                    ItemsPanel="{TemplateBinding ItemsPanel}" />
+                            </ControlTemplate>
+                        </ListBox.Template>
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="2" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.Styles>
+                            <!--  The Windows app's tab template: a hover body kept off the bottom edge, and a flared body for the active tab  -->
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Padding" Value="10,4,4,4" />
+                                <Setter Property="Margin" Value="3,0" />
+                                <Setter Property="MinHeight" Value="38" />
+                                <Setter Property="ClipToBounds" Value="False" />
+                                <Setter Property="Template">
+                                    <ControlTemplate>
+                                        <!--  The whole tab takes the right click for its menu (MainWindow.Drags), as the Windows app's ListBoxItem  -->
+                                        <Panel Background="Transparent">
+                                            <Border
+                                                Name="Bd"
+                                                Margin="0,0,0,6"
+                                                Background="Transparent"
+                                                CornerRadius="6" />
+                                            <c:TabFuseBackground
+                                                Name="Fuse"
+                                                Fill="{DynamicResource AppContentBackground}"
+                                                IsHitTestVisible="False"
+                                                IsVisible="False" />
+                                            <!--  Not PART_ContentPresenter: the theme's selected style would paint it over the flared body  -->
+                                            <ContentPresenter
+                                                Name="TabContent"
+                                                Margin="2,0,2,6"
+                                                Padding="{TemplateBinding Padding}"
+                                                VerticalContentAlignment="Center"
+                                                Content="{TemplateBinding Content}"
+                                                ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                        </Panel>
+                                    </ControlTemplate>
+                                </Setter>
+                            </Style>
+                            <Style Selector="ListBoxItem:pointerover /template/ Border#Bd">
+                                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Style>
+                            <Style Selector="ListBoxItem:selected">
+                                <Setter Property="ZIndex" Value="1" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                            </Style>
+                            <Style Selector="ListBoxItem:selected /template/ Border#Bd">
+                                <Setter Property="IsVisible" Value="False" />
+                            </Style>
+                            <Style Selector="ListBoxItem:selected /template/ c|TabFuseBackground#Fuse">
+                                <Setter Property="IsVisible" Value="True" />
+                            </Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ExplorerPaneViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <!--  The Windows app's tab icon: the location's tree or page icon  -->
+                                    <ContentControl
+                                        Width="16"
+                                        Height="16"
+                                        VerticalAlignment="Center"
+                                        Content="{Binding TabIcon}" />
+                                    <TextBlock
+                                        MaxWidth="200"
+                                        VerticalAlignment="Center"
+                                        Text="{Binding TabDisplayName}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <Button
+                                        Padding="4"
+                                        VerticalAlignment="Center"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CloseTabCommand}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="{x:Static strings:Resources.S_CLOSE_TAB}">
+                                        <c:AppIconView Icon="Dismiss" Size="10" />
+                                    </Button>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Button
+                        x:Name="NewTabButton"
+                        Grid.Column="1"
+                        Margin="4,0,0,0"
+                        Padding="8"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Command="{Binding NewTabCommand}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_NEW_TAB}">
+                        <c:AppIconView Icon="Add" Size="14" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!--  Navigation row: full window width, apart from the file actions, as in the Windows app  -->
+            <Border
+                Height="48"
+                Background="{DynamicResource AppContentBackground}"
+                BorderBrush="{DynamicResource AppDividerBrush}"
+                BorderThickness="0,0,0,1"
+                DockPanel.Dock="Top">
+                <Grid
+                    Margin="6,2"
+                    VerticalAlignment="Center"
+                    ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto"
+                    ColumnSpacing="2">
+                    <Grid.Styles>
+                        <Style Selector="Button.navButton">
+                            <Setter Property="Height" Value="32" />
+                            <Setter Property="Padding" Value="8,0" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
+                        </Style>
+                        <!--  Disabled buttons stay flat; only their icons dim  -->
+                        <Style Selector="Button.navButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                        </Style>
+                    </Grid.Styles>
+                    <Button
+                        Classes="navButton"
+                        c:ActionAnimation.Kind="LeftMarquee"
+                        Command="{Binding Pane.GoBackCommand}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_BACK}">
+                        <c:AppIconView Icon="ArrowLeft" Size="16" />
+                    </Button>
+                    <!--  History, as the Windows app's chevron between back and forward  -->
+                    <Button
+                        x:Name="HistoryButton"
+                        Grid.Column="1"
+                        Classes="navButton"
+                        Padding="2,0"
+                        Click="OnHistoryClick"
+                        ToolTip.Tip="{x:Static strings:Resources.S_NAV_HISTORY}">
+                        <c:AppIconView Icon="ChevronDown" Size="12" />
+                    </Button>
+                    <Button
+                        Grid.Column="2"
+                        Classes="navButton"
+                        c:ActionAnimation.Kind="RightMarquee"
+                        Command="{Binding Pane.GoForwardCommand}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_FORWARD}">
+                        <c:AppIconView Icon="ArrowRight" Size="16" />
+                    </Button>
+                    <Button
+                        Grid.Column="3"
+                        Classes="navButton"
+                        c:ActionAnimation.Kind="Bounce"
+                        Command="{Binding Pane.GoUpCommand}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_UP}">
+                        <c:AppIconView Icon="FolderUp" Size="16" />
+                    </Button>
+                    <Button
+                        Grid.Column="4"
+                        Classes="navButton"
+                        c:ActionAnimation.Kind="RotateCW"
+                        Command="{Binding Pane.RefreshCommand}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_MENU_REFRESH}">
+                        <c:AppIconView Icon="Refresh" Size="16" />
+                    </Button>
+                    <views:NavigationBox x:Name="NavBox" Grid.Column="5" Margin="4,0" />
+                    <!--  Search, as the Windows app's: the icon opens a 200-wide box to its left; its options are on the toolbar  -->
+                    <Border
+                        Grid.Column="6"
+                        Height="32"
+                        Margin="0,0,2,0"
+                        Background="{DynamicResource AppHeaderButtonBackground}"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                        IsVisible="{Binding IsExplorerPage}">
+                        <!--  As the Windows app's: the box runs under the button, which sits at its right end  -->
+                        <Panel>
+                            <TextBox
+                                x:Name="SearchBox"
+                                Width="235"
+                                Padding="10,6,38,7"
+                                HorizontalAlignment="Right"
+                                VerticalContentAlignment="Center"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                IsVisible="False"
+                                KeyDown="OnSearchBoxKeyDown"
+                                Text="{Binding Pane.SearchText}"
+                                Watermark="{x:Static strings:Resources.S_SEARCH}" />
+                            <ToggleButton
+                                x:Name="SearchToggle"
+                                IsChecked="{Binding Pane.IsSearchExpanded, Mode=TwoWay}"
+                                Classes="flat"
+                                Classes.searchActive="{Binding Pane.IsCloseSearchVisible}"
+                                Width="35"
+                                Height="32"
+                                Padding="0"
+                                HorizontalAlignment="Right"
+                                HorizontalContentAlignment="Center"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                ToolTip.Tip="{x:Static strings:Resources.S_SEARCH}">
+                                <c:AppIconView Icon="Search" Size="16" />
+                            </ToggleButton>
+                        </Panel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Grid ColumnDefinitions="260,Auto,*">
+                <!--  Sidebar: navigation tree, then the pages; one selection bar slides between whichever row is active  -->
+                <Panel x:Name="Sidebar" Background="{DynamicResource AppSidebarBackground}">
+                    <Grid RowDefinitions="*,Auto,Auto">
+                        <TreeView
+                            x:Name="NavigationTree"
+                            Classes.pageActive="{Binding !IsExplorerPage}"
+                            ItemsSource="{Binding Tree.TreeSource}">
+                            <TreeView.Styles>
+                                <Style x:DataType="core:NavigationTreeNode" Selector="TreeViewItem">
+                                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                </Style>
+                                <!--  The built-in chevron needs loaded children; nodes load theirs on expanding, so each row draws its own  -->
+                                <Style Selector="TreeViewItem /template/ ToggleButton">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </Style>
+                                <!--  Its container too: the theme sizes it by expanded state, which shifted expanded rows left  -->
+                                <Style Selector="TreeViewItem /template/ Panel#PART_ExpandCollapseChevronContainer">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </Style>
+                                <!--  The sidebar's own bar marks the active row; the theme's would double it  -->
+                            <Style Selector="TreeViewItem:selected /template/ Rectangle#SelectionIndicator">
+                                <Setter Property="Opacity" Value="0" />
+                            </Style>
+                            <!--  While a page is shown, the tree's selected row isn't the active one  -->
+                                <Style Selector="TreeView.pageActive TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+                                    <Setter Property="Background" Value="Transparent" />
+                                </Style>
+                                <Style Selector="Border.treeRow">
+                                    <Setter Property="BorderThickness" Value="1" />
+                                    <Setter Property="BorderBrush" Value="Transparent" />
+                                    <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+                                </Style>
+                                <!--  A dragged node is marked as one whose menu is open, as the Windows app's  -->
+                                <Style Selector="Border.treeRow.contextTarget, Border.treeRow.dragSource">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                </Style>
+                                <!--  A drop target looks hovered, as in the Windows app  -->
+                                <Style Selector="Border.treeRow.dragOver">
+                                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                </Style>
+                            </TreeView.Styles>
+                            <TreeView.ItemTemplate>
+                                <TreeDataTemplate x:DataType="core:NavigationTreeNode" ItemsSource="{Binding Children}">
+                                    <!--  Marked while its context menu is open, as in the Windows app  -->
+                                    <Border Classes.contextTarget="{Binding IsContextTarget}" Classes.dragSource="{Binding IsDragSource}" Classes.dragOver="{Binding IsDragOver}" Classes="treeRow">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Button
+                                            Width="20"
+                                            Height="20"
+                                            Padding="0"
+                                            VerticalAlignment="Center"
+                                            HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Click="OnTreeChevronClick"
+                                            IsVisible="{Binding CanExpand}">
+                                            <c:AppIconView
+                                                Classes="chevron"
+                                                Classes.open="{Binding IsExpanded}"
+                                                Icon="ChevronRight"
+                                                Size="10" />
+                                        </Button>
+                                        <Border Width="20" IsVisible="{Binding !CanExpand}" />
+                                        <ContentControl VerticalAlignment="Center" Content="{Binding ., Converter={x:Static m:TreeIcons.Converter}}" />
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Text="{Binding DisplayName}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    </Border>
+                                </TreeDataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+
+                        <Border
+                            Grid.Row="1"
+                            Height="1"
+                            Margin="4"
+                            Background="{DynamicResource AppDividerBrush}" />
+
+                        <!--  Settings stays put below the drawer, whose pages slide out above it  -->
+                        <StackPanel
+                            x:Name="Footer"
+                            Grid.Row="2"
+                            Margin="4,0,4,4"
+                            Background="Transparent"
+                            PointerEntered="OnFooterPointerEntered"
+                            PointerExited="OnFooterPointerExited">
+                            <StackPanel.Styles>
+                                <Style Selector="Button.sidebarItem">
+                                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Left" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="Padding" Value="0,6" />
+                                    <Setter Property="CornerRadius" Value="{DynamicResource AppRowCornerRadius}" />
+                                </Style>
+                                <Style Selector="Button.sidebarItem">
+                                    <Setter Property="Foreground" Value="{DynamicResource AppSidebarForeground}" />
+                                </Style>
+                                <Style Selector="Button.sidebarItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                    <Setter Property="Background" Value="{DynamicResource AppSidebarHoverBackground}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppSidebarForeground}" />
+                                </Style>
+                                <Style Selector="Button.sidebarItem.active">
+                                    <Setter Property="Background" Value="{DynamicResource AppSidebarActiveBackground}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppSidebarActiveForeground}" />
+                                </Style>
+                                <Style Selector="Button.sidebarItem.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                    <Setter Property="Background" Value="{DynamicResource AppSidebarActiveBackground}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppSidebarActiveForeground}" />
+                                </Style>
+                            </StackPanel.Styles>
+                            <StackPanel.Resources>
+                                <DataTemplate x:Key="SidebarItemTemplate" x:DataType="core:SidebarItem">
+                                    <Panel IsVisible="{Binding IsShown}">
+                                        <Border
+                                            Height="1"
+                                            Margin="0,4"
+                                            Background="{DynamicResource AppDividerBrush}"
+                                            IsVisible="{Binding Kind, Converter={x:Static m:SidebarConverters.IsSeparator}}" />
+                                        <Button
+                                            Classes="sidebarItem"
+                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenSidebarItemCommand}"
+                                            CommandParameter="{Binding}"
+                                            IsVisible="{Binding Kind, Converter={x:Static m:SidebarConverters.IsNotSeparator}}">
+                                            <Grid ColumnDefinitions="40,*">
+                                                <c:AppIconView HorizontalAlignment="Center" Icon="{Binding Icon}" />
+                                                <c:VectorIconView
+                                                    HorizontalAlignment="Center"
+                                                    Icon="{Binding VectorIcon}"
+                                                    IsVisible="{Binding VectorIcon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Text="{Binding Title}" />
+                                            </Grid>
+                                        </Button>
+                                    </Panel>
+                                </DataTemplate>
+                            </StackPanel.Resources>
+                            <ItemsControl
+                                x:Name="FooterList"
+                                ItemTemplate="{StaticResource SidebarItemTemplate}"
+                                ItemsSource="{Binding Sidebar.DrawerItems}" />
+                            <ItemsControl
+                                x:Name="SettingsList"
+                                ItemTemplate="{StaticResource SidebarItemTemplate}"
+                                ItemsSource="{Binding Sidebar.SettingsItems}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Canvas IsHitTestVisible="False">
+                        <Rectangle
+                            x:Name="SelectionBar"
+                            Width="3"
+                            Height="16"
+                            Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                            Opacity="0"
+                            RadiusX="2"
+                            RadiusY="2" />
+                    </Canvas>
+                </Panel>
+
+                <GridSplitter
+                    Grid.Column="1"
+                    Width="1"
+                    Background="{DynamicResource AppDividerBrush}"
+                    ResizeDirection="Columns" />
+
+                <!--  Pages not ported yet  -->
+                <TextBlock
+                    Grid.Column="2"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    FontSize="20"
+                    IsVisible="{Binding IsPlaceholderPage}"
+                    Opacity="0.7"
+                    Text="{Binding ActivePageTitle}" />
+
+                <views:DevicesView
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    IsVisible="{Binding IsDevicesPage}" />
+
+                <views:TerminalView
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    DataContext="{Binding Terminal}"
+                    IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsTerminalPage}" />
+
+                <views:OperationsView
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    DataContext="{Binding OperationsPage}"
+                    IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsOperationsPage}" />
+
+                <views:LogView
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    IsVisible="{Binding IsLogPage}" />
+
+                <views:SettingsView
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    DataContext="{Binding SettingsPage}"
+                    IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsSettingsPage}" />
+
+                <DockPanel
+                    Grid.Column="2"
+                    Background="{DynamicResource AppContentBackground}"
+                    IsVisible="{Binding IsExplorerPage}">
+
+                    <!--  File actions, as the Windows app's toolbar row  -->
+                    <Grid ColumnDefinitions="*,Auto" DockPanel.Dock="Top">
+                        <views:FileActionsBar />
+                        <!--  As the Windows app's split toggle: the icon switches details and preview, the text opens the pane; both parts as tall  -->
+                        <StackPanel
+                            Grid.Column="1"
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal">
+                            <Button
+                                Padding="8,7"
+                                VerticalAlignment="Stretch"
+                                VerticalContentAlignment="Center"
+                                Classes="flat"
+                                Command="{Binding ToggleSidePaneModeCommand}"
+                                CornerRadius="4,0,0,4"
+                                IsEnabled="{Binding DetailsPane.IsPreviewAllowed}"
+                                ToolTip.Tip="{Binding DetailsPane.ModeSwitchTip}">
+                                <c:ComposedIconView Icon="{Binding DetailsPane.ModeIcon}" Size="16" />
+                            </Button>
+                            <ToggleButton
+                                Padding="8,7"
+                                VerticalAlignment="Stretch"
+                                VerticalContentAlignment="Center"
+                                Classes="flat"
+                                Content="{Binding DetailsPane.ModeText}"
+                                CornerRadius="0,4,4,0"
+                                IsChecked="{Binding IsDetailsPaneOpen, Mode=OneWay}"
+                                Command="{Binding ToggleDetailsPaneCommand}"
+                                ToolTip.Tip="{x:Static strings:Resources.S_DETAILS_PANE_TOOLTIP}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!--  Status bar  -->
+                    <!--  As the Windows app's: the count | the selection on the left, the battery | Android version on the right  -->
+                    <Grid
+                        Height="30"
+                        Margin="8,0"
+                        ColumnDefinitions="*,Auto"
+                        DockPanel.Dock="Bottom">
+                        <Grid.Styles>
+                            <Style Selector="Border.statusSeparator">
+                                <Setter Property="Width" Value="1" />
+                                <Setter Property="Margin" Value="8,6" />
+                                <Setter Property="Background" Value="{DynamicResource AppDividerBrush}" />
+                            </Style>
+                        </Grid.Styles>
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Text="{Binding Pane.Status}"
+                                TextTrimming="CharacterEllipsis" />
+                            <Border Classes="statusSeparator" IsVisible="{Binding Pane.SelectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock VerticalAlignment="Center" Text="{Binding Pane.SelectionStatus}" />
+                        </StackPanel>
+                        <StackPanel
+                            Grid.Column="1"
+                            DataContext="{Binding Pane.SelectedDevice}"
+                            IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Orientation="Horizontal">
+                            <views:BatteryStatusView />
+                            <Border x:DataType="core:LogicalDeviceViewModel" Classes="statusSeparator">
+                                <Border.IsVisible>
+                                    <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryShown}">
+                                        <Binding Path="Status" />
+                                        <Binding Path="Battery.ChargeState" />
+                                    </MultiBinding>
+                                </Border.IsVisible>
+                            </Border>
+                            <StackPanel
+                                x:DataType="core:LogicalDeviceViewModel"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding AndroidVersion, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Orientation="Horizontal"
+                                Spacing="4">
+                                <c:AppIconView
+                                    Icon="Warning"
+                                    IsVisible="{Binding AndroidVersionIncompatible}"
+                                    Size="16"
+                                    ToolTip.Tip="{x:Static strings:Resources.S_LIMITED_SUPPORT}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding AndroidVersion, StringFormat='Android {0}'}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    IsVisible="{Binding IsRecovery}"
+                                    Text="{Binding Source={x:Static strings:Resources.S_RECOVERY_MODE}, StringFormat='({0})'}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid x:Name="ContentArea" ColumnDefinitions="*,Auto,0">
+                        <!--  The active tab's pane, and its split pane beside or below it (MainWindow.Split)  -->
+                        <Grid x:Name="SplitHost">
+                            <views:ExplorerPaneView x:Name="FirstPaneView" />
+                            <GridSplitter x:Name="SplitSplitter" Background="Transparent" IsVisible="False" />
+                            <views:ExplorerPaneView x:Name="SecondPaneView" IsVisible="False" />
+                            <!--  The splitter's buttons, as the Windows app's: close either pane, swap them, switch the split's direction  -->
+                            <StackPanel
+                                x:Name="SplitButtons"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsVisible="False"
+                                Spacing="6">
+                                <StackPanel.Styles>
+                                    <Style Selector="Button">
+                                        <Setter Property="Width" Value="20" />
+                                        <Setter Property="Height" Value="24" />
+                                        <Setter Property="MinWidth" Value="0" />
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                        <Setter Property="VerticalContentAlignment" Value="Center" />
+                                    </Style>
+                                </StackPanel.Styles>
+                                <!--  A handle growing out of the pane it closes, on its side, as the Windows app's  -->
+                                <Panel x:Name="ClosePrimaryHandle">
+                                    <c:PaneHandleBackground
+                                        x:Name="ClosePrimaryFlare"
+                                        Fill="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                        Stroke="{DynamicResource CardStrokeColorDefaultBrush}" />
+                                    <Button x:Name="ClosePrimaryPaneButton" Classes="flat" Background="Transparent" BorderThickness="0" Click="OnClosePrimaryPane">
+                                        <c:AppIconView Icon="Dismiss" Size="12" />
+                                    </Button>
+                                </Panel>
+                                <!--  A handle growing out of the pane it closes, on its side, as the Windows app's  -->
+                                <Panel x:Name="CloseSecondaryHandle">
+                                    <c:PaneHandleBackground
+                                        x:Name="CloseSecondaryFlare"
+                                        Fill="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                        Stroke="{DynamicResource CardStrokeColorDefaultBrush}" />
+                                    <Button x:Name="CloseSecondaryPaneButton" Classes="flat" Background="Transparent" BorderThickness="0" Click="OnCloseSecondaryPane">
+                                        <c:AppIconView Icon="Dismiss" Size="12" />
+                                    </Button>
+                                </Panel>
+                                <Button Click="OnSwapPanes" ToolTip.Tip="{x:Static strings:Resources.S_SWAP_PANES}">
+                                    <c:AppIconView x:Name="SwapPanesIcon" Icon="Swap" Size="12" />
+                                </Button>
+                                <Button x:Name="SwitchOrientationButton" Click="OnSwitchOrientation">
+                                    <PathIcon x:Name="SwitchOrientationIcon" Width="14" Height="14" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!--  The details and preview pane, as the Windows app's: resized from its left edge  -->
+                        <GridSplitter
+                            x:Name="DetailsPaneSplitter"
+                            Grid.Column="1"
+                            Width="4"
+                            Background="Transparent"
+                            IsVisible="{Binding IsDetailsPaneOpen}"
+                            ResizeDirection="Columns" />
+                        <Border
+                            x:Name="DetailsPaneHost"
+                            Grid.Column="2"
+                            Background="{DynamicResource AppContentBackground}"
+                            BorderBrush="{DynamicResource AppDividerBrush}"
+                            BorderThickness="1,0,0,0">
+                            <views:DetailsPane DataContext="{Binding DetailsPane}" />
+                        </Border>
+                        <views:OperationsSnackbar DataContext="{Binding Snackbar}" />
+                    </Grid>
+                </DockPanel>
+            </Grid>
+        </DockPanel>
+
+        <!--  Edges to resize the window by, where the app draws its own frame  -->
+        <Panel x:Name="ResizeGrips" IsVisible="False" />
+    </Panel>
+</Window>

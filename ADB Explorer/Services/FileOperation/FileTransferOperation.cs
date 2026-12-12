@@ -388,8 +388,8 @@ public class FileTransferOperation : AbstractSyncFileOperation
         => FilePath.ClearAll();
 
     public override void AddUpdates(IEnumerable<FileOpProgressInfo> newUpdates)
-        => FilePath.AddUpdates(newUpdates, this);
+        => FilePath.AddUpdates(newUpdates);
 
     public override void AddUpdates(params FileOpProgressInfo[] newUpdates)
-        => FilePath.AddUpdates(newUpdates, this);
+        => FilePath.AddUpdates(newUpdates);
 }

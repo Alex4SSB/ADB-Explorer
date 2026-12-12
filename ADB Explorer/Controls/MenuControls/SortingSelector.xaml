@@ -23,22 +23,22 @@
         </local:AdbMenu.Style>
         <local:AdbMenuItem ItemsSource="{Binding Items}" ToolTip="{Binding Source={x:Static Member=strings:Resources.S_SORT}}">
             <local:AdbMenuItem.Resources>
-                <ui:FontIcon
+                <local:FluentIcon
                     x:Key="ThumbCheckedIcon"
                     Margin="14,0"
                     x:Shared="False"
                     FontSize="6"
-                    Glyph="&#xF137;">
-                    <ui:FontIcon.Style>
-                        <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                    Icon="Dot">
+                    <local:FluentIcon.Style>
+                        <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsChecked}" Value="False">
                                     <Setter Property="Visibility" Value="Hidden" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </ui:FontIcon.Style>
-                </ui:FontIcon>
+                    </local:FluentIcon.Style>
+                </local:FluentIcon>
             </local:AdbMenuItem.Resources>
             <local:AdbMenuItem.Header>
                 <local:SimpleStackPanel Orientation="Horizontal" Spacing="6">
@@ -47,10 +47,10 @@
                         Margin="0,0,0,2"
                         Style="{StaticResource ToolbarLabelStyle}"
                         Text="{Binding Source={x:Static Member=strings:Resources.S_SORT}}" />
-                    <ui:FontIcon
+                    <local:FluentIcon
                         Margin="0,2,0,0"
                         FontSize="8"
-                        Glyph="&#xE70D;" />
+                        Icon="ChevronDown" />
                 </local:SimpleStackPanel>
             </local:AdbMenuItem.Header>
             <local:AdbMenuItem.ItemContainerStyle>

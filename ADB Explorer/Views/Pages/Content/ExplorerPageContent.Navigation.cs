@@ -37,7 +37,7 @@ public partial class ExplorerPageContent
     {
         var device = Instance.EffectiveDevice;
         Instance.FileList.Device = device;
-        Instance.FileList.DirList = new(App.AppDispatcher, device, FileHelper.ListerFileManipulator);
+        Instance.FileList.DirList = new(device, FileHelper.ListerFileManipulator);
         Instance.FileList.DirList.PropertyChanged += DirectoryLister_PropertyChanged;
     }
 
@@ -146,9 +146,7 @@ public partial class ExplorerPageContent
     private bool NavigateToPathCore(string realPath, FileClass? locationSource = null)
     {
         Instance.FileList.Actions.IsSearchMode = false;
-        Instance.FileList.SearchOriginPath = null;
-        Instance.FileList.SearchOriginCanWrite = false;
-        Instance.FileList.SearchTransferParent = null;
+        ExplorerSearch.End(Instance.FileList);
 
         DeviceCts.Cancel();
         DeviceCts.Dispose();
@@ -455,6 +453,6 @@ public partial class ExplorerPageContent
         RuntimeSettings.SelectedDrive = ExplorerList.DriveListView.SelectedItem as DriveViewModel;
         FileActionLogic.UpdateFileActions();
 
-        Instance.CurrentThumbsSize = ThumbnailService.ThumbnailSize.Tiles;
+        Instance.CurrentThumbsSize = ThumbnailSize.Tiles;
     }
 }

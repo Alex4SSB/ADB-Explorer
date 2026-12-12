@@ -1,0 +1,77 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.TerminalView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:pages="using:ADB_Explorer.ViewModels.Pages"
+    x:DataType="pages:TerminalViewModelBase"
+    FlowDirection="LeftToRight">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.label">
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontFamily" Value="monospace" />
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="FontFamily" Value="monospace" />
+        </Style>
+    </UserControl.Styles>
+
+    <!--  As the Windows app's Terminal page: a target, the command, and what it wrote to stdout and stderr  -->
+    <Grid
+        Margin="20,10"
+        ColumnDefinitions="Auto,*"
+        RowDefinitions="Auto,Auto,5*,Auto">
+        <TextBlock Classes="label" Text="Target" />
+        <ComboBox
+            Grid.Column="1"
+            Margin="4"
+            HorizontalAlignment="Left"
+            ItemsSource="{Binding DevicesView}"
+            SelectedItem="{Binding SelectedDevice}">
+            <ComboBox.ItemTemplate>
+                <!--  adb and devices both have a Name (a device's changes when renamed)  -->
+                <DataTemplate x:CompileBindings="False">
+                    <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <TextBlock
+            Grid.Row="1"
+            Classes="label"
+            HorizontalAlignment="Center"
+            Text="stdin" />
+        <TextBox
+            x:Name="Input"
+            Grid.Row="1"
+            Grid.Column="1"
+            KeyDown="OnInputKeyDown" />
+
+        <TextBlock
+            Grid.Row="2"
+            Classes="label"
+            Text="stdout" />
+        <TextBox
+            x:Name="StdOut"
+            Grid.Row="2"
+            Grid.Column="1"
+            VerticalContentAlignment="Top"
+            AcceptsReturn="True"
+            IsReadOnly="True"
+            ScrollViewer.HorizontalScrollBarVisibility="Auto"
+            ScrollViewer.VerticalScrollBarVisibility="Auto"
+            TextWrapping="NoWrap" />
+
+        <TextBlock
+            Grid.Row="3"
+            Classes="label"
+            Text="stderr" />
+        <TextBox
+            x:Name="StdErr"
+            Grid.Row="3"
+            Grid.Column="1"
+            IsReadOnly="True"
+            TextWrapping="Wrap" />
+    </Grid>
+</UserControl>

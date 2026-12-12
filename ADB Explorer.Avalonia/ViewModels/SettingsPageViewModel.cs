@@ -1,0 +1,201 @@
+using ADB_Explorer.AvaloniaUI.Controls;
+using ADB_Explorer.AvaloniaUI.Services;
+using ADB_Explorer.Helpers;
+using ADB_Explorer.Models;
+using ADB_Explorer.Models.Icons;
+using Avalonia.Controls;
+using ADB_Explorer.Services;
+using ADB_Explorer.ViewModels;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using static ADB_Explorer.ViewModels.SettingsAction;
+
+namespace ADB_Explorer.AvaloniaUI.ViewModels;
+
+/// <summary>The settings page: the shared groups, one shown at a time.</summary>
+public sealed partial class SettingsPageViewModel : ObservableObject
+{
+    public IReadOnlyList<SettingsGroup> Groups { get; }
+
+    /// <summary>Where adb is downloaded from.</summary>
+    public static Uri AdbPage { get; } = new("https://developer.android.com/tools/releases/platform-tools");
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GroupCards))]
+    public partial SettingsGroup? SelectedGroup { get; set; }
+
+    /// <summary>The open group's cards; none while the search list shows them, as a card's icon can have one parent.</summary>
+    public IReadOnlyList<AbstractSetting> GroupCards => IsSearching ? [] : SelectedGroup?.Children ?? [];
+
+    /// <summary>The About group's first card, which the search list puts on top.</summary>
+    private const string AppName = "ADB Explorer";
+
+    /// <summary>As the Windows app's SortedView: the search button swaps the groups for one sorted list of every card.</summary>
+    [ObservableProperty]
+    public partial bool IsSearching { get; set; }
+
+    // The list giving the cards up updates first, so no card is in both at once
+    partial void OnIsSearchingChanged(bool value)
+    {
+        if (value)
+        {
+            OnPropertyChanged(nameof(GroupCards));
+            OnPropertyChanged(nameof(SearchResults));
+        }
+        else
+        {
+            OnPropertyChanged(nameof(SearchResults));
+            OnPropertyChanged(nameof(GroupCards));
+        }
+    }
+
+    /// <summary>Filters the search list, as the Windows app's SettingsFilterPredicate.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SearchResults))]
+    public partial string SearchText { get; set; } = "";
+
+    public IReadOnlyList<AbstractSetting> SearchResults => IsSearching
+        ? [.. SettingsCatalog.SortForSearch(Groups, AppName).Where(s => s.Matches(SearchText))]
+        : [];
+
+    [RelayCommand]
+    private void ToggleSearch() => IsSearching ^= true;
+
+    /// <summary>Set by Reset app settings: the settings file is deleted on exit instead of saved.</summary>
+    public static bool ResetOnExit { get; private set; }
+
+    private readonly Func<string, string, string, string?, Task<PromptChoice>> _choose;
+
+    /// <summary>As the Windows app's: Confirm resets on the next start, Restart resets and restarts now.</summary>
+    [RelayCommand]
+    private async Task ResetSettingsAsync()
+    {
+        var choice = await _choose(Strings.Resources.S_RESET_SETTINGS_TITLE, Strings.Resources.S_RESET_SETTINGS, Strings.Resources.S_CONFIRM, Strings.Resources.S_RESTART);
+        if (choice is PromptChoice.Cancel)
+            return;
+
+        ResetOnExit = true;
+
+        if (choice is PromptChoice.Secondary)
+        {
+            // Deleted now: the new instance starts before this one's exit would delete it
+            DeleteSettingsFile();
+            AppRestart.Restart();
+        }
+    }
+
+    public static void DeleteSettingsFile()
+    {
+        try
+        {
+            File.Delete(Program.SettingsPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // As the Windows app: a file that can't be deleted keeps the settings
+        }
+    }
+
+    /// <summary>What's wrong with adb, shown under the settings; null when it's valid.</summary>
+    [ObservableProperty]
+    public partial string? AdbStatus { get; set; }
+
+    /// <param name="pickFolder">Asks for a folder, or for a file when the flag is set; null when cancelled.</param>
+    /// <param name="choose">Asks a question with two answers besides Cancel.</param>
+    public SettingsPageViewModel(Func<string, bool, Task<string?>> pickFolder, Func<string, string, string, string?, Task<PromptChoice>> choose)
+    {
+        _choose = choose;
+        Groups = [.. new AvaloniaSettingsCatalog(pickFolder).Build().OfType<SettingsGroup>()];
+        SelectedGroup = Groups.FirstOrDefault();
+
+        AdbStatus = AdbState.Current.StatusMessage;
+
+        // The status changes on the thread that checked adb
+        AdbState.Current.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AdbState.StatusMessage))
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => AdbStatus = AdbState.Current.StatusMessage);
+        };
+    }
+
+    private sealed class AvaloniaSettingsCatalog(Func<string, bool, Task<string?>> pick) : SettingsCatalog
+    {
+        protected override SettingsAction? PlatformAction(ActionType type) => type switch
+        {
+            ActionType.ChangeDefaultPath => new(type, () => true,
+                () => _ = PickInto(Strings.Resources.S_SETTINGS_DEFAULT_FOLDER, false, path => Settings.DefaultFolder = path),
+                AppIcon.Edit, Strings.Resources.S_BUTTON_CHANGE),
+            ActionType.ChangeAdbPath => new(type, () => true,
+                () => _ = PickInto(Strings.Resources.S_SETTINGS_OVERRIDE_ADB, true, path => Settings.ManualAdbPath = path),
+                AppIcon.Edit, Strings.Resources.S_BUTTON_CHANGE),
+            ActionType.ResetApp => new(type, () => true, AppRestart.Restart, AppIcon.Refresh, Strings.Resources.S_RESTART_APP),
+            _ => null,
+        };
+
+        /// <summary>The animations' switch, which only this app has.</summary>
+        protected override List<AbstractSetting>? GraphicsGroup()
+            => [.. base.GraphicsGroup() ?? [], new BoolSetting(() => Settings.DisableAnimation, Strings.Resources.S_SETTINGS_ANIMATION, icon: Icon(AppIcon.Play))];
+
+        protected override AbstractSetting? AccentColorSetting()
+            => new AccentColorSetting(Strings.Resources.S_SETTINGS_ACCENT_COLOR, Icon(AppIcon.PaintBrush));
+
+        /// <summary>Path icons as shapes filling the card's icon box, in the text color, as the Windows app draws them.</summary>
+        protected override object? Icon(AppIcon icon, VectorIcon? path = null)
+        {
+            if (path is null)
+                return icon;
+
+            return new VectorIconView { Icon = path, Size = BrandIconFactory.SettingsIconSize };
+        }
+
+        /// <summary>The donate heart, in the sponsor color of the current theme.</summary>
+        private static AppIconView SponsorIcon()
+        {
+            var heart = new AppIconView { Icon = AppIcon.Heart, Size = BrandIconFactory.SettingsIconSize };
+            heart.Bind(AppIconView.ForegroundProperty, heart.GetResourceObservable("SponsorIconBrush"));
+
+            return heart;
+        }
+
+        private async Task PickInto(string title, bool file, Action<string> apply)
+        {
+            if (await pick(title, file) is { Length: > 0 } path)
+                apply(path);
+        }
+
+        protected override List<AbstractSetting>? AboutGroup() =>
+        [
+            new InfoSetting(AppName, altText: $"v{typeof(App).Assembly.GetName().Version?.ToString(3)}", fontSize: 18,
+                headerAlignment: SettingHeaderAlignment.Center),
+            new LinkSetting(Strings.Resources.S_DONATE, new("https://github.com/sponsors/Alex4SSB"), SponsorIcon()),
+            new LinkSetting(Strings.Resources.S_APP_DATA_FOLDER, new(SettingsStore.DefaultFolder), new ComposedIconView { Icon = PlatformIcons.ItemPathMono, Size = BrandIconFactory.SettingsIconSize }),
+            new LinkSetting(Strings.Resources.S_GITHUB_REPO, new("https://github.com/Alex4SSB/ADB-Explorer"), BrandIconFactory.Create(BrandIcons.GitHub)),
+            new LinkSetting(Strings.Resources.S_GOTO_WEBLATE, new("https://hosted.weblate.org/engage/adb-explorer/"), BrandIconFactory.Create(BrandIcons.Weblate)),
+            new LinkSetting(Strings.Resources.S_PRIVACY_POLICY, new("https://github.com/Alex4SSB/ADB-Explorer/blob/master/Privacy.md"), Icon(AppIcon.Lock)),
+            new LinkSetting(Strings.Resources.S_ADB_DOWNLOAD, AdbPage, BrandIconFactory.Create(BrandIcons.AndroidHead, 16)),
+            new SimpleComboSetting<AppSettingsBase.UpdatesMode>(() => Settings.CheckForUpdates, Strings.Resources.S_SETTINGS_UPDATES,
+            [
+                new(AppSettingsBase.UpdatesMode.Off, Strings.Resources.S_SETTINGS_INACTIVE),
+                new(AppSettingsBase.UpdatesMode.Check, Strings.Resources.S_SETTINGS_UPDATES_CHECK),
+                new(AppSettingsBase.UpdatesMode.Update, Strings.Resources.S_SETTINGS_UPDATES_UPDATE),
+            ], icon: Icon(AppIcon.Sync)),
+            new BoolSetting(() => Settings.ShowMessageOnCrash, Strings.Resources.S_SETTINGS_CRASH_DIALOG, icon: Icon(AppIcon.ErrorCircle)),
+            new LongDescriptionSetting(Strings.Resources.S_CRASH_REPORTING_TITLE, Strings.Resources.S_CRASH_REPORTING_NOTICE, Icon(AppIcon.ErrorCircle)),
+            new MultiLinkSetting(Strings.Resources.S_ATTRIBUTIONS,
+            [
+                new("Avalonia", new("https://github.com/AvaloniaUI/Avalonia")),
+                new("FluentAvalonia", new("https://github.com/amwx/FluentAvalonia")),
+                new("AdvancedSharpAdb", new("https://github.com/SharpAdb/AdvancedSharpAdbClient")),
+                new("CommunityToolkit.Mvvm", new("https://github.com/CommunityToolkit/dotnet")),
+                new("Fluent System Icons", new("https://github.com/microsoft/fluentui-system-icons/tree/main")),
+                new("Icons8", new("https://icons8.com")),
+                new("Vecteezy", new("https://www.vecteezy.com/free-vector/apk")),
+                new("LGPL v3", new("https://opensource.org/license/lgpl-3-0")),
+                new("Apache", new("https://www.apache.org/licenses/LICENSE-2.0")),
+                new(Strings.Resources.S_CC_NAME, new("https://creativecommons.org/licenses/by-sa/3.0/")),
+            ], Icon(AppIcon.Wrench)),
+            new LongDescriptionSetting(Strings.Resources.S_ANDROID_ICONS_TITLE,
+                $"{Strings.Resources.S_ANDROID_ROBOT_LIC}\n\n{Strings.Resources.S_APK_ICON_LIC}", Icon(AppIcon.Info)),
+        ];
+    }
+}

@@ -74,7 +74,7 @@ internal static partial class FileActionLogic
             return;
         }
 
-        var maxDimension = (int)ThumbnailService.ThumbnailSize.Drag * 2;
+        var maxDimension = (int)ThumbnailSize.Drag * 2;
         PendingClipboardImageThumbnail = ThumbnailService.CreateScaledPreview(image, maxDimension);
         PendingClipboardImageStagingPath = stagingPath;
         PendingClipboardImageTemp = null;
@@ -233,7 +233,7 @@ internal static partial class FileActionLogic
         var seedReserved = Data.Settings.MaxCustomThumbWeight > 0
             && ThumbnailService.TryReserveCustomThumbnailSeed(device.SerialNumber, file);
 
-        var source = new SyncFile(ShellItem.Open(stagingPath));
+        var source = SyncFile.FromShell(ShellItem.Open(stagingPath));
         var target = new SyncFile(file.FullPath, FileType.File) { Size = source.Size };
 
         var pushOperation = FileSyncOperation.PushFile(source, target, device, App.AppDispatcher);

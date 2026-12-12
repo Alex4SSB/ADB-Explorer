@@ -9,6 +9,10 @@ public class ControlAppearanceToCardBrushConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
+        // Shared settings cards carry the portable appearance
+        if (value is SettingCardAppearance shared)
+            value = shared is SettingCardAppearance.Danger ? ControlAppearance.Danger : ControlAppearance.Caution;
+
         if (value is not ControlAppearance appearance)
             return DependencyProperty.UnsetValue;
 

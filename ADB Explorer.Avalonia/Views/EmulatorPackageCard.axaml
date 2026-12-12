@@ -1,0 +1,46 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.EmulatorPackageCard"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:core="using:ADB_Explorer.ViewModels"
+    xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    Width="250"
+    Margin="5"
+    x:DataType="core:EmulatorPackageDeviceViewModel">
+    <!--  An AVD from the Android SDK that isn't running, as the Windows app's card: launch it from here  -->
+    <Border Classes="deviceCard">
+        <StackPanel>
+            <Grid Margin="0,2" ColumnDefinitions="Auto,*">
+                <ContentControl
+                    Width="28"
+                    Height="28"
+                    ToolTip.Tip="{Binding Tooltip}">
+                    <ContentControl.Content>
+                        <MultiBinding Converter="{x:Static m:DeviceCardConverters.TypeIcon}">
+                            <Binding Path="Type" />
+                            <Binding Path="TypeIcon" />
+                        </MultiBinding>
+                    </ContentControl.Content>
+                </ContentControl>
+                <TextBlock
+                    Grid.Column="1"
+                    Margin="8,0"
+                    VerticalAlignment="Center"
+                    Text="{Binding AvdName}"
+                    TextWrapping="Wrap" />
+            </Grid>
+
+            <Panel Margin="0,6,0,10">
+                <Separator Margin="0" IsVisible="{Binding !Status, Converter={x:Static m:DeviceCardConverters.IsLaunching}}" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding Status, Converter={x:Static m:DeviceCardConverters.IsLaunching}}" />
+            </Panel>
+
+            <Button
+                HorizontalAlignment="Center"
+                Classes="accent"
+                Command="{Binding LaunchCommand.Command}"
+                Content="{x:Static strings:Resources.S_BUTTON_LAUNCH}" />
+        </StackPanel>
+    </Border>
+</UserControl>

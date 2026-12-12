@@ -224,10 +224,10 @@
                                 Style="{StaticResource AdbMenuItemStyle}"
                                 ToolTip="{Binding Source={x:Static Member=strings:Resources.S_MENU_SAVE_CHANGES}}">
                                 <local:AdbMenuItem.Header>
-                                    <ui:FontIcon
+                                    <local:FluentIcon
                                         Margin="-4"
                                         FontSize="20"
-                                        Glyph="&#xE74E;" />
+                                        Icon="Save" />
                                 </local:AdbMenuItem.Header>
                             </local:AdbMenuItem>
                         </local:AdbMenu>
@@ -304,11 +304,11 @@
                                 <ColumnDefinition />
                                 <ColumnDefinition />
                             </Grid.ColumnDefinitions>
-                            <ui:FontIcon
+                            <local:FluentIcon
                                 Margin="0,0,8,0"
                                 VerticalAlignment="Center"
                                 FontSize="16"
-                                Glyph="&#xE72E;" />
+                                Icon="Lock" />
                             <TextBlock
                                 Grid.Column="1"
                                 VerticalAlignment="Center"
@@ -421,10 +421,10 @@
                                         <ColumnDefinition Width="10" />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
-                                    <ui:FontIcon
+                                    <local:FluentIcon
                                         FontSize="16"
                                         Foreground="{DynamicResource InfoBadgeInformationalSeverityBackgroundBrush}"
-                                        Glyph="&#xF167;" />
+                                        Icon="InfoFilled" />
                                     <TextBlock
                                         Grid.Column="2"
                                         Text="{Binding Source={x:Static Member=strings:Resources.S_DETAILS_MULTI_FILE_SELECTED}}"
@@ -508,7 +508,7 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </ui:Button.Style>
-                                            <ui:FontIcon Glyph="&#xE74E;" />
+                                            <local:FluentIcon Icon="Save" />
                                         </ui:Button>
                                         <ui:Button
                                             Appearance="Primary"
@@ -523,18 +523,18 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </ui:Button.Style>
-                                            <ui:FontIcon>
-                                                <ui:FontIcon.Style>
-                                                    <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
-                                                        <Setter Property="Glyph" Value="&#xE70F;" />
+                                            <local:FluentIcon>
+                                                <local:FluentIcon.Style>
+                                                    <Style BasedOn="{StaticResource GlyphFont}" TargetType="local:FluentIcon">
+                                                        <Setter Property="Icon" Value="Edit" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsEditingPermissions}" Value="True">
-                                                                <Setter Property="Glyph" Value="&#xE711;" />
+                                                                <Setter Property="Icon" Value="Dismiss" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
-                                                </ui:FontIcon.Style>
-                                            </ui:FontIcon>
+                                                </local:FluentIcon.Style>
+                                            </local:FluentIcon>
                                         </ui:Button>
                                     </local:SimpleStackPanel>
                                 </Grid>

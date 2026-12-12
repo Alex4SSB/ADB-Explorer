@@ -16,9 +16,9 @@
         <Style
             x:Key="RenameStatusIcon"
             BasedOn="{StaticResource GlyphFont}"
-            TargetType="ui:FontIcon">
+            TargetType="local:FluentIcon">
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Glyph" Value="&#xF13D;" />
+            <Setter Property="Icon" Value="StatusDismiss" />
             <Setter Property="FontSize" Value="20" />
             <Setter Property="Foreground" Value="{DynamicResource TrashDriveAltBorder}" />
         </Style>
@@ -60,70 +60,70 @@
                     <RowDefinition />
                     <RowDefinition />
                 </Grid.RowDefinitions>
-                <ui:FontIcon>
-                    <ui:FontIcon.Style>
-                        <Style BasedOn="{StaticResource RenameStatusIcon}" TargetType="ui:FontIcon">
+                <local:FluentIcon>
+                    <local:FluentIcon.Style>
+                        <Style BasedOn="{StaticResource RenameStatusIcon}" TargetType="local:FluentIcon">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsRenameUnixLegal}" Value="True">
-                                    <Setter Property="Glyph" Value="&#xF13E;" />
+                                    <Setter Property="Icon" Value="StatusCheckmark" />
                                     <Setter Property="Foreground" Value="{DynamicResource NewDeviceAltBorder}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </ui:FontIcon.Style>
-                </ui:FontIcon>
-                <ui:FontIcon Grid.Row="1">
-                    <ui:FontIcon.Style>
-                        <Style BasedOn="{StaticResource RenameStatusIcon}" TargetType="ui:FontIcon">
+                    </local:FluentIcon.Style>
+                </local:FluentIcon>
+                <local:FluentIcon Grid.Row="1">
+                    <local:FluentIcon.Style>
+                        <Style BasedOn="{StaticResource RenameStatusIcon}" TargetType="local:FluentIcon">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsRenameNamingLegal}" Value="True">
-                                    <Setter Property="Glyph" Value="&#xF13E;" />
+                                    <Setter Property="Icon" Value="StatusCheckmark" />
                                     <Setter Property="Foreground" Value="{DynamicResource NewDeviceAltBorder}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </ui:FontIcon.Style>
-                </ui:FontIcon>
-                <ui:FontIcon Grid.Row="2">
-                    <ui:FontIcon.Style>
-                        <Style BasedOn="{StaticResource RenameStatusIcon}" TargetType="ui:FontIcon">
+                    </local:FluentIcon.Style>
+                </local:FluentIcon>
+                <local:FluentIcon Grid.Row="2">
+                    <local:FluentIcon.Style>
+                        <Style BasedOn="{StaticResource RenameStatusIcon}" TargetType="local:FluentIcon">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsRenameWindowsLegal}" Value="True">
-                                    <Setter Property="Glyph" Value="&#xF13E;" />
+                                    <Setter Property="Icon" Value="StatusCheckmark" />
                                     <Setter Property="Foreground" Value="{DynamicResource NewDeviceAltBorder}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </ui:FontIcon.Style>
-                </ui:FontIcon>
-                <ui:FontIcon Grid.Row="3">
-                    <ui:FontIcon.Style>
-                        <Style BasedOn="{StaticResource RenameStatusIcon}" TargetType="ui:FontIcon">
+                    </local:FluentIcon.Style>
+                </local:FluentIcon>
+                <local:FluentIcon Grid.Row="3">
+                    <local:FluentIcon.Style>
+                        <Style BasedOn="{StaticResource RenameStatusIcon}" TargetType="local:FluentIcon">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsRenameDriveRootLegal}" Value="True">
-                                    <Setter Property="Glyph" Value="&#xF13E;" />
+                                    <Setter Property="Icon" Value="StatusCheckmark" />
                                     <Setter Property="Foreground" Value="{DynamicResource NewDeviceAltBorder}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </ui:FontIcon.Style>
-                </ui:FontIcon>
-                <ui:FontIcon Grid.Row="4">
-                    <ui:FontIcon.Style>
-                        <Style BasedOn="{StaticResource RenameStatusIcon}" TargetType="ui:FontIcon">
+                    </local:FluentIcon.Style>
+                </local:FluentIcon>
+                <local:FluentIcon Grid.Row="4">
+                    <local:FluentIcon.Style>
+                        <Style BasedOn="{StaticResource RenameStatusIcon}" TargetType="local:FluentIcon">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsRenameUnique}" Value="True">
-                                    <Setter Property="Glyph" Value="&#xF13E;" />
+                                    <Setter Property="Icon" Value="StatusCheckmark" />
                                     <Setter Property="Foreground" Value="{DynamicResource NewDeviceAltBorder}" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsCheckingUniqueName}" Value="True">
-                                    <Setter Property="Glyph" Value="&#xE897;" />
+                                    <Setter Property="Icon" Value="Question" />
                                     <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </ui:FontIcon.Style>
-                </ui:FontIcon>
+                    </local:FluentIcon.Style>
+                </local:FluentIcon>
                 <TextBlock
                     Grid.Column="2"
                     VerticalAlignment="Center"

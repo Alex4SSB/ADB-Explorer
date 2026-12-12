@@ -225,7 +225,7 @@
                     </Expander.Style>
                     <Expander.Header>
                         <local:SimpleStackPanel Orientation="Horizontal" Spacing="10">
-                            <ui:FontIcon FontSize="18" Glyph="&#xE734;" />
+                            <local:FluentIcon FontSize="18" Icon="Star" />
                             <TextBlock Text="{Binding Source={x:Static Member=strings:Resources.S_SAVED_LOCATIONS}}" />
                         </local:SimpleStackPanel>
                     </Expander.Header>
@@ -249,10 +249,10 @@
                     Style="{StaticResource AdbExpanderStyle}">
                     <Expander.Header>
                         <local:SimpleStackPanel Orientation="Horizontal" Spacing="10">
-                            <ui:FontIcon
+                            <local:FluentIcon
                                 Margin="0,1,0,0"
                                 FontSize="18"
-                                Glyph="&#xE8CE;" />
+                                Icon="HardDrive" />
                             <TextBlock Text="{Binding Source={x:Static Member=strings:Resources.S_BUTTON_DRIVES}}" />
                         </local:SimpleStackPanel>
                     </Expander.Header>

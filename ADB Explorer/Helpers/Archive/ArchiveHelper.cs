@@ -1,136 +1,32 @@
 namespace ADB_Explorer.Helpers;
 
-public enum ArchiveFamily
-{
-    None,
-    Tar,
-    Zip,
-}
-
-public enum TarCompression
-{
-    None,
-    Gzip,
-    Bzip2,
-    Xz,
-    Zstd,
-    /// <summary>Unrecognized <c>.tar.*</c> suffix; left to the device <c>tar</c> as before.</summary>
-    Other,
-}
-
 public static class ArchiveHelper
 {
-    private static readonly HashSet<string> TarExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".TAR", ".TGZ", ".TPZ", ".TZST", ".TBZ", ".TBZ2", ".TXZ",
-    };
+    public static ArchiveFamily GetFamily(string fileName) => ArchiveFormats.GetFamily(fileName);
 
-    public static ArchiveFamily GetFamily(string fileName)
-    {
-        var ext = FileHelper.GetExtension(fileName);
-        if (string.IsNullOrEmpty(ext))
-            return ArchiveFamily.None;
+    public static IEnumerable<string> ArchiveExcludeGlobs => ArchiveFormats.ArchiveExcludeGlobs;
 
-        var extUpper = ext.ToUpperInvariant();
-
-        if (AdbExplorerConst.APK_NAMES.Contains(extUpper) || extUpper == ".ZIP")
-            return ArchiveFamily.Zip;
-
-        if (TarExtensions.Contains(extUpper) || extUpper.StartsWith(".TAR.", StringComparison.Ordinal))
-            return ArchiveFamily.Tar;
-
-        return ArchiveFamily.None;
-    }
-
-    /// <summary>Glob patterns (for <c>grep -S</c>/<c>--exclude</c>) covering every extension <see cref="GetFamily"/> recognizes.</summary>
-    public static IEnumerable<string> ArchiveExcludeGlobs =>
-        AdbExplorerConst.APK_NAMES.Select(ext => $"*{ext.ToLowerInvariant()}")
-            .Append("*.zip")
-            .Concat(TarExtensions.Select(ext => $"*{ext.ToLowerInvariant()}"))
-            .Append("*.tar.*");
-
-    /// <summary>Content-searches the files directly inside the archive folder at <paramref name="compositePath"/>
-    /// (an <see cref="ArchivePath"/>); returns matched entries' composite full paths.</summary>
-    public static HashSet<string> SearchArchiveContentsInFolder(string deviceId, string compositePath, string query, bool caseSensitive, CancellationToken cancellationToken)
-    {
-        if (!ArchivePath.TryParse(compositePath, out var archivePath, out var internalPath, deviceId))
-            return [];
-
-        var family = GetFamily(archivePath);
-        if (family is ArchiveFamily.None)
-            return [];
-
-        var toc = ArchiveListing.GetOrFetchToc(deviceId, archivePath, cancellationToken);
-        var candidates = GetDirectChildFiles(toc.Entries, internalPath);
-        if (candidates.Count == 0)
-            return [];
-
-        var members = candidates.Select(e => e.Path).ToArray();
-        var matched = ArchiveExtract.SearchMemberContents(deviceId, family, archivePath, members, query, caseSensitive, cancellationToken);
-
-        return [.. matched.Select(m => ArchivePath.Join(archivePath, m))];
-    }
-
-    private static List<ArchiveEntry> GetDirectChildFiles(IReadOnlyList<ArchiveEntry> entries, string internalPath)
-    {
-        var prefix = string.IsNullOrEmpty(internalPath) ? "" : internalPath + "/";
-        var result = new List<ArchiveEntry>();
-
-        foreach (var entry in entries)
-        {
-            if (entry.IsDirectory)
-                continue;
-
-            var path = entry.Path;
-            if (!string.IsNullOrEmpty(prefix))
-            {
-                if (!path.StartsWith(prefix, StringComparison.Ordinal))
-                    continue;
-
-                path = path[prefix.Length..];
-            }
-
-            if (string.IsNullOrEmpty(path) || path.Contains('/'))
-                continue;
-
-            result.Add(entry);
-        }
-
-        return result;
-    }
+    /// <summary>The folder a file sits in, shown with archive separators as arrows when it's inside an archive.</summary>
+    public static string FormatParentLocation(FileClass file)
+        => ArchivePath.IsArchivePath(file.ParentPath, Data.ActiveDevice?.ID)
+            ? ArchivePath.FormatDetailsLocation(file.ParentPath, Data.ActiveDevice?.ID)
+            : file.ParentPath;
 
     public static bool IsTarFamily(string fileName) => GetFamily(fileName) is ArchiveFamily.Tar;
 
     public static bool IsZipFamily(string fileName) => GetFamily(fileName) is ArchiveFamily.Zip;
 
     /// <summary>Compression implied by a tar-family file name (same suffixes toybox autodetects).</summary>
-    public static TarCompression GetTarCompression(string fileName) => FileHelper.GetExtension(fileName).ToUpperInvariant() switch
-    {
-        ".TAR" => TarCompression.None,
-        ".TGZ" or ".TAR.GZ" => TarCompression.Gzip,
-        ".TBZ" or ".TBZ2" or ".TAR.BZ" or ".TAR.BZ2" => TarCompression.Bzip2,
-        ".TXZ" or ".TAR.XZ" => TarCompression.Xz,
-        ".TZST" or ".TAR.ZST" => TarCompression.Zstd,
-        _ => TarCompression.Other,
-    };
+    public static TarCompression GetTarCompression(string fileName) => ArchiveFormats.GetTarCompression(fileName);
 
     /// <summary>
     /// Explicit <c>tar -c</c> compression option (with a leading space) for <paramref name="fileName"/>,
     /// so a <c>tar</c> that doesn't know the suffix fails instead of writing a mislabeled archive.
     /// </summary>
-    public static string GetTarCreateCompressionOption(string fileName) => GetTarCompression(fileName) switch
-    {
-        TarCompression.Gzip => " -z",
-        TarCompression.Bzip2 => " -j",
-        TarCompression.Xz => " -J",
-        // -Z is LZW compress in GNU/busybox tar; the long form is unambiguous.
-        TarCompression.Zstd => " --zstd",
-        _ => "",
-    };
+    public static string GetTarCreateCompressionOption(string fileName) => ArchiveEditing.TarCreateCompressionOption(fileName);
 
     /// <summary>Whether the device can create a tar archive named <paramref name="fileName"/> (Compress to).</summary>
-    public static bool CanCreateTar(string fileName, string deviceId)
-        => ShellCommands.CanCreateTar(deviceId, GetTarCompression(fileName));
+    public static bool CanCreateTar(string fileName, string deviceId) => ArchiveEditing.CanCreateTar(fileName, deviceId);
 
     public static bool IsCompressedTar(string fileName)
     {
@@ -154,21 +50,9 @@ public static class ArchiveHelper
         return $"{fileName[..^ext.Length]}.tar.gz";
     }
 
-    public static bool CanBrowse(string fileName, string deviceId) => GetFamily(fileName) switch
-    {
-        ArchiveFamily.Tar => ShellCommands.CanReadTar(deviceId, GetTarCompression(fileName)),
-        ArchiveFamily.Zip => ShellCommands.UnzipExists(deviceId),
-        _ => false,
-    };
+    public static bool CanBrowse(string fileName, string deviceId) => ArchiveFormats.CanBrowse(fileName, deviceId);
 
-    public static bool CanModify(string fileName, string deviceId) => GetFamily(fileName) switch
-    {
-        ArchiveFamily.Zip => ShellCommands.ZipExists(deviceId) && ShellCommands.UnzipExists(deviceId),
-        // Tar (including compressed) uses extract+repack, so it needs both directions of its compression.
-        ArchiveFamily.Tar => ShellCommands.CanReadTar(deviceId, GetTarCompression(fileName))
-            && CanCreateTar(fileName, deviceId),
-        _ => false,
-    };
+    public static bool CanModify(string fileName, string deviceId) => ArchiveEditing.CanModify(fileName, deviceId);
 
     /// <summary>
     /// Throws if <paramref name="archivePath"/> is not a tar-family archive that this device can modify
@@ -189,17 +73,10 @@ public static class ArchiveHelper
 
     /// <summary>
     /// Whether paste/drop/push into <paramref name="path"/> is supported.
-    /// Currently tar-family only (extract+repack); zip stays blocked even when <see cref="CanModify"/> is true.
+    /// Tar-family only (extract+repack); zip is never modified.
     /// Accepts composite archive paths (<c>archive/</c> or <c>archive/member</c>).
     /// </summary>
-    public static bool CanPasteIntoArchive(string path, string deviceId)
-    {
-        if (!ArchivePath.TryParse(path, out var archivePath, out _, deviceId))
-            return false;
-
-        return GetFamily(archivePath) is ArchiveFamily.Tar
-            && CanModify(FileHelper.GetFullName(archivePath), deviceId);
-    }
+    public static bool CanPasteIntoArchive(string path, string deviceId) => ArchiveEditing.CanEditInside(path, deviceId);
 
     /// <summary>
     /// Whether <paramref name="path"/> is a tar archive <em>file</em> (not a composite member path)
@@ -260,59 +137,10 @@ public static class ArchiveHelper
         return !DriveHelper.IsModificationAllowedAt(path, deviceId);
     }
 
-    public static bool IsNavigableArchive(string fileName, string deviceId)
-        => GetFamily(fileName) is not ArchiveFamily.None && CanBrowse(fileName, deviceId);
-
-    /// <summary>Archive-entry names matching <paramref name="query"/>, across archives found under <paramref name="path"/>.
-    /// Filenames only - never reads entry contents.</summary>
-    public static IEnumerable<FileStat> SearchArchiveEntries(string deviceId, string path, string query, CancellationToken cancellationToken)
-    {
-        var archiveFiles = AdbService.FindFilesRecursive(deviceId, path, ArchiveExcludeGlobs, cancellationToken);
-
-        foreach (var archivePath in archiveFiles)
-        {
-            if (cancellationToken.IsCancellationRequested)
-                yield break;
-
-            if (!IsNavigableArchive(FileHelper.GetFullName(archivePath), deviceId))
-                continue;
-
-            ArchiveToc toc;
-            try
-            {
-                toc = ArchiveListing.GetOrFetchToc(deviceId, archivePath, cancellationToken);
-            }
-            catch
-            {
-                continue;
-            }
-
-            foreach (var entry in toc.Entries)
-            {
-                if (cancellationToken.IsCancellationRequested)
-                    yield break;
-
-                var entryName = FileHelper.GetFullName(entry.Path);
-                if (!FileHelper.MatchesSearchQuery(entryName, query))
-                    continue;
-
-                yield return new FileStat(
-                    entryName,
-                    ArchivePath.Join(archivePath, entry.Path),
-                    entry.IsDirectory ? AbstractFile.FileType.Folder : AbstractFile.FileType.File,
-                    false,
-                    entry.IsDirectory ? null : entry.Size,
-                    entry.Modified,
-                    entry.Permissions);
-            }
-        }
-    }
+    public static bool IsNavigableArchive(string fileName, string deviceId) => ArchiveFormats.IsNavigableArchive(fileName, deviceId);
 
     public static bool CanNavigateIntoArchive(string fileFullPath, string fileName, string deviceId, bool isInsideArchive)
-        => !isInsideArchive
-        && !ArchivePath.IsArchivePath(fileFullPath, deviceId)
-        && IsNavigableArchive(fileName, deviceId)
-        && ArchivePath.IsBrowsableArchiveFile(fileFullPath, deviceId);
+        => ArchiveFormats.CanNavigateIntoArchive(fileFullPath, fileName, deviceId, isInsideArchive);
 
     public static string GetArchiveModificationTooltip(string fileName, string deviceId)
         => CanModify(fileName, deviceId)

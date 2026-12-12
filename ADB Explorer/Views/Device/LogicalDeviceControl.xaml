@@ -3,6 +3,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:ADB_Explorer.Controls"
+    xmlns:converters="clr-namespace:ADB_Explorer.Converters"
+    xmlns:coreViewModels="clr-namespace:ADB_Explorer.ViewModels;assembly=ADB_Explorer.Core"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:helpers="clr-namespace:ADB_Explorer.Helpers"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -11,7 +13,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:viewmodels="clr-namespace:ADB_Explorer.ViewModels"
     xmlns:views="clr-namespace:ADB_Explorer.Views"
-    d:DataContext="{d:DesignInstance Type=viewmodels:LogicalDeviceViewModel}"
+    d:DataContext="{d:DesignInstance Type=coreViewModels:LogicalDeviceViewModel}"
     mc:Ignorable="d">
     <ui:CardControl
         ContextMenuOpening="Card_ContextMenuOpening"
@@ -85,19 +87,19 @@
                                     </Style.Triggers>
                                 </Style>
                             </ui:Button.Style>
-                            <ui:FontIcon FontSize="14" Glyph="&#xE711;" />
+                            <controls:FluentIcon FontSize="14" Icon="Dismiss" />
                         </ui:Button>
                         <ui:Button
                             Appearance="Primary"
                             Command="{Binding EditNameCommand.Command}"
                             Style="{StaticResource RestartAppButtonStyle}">
                             <ui:Button.Resources>
-                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="ui:FontIcon">
+                                <Style BasedOn="{StaticResource GlyphFont}" TargetType="controls:FluentIcon">
                                     <Setter Property="FontSize" Value="14" />
-                                    <Setter Property="Glyph" Value="&#xE70F;" />
+                                    <Setter Property="Icon" Value="Edit" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsEditingName}" Value="True">
-                                            <Setter Property="Glyph" Value="&#xE73E;" />
+                                            <Setter Property="Icon" Value="Checkmark" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -116,7 +118,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </ui:Button.ToolTip>
-                            <ui:FontIcon />
+                            <controls:FluentIcon />
                         </ui:Button>
                     </controls:SimpleStackPanel>
                     <TextBlock Grid.Column="1" FlowDirection="LeftToRight">
@@ -162,10 +164,15 @@
                                     </Style.Triggers>
                                 </Style>
                             </Grid.Style>
-                            <ContentPresenter
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Content="{Binding TypeIconContent}" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ContentPresenter.Content>
+                                    <MultiBinding Converter="{x:Static converters:DeviceTypeIconConverter.Instance}">
+                                        <Binding Path="Type" />
+                                        <Binding Path="TypeIcon" />
+                                        <Binding Path="IsQrCodeService" />
+                                    </MultiBinding>
+                                </ContentPresenter.Content>
+                            </ContentPresenter>
                         </Grid>
                         <!--  One column per transport: USB with its negotiated version, Wi-Fi / mDNS with the link speed  -->
                         <controls:SimpleStackPanel
@@ -238,10 +245,10 @@
                             </StackPanel>
                         </controls:SimpleStackPanel>
                     </Grid>
-                    <ui:FontIcon
+                    <controls:FluentIcon
                         Height="24"
                         VerticalAlignment="Top"
-                        Glyph="&#xE7EF;"
+                        Icon="Admin"
                         Style="{StaticResource RootIconStyle}" />
                     <Grid VerticalAlignment="Top">
                         <Grid.Style>
@@ -311,7 +318,7 @@
                     </Border.Style>
                     <controls:AdbMenu>
                         <controls:AdbMenu.Resources>
-                            <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="ui:FontIcon">
+                            <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="controls:FluentIcon">
                                 <Setter Property="FontSize" Value="18" />
                                 <Setter Property="Margin" Value="-5,2" />
                             </Style>
@@ -375,10 +382,10 @@
                                 </Style>
                             </controls:AdbMenuItem.Style>
                             <controls:AdbMenuItem.Header>
-                                <ui:FontIcon
+                                <controls:FluentIcon
                                     Margin="-4,-8"
                                     FontSize="18"
-                                    Glyph="&#xE7EF;"
+                                    Icon="Admin"
                                     Style="{StaticResource GlyphFont}" />
                             </controls:AdbMenuItem.Header>
                             <controls:AdbMenuItem IsEnabled="False">
@@ -468,10 +475,10 @@
                                 </Style>
                             </controls:AdbMenuItem.ItemContainerStyle>
                             <controls:AdbMenuItem.Header>
-                                <ui:FontIcon
+                                <controls:FluentIcon
                                     Margin="-4,-8"
                                     FontSize="18"
-                                    Glyph="&#xE777;"
+                                    Icon="ArrowCounterclockwise"
                                     Style="{StaticResource GlyphFont}" />
                             </controls:AdbMenuItem.Header>
                         </controls:AdbMenuItem>
@@ -489,10 +496,10 @@
                                 </Style>
                             </controls:AdbMenuItem.Style>
                             <controls:AdbMenuItem.Header>
-                                <ui:FontIcon
+                                <controls:FluentIcon
                                     Margin="-4,-8,-6,-8"
                                     FontSize="18"
-                                    Glyph="&#xE711;"
+                                    Icon="Dismiss"
                                     Style="{StaticResource GlyphFont}" />
                             </controls:AdbMenuItem.Header>
                         </controls:AdbMenuItem>
@@ -510,10 +517,10 @@
                                 </Style>
                             </controls:AdbMenuItem.Style>
                             <controls:AdbMenuItem.Header>
-                                <ui:FontIcon
+                                <controls:FluentIcon
                                     Margin="-4,-8"
                                     FontSize="18"
-                                    Glyph="&#xE67A;"
+                                    Icon="Firmware"
                                     Style="{StaticResource GlyphFont}" />
                             </controls:AdbMenuItem.Header>
                         </controls:AdbMenuItem>

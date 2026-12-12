@@ -264,7 +264,7 @@ public partial class CopyPasteService
         string sourcePath,
         string targetPath,
         int conflictCount,
-        IReadOnlyList<FileMergeHelper.ConflictComparisonInfo> comparisons,
+        IReadOnlyList<ConflictComparisonInfo> comparisons,
         string? deviceId = null)
     {
         string destination = FileHelper.GetFullName(targetPath);

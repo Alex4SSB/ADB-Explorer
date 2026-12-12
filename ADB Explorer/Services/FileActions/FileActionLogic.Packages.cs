@@ -138,8 +138,7 @@ internal static partial class FileActionLogic
 
         Data.FileActions.ListingInProgress = true;
 
-        var version = Data.ActiveDevice.AndroidVersion;
-        var packageTask = Task.Run(() => ShellFileOperation.GetPackages(Data.ActiveDevice, Data.Settings.ShowSystemPackages, version is not null && version >= AdbExplorerConst.MIN_PKG_UID_ANDROID_VER), cancellationToken);
+        var packageTask = Task.Run(() => ShellFileOperation.GetPackages(Data.ActiveDevice, Data.Settings.ShowSystemPackages), cancellationToken);
 
         packageTask.ContinueWith((t) =>
         {

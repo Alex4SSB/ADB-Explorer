@@ -266,19 +266,6 @@ public static class FileMergeHelper
         return AreIdenticalForMerge(source.Size, srcUtc, dest.Size, dest.MtimeUtc);
     }
 
-    /// <summary>
-    /// Side-by-side source/destination metadata for the per-file conflict grid.
-    /// <see cref="Name"/> is relative to the transfer target (may include nested path segments).
-    /// </summary>
-    public readonly record struct ConflictComparisonInfo(
-        string Name,
-        bool IsDirectory,
-        long? SourceSize,
-        DateTime? SourceMtimeUtc,
-        long? DestSize,
-        DateTime? DestMtimeUtc,
-        bool IsIdentical);
-
     public readonly record struct MergeOutcome<T>(
         IReadOnlyList<T> Items,
         IReadOnlySet<string> ReplaceRelativePaths,
@@ -447,7 +434,7 @@ public static class FileMergeHelper
                 if (item.IsFileSystem || !item.IsFolder)
                     return index;
 
-                root = new SyncFile(item, includeContent: true);
+                root = SyncFile.FromShell(item, includeContent: true);
             }
             catch
             {

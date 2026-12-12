@@ -19,10 +19,10 @@
         <Style
             x:Key="FileOpFileNameFolderIconStyle"
             BasedOn="{StaticResource GlyphFont}"
-            TargetType="ui:FontIcon">
+            TargetType="controls:FluentIcon">
             <Setter Property="Margin" Value="0,0,4,0" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="Glyph" Value="&#xE8b7;" />
+            <Setter Property="Icon" Value="Folder" />
         </Style>
 
         <Style x:Key="FileOpFileNamesTextBlockStyle" TargetType="TextBlock">
@@ -92,22 +92,22 @@
 
         <!--  Shown briefly for operations still within their post-completion grace period  -->
         <DataTemplate x:Key="CompactCompletedProgressTemplate">
-            <ui:FontIcon
+            <controls:FluentIcon
                 Width="20"
                 Height="20"
                 Margin="4,0"
                 FontSize="16"
                 Foreground="{DynamicResource NewDeviceAltBorder}"
-                Glyph="&#xF13E;" />
+                Icon="StatusCheckmark" />
         </DataTemplate>
         <DataTemplate x:Key="CompactFailedOrCanceledProgressTemplate">
-            <ui:FontIcon
+            <controls:FluentIcon
                 Width="20"
                 Height="20"
                 Margin="4,0"
                 FontSize="16"
                 Foreground="{DynamicResource TrashDriveAltBorder}"
-                Glyph="&#xF13D;" />
+                Icon="StatusDismiss" />
         </DataTemplate>
 
         <helpers:FileOpProgressTemplateSelector
@@ -125,7 +125,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition />
                 </Grid.ColumnDefinitions>
-                <ui:FontIcon Style="{StaticResource FileOpFileNameFolderIconStyle}" />
+                <controls:FluentIcon Style="{StaticResource FileOpFileNameFolderIconStyle}" />
                 <emoji:TextBlock Grid.Column="1" Style="{StaticResource FileOpFileNamesTextBlockStyle}" />
             </Grid>
         </DataTemplate>

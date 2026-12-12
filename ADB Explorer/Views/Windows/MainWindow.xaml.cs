@@ -209,7 +209,7 @@ public partial class MainWindow : INavigationWindow
         AdbHelper.CurrentAdbState.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(AdbState.Status)
-                && AdbHelper.CurrentAdbState.Status is AdbHelper.AdbStatus.Valid)
+                && AdbHelper.CurrentAdbState.Status is AdbStatus.Valid)
             {
                 TryCompleteAdbDependentInitialization();
             }
@@ -224,7 +224,7 @@ public partial class MainWindow : INavigationWindow
         if (Data.DevicesObject is not null)
             return;
 
-        if (AdbHelper.CurrentAdbState.Status is not AdbHelper.AdbStatus.Valid)
+        if (AdbHelper.CurrentAdbState.Status is not AdbStatus.Valid)
             return;
 
         Data.DevicesObject = new();

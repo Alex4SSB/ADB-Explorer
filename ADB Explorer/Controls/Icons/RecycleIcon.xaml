@@ -2,24 +2,25 @@
     x:Class="ADB_Explorer.Controls.RecycleIcon"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:ADB_Explorer.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Style="{StaticResource MenuHostedIconControlStyle}"
     mc:Ignorable="d">
     <UserControl.Resources>
-        <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="ui:FontIcon" />
+        <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="controls:FluentIcon" />
     </UserControl.Resources>
     <Grid>
-        <ui:FontIcon Glyph="&#xE74D;" />
-        <ui:FontIcon
+        <controls:FluentIcon Icon="Delete" />
+        <controls:FluentIcon
             Margin="0,0,-26,-15"
             d:Foreground="#4CC2FF"
             FontSize="20"
-            Glyph="&#xF143;">
-            <ui:FontIcon.Style>
+            Icon="SyncSmall">
+            <controls:FluentIcon.Style>
                 <StaticResource ResourceKey="IconAccentGlyphStyle" />
-            </ui:FontIcon.Style>
-        </ui:FontIcon>
+            </controls:FluentIcon.Style>
+        </controls:FluentIcon>
     </Grid>
 </UserControl>

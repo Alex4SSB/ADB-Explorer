@@ -354,7 +354,7 @@ public partial class CopyPasteService
         if (isAppDrive)
         {
             if (!IsSelf && FileHelper.AllFilesAreApks(DragFiles))
-                DragBitmap = DefaultAndroidPackageIcon.Bitmap;
+                DragBitmap = DefaultAndroidPackageIcon.Bitmap.ToBitmapSource();
         }
         else if (FilesDragImage() is { } image)
         {

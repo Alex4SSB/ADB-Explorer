@@ -1,0 +1,295 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.DeviceCard"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:core="using:ADB_Explorer.ViewModels"
+    xmlns:icons="using:ADB_Explorer.Models.Icons"
+    xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    Width="250"
+    Margin="5"
+    x:DataType="core:LogicalDeviceViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border#Card">
+            <Setter Property="Background" Value="{DynamicResource AppRowHoverBackground}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+        <Style Selector="Border#Card:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AppDividerBrush}" />
+        </Style>
+        <!--  Small value under a header icon (USB version, link speed, battery level, Android version)  -->
+        <Style Selector="TextBlock.caption">
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <Style Selector="StackPanel.headerIcon > Panel">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <!--  The action bar's items: flat icon buttons, as the Windows app's outlined menu  -->
+        <!--  Inset from the outline, so the hover doesn't reach it (as WPF UI's menu items)  -->
+        <Style Selector="Button.action">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="{DynamicResource AppRowCornerRadius}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.small">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border x:Name="Card">
+        <StackPanel>
+            <!--  Name row: status badge, name (or its editor), edit buttons  -->
+            <Grid Margin="0,4" ColumnDefinitions="Auto,*,Auto">
+                <Panel VerticalAlignment="Center">
+                    <c:VectorIconView
+                        Margin="0,0,6,0"
+                        Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                        Icon="{x:Static icons:VectorIcons.WarningFilled}"
+                        IsVisible="{Binding Status, Converter={x:Static m:DeviceCardConverters.IsUnauthorized}}"
+                        Size="16"
+                        ToolTip.Tip="{Binding Tooltip}" />
+                    <c:AppIconView
+                        Margin="0,0,6,0"
+                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                        Icon="DismissCircleFilled"
+                        IsVisible="{Binding Status, Converter={x:Static m:DeviceCardConverters.IsOffline}}"
+                        Size="16"
+                        ToolTip.Tip="{Binding Tooltip}" />
+                    <c:ComposedIconView
+                        Margin="0,-2,6,0"
+                        Icon="{x:Static icons:ComposedIcons.PhoneLock}"
+                        IsVisible="{Binding Status, Converter={x:Static m:DeviceCardConverters.IsLocked}}"
+                        Size="20"
+                        ToolTip.Tip="{Binding Tooltip}" />
+                </Panel>
+
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding !IsEditingName}"
+                    TextWrapping="Wrap">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{x:Static m:DeviceCardConverters.DisplayName}">
+                            <Binding Path="Name" />
+                            <Binding Path="Status" />
+                            <Binding Path="Type" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+                <TextBox
+                    x:Name="NameBox"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding IsEditingName}"
+                    KeyDown="OnNameBoxKeyDown"
+                    Text="{Binding EditedName}" />
+
+                <StackPanel
+                    Grid.Column="2"
+                    Margin="8,0,0,0"
+                    Orientation="Horizontal"
+                    Spacing="2">
+                    <Button
+                        Classes="small accent"
+                        Command="{Binding ClearNameCommand.Command}"
+                        IsVisible="{Binding IsEditingName}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_CLEAR}">
+                        <c:AppIconView Icon="Dismiss" Size="14" />
+                    </Button>
+                    <Button
+                        Classes="small accent"
+                        Command="{Binding EditNameCommand.Command}"
+                        IsVisible="{Binding !IsEditingName}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_MENU_EDIT}">
+                        <c:AppIconView Icon="Edit" Size="14" />
+                    </Button>
+                    <Button
+                        Classes="small accent"
+                        Command="{Binding EditNameCommand.Command}"
+                        IsVisible="{Binding IsEditingName}"
+                        ToolTip.Tip="{x:Static strings:Resources.S_MENU_SAVE_CHANGES}">
+                        <c:AppIconView Icon="Checkmark" Size="14" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <Separator Margin="0,4,0,8" />
+
+            <!--  Header icons: connections (or the device type), root, battery, Android version  -->
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <ContentControl
+                    Width="28"
+                    Height="28"
+                    VerticalAlignment="Top"
+                    IsVisible="{Binding !ShowsConnectionIcons}"
+                    ToolTip.Tip="{Binding Tooltip}">
+                    <ContentControl.Content>
+                        <MultiBinding Converter="{x:Static m:DeviceCardConverters.TypeIcon}">
+                            <Binding Path="Type" />
+                            <Binding Path="TypeIcon" />
+                        </MultiBinding>
+                    </ContentControl.Content>
+                </ContentControl>
+
+                <!--  One column per transport: USB with its negotiated version, Wi-Fi / mDNS with the link speed  -->
+                <StackPanel
+                    IsVisible="{Binding ShowsConnectionIcons}"
+                    Orientation="Horizontal"
+                    Spacing="10">
+                    <StackPanel
+                        Classes="headerIcon"
+                        IsVisible="{Binding HasUsbConnection}"
+                        ToolTip.Tip="{Binding Tooltip}">
+                        <Panel>
+                            <c:VectorIconView Icon="{x:Static icons:VectorIcons.UsbDevice}" Size="28" />
+                        </Panel>
+                        <TextBlock Classes="caption" Text="{Binding UsbVersion}" />
+                    </StackPanel>
+                    <StackPanel Classes="headerIcon" IsVisible="{Binding HasWifiConnection}">
+                        <Panel ToolTip.Tip="{x:Static strings:Resources.S_TYPE_WIFI}">
+                            <c:VectorIconView
+                                Icon="{x:Static icons:VectorIcons.Wifi}"
+                                IsVisible="{Binding !HasMdnsConnection}"
+                                Size="24" />
+                            <c:ComposedIconView
+                                Icon="{x:Static icons:ComposedIcons.WifiSearch}"
+                                IsVisible="{Binding HasMdnsConnection}"
+                                Size="24" />
+                        </Panel>
+                        <TextBlock Classes="caption" Text="{Binding WifiLinkSpeed}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <c:AppIconView
+                    Height="24"
+                    VerticalAlignment="Top"
+                    Icon="Admin"
+                    Opacity="{Binding Root, Converter={x:Static m:DeviceCardConverters.RootOpacity}}"
+                    Size="18"
+                    ToolTip.Tip="{Binding Root, Converter={x:Static m:DeviceCardConverters.RootTooltip}}">
+                    <c:AppIconView.IsVisible>
+                        <MultiBinding Converter="{x:Static m:DeviceCardConverters.RootShown}">
+                            <Binding Path="Root" />
+                            <Binding Path="Status" />
+                        </MultiBinding>
+                    </c:AppIconView.IsVisible>
+                </c:AppIconView>
+
+                <StackPanel
+                    Classes="headerIcon"
+                    VerticalAlignment="Top"
+                    ToolTip.Tip="{Binding Battery.CompactStateString}">
+                    <StackPanel.IsVisible>
+                        <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryShown}">
+                            <Binding Path="Status" />
+                            <Binding Path="Battery.ChargeState" />
+                        </MultiBinding>
+                    </StackPanel.IsVisible>
+                    <Panel>
+                        <c:VectorIconView Size="24">
+                            <c:VectorIconView.Icon>
+                                <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryIcon}">
+                                    <Binding Path="Battery.Level" />
+                                    <Binding Path="Battery.ChargeState" />
+                                </MultiBinding>
+                            </c:VectorIconView.Icon>
+                            <c:VectorIconView.Foreground>
+                                <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryBrush}">
+                                    <Binding Path="Battery.FullyCharged" />
+                                    <Binding Path="Battery.BatteryLow" />
+                                </MultiBinding>
+                            </c:VectorIconView.Foreground>
+                        </c:VectorIconView>
+                    </Panel>
+                    <TextBlock Classes="caption" Text="{Binding Battery.LevelString}" />
+                </StackPanel>
+
+                <StackPanel
+                    Classes="headerIcon"
+                    VerticalAlignment="Top"
+                    ToolTip.Tip="{Binding AndroidVersionString, Converter={x:Static m:DeviceCardConverters.AndroidTooltip}}">
+                    <StackPanel.IsVisible>
+                        <MultiBinding Converter="{x:Static m:DeviceCardConverters.AndroidShown}">
+                            <Binding Path="AndroidVersion" />
+                            <Binding Path="Status" />
+                        </MultiBinding>
+                    </StackPanel.IsVisible>
+                    <Panel>
+                        <c:VectorIconView Icon="{x:Static icons:VectorIcons.AndroidHead}" Size="24" />
+                    </Panel>
+                    <TextBlock Classes="caption" Text="{Binding AndroidVersion}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!--  Actions, then Browse; Browse drops to a row of its own when it doesn't fit  -->
+            <WrapPanel Margin="0,10,0,4" ItemSpacing="22" LineSpacing="8">
+                <Border
+                    x:Name="ActionBar"
+                    Padding="1,3"
+                    BorderBrush="{DynamicResource AppDividerBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource ControlCornerRadius}">
+                    <Border.IsVisible>
+                        <MultiBinding Converter="{x:Static m:DeviceCardConverters.ActionsShown}">
+                            <Binding Path="Status" />
+                            <Binding Path="RemoveCommand.IsEnabled" />
+                        </MultiBinding>
+                    </Border.IsVisible>
+                    <StackPanel Orientation="Horizontal">
+                        <Button
+                            Classes="action flat"
+                            Click="OnRootClick"
+                            IsVisible="{Binding Status, Converter={x:Static m:DeviceCardConverters.IsOk}}"
+                            ToolTip.Tip="{x:Static strings:Resources.S_ROOT_FORBID_TITLE}">
+                            <c:AppIconView Icon="Admin" Size="18" />
+                        </Button>
+                        <Button
+                            Classes="action flat"
+                            Click="OnRebootClick"
+                            IsVisible="{Binding Status, Converter={x:Static m:DeviceCardConverters.IsOk}}"
+                            ToolTip.Tip="{x:Static strings:Resources.S_DEVICE_REBOOT_TITLE}">
+                            <c:AppIconView Icon="ArrowCounterclockwise" Size="18" />
+                        </Button>
+                        <Button
+                            Classes="action flat"
+                            Command="{Binding RemoveCommand.Command}"
+                            IsVisible="{Binding RemoveCommand.IsEnabled}"
+                            ToolTip.Tip="{Binding RemoveCommand.Description}">
+                            <c:AppIconView Icon="Dismiss" Size="18" />
+                        </Button>
+                        <Button
+                            Classes="action flat"
+                            Command="{Binding SideloadCommand.Command}"
+                            IsVisible="{Binding SideloadCommand.IsEnabled}"
+                            ToolTip.Tip="{x:Static strings:Resources.S_REBOOT_SIDELOAD}">
+                            <c:AppIconView Icon="Firmware" Size="18" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <Button
+                    Classes="accent"
+                    Command="{Binding BrowseCommand.Command}"
+                    Content="{x:Static strings:Resources.S_BUTTON_BROWSE}"
+                    IsVisible="{Binding BrowseCommand.IsEnabled}" />
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

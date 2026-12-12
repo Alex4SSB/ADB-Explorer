@@ -2,133 +2,14 @@
 
 public static partial class DeviceHelper
 {
-    public static DeviceStatus GetStatus(string status) => status switch
-    {
-        "device" or "recovery" or "sideload" => DeviceStatus.Ok,
-        "offline" => DeviceStatus.Offline,
-        "unauthorized" or "authorizing" => DeviceStatus.Unauthorized,
-        _ => throw new NotImplementedException(),
-    };
+    public static DeviceStatus GetStatus(string status) => DeviceParsing.GetStatus(status);
 
-    public static DeviceType GetType(string id, string status)
-    {
-        if (status == "recovery")
-            return DeviceType.Recovery;
+    public static DeviceType GetType(string id, string status) => DeviceParsing.GetType(id, status);
 
-        if (status == "sideload")
-            return DeviceType.Sideload;
+    public static string ParseDeviceName(string model, string device) => DeviceParsing.ParseDeviceName(model, device);
 
-        if (id.Contains("._adb-tls-"))
-            return DeviceType.Service;
-        if (id.Contains(':'))
-        {
-            return AdbExplorerConst.LOOPBACK_ADDRESSES.Contains(id.Split(':')[0])
-                ? DeviceType.WSA
-                : DeviceType.Remote;
-        }
-
-        return id.Contains("emulator")
-            ? DeviceType.Emulator
-            : DeviceType.Local;
-    }
-
-    public static string ParseDeviceName(string model, string device)
-    {
-        var name = string.IsNullOrEmpty(model) ? device : model;
-
-        return name.Replace('_', ' ');
-    }
-
-    /// <summary>Extracts the serial from an mDNS name like <c>adb-SERIAL-xYz123._adb-tls-connect._tcp</c>.</summary>
-    public static string ParseMdnsSerial(string id)
-    {
-        var baseId = id.Split('.')[0];
-        if (!baseId.StartsWith("adb-", StringComparison.Ordinal))
-            return baseId;
-
-        var withoutPrefix = baseId["adb-".Length..];
-        var lastDash = withoutPrefix.LastIndexOf('-');
-        return lastDash > 0 ? withoutPrefix[..lastDash] : withoutPrefix;
-    }
-
-    public static bool EvaluateDevicePredicate(DeviceViewModel device, Devices devicesObject)
-    {
-        if (devicesObject is null)
-            return false;
-        // The mDNS device cannot hide itself when in a listview
-        if (device is MdnsDeviceViewModel)
-            return !AdbService.IsMdnsDisabledByUser;
-
-        // current device cannot be hidden
-        if (device is LogicalDeviceViewModel { IsOpen: true })
-            return true;
-
-        // if a logical service is offline, and we have one of its services - hide the logical service
-        if (device is LogicalDeviceViewModel && device.Type is DeviceType.Service && device.Status is DeviceStatus.Offline)
-            return devicesObject.ServiceDeviceViewModels.All(s => s.IpAddress != device.IpAddress);
-
-        if (device is HistoryDeviceViewModel hist)
-        {
-            // if there's any device with the IP of a history device - hide the history device
-            return Data.Settings.SaveDevices && !devicesObject.LogicalDeviceViewModels.Any(logical => logical.IpAddress == hist.IpAddress || logical.IpAddress == hist.HostName)
-                    && !devicesObject.ServiceDeviceViewModels.Any(service => service.IpAddress == hist.IpAddress || service.IpAddress == hist.HostName);
-        }
-
-        if (device is ServiceDeviceViewModel service)
-        {
-            // connect services are always hidden
-            if (service.ConnectionKind is ServiceConnectionKind.Connect)
-                return false;
-
-            // if there's any online logical device with the IP of a pairing service - hide the pairing service
-            if (devicesObject.LogicalDeviceViewModels.Any(logical => logical.Status is not DeviceStatus.Offline && logical.IpAddress == service.IpAddress))
-                return false;
-
-            // if there's any QR service with the IP of a code pairing service - hide the code pairing service
-            if (service.MdnsType is ServiceDevice.PairingMode.PairingCode
-                && devicesObject.ServiceDeviceViewModels.Any(qr => qr.MdnsType is ServiceDevice.PairingMode.QrCode
-                                                          && qr.IpAddress == service.IpAddress))
-                return false;
-        }
-
-        if (device is WsaPkgDeviceViewModel wsaPkg)
-        {
-            // if WSA is not installed - hide it
-            if (wsaPkg.Status is DeviceStatus.Offline)
-                return false;
-
-            // if an online logical WSA device exists, the WSA package is hidden
-            if (devicesObject.LogicalDeviceViewModels.Any(logical => logical.Type is DeviceType.WSA && logical.Status is not DeviceStatus.Offline))
-                return false;
-        }
-
-        if (device is EmulatorPackageDeviceViewModel emuPkg)
-        {
-            if (!Data.Settings.EnableEmulatorDiscovery)
-                return false;
-
-            if (emuPkg.Status is DeviceStatus.Offline)
-                return false;
-
-            if (devicesObject.LogicalDeviceViewModels.Any(logical =>
-                    logical.Type is DeviceType.Emulator
-                    && logical.Status is not DeviceStatus.Offline
-                    && EmulatorMatchesPackage(logical, emuPkg)))
-                return false;
-        }
-
-        // if there's an offline WSA device - hide it
-        if (device is LogicalDeviceViewModel { Type: DeviceType.WSA, Status: DeviceStatus.Offline })
-            return false;
-
-        if (device is LogicalDeviceViewModel logicalDev && logicalDev.Type is not DeviceType.Emulator)
-        {
-            // if there are multiple logical devices of the same model, display their ID instead
-            logicalDev.UseIdForName = devicesObject.LogicalDeviceViewModels.Count(dev => dev.Device.Name.Equals(logicalDev.Device.Name) && dev.IpAddress != logicalDev.IpAddress) > 1;
-        }
-
-        return true;
-    }
+    public static string ParseMdnsSerial(string id) => DeviceParsing.ParseMdnsSerial(id);
+    public static bool EvaluateDevicePredicate(DeviceViewModel device, Devices devicesObject) => Devices.IsShown(device, devicesObject);
 
     public static readonly Predicate<DeviceViewModel> DevicePredicate = device => EvaluateDevicePredicate(device, Data.DevicesObject);
 
@@ -148,72 +29,6 @@ public static partial class DeviceHelper
         collectionView.Filter = new(DevicesFilter);
         collectionView.SortDescriptions.Clear();
         collectionView.SortDescriptions.Add(new SortDescription(nameof(DeviceViewModel.Type), ListSortDirection.Ascending));
-    }
-
-    public static void UpdateDevicesBatInfo(CancellationToken cancellationToken)
-    {
-        var active = Data.ActiveDevice;
-        active?.UpdateBattery(cancellationToken);
-
-        if (DateTime.Now - Data.DevicesObject.LastUpdate <= AdbExplorerConst.BATTERY_UPDATE_INTERVAL && Data.CurrentPage.Value != typeof(DevicesPage))
-            return;
-
-        var items = Data.DevicesObject.LogicalDeviceViewModels.Where(device => device.ID != active?.ID).ToList();
-        foreach (var item in items)
-        {
-            item.UpdateBattery(cancellationToken);
-        }
-
-        Data.DevicesObject.LastUpdate = DateTime.Now;
-    }
-
-    private static int _linksRefreshing;
-
-    /// <summary>Reads all devices' Wi-Fi rates and MTP state at once, off the poll; skipped while the previous round still runs.</summary>
-    public static void UpdateDevicesLinks()
-    {
-        if (Interlocked.Exchange(ref _linksRefreshing, 1) == 1)
-            return;
-
-        // Snapshot on the UI thread, where UIList changes
-        List<LogicalDeviceViewModel> devices = [];
-        App.SafeInvoke(() => devices = Data.DevicesObject.LogicalDeviceViewModels.ToList());
-
-        Task.Run(() =>
-        {
-            try
-            {
-                Parallel.ForEach(devices, device =>
-                {
-                    device.RefreshWifiSpeeds();
-                    device.RefreshMtp();
-                });
-            }
-            finally
-            {
-                Volatile.Write(ref _linksRefreshing, 0);
-            }
-        });
-    }
-
-    public static void UpdateDevicesRootAccess()
-    {
-        var devices = Data.DevicesObject.LogicalDeviceViewModels
-            .Where(d => d.Status is DeviceStatus.Ok && d.Root is RootStatus.Unchecked && d.IsShellIdentityStale())
-            .ToList();
-        foreach (var device in devices)
-        {
-            var identity = AdbService.GetShellIdentity(device.ID);
-            bool root = identity?.IsRoot ?? false;
-            bool rootDisabled = Data.DevicesObject.RootDevices.Contains(device.ID);
-            App.SafeInvoke(() =>
-            {
-                device.SetShellIdentity(identity);
-                device.SetRootStatus(root ? RootStatus.Enabled
-                    : rootDisabled ? RootStatus.Disabled
-                        : RootStatus.Unchecked);
-            });
-        }
     }
 
     /// <summary>Devices of past file ops, so a reconnecting device gets its old object (and its ops) back.</summary>
@@ -324,13 +139,7 @@ public static partial class DeviceHelper
 
         if (Data.DevicesObject.Current is null)
         {
-            var available = devices.ToList();
-            if (available.Count == 1)
-                device = available[0];
-            else if (string.IsNullOrEmpty(Data.Settings.LastDevice))
-                device = available.FirstOrDefault();
-            else
-                device = available.FirstOrDefault(d => d.Name == Data.Settings.LastDevice);
+            device = Devices.PickDeviceToOpen(devices.ToList());
         }
         else
             device = Data.DevicesObject.Current;
@@ -372,9 +181,7 @@ public static partial class DeviceHelper
         // Props (getprop) is needed by CombineDisplayNames (BrandName) and SetAndroidVersion.
         // AdbFeatures is needed for sync/list size capability checks.
         // GetInternalStorage (readlink) is independent and updates the internal drive path.
-        var propsTask = Task.Run(device.LoadProps);
-        var featuresTask = Task.Run(() => device.AdbFeatures);
-        var shellTask = Task.Run(() => device.GetOrLoadShellIdentity());
+        var detailsTask = device.LoadOpenDetailsAsync();
 
         internalDrive.UpdateInternalStorage(device.ID);
 
@@ -385,9 +192,7 @@ public static partial class DeviceHelper
         // Suspend until Props is loaded without blocking the UI thread.
         // CombineDisplayNames and DriveViewNav must run after Props so that
         // BrandName and CurrentDisplayNames are populated before breadcrumbs render.
-        await propsTask;
-        await featuresTask;
-        await shellTask;
+        await detailsTask;
 
         // Not Data.DevicesObject.Current - this tab's own device never changes underneath it, and
         // checking the app-wide current device would abandon this tab whenever another one opened

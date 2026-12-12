@@ -18,7 +18,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />
             </Grid.ColumnDefinitions>
-            <ui:FontIcon
+            <local:FluentIcon
                 x:Name="Icon"
                 Margin="0,8,12,0"
                 VerticalAlignment="Top"
@@ -73,7 +73,7 @@
                         </Style.Triggers>
                     </Style>
                 </ui:Button.Style>
-                <ui:FontIcon FontSize="16" Glyph="&#xF0E3;" />
+                <local:FluentIcon FontSize="16" Icon="ClipboardText" />
             </ui:Button>
         </Grid>
     </local:SimpleStackPanel>

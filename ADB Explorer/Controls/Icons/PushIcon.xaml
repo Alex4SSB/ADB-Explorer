@@ -10,7 +10,7 @@
     Style="{StaticResource MenuHostedIconControlStyle}"
     mc:Ignorable="d">
     <UserControl.Resources>
-        <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="ui:FontIcon" />
+        <Style BasedOn="{StaticResource DisabledGlyphStyle}" TargetType="controls:FluentIcon" />
     </UserControl.Resources>
     <Viewbox Stretch="Uniform">
         <controls:SimpleStackPanel
@@ -20,15 +20,15 @@
             FlowDirection="LeftToRight"
             Orientation="Horizontal"
             Spacing="{Binding Spacing}">
-            <ui:FontIcon FontSize="18" Glyph="&#xE8EA;" />
-            <ui:FontIcon
+            <controls:FluentIcon FontSize="18" Icon="Phone" />
+            <controls:FluentIcon
                 d:Foreground="#4CC2FF"
                 FontSize="14"
-                Glyph="&#xE973;">
-                <ui:FontIcon.Style>
+                Icon="ChevronLeft">
+                <controls:FluentIcon.Style>
                     <StaticResource ResourceKey="IconAccentGlyphStyle" />
-                </ui:FontIcon.Style>
-            </ui:FontIcon>
+                </controls:FluentIcon.Style>
+            </controls:FluentIcon>
         </controls:SimpleStackPanel>
     </Viewbox>
 </UserControl>
