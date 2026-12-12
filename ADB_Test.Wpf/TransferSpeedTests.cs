@@ -509,7 +509,7 @@ public class TransferSpeedTests
         var serials = (Environment.GetEnvironmentVariable("ADBX_SPEED_SERIALS") ?? "")
             .Split(';', StringSplitOptions.RemoveEmptyEntries);
 
-        var online = new AdbClient().GetDevices().Where(d => d.State == DeviceState.Online).ToList();
+        var online = OnlineDevices(serials);
         var devices = serials.Select(s => online.FirstOrDefault(d => d.Serial == s)).ToList();
         if (devices.Count < 2 || devices.Any(d => d.Serial is null))
         {
@@ -581,7 +581,7 @@ public class TransferSpeedTests
         var serials = (Environment.GetEnvironmentVariable("ADBX_SPEED_SERIALS") ?? "")
             .Split(';', StringSplitOptions.RemoveEmptyEntries);
 
-        var online = new AdbClient().GetDevices().Where(d => d.State == DeviceState.Online).ToList();
+        var online = OnlineDevices(serials);
         var devices = serials.Select(s => online.FirstOrDefault(d => d.Serial == s)).Where(d => d.Serial is not null).ToList();
         if (devices.Count == 0)
         {
@@ -649,7 +649,7 @@ public class TransferSpeedTests
         var serials = (Environment.GetEnvironmentVariable("ADBX_SPEED_SERIALS") ?? "")
             .Split(';', StringSplitOptions.RemoveEmptyEntries);
 
-        var online = new AdbClient().GetDevices().Where(d => d.State == DeviceState.Online).ToList();
+        var online = OnlineDevices(serials);
         var devices = serials.Select(s => online.FirstOrDefault(d => d.Serial == s)).ToList();
         // Wi-Fi is optional: without it, the plan picks between adb-USB and MTP alone
         if (devices.Count == 0 || devices[0]?.Serial is null)
@@ -846,7 +846,7 @@ public class TransferSpeedTests
     public void Push_SharedStorage_Concurrency()
     {
         var serials = (Environment.GetEnvironmentVariable("ADBX_SPEED_SERIALS") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
-        var online = new AdbClient().GetDevices().Where(d => d.State == DeviceState.Online).ToList();
+        var online = OnlineDevices(serials);
         var devices = serials.Select(s => online.FirstOrDefault(d => d.Serial == s)).ToList();
         if (devices.Count != 2 || devices.Any(d => d?.Serial is null))
         {
@@ -1597,6 +1597,10 @@ public class TransferSpeedTests
             return false;
         }
     }
+
+    /// <summary>The adb server's online devices, or none when ADBX_SPEED_SERIALS names none, so CI without adb skips.</summary>
+    private static List<DeviceData> OnlineDevices(string[] serials)
+        => serials.Length == 0 ? [] : [.. new AdbClient().GetDevices().Where(d => d.State == DeviceState.Online)];
 
     private static string? ResolveSingleDeviceId()
     {
