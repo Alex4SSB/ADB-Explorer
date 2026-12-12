@@ -126,7 +126,9 @@ jobs:
             -o APT::FTPArchive::Release::Codename=beta \
             -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
             -o APT::FTPArchive::Release::Components=main \
-            release dists/beta > dists/beta/Release
+            release dists/beta > ../Release
+          # Written outside first, so Release doesn't list itself
+          mv ../Release dists/beta/Release
 
           export GNUPGHOME="$(mktemp -d)"
           printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
