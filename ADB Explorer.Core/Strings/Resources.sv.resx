@@ -1402,7 +1402,7 @@ Hjälp oss att översätta appen till ditt språk på Weblate.</value>
     <value>Det gick inte att hitta ADB i systemets PATH. Använd ”{0}” för att hitta det.</value>
   </data>
   <data name="S_ADB_PATH_INVALID" xml:space="preserve">
-    <value>Den angivna sökvägen {0} är antingen en Windows-genväg eller en UNC-sökväg (fjärrsökväg), vilket inte tillåts.</value>
+    <value>Den angivna sökvägen {0} är en genväg, länk eller fjärrsökväg (UNC), vilket inte tillåts.</value>
   </data>
   <data name="S_ADB_COMPROMISED" xml:space="preserve">
     <value>Det går inte att verifiera att den angivna körbara filen är ADB. Hämta endast officiella Android Platform Tools från Google.</value>
@@ -1847,5 +1847,11 @@ Otillåtna tecken ersätts med motsvarande fullbreddstecken (? blir ？), styrte
   </data>
   <data name="S_FILE_EXPLORER" xml:space="preserve">
     <value>Utforskaren</value>
+  </data>
+  <data name="S_SETTINGS_ANIMATION" xml:space="preserve">
+    <value>Inaktivera animeringar</value>
+  </data>
+  <data name="S_DEVICE_UNREACHABLE" xml:space="preserve">
+    <value>Ingen respons från {0}. Kontrollera att enheten är ansluten till samma nätverk och att adressen stämmer.</value>
   </data>
 </root>
