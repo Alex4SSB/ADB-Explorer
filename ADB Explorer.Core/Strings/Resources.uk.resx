@@ -1481,7 +1481,7 @@ ADB доступний як частина Android SDK Platform Tools.
     <value>Неможливо знайти ADB із системного шляху "PATH". Будь ласка, використовуйте "{0}", щоб виявити його.</value>
   </data>
   <data name="S_ADB_PATH_INVALID" xml:space="preserve">
-    <value>Зазначений шлях {0} є або ярлик Windows, або UNC (віддалений шлях), що неприпустимо.</value>
+    <value>Вказаний шлях {0} є ярлик, посилання або віддалений (UNC) шлях, що неприпустимо.</value>
   </data>
   <data name="S_ADB_COMPROMISED" xml:space="preserve">
     <value>Наданий виконуваний файл неможливо перевірити як ADB. Переконайтеся, що ви завантажуєте лише офіційні інструменти платформи Android від Google.</value>
@@ -1842,5 +1842,11 @@ ADB доступний як частина Android SDK Platform Tools.
   </data>
   <data name="S_MTP_NO_STORAGE" xml:space="preserve">
     <value>MTP: розблокуйте телефон або переведіть його USB-режим у режим передачі файлів</value>
+  </data>
+  <data name="S_DEVICE_UNREACHABLE" xml:space="preserve">
+    <value>Немає відповіді від {0}. Перевірте, чи пристрій підключено до тієї ж мережі, і чи адреса правильна.</value>
+  </data>
+  <data name="S_SETTINGS_ANIMATION" xml:space="preserve">
+    <value>Вимкнути анімацію</value>
   </data>
 </root>
