@@ -750,8 +750,8 @@ public class FileAction : ObservableObject
     /// <summary>Whether running the action opens a dialog first (a picker or a confirmation).</summary>
     public Func<bool>? OpensDialog { get; init; }
 
-    /// <summary>Menu and tooltip text: the description, with "..." when the action opens a dialog.</summary>
-    public string DisplayName => OpensDialog?.Invoke() is true ? $"{Description}..." : Description;
+    /// <summary>Menu and tooltip text: the description, with "…" when the action opens a dialog.</summary>
+    public string DisplayName => OpensDialog?.Invoke() is true ? $"{Description}…" : Description;
 
     public bool UseForGesture { get; }
 

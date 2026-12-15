@@ -29,8 +29,8 @@ public static class FileContextMenu
     /// <summary>An icon wider than the menu's icon slot, drawn at full size over the gap before the text (App.axaml).</summary>
     private const string WideIcon = "wideIcon";
 
-    /// <summary>An item that opens a dialog first ends in "...".</summary>
-    private static string Dialog(string header, bool opensDialog = true) => opensDialog ? $"{header}..." : header;
+    /// <summary>An item that opens a dialog first ends in "…".</summary>
+    private static string Dialog(string header, bool opensDialog = true) => opensDialog ? $"{header}…" : header;
 
     private sealed record Entry(string Header, Control? Icon, Action? Run, string? Gesture = null, IReadOnlyList<object>? Children = null, bool IsChecked = false);
 

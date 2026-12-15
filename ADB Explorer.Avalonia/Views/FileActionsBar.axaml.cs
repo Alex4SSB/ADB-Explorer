@@ -289,7 +289,7 @@ public partial class FileActionsBar : UserControl
         [R.S_MENU_SEARCH_WEB] = "Ctrl+O",
     };
 
-    /// <summary>Actions that open a dialog first: their tooltips end in "...".</summary>
+    /// <summary>Actions that open a dialog first: their tooltips end in "…".</summary>
     private static readonly HashSet<string> OpenDialog = [R.S_PULL_ACTION, R.S_MENU_BACKUP_PACKAGE, R.S_UNINSTALL];
 
     private void AddGesturesToTips()
@@ -299,7 +299,7 @@ public partial class FileActionsBar : UserControl
             if (ToolTip.GetTip(button) is not string tip || ReferenceEquals(button, DeleteButton))
                 continue;
 
-            var text = OpenDialog.Contains(tip) ? $"{tip}..." : tip;
+            var text = OpenDialog.Contains(tip) ? $"{tip}…" : tip;
             if (Gestures.TryGetValue(tip, out var gesture))
                 text = $"{text} ({gesture})";
 
@@ -310,7 +310,7 @@ public partial class FileActionsBar : UserControl
     /// <summary>Delete asks first only when it skips the recycle bin.</summary>
     private string DeleteTip()
     {
-        var tip = _pane?.DeleteOpensDialog is true ? $"{R.S_DELETE_ACTION}..." : R.S_DELETE_ACTION;
+        var tip = _pane?.DeleteOpensDialog is true ? $"{R.S_DELETE_ACTION}…" : R.S_DELETE_ACTION;
 
         return $"{tip} ({Gestures[R.S_DELETE_ACTION]})";
     }
