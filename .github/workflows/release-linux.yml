@@ -39,18 +39,28 @@ jobs:
           gh release download -R goreleaser/nfpm -p 'nfpm_*_amd64.deb' -O nfpm.deb
           sudo apt-get install -y ./nfpm.deb
 
+      # Published twice: only the packages' build is marked as packaged and embeds the crash reports' collector URL
       - name: Publish, archive and package
+        env:
+          FARO_COLLECTOR_URL: ${{ secrets.FARO_COLLECTOR_URL }}
         run: |
           version="${TAG#v}"
+          project="ADB Explorer.Avalonia/ADB Explorer.Avalonia.csproj"
+          faro="ADB Explorer.Avalonia/FaroCollector.url"
+          [ -n "$FARO_COLLECTOR_URL" ] || echo "::warning::FARO_COLLECTOR_URL is not set; the .deb packages won't send crash reports."
           mkdir -p dist
           for arch in x64 arm64; do
             name="ADB_Explorer_${version}_linux_${arch}"
-            dotnet publish "ADB Explorer.Avalonia/ADB Explorer.Avalonia.csproj" -c Deploy -r "linux-$arch" --self-contained -o "out/$name"
+            rm -f "$faro"
+            dotnet publish "$project" -c Deploy -r "linux-$arch" --self-contained -o "out/$name"
             tar -C out -czf "dist/$name.tar.gz" "$name"
 
             debarch=amd64
             [ "$arch" = arm64 ] && debarch=arm64
-            rm -rf out/app && cp -r "out/$name" out/app
+            [ -n "$FARO_COLLECTOR_URL" ] && printf '%s' "$FARO_COLLECTOR_URL" > "$faro"
+            rm -rf out/app
+            dotnet publish "$project" -c Deploy -r "linux-$arch" --self-contained -p:AppPackaged=true -o out/app
+            rm -f "$faro"
             VERSION="$version" ARCH="$debarch" nfpm package -f packaging/linux/nfpm.yaml -p deb -t "dist/adb-explorer_${version}_${debarch}.deb"
           done
           cd dist

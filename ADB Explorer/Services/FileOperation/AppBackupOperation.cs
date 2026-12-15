@@ -56,38 +56,26 @@ public class AppBackupOperation : AbstractShellFileOperation
         }, onAborted: CleanupTempArchive);
     }
 
-    private async Task<string> CreateArchiveAsync()
+    private Task<string> CreateArchiveAsync()
     {
-        AppBackupSources sources;
-        try
+        var token = CancelTokenSource!.Token;
+        return Task.Run(() =>
         {
-            sources = await Task.Run(
-                () => AppBackupHelper.CollectSources(Device.ID, Package, CancelTokenSource!.Token),
-                CancelTokenSource!.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return "Canceled";
-        }
-        catch (Exception e)
-        {
-            return e.Message;
-        }
-
-        var session = new ArchiveOpProgressSession(this, sources.MemberBytes);
-        var result = await ArchiveExtract.CreateApkBackupArchiveAsync(
-            Device.ID,
-            TempArchivePath,
-            sources.ApkParent,
-            sources.ApkFileNames,
-            sources.ObbPackageName,
-            CancelTokenSource!.Token,
-            session.OnLine).ConfigureAwait(false);
-
-        if (result == "")
-            session.Finish();
-
-        return result;
+            try
+            {
+                AppBackupHelper.CreateBackup(Device.ID, Package.Name, Package.Path, TempArchivePath, token,
+                    memberBytes => new ArchiveOpProgressSession(this, memberBytes));
+                return "";
+            }
+            catch (OperationCanceledException)
+            {
+                return "Canceled";
+            }
+            catch (Exception e)
+            {
+                return token.IsCancellationRequested ? "Canceled" : e.Message;
+            }
+        }, token);
     }
 
     private void EnqueuePull()
@@ -104,9 +92,5 @@ public class AppBackupOperation : AbstractShellFileOperation
         Data.FileOpQ.AddOperation(pull);
     }
 
-    private void CleanupTempArchive()
-    {
-        ShellFileOperation.SilentDelete(Device, TempArchivePath);
-        ArchiveListing.InvalidateToc(TempArchivePath);
-    }
+    private void CleanupTempArchive() => AppBackupHelper.DeleteTempArchive(Device.ID, TempArchivePath);
 }

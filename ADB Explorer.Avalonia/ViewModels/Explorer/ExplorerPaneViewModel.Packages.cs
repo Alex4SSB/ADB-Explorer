@@ -1,17 +1,23 @@
 ﻿using ADB_Explorer.AvaloniaUI.Models;
+using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
+using ADB_Explorer.ViewModels;
 using CommunityToolkit.Mvvm.Input;
+using static ADB_Explorer.Models.AbstractFile;
 
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
 
 public sealed partial class ExplorerPaneViewModel
 {
-    /// <summary>Selected APKs on the device; app backups wait for the backup restore to be ported.</summary>
+    /// <summary>Selected APKs on the device.</summary>
     private List<FileClassBase> SelectedApks() => [.. ActionItems.Select(i => i.File).OfType<FileClassBase>().Where(f => f.IsInstallApk)];
 
+    /// <summary>Selected app backups on the device.</summary>
+    private List<FileClassBase> SelectedBackups() => [.. ActionItems.Select(i => i.File).OfType<FileClassBase>().Where(f => AppBackupHelper.IsApkBackup(f.FullName))];
+
     private bool CanInstallPackages() => Actions.PackageActionsEnabled && Actions.InstallPackageEnabled
-        && ActionItems.Count > 0 && ActionItems.All(i => i.File?.IsInstallApk is true);
+        && ActionItems.Count > 0 && ActionItems.All(i => i.File is { } f && (f.IsInstallApk || AppBackupHelper.IsApkBackup(f.FullName)));
 
     /// <summary>Apps selected in the Apps drive, or APKs whose apps are installed.</summary>
     private bool CanUninstallPackages() => Actions.UninstallPackageEnabled
@@ -19,7 +25,14 @@ public sealed partial class ExplorerPaneViewModel
 
     private bool CanPushPackages() => Actions.PushPackageEnabled;
 
-    /// <summary>Installs the selected APKs, replacing the apps and allowing downgrades, as the Windows app does.</summary>
+    /// <summary>Apps selected in the Apps drive, on a device with tar, as the Windows app's backup.</summary>
+    private bool CanBackupPackages() => Actions.UninstallPackageEnabled
+        && ActionDevice is { } device && ShellCommands.TarExists(device.ID);
+
+    /// <summary>
+    /// Installs the selected APKs, replacing the apps and allowing downgrades, as the Windows app does.
+    /// App backups are restored: their APKs installed and their OBB put back.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanInstallPackages))]
     private async Task InstallPackages()
     {
@@ -27,6 +40,7 @@ public sealed partial class ExplorerPaneViewModel
             return;
 
         var apks = SelectedApks();
+        var backups = SelectedBackups();
         await RunDeviceOperation(device, FileOperationBase.OperationType.Install, Strings.Resources.S_MENU_INSTALL, [.. ActionItems], ActionFolder, token =>
         {
             List<string> errors = [];
@@ -37,9 +51,38 @@ public sealed partial class ExplorerPaneViewModel
                     errors.Add($"{apk.FullName}: {result.Trim()}");
             }
 
+            foreach (var backup in backups)
+            {
+                try
+                {
+                    RestoreDeviceBackup(device, backup.FullPath, token);
+                }
+                catch (Exception e) when (!token.IsCancellationRequested)
+                {
+                    errors.Add($"{backup.FullName}: {e.Message.Trim()}");
+                }
+            }
+
             if (errors.Count > 0)
                 throw new Exception(string.Join("; ", errors));
         });
+    }
+
+    /// <summary>Restores a backup on the device from a temporary copy, which the restore may extract from.</summary>
+    private static void RestoreDeviceBackup(LogicalDeviceViewModel device, string path, CancellationToken token)
+    {
+        var temp = AppBackupHelper.DeviceTempArchivePath();
+        try
+        {
+            if (!DeviceFileCommands.Copy(device.ID, path, temp, recursive: false, out var stderr))
+                throw new IOException(stderr);
+
+            AppBackupHelper.Restore(device.ID, temp, token);
+        }
+        finally
+        {
+            AppBackupHelper.DeleteTempArchive(device.ID, temp);
+        }
     }
 
     /// <summary>Uninstalls the apps the selected APKs are packages of, after asking.</summary>
@@ -87,7 +130,7 @@ public sealed partial class ExplorerPaneViewModel
         });
     }
 
-    /// <summary>Installs APKs the user picks on this computer.</summary>
+    /// <summary>Installs APKs, or restores app backups, the user picks on this computer.</summary>
     [RelayCommand(CanExecute = nameof(CanPushPackages))]
     private async Task PushPackages()
     {
@@ -96,6 +139,11 @@ public sealed partial class ExplorerPaneViewModel
 
         var paths = await Prompts.PickPathsAsync(Strings.Resources.S_INSTALL_APK, files: true);
         var apks = paths.Where(path => AdbExplorerConst.INSTALL_APK.Contains(Path.GetExtension(path).ToUpperInvariant())).ToList();
+        var backups = paths.Where(AppBackupHelper.IsApkBackup).ToList();
+
+        if (backups.Count > 0)
+            PushBackups(device, backups);
+
         if (apks.Count == 0)
             return;
 
@@ -112,6 +160,97 @@ public sealed partial class ExplorerPaneViewModel
 
             if (errors.Count > 0)
                 throw new Exception(string.Join("; ", errors));
+        });
+    }
+
+    /// <summary>Pushes app backups from this computer to a staging folder on the device and restores them from there.</summary>
+    private void PushBackups(LogicalDeviceViewModel device, IReadOnlyList<string> backups)
+    {
+        var stagingRoot = ArchiveStaging.CreateStagingRoot(device.ID);
+        var parent = Path.GetDirectoryName(backups[0]) ?? "";
+        var title = Title(Strings.Resources.S_INSTALL_APK, backups.Count, Path.GetFileName(backups[0]));
+
+        Enqueue(new(FileOperationBase.OperationType.Push, device, title, parent, AppsLocation, _ =>
+        {
+            DeviceFileCommands.MakeDirs(device.ID, [stagingRoot]).GetAwaiter().GetResult();
+
+            return BatchRoot(parent, FilePathType.Windows, backups.Select(SyncFile.FromLocal));
+        })
+        {
+            TransferTarget = stagingRoot,
+            AfterTransfer = token =>
+            {
+                List<string> errors = [];
+                foreach (var name in backups.Select(Path.GetFileName).OfType<string>())
+                {
+                    try
+                    {
+                        // Read as a tar only by a tar name
+                        var archive = $"{stagingRoot}/{Guid.NewGuid():N}.tar.gz";
+                        if (!DeviceFileCommands.Move(device.ID, $"{stagingRoot}/{name}", archive, out var stderr))
+                            throw new IOException(stderr);
+
+                        AppBackupHelper.Restore(device.ID, archive, token);
+                        ArchiveListing.InvalidateToc(archive);
+                    }
+                    catch (Exception e) when (!token.IsCancellationRequested)
+                    {
+                        errors.Add($"{name}: {e.Message.Trim()}");
+                    }
+                }
+
+                if (errors.Count > 0)
+                    throw new Exception(string.Join("; ", errors));
+            },
+            Cleanup = () => ArchiveStaging.CleanupStaging(device.ID, stagingRoot),
+        });
+    }
+
+    /// <summary>
+    /// Backs up the selected apps into a local folder the user picks, as the Windows app does:
+    /// each is packed on the device into a staging folder, then pulled from there.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanBackupPackages))]
+    private async Task BackupPackages()
+    {
+        if (Prompts is null || ActionDevice is not { } device)
+            return;
+
+        var packages = SelectedPackages();
+        if (packages.Count == 0 || await Prompts.PickPathAsync(Strings.Resources.S_MENU_BACKUP_PACKAGE, file: false) is not { } folder)
+            return;
+
+        // Names taken in the folder, or by an earlier package of this batch, get a numbered copy
+        List<string> taken = Directory.Exists(folder) ? [.. Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).OfType<string>()] : [];
+        List<(PackageBase Package, string FileName)> targets = [];
+        foreach (var package in packages)
+        {
+            var name = PathHelper.DuplicateFile(taken, AppBackupHelper.BackupFileName(package.Name));
+            taken.Add(name);
+            targets.Add((package, name));
+        }
+
+        var stagingRoot = ArchiveStaging.CreateStagingRoot(device.ID);
+        var title = Title(Strings.Resources.S_MENU_BACKUP_PACKAGE, packages.Count, packages[0].DisplayName);
+
+        Enqueue(new(FileOperationBase.OperationType.Pull, device, title, stagingRoot, folder, token =>
+        {
+            DeviceFileCommands.MakeDirs(device.ID, [stagingRoot]).GetAwaiter().GetResult();
+
+            List<SyncFile> archives = [];
+            foreach (var (package, name) in targets)
+            {
+                var archive = $"{stagingRoot}/{name}";
+                AppBackupHelper.CreateBackup(device.ID, package.Name, package.Path, archive, token);
+
+                var size = AdbService.TryGetFileSize(device.ID, archive, token);
+                archives.Add(new(new FileClassBase(name, archive, FileType.File, size: size)));
+            }
+
+            return BatchRoot(stagingRoot, FilePathType.Android, archives);
+        })
+        {
+            Cleanup = () => ArchiveStaging.CleanupStaging(device.ID, stagingRoot),
         });
     }
 }

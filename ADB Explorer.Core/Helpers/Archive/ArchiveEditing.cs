@@ -78,7 +78,7 @@ public static class ArchiveEditing
         => RunCreateScript(deviceId, archivePath, BuildCreateTarArchiveScript(archivePath, sourceFullPaths), cancellationToken);
 
     /// <param name="onVerbose">Given each member tar packs, for progress; null runs tar quietly.</param>
-    private static void RunCreateScript(string deviceId, string archivePath, string script, CancellationToken cancellationToken, Action<string>? onVerbose = null)
+    internal static void RunCreateScript(string deviceId, string archivePath, string script, CancellationToken cancellationToken, Action<string>? onVerbose = null)
     {
         if (!ShellCommands.TarExists(deviceId))
             throw new InvalidOperationException("tar is not available on this device.");
@@ -97,7 +97,7 @@ public static class ArchiveEditing
 
     /// <summary>Runs a tar command; with <paramref name="onVerbose"/>, streams its member lines there as they come.</summary>
     /// <exception cref="IOException">tar failed; the message is its error.</exception>
-    private static void RunTar(string deviceId, string command, IReadOnlyList<string> args, CancellationToken cancellationToken, Action<string>? onVerbose)
+    internal static void RunTar(string deviceId, string command, IReadOnlyList<string> args, CancellationToken cancellationToken, Action<string>? onVerbose)
     {
         if (onVerbose is null)
         {

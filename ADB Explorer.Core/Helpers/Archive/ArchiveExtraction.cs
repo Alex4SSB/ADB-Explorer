@@ -91,6 +91,25 @@ public static class ArchiveExtraction
         }
     }
 
+    /// <summary>Extracts named tar members into <paramref name="destDir"/>, which is created if needed.</summary>
+    /// <param name="onVerbose">Given each member tar extracts, for progress.</param>
+    public static void ExtractTarMembers(
+        string deviceId,
+        string archivePath,
+        string destDir,
+        IReadOnlyList<string> members,
+        CancellationToken cancellationToken = default,
+        Action<string>? onVerbose = null)
+    {
+        if (members is null || members.Count == 0)
+            throw new ArgumentException("At least one member is required.", nameof(members));
+
+        DeviceFileCommands.MakeDirs(deviceId, [destDir]).GetAwaiter().GetResult();
+
+        var (command, args) = ExtractCommand(ArchiveFamily.Tar, archivePath, destDir, members, onVerbose is not null);
+        ArchiveEditing.RunTar(deviceId, command, args, cancellationToken, onVerbose);
+    }
+
     /// <summary>The tar or unzip command and arguments that extract <paramref name="members"/> into <paramref name="contentRoot"/>.</summary>
     public static (string Command, List<string> Args) ExtractCommand(ArchiveFamily family, string archivePath, string contentRoot, IReadOnlyList<string> members, bool verbose)
     {

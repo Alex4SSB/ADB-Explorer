@@ -167,6 +167,10 @@ public sealed partial class SettingsPageViewModel : ObservableObject
         }
 
         protected override List<AbstractSetting>? AboutGroup() =>
+        [.. AboutSettings().OfType<AbstractSetting>()];
+
+        /// <summary>The updates choice only in a portable copy: a package's updates come from its package manager.</summary>
+        private IEnumerable<AbstractSetting?> AboutSettings() =>
         [
             new InfoSetting(AppName, altText: $"v{typeof(App).Assembly.GetName().Version?.ToString(3)}", fontSize: 18,
                 headerAlignment: SettingHeaderAlignment.Center),
@@ -176,7 +180,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject
             new LinkSetting(Strings.Resources.S_GOTO_WEBLATE, new("https://hosted.weblate.org/engage/adb-explorer/"), BrandIconFactory.Create(BrandIcons.Weblate)),
             new LinkSetting(Strings.Resources.S_PRIVACY_POLICY, new("https://github.com/Alex4SSB/ADB-Explorer/blob/master/Privacy.md"), Icon(AppIcon.Lock)),
             new LinkSetting(Strings.Resources.S_ADB_DOWNLOAD, AdbPage, BrandIconFactory.Create(BrandIcons.AndroidHead, 16)),
-            new SimpleComboSetting<AppSettingsBase.UpdatesMode>(() => Settings.CheckForUpdates, Strings.Resources.S_SETTINGS_UPDATES,
+            AppInstall.IsPackaged ? null : new SimpleComboSetting<AppSettingsBase.UpdatesMode>(() => Settings.CheckForUpdates, Strings.Resources.S_SETTINGS_UPDATES,
             [
                 new(AppSettingsBase.UpdatesMode.Off, Strings.Resources.S_SETTINGS_INACTIVE),
                 new(AppSettingsBase.UpdatesMode.Check, Strings.Resources.S_SETTINGS_UPDATES_CHECK),

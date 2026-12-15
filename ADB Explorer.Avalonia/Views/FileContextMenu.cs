@@ -293,7 +293,11 @@ public static class FileContextMenu
         {
             if (vm.Pane.Actions.UninstallPackageEnabled)
             {
-                List<Entry> entries = [new(Dialog(R.S_UNINSTALL), Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null))];
+                List<Entry> entries = [];
+                if (vm.Pane.BackupPackagesCommand.CanExecute(null))
+                    entries.Add(new(Dialog(R.S_MENU_BACKUP_PACKAGE), Composed(ComposedIcons.Zip), () => vm.Pane.BackupPackagesCommand.Execute(null)));
+
+                entries.Add(new(Dialog(R.S_UNINSTALL), Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null)));
                 if (vm.Pane.SearchApkOnWebCommand.CanExecute(null))
                     entries.Add(new(R.S_MENU_SEARCH_WEB, Composed(ComposedIcons.GlobeSearch), () => vm.Pane.SearchApkOnWebCommand.Execute(null), "Ctrl+O"));
 

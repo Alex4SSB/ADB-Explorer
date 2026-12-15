@@ -63,65 +63,6 @@ public static partial class ArchiveExtract
         }
     }
 
-    /// <summary>
-    /// Creates a gzip tar for an app backup. APKs are packed from <paramref name="apkParent"/>
-    /// (names only, no <c>lib/</c> or <c>oat/</c>). Optional OBB is packed from
-    /// <c>/sdcard/Android/obb</c> without copying into tmp. Uses <c>-z</c> so the archive can
-    /// later be renamed to <c>.apkbkp</c> on Windows.
-    /// </summary>
-    public static void CreateApkBackupArchive(
-        string deviceId,
-        string archivePath,
-        string apkParent,
-        IReadOnlyList<string> apkFileNames,
-        string? obbPackageName,
-        CancellationToken cancellationToken = default)
-    {
-        ThrowIfTarMissing(deviceId);
-
-        var tar = ShellCommands.TranslateCommand("tar");
-        var script = AppBackupHelper.BuildCreateArchiveScript(
-            tar, archivePath, apkParent, apkFileNames, obbPackageName);
-        ExecuteTarCreateScript(deviceId, archivePath, script, cancellationToken);
-    }
-
-    /// <summary>
-    /// Async counterpart of <see cref="CreateApkBackupArchive"/>. When
-    /// <paramref name="onVerboseMember"/> is set, runs <c>tar -v</c> and invokes the
-    /// callback for each member name on the same ADB stream (no extra polling).
-    /// Returns an empty string on success, or the error / <c>Canceled</c> text.
-    /// </summary>
-    public static Task<string> CreateApkBackupArchiveAsync(
-        string deviceId,
-        string archivePath,
-        string apkParent,
-        IReadOnlyList<string> apkFileNames,
-        string? obbPackageName,
-        CancellationToken cancellationToken = default,
-        Action<string>? onVerboseMember = null)
-    {
-        try
-        {
-            ThrowIfTarMissing(deviceId);
-            var tar = ShellCommands.TranslateCommand("tar");
-            var verbose = onVerboseMember is not null;
-            var script = AppBackupHelper.BuildCreateArchiveScript(
-                tar, archivePath, apkParent, apkFileNames, obbPackageName, verbose);
-
-            if (onVerboseMember is null)
-                return RunTarCreateScriptAsync(deviceId, archivePath, script, cancellationToken);
-
-            var callback = onVerboseMember;
-            return Task.Run(
-                () => RunTarCreateScriptStreaming(deviceId, archivePath, script, callback, cancellationToken),
-                cancellationToken);
-        }
-        catch (Exception e)
-        {
-            return Task.FromResult(e.Message);
-        }
-    }
-
     private static void ThrowIfTarMissing(string deviceId)
     {
         if (!ShellCommands.TarExists(deviceId))

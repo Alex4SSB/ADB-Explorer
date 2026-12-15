@@ -31,6 +31,19 @@
     <DefineConstants>$(DefineConstants);DEPLOY</DefineConstants>
   </PropertyGroup>
 
+  <!-- A package's build (-p:AppPackaged=true), updated by its package manager; see Services/AppInstall.cs -->
+  <PropertyGroup Condition="'$(AppPackaged)' == 'true'">
+    <DefineConstants>$(DefineConstants);PACKAGED</DefineConstants>
+  </PropertyGroup>
+
+  <!-- Crash reports' Grafana Faro collector, as in the Windows app. The release workflow writes
+       this file only for the packages' build, so the portable archives never contain it. -->
+  <ItemGroup Condition="Exists('FaroCollector.url') And '$(Configuration)' != 'Debug'">
+    <EmbeddedResource Include="FaroCollector.url">
+      <LogicalName>FaroCollector.url</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\ADB Explorer.Core\ADB Explorer.Core.csproj" />
   </ItemGroup>

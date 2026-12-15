@@ -188,8 +188,8 @@
         </Button>
         <Button
             Classes="toolItem"
-            IsEnabled="False"
-            IsVisible="False"
+            Command="{Binding Pane.BackupPackagesCommand}"
+            IsVisible="{Binding Pane.IsAppDrive}"
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_BACKUP_PACKAGE}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Zip}" Size="18" />
         </Button>
@@ -245,7 +245,7 @@
                         <MenuItem.Icon>
                             <c:VectorIconView Icon="{x:Static icons:VectorIcons.Box}" Size="16" />
                         </MenuItem.Icon>
-                        <MenuItem Header="{x:Static strings:Resources.S_MENU_BACKUP_PACKAGE}" IsEnabled="False">
+                        <MenuItem Command="{Binding Pane.BackupPackagesCommand}" Header="{Binding Source={x:Static strings:Resources.S_MENU_BACKUP_PACKAGE}, StringFormat='{}{0}…'}">
                             <MenuItem.Icon>
                                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Zip}" />
                             </MenuItem.Icon>

@@ -156,6 +156,7 @@ public sealed partial class ExplorerPaneViewModel
         PushPackagesCommand.NotifyCanExecuteChanged();
         InstallPackagesCommand.NotifyCanExecuteChanged();
         UninstallPackagesCommand.NotifyCanExecuteChanged();
+        BackupPackagesCommand.NotifyCanExecuteChanged();
         OpenApkLocationCommand.NotifyCanExecuteChanged();
         SearchApkOnWebCommand.NotifyCanExecuteChanged();
     }

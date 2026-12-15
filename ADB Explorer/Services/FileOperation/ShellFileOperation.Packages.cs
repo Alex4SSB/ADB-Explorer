@@ -51,7 +51,7 @@ public static partial class ShellFileOperation
         {
             var destName = FileHelper.DuplicateFile(
                 Directory.Exists(windowsFolder) ? Directory.GetFiles(windowsFolder).Select(Path.GetFileName) : [],
-                AppBackupHelper.WindowsBackupFileName(package.Name));
+                AppBackupHelper.BackupFileName(package.Name));
             var windowsDest = FileHelper.ConcatPaths(windowsFolder, destName, '\\');
             Directory.CreateDirectory(windowsFolder);
             var tempArchive = AppBackupHelper.DeviceTempArchivePath();
