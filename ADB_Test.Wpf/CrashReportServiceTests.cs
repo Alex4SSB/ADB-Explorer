@@ -8,6 +8,9 @@ namespace ADB_Test;
 [TestClass]
 public class CrashReportServiceTests
 {
+    [ClassInitialize]
+    public static void SetPlatform(TestContext _) => CrashReportService.Platform = new WpfCrashReportPlatform();
+
     [TestMethod]
     public void GetReportableException_UnwrapsTargetInvocationException()
     {

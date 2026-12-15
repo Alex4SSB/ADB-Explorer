@@ -168,6 +168,8 @@ public static class DebugControl
                 "lastkey" => Task.FromResult(_lastKey),
                 // Where the last mouse press went, in window coordinates, and the element it hit
                 "lastpress" => Task.FromResult(_lastPress),
+                // Throws on the UI thread after this reply, as an unhandled crash
+                "crash" => Task.FromResult(Crash(arg)),
                 // Closes the window as its close button does, so the app exits normally
                 "quit" => Task.FromResult(Quit()),
                 // Renders the main window to a PNG
@@ -573,6 +575,12 @@ public static class DebugControl
             + $"search={vm.Pane.IsSearchMode} viewSize={vm.Pane.ThumbsSize} listing={vm.Pane.IsBusy} selected={vm.Pane.SelectedItems.Count} items={vm.Pane.Items.Count} "
             + $"renaming={vm.Pane.Items.Any(i => i.Rename.IsActive)} status={FullStatus(vm.Pane).Replace(' ', '_')} "
             + $"first={vm.Pane.Items.FirstOrDefault()?.FullPath}";
+    }
+
+    private static string Crash(string message)
+    {
+        Dispatcher.UIThread.Post(() => throw new InvalidOperationException(message.Length > 0 ? message : "Debug pipe crash"));
+        return "ok";
     }
 
     private static string Quit()

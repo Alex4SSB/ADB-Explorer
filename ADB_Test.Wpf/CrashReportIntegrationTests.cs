@@ -11,6 +11,9 @@ namespace ADB_Test;
 [TestCategory("Integration")]
 public class CrashReportIntegrationTests
 {
+    [ClassInitialize]
+    public static void SetPlatform(TestContext _) => CrashReportService.Platform = new WpfCrashReportPlatform();
+
     private static string? ResolveGrafanaCollectorUrl()
     {
         foreach (var path in EnumerateCollectorUrlPaths())
@@ -82,7 +85,7 @@ public class CrashReportIntegrationTests
     {
         var uri = RequireGrafanaCollectorUri();
 
-        var result = await Network.PingCollectorAsync(uri);
+        var result = await CrashCollector.PingAsync(uri);
 
         Assert.IsTrue(result.IsReachable, result.Error ?? "Expected Grafana Faro collector to respond.");
         Assert.AreEqual(400, result.StatusCode, "Expected Grafana Faro collector to reject requests without X-Faro-Session-Id.");

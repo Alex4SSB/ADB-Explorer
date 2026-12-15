@@ -48,6 +48,17 @@
     <ProjectReference Include="..\ADB Explorer.Core\ADB Explorer.Core.csproj" />
   </ItemGroup>
 
+  <!-- The crash reports' collector, as the Windows app takes it: the release workflow writes it only for the .deb build -->
+  <ItemGroup Condition="Exists('FaroCollector.url') And '$(Configuration)' != 'Debug'">
+    <EmbeddedResource Include="FaroCollector.url">
+      <LogicalName>FaroCollector.url</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('FaroCollector.url') And '$(Configuration)' == 'Debug'">
+    <Content Include="FaroCollector.url" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The same AdvancedSharpAdbClient fork as the Windows app (stat v2 time offsets fix, upstream PR #141),
        built for plain net10.0: the Windows app's copy targets net10.0-windows and won't run elsewhere. -->
   <ItemGroup>

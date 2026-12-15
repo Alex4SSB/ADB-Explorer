@@ -84,6 +84,7 @@ public partial class App : Application
             }
 
             desktop.MainWindow = window;
+            AppCrashHandler.Attach(window);
 
 #if DEBUG
             DebugControl.Start(window, viewModel);

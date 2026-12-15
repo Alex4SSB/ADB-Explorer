@@ -135,6 +135,19 @@ public sealed partial class SettingsPageViewModel : ObservableObject
             _ => null,
         };
 
+        /// <summary>The crash dialog's switch and notice, as in the Windows app: only in builds that can send reports.</summary>
+        private List<AbstractSetting> CrashReportingSettings()
+        {
+            if (!ADB_Explorer.Services.CrashReportService.IsConfigured)
+                return [];
+
+            return
+            [
+                new BoolSetting(() => Settings.ShowMessageOnCrash, Strings.Resources.S_SETTINGS_CRASH_DIALOG, icon: Icon(AppIcon.ErrorCircle)),
+                new LongDescriptionSetting(Strings.Resources.S_CRASH_REPORTING_TITLE, Strings.Resources.S_CRASH_REPORTING_NOTICE, Icon(AppIcon.ErrorCircle)),
+            ];
+        }
+
         /// <summary>Without "substitute illegal names": it replaces characters Windows forbids, and Linux forbids none a device name can hold.</summary>
         protected override List<AbstractSetting>? FileOperationsGroup()
             => [.. (base.FileOperationsGroup() ?? []).Where(s => s.Description != Strings.Resources.S_SETTINGS_SUBSTITUTE_NAMES)];
@@ -189,8 +202,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject
                 new(AppSettingsBase.UpdatesMode.Off, Strings.Resources.S_SETTINGS_INACTIVE),
                 new(AppSettingsBase.UpdatesMode.Check, Strings.Resources.S_SETTINGS_UPDATES_CHECK),
             ], icon: Icon(AppIcon.Sync)),
-            new BoolSetting(() => Settings.ShowMessageOnCrash, Strings.Resources.S_SETTINGS_CRASH_DIALOG, icon: Icon(AppIcon.ErrorCircle)),
-            new LongDescriptionSetting(Strings.Resources.S_CRASH_REPORTING_TITLE, Strings.Resources.S_CRASH_REPORTING_NOTICE, Icon(AppIcon.ErrorCircle)),
+            .. CrashReportingSettings(),
             new MultiLinkSetting(Strings.Resources.S_ATTRIBUTIONS,
             [
                 new("Avalonia", new("https://github.com/AvaloniaUI/Avalonia")),
@@ -202,6 +214,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject
                 new("Vecteezy", new("https://www.vecteezy.com/free-vector/apk")),
                 new("LGPL v3", new("https://opensource.org/license/lgpl-3-0")),
                 new("Apache", new("https://www.apache.org/licenses/LICENSE-2.0")),
+                new("Grafana Labs", new("https://grafana.com/")),
                 new(Strings.Resources.S_CC_NAME, new("https://creativecommons.org/licenses/by-sa/3.0/")),
             ], Icon(AppIcon.Wrench)),
             new LongDescriptionSetting(Strings.Resources.S_ANDROID_ICONS_TITLE,

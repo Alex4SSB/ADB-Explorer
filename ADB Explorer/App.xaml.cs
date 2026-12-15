@@ -111,6 +111,7 @@ public partial class App
     {
         AppDispatcher = Current.Dispatcher;
         PlatformServices.Shell = new WindowsPlatformShell();
+        CrashReportService.Platform = new WpfCrashReportPlatform();
         PlatformServices.Dispatcher = new WpfUiDispatcher();
         CommandHandler.SubscribeRequery = handler => CommandManager.RequerySuggested += handler;
         CommandHandler.UnsubscribeRequery = handler => CommandManager.RequerySuggested -= handler;
@@ -332,7 +333,7 @@ public partial class App
 
             try
             {
-                var message = CrashDialog.FormatMessage(exception.Message);
+                var message = CrashDialogText.FormatMessage(exception.Message);
                 var contentDialog = AdbContentDialog.StringDialog(message, DialogService.DialogIcon.Critical, copyToClipboard: true);
 
                 Wpf.Ui.Controls.ContentDialogResult result;
@@ -340,15 +341,15 @@ public partial class App
                 {
                     result = await DialogService.ShowDialog(
                         contentDialog,
-                        CrashDialog.Title,
-                        primaryText: CrashReportService.IsConfigured ? CrashDialog.Send : "",
-                        closeText: CrashDialog.Dismiss,
+                        CrashDialogText.Title,
+                        primaryText: CrashReportService.IsConfigured ? CrashDialogText.Send : "",
+                        closeText: CrashDialogText.Dismiss,
                         error: DialogError.UnhandledException);
                 }
                 catch
                 {
                     MessageBox.Show(message,
-                                    DialogService.FormatTitleString(CrashDialog.Title, DialogError.UnhandledException),
+                                    DialogService.FormatTitleString(CrashDialogText.Title, DialogError.UnhandledException),
                                     MessageBoxButton.OK,
                                     MessageBoxImage.Error);
                     return;
@@ -371,7 +372,7 @@ public partial class App
 
         var dialog = new Wpf.Ui.Controls.ContentDialog
         {
-            Title = CrashDialog.SendingTitle,
+            Title = CrashDialogText.SendingTitle,
             Content = content,
             IsFooterVisible = false,
             FlowDirection = Data.RuntimeSettings.IsRTL ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
@@ -381,15 +382,11 @@ public partial class App
             .GetRequiredService<IContentDialogService>()
             .ShowAsync(dialog, CancellationToken.None);
 
-        progress.Start(CrashDialog.Sending);
+        progress.Start(CrashDialogText.Sending);
         var sendResult = await CrashReportService.SendAsync(exception);
 
-        var sentMessage = CrashReportService.UsesLocalCollector
-            ? CrashDialog.SentDebug
-            : CrashDialog.SentRelease;
-        var failedMessage = CrashReportService.UsesLocalCollector
-            ? CrashDialog.SendFailedDebug
-            : CrashDialog.SendFailedRelease;
+        var sentMessage = CrashDialogText.SentMessage;
+        var failedMessage = CrashDialogText.SendFailedMessage;
 #if DEBUG
         if (!sendResult.Success && !string.IsNullOrWhiteSpace(sendResult.Error))
             failedMessage += $"\n\n{sendResult.Error}";
@@ -400,11 +397,11 @@ public partial class App
             ? DialogService.DialogIcon.Informational
             : DialogService.DialogIcon.Exclamation);
 
-        dialog.Title = DialogService.CreateTitle(CrashDialog.Title,
+        dialog.Title = DialogService.CreateTitle(CrashDialogText.Title,
             sendResult.Success ? DialogError.UnhandledException : DialogError.CrashReportSendFailed);
 
         dialog.IsFooterVisible = true;
-        dialog.CloseButtonText = CrashDialog.Dismiss;
+        dialog.CloseButtonText = CrashDialogText.Dismiss;
 
         await showTask;
     }
@@ -421,82 +418,6 @@ public partial class App
             return;
 
         dispatcher.BeginInvoke(() => ExceptionDispatchInfo.Capture(exception).Throw(), DispatcherPriority.Send);
-    }
-
-    // Crash report strings are not translated
-    private static class CrashDialog
-    {
-        public const string Title = "Unhandled Exception";
-        public const string Send = "Send Report";
-        public const string Dismiss = "Dismiss";
-        public const string SendingTitle = "Sending crash report";
-        public const string Sending = "Sending crash report...";
-
-        public const string SentDebug =
-            "Thank you. Your crash report is being sent.\n\n" +
-            "In Grafana Explore → Loki, run:\n" +
-            "{service_name=\"ADB Explorer\", kind=\"exception\"}";
-
-        public const string SentRelease =
-            """
-            Thank you. Your crash report is being sent to Grafana Cloud.
-            
-            Task failed successfully...
-            """;
-
-        public const string SendFailedDebug =
-            "Unable to send the crash report. Make sure Grafana Alloy is running on this PC, then try again.";
-
-        public const string SendFailedRelease =
-            "Unable to send the crash report. Check your internet connection and try again.";
-
-        public static string FormatMessage(string exceptionMessage)
-        {
-            var privacyUrl = ADB_Explorer.Resources.Links.ADB_EXPLORER_PRIVACY.ToString();
-            var optOutHint = CrashReportService.IsConfigured
-                ? "To disable this dialog, turn off \"Show crash report dialog\" in Settings → About."
-                : $"To disable this message, set '\"ShowMessageOnCrash\": false' in %LocalAppData%\\AdbExplorer\\settings.json";
-
-            var portableCrashLogHint = GetPortableCrashLogHint();
-
-            if (!CrashReportService.IsConfigured)
-            {
-                return $"""
-An unhandled exception occurred, and the application has crashed.
-{optOutHint}
-{portableCrashLogHint}
-
-{exceptionMessage}
-""";
-            }
-
-            return $"""
-An unhandled exception occurred, and the application has crashed.
-
-If you choose Send Report, diagnostic data is sent to Grafana Cloud (Grafana Labs) to help fix bugs. This may include the exception message, stack trace, app and Windows version, and which view was open. Sending is optional — choose Dismiss to send nothing.
-Privacy Policy: {privacyUrl}
-{portableCrashLogHint}
-
-{optOutHint}
-
-{exceptionMessage}
-""";
-        }
-
-        private static string GetPortableCrashLogHint()
-        {
-            if (Data.RuntimeSettings.IsAppPackaged)
-                return "";
-
-            var crashLogPath = CrashReportService.LocalCrashLogPath;
-            return $"""
-
-A full stack trace has been saved to:
-{crashLogPath}
-
-The Windows Event Log entry for this crash may only show the crash-dialog handler, not the original failure. Use the file above when reporting bugs without Grafana.
-""";
-        }
     }
 
     /// <summary>

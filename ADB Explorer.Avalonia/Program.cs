@@ -12,6 +12,8 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        AppCrashHandler.Register();
+
         // Read first: the "disable hardware acceleration" setting picks the renderer
         CoreData.Settings = SettingsStore.Read<AppSettingsBase>(SettingsPath);
 
