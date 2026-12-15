@@ -58,13 +58,7 @@ public static class Plurals
     /// Counters (status bar, details pane header, drive cards) sit side by side, so every form shows the digit.
     /// Dialog strings may spell out a single number ("one item").
     /// </summary>
-    internal static readonly IReadOnlySet<string> Counters = new HashSet<string>
-    {
-        nameof(ItemCount),
-        nameof(ItemsSelected),
-        nameof(ApkInstallers),
-        nameof(Packages),
-    };
+    internal static IReadOnlyCollection<string> Counters => PluralsValidation.Counters;
 
     // Weblate has no "other" form for one/few/many languages (ru, uk, pl).
     // zero/one/two may spell out their number, so they never stand in for another count.
@@ -138,7 +132,7 @@ public static class Plurals
     internal static IReadOnlyCollection<string> Keys()
         => Table(SourceLanguage)?.Keys.Select(BaseKey).ToHashSet() ?? [];
 
-    internal static string BaseKey(string key) => key[..key.LastIndexOf('_')];
+    internal static string BaseKey(string key) => PluralsValidation.BaseKey(key);
 
     internal static IReadOnlyDictionary<string, string>? Table(string language) => _tables.GetOrAdd(language, Load);
 

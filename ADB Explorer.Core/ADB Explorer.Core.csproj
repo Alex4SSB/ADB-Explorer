@@ -63,6 +63,53 @@
     <Message Importance="high" Text="Dropping empty translation: %(_EmptyTranslation.Identity)" Condition="'@(_EmptyTranslation)' != ''" />
   </Target>
 
+  <!-- Weblate can't be stopped from saving an invalid plural form. Rather than failing the build (and the tests),
+       each key with an invalid form is dropped from its language's file, so it falls back to the source language. -->
+  <ItemGroup>
+    <Compile Remove="Strings\DropInvalidPlurals.task.cs" />
+    <None Include="Strings\DropInvalidPlurals.task.cs" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <_DropInvalidPluralsSource>$([MSBuild]::NormalizePath($(MSBuildProjectDirectory), $(BaseIntermediateOutputPath), DropInvalidPlurals.cs))</_DropInvalidPluralsSource>
+  </PropertyGroup>
+
+  <UsingTask TaskName="DropInvalidPlurals" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="Microsoft.Build.Framework.ITaskItem" Required="true" />
+      <Translations ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <OutputDirectory ParameterType="System.String" Required="true" />
+      <Cleaned ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Code Type="Class" Language="cs" Source="$(_DropInvalidPluralsSource)" />
+    </Task>
+  </UsingTask>
+
+  <!-- The task shares its rules with the app: its source is the task class followed by both rule files, out of their namespace -->
+  <Target Name="GenerateDropInvalidPluralsSource" Inputs="Strings\DropInvalidPlurals.task.cs;Strings\PluralRules.cs;Strings\PluralsValidation.cs" Outputs="$(_DropInvalidPluralsSource)">
+    <PropertyGroup>
+      <_DropInvalidPluralsCode>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Strings\DropInvalidPlurals.task.cs'))
+$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Strings\PluralRules.cs').Replace('namespace ADB_Explorer.Strings;', ''))
+$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Strings\PluralsValidation.cs').Replace('namespace ADB_Explorer.Strings;', '').Replace('using System.Text.RegularExpressions;', ''))</_DropInvalidPluralsCode>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_DropInvalidPluralsSource)" Lines="$([MSBuild]::Escape($(_DropInvalidPluralsCode)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <Target Name="DropInvalidPluralTranslations" BeforeTargets="PrepareResourceNames" DependsOnTargets="DropEmptyTranslations;GenerateDropInvalidPluralsSource">
+    <ItemGroup>
+      <_PluralTranslation Include="@(EmbeddedResource)" Condition="$([System.String]::new('%(EmbeddedResource.LogicalName)').StartsWith('ADB_Explorer.Strings.Plurals.')) And '%(EmbeddedResource.Filename)' != 'en'" />
+    </ItemGroup>
+    <DropInvalidPlurals Source="Strings\Plurals\en.json" Translations="@(_PluralTranslation)" OutputDirectory="$(IntermediateOutputPath)Plurals" Condition="'@(_PluralTranslation)' != ''">
+      <Output TaskParameter="Cleaned" ItemName="_CleanedPluralTranslation" />
+    </DropInvalidPlurals>
+    <ItemGroup>
+      <EmbeddedResource Remove="@(_PluralTranslation)" />
+      <EmbeddedResource Include="@(_CleanedPluralTranslation)" />
+    </ItemGroup>
+  </Target>
+
   <!-- Removes a satellite assembly left over from a build made before the language's files became empty -->
   <Target Name="DeleteEmptyTranslationSatellites" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="DropEmptyTranslations">
     <Delete Files="$(OutDir)%(_EmptyResxCulture.Identity)\$(AssemblyName).resources.dll" Condition="'@(_EmptyResxCulture)' != ''" />

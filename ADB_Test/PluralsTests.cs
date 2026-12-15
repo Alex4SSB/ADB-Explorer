@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using ADB_Explorer.Services;
 using ADB_Explorer.Strings;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -12,8 +11,6 @@ namespace ADB_Test;
 [TestClass]
 public class PluralsTests
 {
-    private static readonly Regex Placeholder = new(@"\{\{(\w+)\}\}");
-
     private static CultureInfo Culture(string name) => CultureInfo.GetCultureInfo(name);
 
     [TestMethod]
@@ -102,44 +99,39 @@ public class PluralsTests
         }
     }
 
-    /// <summary>Guards the files Weblate writes back: known keys, the language's own categories, matching placeholders.</summary>
+    /// <summary>The build drops each key with an invalid form, so the embedded files hold none.</summary>
     [TestMethod]
-    public void Translations_AreValid()
+    public void EmbeddedTranslations_AreValid()
     {
         var source = Plurals.Table(Plurals.SourceLanguage)!;
-        var keys = Plurals.Keys();
 
         foreach (var language in Plurals.Languages())
         {
             var table = Plurals.Table(language);
             Assert.IsNotNull(table, language);
 
-            var categories = PluralRules.Categories(Culture(language));
-            var spellable = categories.Where(category => MayOmitCount(Culture(language), category)).ToHashSet();
-
-            foreach (var (key, text) in table)
-            {
-                // Weblate writes untranslated forms as empty strings
-                if (text == "")
-                    continue;
-
-                var baseKey = Plurals.BaseKey(key);
-                var category = key[(baseKey.Length + 1)..];
-
-                Assert.IsTrue(keys.Contains(baseKey), $"{language}: unknown key {key}");
-                Assert.IsTrue(categories.Contains(category), $"{language}: {key} is not a {language} plural category");
-
-                var known = Placeholders(source[$"{baseKey}_other"]);
-                var actual = Placeholders(text);
-                Assert.IsTrue(actual.IsSubsetOf(known), $"{language}: {key} has an unknown placeholder");
-
-                // a dialog form for one exact number may spell it out (he: "פריט אחד"), a counter's may not
-                if (!Plurals.Counters.Contains(baseKey) && spellable.Contains(category))
-                    known.Remove("count");
-
-                Assert.IsTrue(known.IsSubsetOf(actual), $"{language}: {key} is missing a placeholder");
-            }
+            var problems = PluralsValidation.Problems(language, source, table).Select(p => p.Problem).ToList();
+            Assert.AreEqual(0, problems.Count, string.Join("\n", problems));
         }
+    }
+
+    [TestMethod]
+    public void Validation_FindsInvalidForms()
+    {
+        var source = Plurals.Table(Plurals.SourceLanguage)!;
+        var table = new Dictionary<string, string>
+        {
+            ["ConflictingItemsIn_one"] = "Есть один конфликтный элемент в {{destination}}",
+            ["Items_many"] = "{{count}} {{name}}",
+            ["Unknown_one"] = "{{count}}",
+            ["Files_few"] = "",
+        };
+
+        var problems = PluralsValidation.Problems("ru", source, table).Select(p => p.BaseKey).ToList();
+        CollectionAssert.AreEquivalent(new[] { "ConflictingItemsIn", "Items", "Unknown_one" }, problems);
+
+        // he "one" covers only 1, so a dialog string may spell it out
+        Assert.AreEqual(0, PluralsValidation.Problems("he-IL", source, new Dictionary<string, string> { ["Items_one"] = "פריט אחד" }).Count());
     }
 
     [TestMethod]
@@ -169,17 +161,5 @@ public class PluralsTests
         Assert.IsFalse(MayOmitCount(Culture("ar"), "few"));
     }
 
-    /// <summary>
-    /// Whether <paramref name="category"/> covers one whole number, or just 0 and 1 (fr, pt-BR) - the same leeway
-    /// Weblate's placeholder check gives. CLDR integer rules repeat within 0-999.
-    /// </summary>
-    private static bool MayOmitCount(CultureInfo culture, string category)
-    {
-        var numbers = Enumerable.Range(0, 1000).Where(n => PluralRules.Select(culture, n) == category).ToList();
-
-        return numbers.Count == 1 || numbers.SequenceEqual([0, 1]);
-    }
-
-    private static HashSet<string> Placeholders(string text)
-        => Placeholder.Matches(text).Select(m => m.Groups[1].Value).ToHashSet();
+    private static bool MayOmitCount(CultureInfo culture, string category) => PluralsValidation.MayOmitCount(culture, category);
 }
