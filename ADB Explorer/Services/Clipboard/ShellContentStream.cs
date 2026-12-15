@@ -1,3 +1,4 @@
+using System.Buffers;
 using Vanara.PInvoke;
 using Vanara.Windows.Shell;
 using static ADB_Explorer.Services.NativeMethods;
@@ -106,9 +107,16 @@ public sealed unsafe class ShellContentStream : Stream
             return read;
         }
 
-        var managed = new byte[count];
-        ((IStream)_comStream!).Read(managed, count, (IntPtr)(&read));
-        managed.AsSpan(0, read).CopyTo(new Span<byte>(destination, count));
+        var managed = ArrayPool<byte>.Shared.Rent(count);
+        try
+        {
+            ((IStream)_comStream!).Read(managed, count, (IntPtr)(&read));
+            managed.AsSpan(0, read).CopyTo(new Span<byte>(destination, count));
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(managed);
+        }
 
         return read;
     }

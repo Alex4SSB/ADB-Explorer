@@ -63,7 +63,7 @@ public static partial class NativeMethods
 
     public interface IByteStruct
     {
-        public IEnumerable<byte> Bytes { get; }
+        public byte[] Bytes { get; }
     }
 
     /// <summary>
@@ -84,7 +84,7 @@ public static partial class NativeMethods
             return new(device.ID, parentFolder, items);
         }
 
-        public IEnumerable<byte> Bytes
+        public byte[] Bytes
         {
             get
             {
@@ -142,18 +142,17 @@ public static partial class NativeMethods
         public DROPFILES dropFiles;
         public string[] fileNames;
 
-        public IEnumerable<byte> Bytes
+        public byte[] Bytes
         {
             get
             {
-                List<byte> bytes = [];
-
                 dropFiles.pFiles = (uint)Marshal.SizeOf<DROPFILES>();
                 dropFiles.fWide = true;
 
-                bytes.AddRange(BytesFromStructure(dropFiles));
-
-                bytes.AddRange(Encoding.Unicode.GetBytes(string.Join('\0', fileNames) + "\0\0"));
+                var names = string.Join('\0', fileNames) + "\0\0";
+                var bytes = new byte[dropFiles.pFiles + Encoding.Unicode.GetByteCount(names)];
+                BytesFromStructure(dropFiles).CopyTo(bytes, 0);
+                Encoding.Unicode.GetBytes(names, bytes.AsSpan((int)dropFiles.pFiles));
 
                 return bytes;
             }

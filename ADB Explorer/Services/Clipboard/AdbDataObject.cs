@@ -25,6 +25,13 @@ public class AdbDataObject(DragDropEffects preferredDropEffect = DragDropEffects
     protected override void OnDropDescriptionSet(NativeMethods.DropDescription? description)
         => Data.CopyPaste.PostShellDropDescription(description);
 
+    protected override void Log(string message)
+    {
+#if !DEPLOY
+        DebugLog.PrintLine($"{message} (isUIThread={Application.Current?.Dispatcher.CheckAccess()})");
+#endif
+    }
+
     protected override void OnCurrentEffectChanged(DragDropEffects effect)
         => Data.CopyPaste.CurrentDropEffect = effect;
 

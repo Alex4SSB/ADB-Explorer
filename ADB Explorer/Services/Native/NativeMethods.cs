@@ -188,17 +188,6 @@ public static partial class NativeMethods
         return bytes;
     }
 
-    public static T StructureFromBytes<T>(IEnumerable<byte> bytes)
-    {
-        var handle = GCHandle.Alloc(bytes.ToArray(), GCHandleType.Pinned);
-
-        var data = Marshal.PtrToStructure<T>(handle.AddrOfPinnedObject());
-
-        handle.Free();
-
-        return data;
-    }
-
     private const int PACKAGE_FAMILY_NAME_MAX_LENGTH = 64;
 
     private static readonly Lazy<string?> PackageFamilyName = new(ReadPackageFamilyName);

@@ -138,13 +138,11 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
 
         var hr = (HRESULT)((System.Runtime.InteropServices.ComTypes.IDataObject)this).QueryGetData(ref format);
 
-#if !DEPLOY
         AdbDataFormat adbDataFormat = new(formatCopy.cfFormat);
 
         // Formats we don't hold are polled on every move (e.g. the shell's drag image helper's), so they're not logged
         if (hr != HRESULT.DV_E_FORMATETC)
-            DebugLog.PrintLine($"Query: {adbDataFormat.Name}");
-#endif
+            Log($"Query: {adbDataFormat.Name}");
 
         if (hr == HRESULT.S_OK)
         {
@@ -168,13 +166,11 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
                 }
                 else
                 {
-#if !DEPLOY
                     var index = adbDataFormat == AdbDataFormats.FileContents
                             ? $"[{dataObject.FORMATETC.lindex}]"
                             : "";
 
-                    DebugLog.PrintLine($"Get data: {adbDataFormat.Name}{index} (isUIThread={Application.Current?.Dispatcher.CheckAccess()}, method={Method}, inOperation={_inOperation})");
-#endif
+                    Log($"Get data: {adbDataFormat.Name}{index} ({ThreadInfo}, method={Method}, inOperation={_inOperation})");
 
                     // Populate the STGMEDIUM
                     medium.tymed = dataObject.FORMATETC.tymed;
@@ -282,7 +278,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
 
                     // Store it in our own format, replacing any earlier value so GetData returns the latest
                     format = new AdbDataFormat(formatIn.cfFormat);
-                    UpdateData(format, data);
+                    UpdateStoredData(format, data);
                 }
                 finally
                 {
@@ -303,9 +299,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
             throw new NotImplementedException();
         }
 
-#if !DEPLOY
-        DebugLog.PrintLine($"Set data: {format.Name} ({data.Length} bytes, isUIThread={Application.Current?.Dispatcher.CheckAccess()})");
-#endif
+        Log($"Set data: {format.Name} ({data.Length} bytes, {ThreadInfo})");
 
         OnTargetDataSet(format, data);
     }
@@ -319,9 +313,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
         if (format == AdbDataFormats.DropDescription)
         {
             var description = NativeMethods.DropDescription.FromBytes(data);
-#if !DEPLOY
-            DebugLog.PrintLine($"  {description}");
-#endif
+            Log($"  {description}");
             OnDropDescriptionSet(description);
         }
         else if (format == AdbDataFormats.PasteSucceeded)
@@ -332,9 +324,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
                 ? HRESULT.E_CANCELLED
                 : HRESULT.S_OK;
 
-#if !DEPLOY
-            DebugLog.PrintLine($"PasteSucceeded received. PerformedDropEffect={PerformedDropEffect}, completionResult={completionResult}");
-#endif
+            Log($"PasteSucceeded received. PerformedDropEffect={PerformedDropEffect}, completionResult={completionResult}");
 
             RaiseOperationCompleted(completionResult);
         }
@@ -354,6 +344,12 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
     /// <summary>Lets a subclass change the effect a target reported, before the cursor is set.</summary>
     protected virtual DragDropEffects AdjustFeedbackEffect(DragDropEffects effect) => effect;
 
+    /// <summary>Receives the object's debug lines; logs nothing unless a subclass overrides it.</summary>
+    protected virtual void Log(string message) { }
+
+    private static string ThreadInfo
+        => $"thread={Environment.CurrentManagedThreadId}, {Thread.CurrentThread.GetApartmentState()}";
+
     public static FORMATETC CreateFormat(AdbDataFormat dataFormat, int index = -1) => new()
     {
         cfFormat = dataFormat,
@@ -363,7 +359,11 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
         tymed = dataFormat.tymed,
     };
 
-    public void UpdateData(AdbDataFormat dataFormat, IEnumerable<byte> data)
+    /// <summary>Sets the data for <paramref name="dataFormat"/>, replacing any earlier value. The data is copied.</summary>
+    public void UpdateData(AdbDataFormat dataFormat, ReadOnlySpan<byte> data) => UpdateStoredData(dataFormat, data.ToArray());
+
+    // Takes the array over; nothing else may change it
+    private void UpdateStoredData(AdbDataFormat dataFormat, byte[] data)
     {
         lock (_dataLock)
         {
@@ -380,20 +380,22 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
     /// </summary>
     /// <param name="dataFormat">Data format.</param>
     /// <param name="data">Sequence of data.</param>
-    public void SetData(AdbDataFormat dataFormat, IEnumerable<byte> data)
+    public void SetData(AdbDataFormat dataFormat, ReadOnlySpan<byte> data)
     {
+        var stored = CreateDataObject(dataFormat, data.ToArray());
+
         lock (_dataLock)
-            _dataObjects.Add(CreateDataObject(dataFormat, data));
+            _dataObjects.Add(stored);
     }
 
-    private static DataObject CreateDataObject(AdbDataFormat dataFormat, IEnumerable<byte> data) => new()
+    private static DataObject CreateDataObject(AdbDataFormat dataFormat, byte[] data) => new()
     {
         FORMATETC = CreateFormat(dataFormat),
         GetData = () =>
         {
-            var dataArray = data.ToArray();
-            var ptr = Marshal.AllocHGlobal(dataArray.Length);
-            Marshal.Copy(dataArray, 0, ptr, dataArray.Length);
+            // The receiver owns and frees the HGLOBAL, so each call needs its own copy
+            var ptr = Marshal.AllocHGlobal(data.Length);
+            Marshal.Copy(data, 0, ptr, data.Length);
             return (ptr, HRESULT.S_OK);
         },
     };
@@ -488,10 +490,14 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
     public static DragDropEffects GetPreferredDropEffect(System.Windows.IDataObject dataObject)
     {
         if (!dataObject.GetDataPresent(AdbDataFormats.PreferredDropEffect)
-            || dataObject.GetData(AdbDataFormats.PreferredDropEffect) is not MemoryStream stream)
+            || dataObject.GetData(AdbDataFormats.PreferredDropEffect) is not MemoryStream { Length: >= sizeof(int) } stream)
             return DragDropEffects.None;
 
-        return (DragDropEffects)BitConverter.ToInt32(stream.ToArray());
+        Span<byte> value = stackalloc byte[sizeof(int)];
+        stream.Position = 0;
+        stream.ReadExactly(value);
+
+        return (DragDropEffects)BitConverter.ToInt32(value);
     }
 
     public static void SetPreferredDropEffect(System.Windows.IDataObject dataObject, DragDropEffects dropEffects)
@@ -527,13 +533,8 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
                 {
                     try
                     {
-                        var length = (int)GlobalSize(ptr);
-                        if (4 == length)
-                        {
-                            var data = new byte[length];
-                            Marshal.Copy(ptr, data, 0, length);
-                            return (DragDropEffects)(BitConverter.ToUInt32(data, 0));
-                        }
+                        if (GlobalSize(ptr) == sizeof(uint))
+                            return (DragDropEffects)Marshal.ReadInt32(ptr);
                     }
                     finally
                     {
@@ -573,9 +574,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
     /// <param name="pbcReserved">Reserved. Set this value to NULL.</param>
     void IAsyncOperation.StartOperation(IBindCtx pbcReserved)
     {
-#if !DEPLOY
-        DebugLog.PrintLine("IAsyncOperation.StartOperation called");
-#endif
+        Log("IAsyncOperation.StartOperation called");
 
         _inOperation = true;
     }
@@ -600,9 +599,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
         var hRes = (HRESULT)hResult;
         var dwEffect = (DragDropEffects)dwEffects;
 
-#if !DEPLOY
-        DebugLog.PrintLine($"EndOperation called with hResult={hRes}, dwEffects={dwEffect}");
-#endif
+        Log($"EndOperation called with hResult={hRes}, dwEffects={dwEffect}");
 
         _inOperation = false;
 
@@ -645,9 +642,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
             }
             catch (Exception e)
             {
-#if !DEPLOY
-                DebugLog.PrintLine($"OperationCompleted handler failed: {e.Message}");
-#endif
+                Log($"OperationCompleted handler failed: {e.Message}");
             }
         }
     }
@@ -726,9 +721,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
         }
         catch (Exception e)
         {
-#if !DEPLOY
-            DebugLog.PrintLine($"Exception in DoDragDrop: {e.Message}");
-#endif
+            Log($"Exception in DoDragDrop: {e.Message}");
         }
         finally
         {
@@ -773,9 +766,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
 
             vfdo.OnQueryContinueDrag(res);
 
-#if !DEPLOY
-            DebugLog.PrintLine($"QueryContinueDrag result: {res}");
-#endif
+            vfdo.Log($"QueryContinueDrag result: {res}");
 
             return (int)res;
         }
@@ -797,9 +788,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
             dragDropEffects = vfdo.AdjustFeedbackEffect(dragDropEffects);
             vfdo.CurrentEffect = dragDropEffects;
 
-#if !DEPLOY
-            DebugLog.PrintLine($"GiveFeedback dwEffect: {dragDropEffects}");
-#endif
+            vfdo.Log($"GiveFeedback dwEffect: {dragDropEffects}");
 
             // Set default cursor when cursor control is manual
             if (dragDropEffects is DragDropEffects.None)

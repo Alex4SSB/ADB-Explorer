@@ -13,7 +13,7 @@ public class FileGroup
 
     private readonly byte[] _groupDescriptorBytes;
 
-    public IEnumerable<byte> GroupDescriptorBytes => _groupDescriptorBytes;
+    public ReadOnlySpan<byte> GroupDescriptorBytes => _groupDescriptorBytes;
 
     public IEnumerable<FileDescriptor.StreamContents> DataStreams => FileDescriptors.Select(f => f.Stream).OfType<FileDescriptor.StreamContents>();
 
@@ -131,18 +131,26 @@ static class FileGroupDescriptor
 {
     private static readonly int DescriptorSize = Marshal.SizeOf<FILEDESCRIPTOR>();
 
-    public static byte[] ToBytes(IReadOnlyCollection<FILEDESCRIPTOR> descriptors)
+    public static unsafe byte[] ToBytes(IReadOnlyCollection<FILEDESCRIPTOR> descriptors)
     {
-        List<byte> bytes = [.. BytesFromStructure((uint)descriptors.Count)];
+        var bytes = new byte[sizeof(uint) + descriptors.Count * DescriptorSize];
+        fixed (byte* start = bytes)
+        {
+            *(uint*)start = (uint)descriptors.Count;
 
-        foreach (var item in descriptors)
-            bytes.AddRange(BytesFromStructure(item));
+            var next = start + sizeof(uint);
+            foreach (var item in descriptors)
+            {
+                Marshal.StructureToPtr(item, (IntPtr)next, false);
+                next += DescriptorSize;
+            }
+        }
 
-        return [.. bytes];
+        return bytes;
     }
 
     /// <summary>Reads as many descriptors as the data holds, up to its count; a truncated tail is dropped.</summary>
-    public static FILEDESCRIPTOR[] FromStream(Stream stream)
+    public static unsafe FILEDESCRIPTOR[] FromStream(MemoryStream stream)
     {
         using BinaryReader reader = new(stream);
 
@@ -156,17 +164,16 @@ static class FileGroupDescriptor
             return [];
         }
 
-        List<FILEDESCRIPTOR> descriptors = [];
-        for (int i = 0; i < count; i++)
+        // One read for all of them, capped by what the stream holds, as another app's count may be wrong
+        var data = reader.ReadBytes((int)Math.Min(count * (long)DescriptorSize, stream.Length - stream.Position));
+        var descriptors = new FILEDESCRIPTOR[data.Length / DescriptorSize];
+        fixed (byte* start = data)
         {
-            var fdBytes = reader.ReadBytes(DescriptorSize);
-            if (fdBytes.Length < DescriptorSize)
-                break;
-
-            descriptors.Add(StructureFromBytes<FILEDESCRIPTOR>(fdBytes));
+            for (int i = 0; i < descriptors.Length; i++)
+                descriptors[i] = Marshal.PtrToStructure<FILEDESCRIPTOR>((IntPtr)(start + i * DescriptorSize));
         }
 
-        return [.. descriptors];
+        return descriptors;
     }
 
     public static FILEDESCRIPTOR Create(FileDescriptor file)
