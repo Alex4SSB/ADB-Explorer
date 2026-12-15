@@ -7,7 +7,6 @@ public static class Links
         : new("https://developer.android.com/tools/releases/platform-tools");
     public static readonly Uri L_CC_LIC = new("https://creativecommons.org/licenses/by-sa/3.0/");
     public static readonly Uri L_APACHE_LIC = new("https://www.apache.org/licenses/LICENSE-2.0");
-    public static readonly Uri REPO_RELEASES_URL = new("https://api.github.com/repos/Alex4SSB/ADB-Explorer/releases");
     public static readonly Uri REPO_PRIVACY_COMMITS_URL = new("https://api.github.com/repos/Alex4SSB/ADB-Explorer/commits?path=Privacy.md&per_page=1");
     public static Uri RepoReleaseByTagUrl(string version) => new($"https://api.github.com/repos/Alex4SSB/ADB-Explorer/releases/tags/v{version}");
     public static readonly Uri WPF_UI = new("https://github.com/lepoco/wpfui");

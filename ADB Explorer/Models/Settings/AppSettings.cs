@@ -5,23 +5,6 @@ namespace ADB_Explorer.Models;
 /// <summary>The Windows app's settings: the shared ones plus thumbnails, layout, theme and vault-backed values.</summary>
 public partial class AppSettings : AppSettingsBase
 {
-    protected override void OnDeserialized()
-    {
-        _locationSorting ??= [];
-        LocationSorting = _locationSorting;
-    }
-
-    protected override void OnSerializing()
-    {
-        _locationSorting = LocationSorting.Where(kv => kv.Value.Property != SortingSelector.SortingProperty.Name || kv.Value.Direction != ListSortDirection.Ascending).ToDictionary();
-    }
-
-    [JsonIgnore]
-    [ObservableProperty]
-    public partial Dictionary<string, SortingSelector.DirSortingOption> LocationSorting { get; set; } = [];
-
-    public Dictionary<string, SortingSelector.DirSortingOption> _locationSorting { get; set; } = [];
-
     private bool _disableAdbRestrictionsLoaded;
     private bool _disableAdbRestrictions;
     private bool _disableAdbRestrictionsActive;

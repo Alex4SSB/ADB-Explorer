@@ -20,7 +20,7 @@
                 Grid.Column="1"
                 MaxLength="5"
                 Text="{Binding ConnectPort}"
-                Watermark="{x:Static strings:Resources.S_PLACEHOLDER_PORT}" />
+                PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_PORT}" />
         </Grid>
 
         <Grid ColumnDefinitions="*,Auto,*">
@@ -48,7 +48,7 @@
                 Grid.Column="1"
                 MaxLength="7"
                 Text="{Binding UIPairingCode}"
-                Watermark="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_CODE}" />
+                PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_CODE}" />
         </Grid>
 
         <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsPairingEnabled}">
@@ -65,7 +65,7 @@
                 Grid.Column="1"
                 MaxLength="5"
                 Text="{Binding PairingPort}"
-                Watermark="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_PORT}" />
+                PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_PORT}" />
         </Grid>
     </StackPanel>
 </UserControl>

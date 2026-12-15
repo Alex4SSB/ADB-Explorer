@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace ADB_Explorer.Services;
 
 /// <summary>Direct file commands on a device's shell, without the operation queue.</summary>
@@ -23,6 +25,33 @@ public static class DeviceFileCommands
                                                        flags,
                                                        AdbService.EscapeAdbShellString(sourcePath),
                                                        AdbService.EscapeAdbShellString(targetPath)) == 0;
+    }
+
+    /// <summary>Creates a symbolic link at <paramref name="targetPath"/> to <paramref name="sourcePath"/>, as the Windows app's Paste link.</summary>
+    public static bool Link(string deviceId, string sourcePath, string targetPath, out string stderr)
+    {
+        return AdbService.ExecuteDeviceAdbShellCommand(deviceId,
+                                                       "ln",
+                                                       out _,
+                                                       out stderr,
+                                                       CancellationToken.None,
+                                                       "-s",
+                                                       AdbService.EscapeAdbShellString(sourcePath),
+                                                       AdbService.EscapeAdbShellString(targetPath)) == 0;
+    }
+
+    /// <summary>Sets the modified time of <paramref name="path"/>, as the Windows app's Update modified.</summary>
+    public static bool SetModified(string deviceId, string path, DateTime date, out string stderr)
+    {
+        return AdbService.ExecuteDeviceAdbShellCommand(deviceId,
+                                                       "touch",
+                                                       out _,
+                                                       out stderr,
+                                                       CancellationToken.None,
+                                                       "-m",
+                                                       "-t",
+                                                       date.ToString("yyyyMMddHHmm.ss", CultureInfo.InvariantCulture),
+                                                       AdbService.EscapeAdbShellString(path)) == 0;
     }
 
     public static bool Move(string deviceId, string sourcePath, string targetPath, out string stderr)

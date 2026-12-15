@@ -15,6 +15,10 @@ internal static class Program
         // Read first: the "disable hardware acceleration" setting picks the renderer
         CoreData.Settings = SettingsStore.Read<AppSettingsBase>(SettingsPath);
 
+        // The app language picked in Settings, else the system's, before any string is read
+        _ = CoreData.Settings.OriginalUICulture;
+        Strings.Resources.Culture = CoreData.Settings.ActualUICulture;
+
         BuildAvaloniaApp(CoreData.Settings.SwRender).StartWithClassicDesktopLifetime(args);
     }
 

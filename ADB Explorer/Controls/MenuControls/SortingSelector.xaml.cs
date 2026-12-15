@@ -6,16 +6,6 @@
 [ObservableObject]
 public partial class SortingSelector : UserControl
 {
-    public enum SortingProperty
-    {
-        Name,
-        Date,
-        Size,
-        Type,
-        UserId,
-        Version,
-    }
-
     public SortingSelector()
     {
         Items = [];
@@ -100,8 +90,6 @@ public partial class SortingSelector : UserControl
         var selector = (SortingSelector)d;
         selector.OnPropertyChanged(nameof(SortOption));
     }
-
-    public record struct DirSortingOption(SortingProperty Property, ListSortDirection Direction);
 
     public partial class SortingSelectorItem : ObservableObject
     {

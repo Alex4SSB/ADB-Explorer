@@ -96,7 +96,7 @@ public partial class ExplorerPaneView
         if (e.ClickCount > 1)
         {
             if (item is not null)
-                Pane!.Open(item);
+                Pane!.DoubleClick(item);
 
             EndGesture();
             return;

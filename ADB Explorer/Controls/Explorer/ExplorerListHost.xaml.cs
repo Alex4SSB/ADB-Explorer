@@ -132,25 +132,25 @@ public partial class ExplorerListHost : UserControl
 
     private void ExplorerGrid_Sorting(object sender, DataGridSortingEventArgs e)
     {
-        SortingSelector.SortingProperty sortedColumn;
+        SortingProperty sortedColumn;
         if (FileActions.IsAppDrive)
         {
             sortedColumn = e.Column switch
             {
-                var c when c == PackageType => SortingSelector.SortingProperty.Type,
-                var c when c == PackageUid => SortingSelector.SortingProperty.UserId,
-                var c when c == PackageVersion => SortingSelector.SortingProperty.Version,
-                _ => SortingSelector.SortingProperty.Name,
+                var c when c == PackageType => SortingProperty.Type,
+                var c when c == PackageUid => SortingProperty.UserId,
+                var c when c == PackageVersion => SortingProperty.Version,
+                _ => SortingProperty.Name,
             };
         }
         else
         {
             sortedColumn = e.Column switch
             {
-                var c when c == DateColumn => SortingSelector.SortingProperty.Date,
-                var c when c == TypeColumn => SortingSelector.SortingProperty.Type,
-                var c when c == SizeColumn => SortingSelector.SortingProperty.Size,
-                _ => SortingSelector.SortingProperty.Name,
+                var c when c == DateColumn => SortingProperty.Date,
+                var c when c == TypeColumn => SortingProperty.Type,
+                var c when c == SizeColumn => SortingProperty.Size,
+                _ => SortingProperty.Name,
             };
         }
 

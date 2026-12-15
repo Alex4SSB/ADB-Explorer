@@ -371,32 +371,8 @@ public static partial class ShellFileOperation
 
         foreach (var item in items)
         {
-            var match = AdbRegEx.RE_FILE_NAME_DATE().Match(item.FullName);
-            if (!match.Success)
-                continue;
-
-            DateTime nameDate = DateTime.MinValue;
-            var date = match.Groups["Date"].Value;
-            var time = match.Groups["Time"].Value;
-            var dateTime = match.Groups["DnT"].Value;
-
-            if (DateOnly.TryParseExact(date, "yyyyMMdd", null, DateTimeStyles.None, out DateOnly res))
-            {
-                nameDate = res.ToDateTime(TimeOnly.MinValue);
-                if (TimeOnly.TryParseExact(time, "HHmmss", null, DateTimeStyles.None, out TimeOnly timeRes))
-                    nameDate = res.ToDateTime(timeRes);
-            }
-            else if (DateTime.TryParseExact(dateTime, "yyyy-MM-dd-HH-mm-ss", null, DateTimeStyles.None, out DateTime dntRes))
-            {
-                nameDate = dntRes;
-            }
-            else
-                continue;
-
-            if (item.ModifiedTime is DateTime modified && modified > nameDate)
-            {
+            if (FileNameDate.EarlierThanModified(item.FullName, item.ModifiedTime) is DateTime nameDate)
                 operations.Add(new FileChangeModifiedOperation(item, nameDate, device, dispatcher));
-            }
         }
 
         operations.ForEach(op => op.WhenCompleted(() => OnChangeModifiedCompleted(op)));

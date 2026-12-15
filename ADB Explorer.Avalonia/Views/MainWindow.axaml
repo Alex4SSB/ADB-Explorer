@@ -311,7 +311,7 @@
                                 IsVisible="False"
                                 KeyDown="OnSearchBoxKeyDown"
                                 Text="{Binding Pane.SearchText}"
-                                Watermark="{x:Static strings:Resources.S_SEARCH}" />
+                                PlaceholderText="{x:Static strings:Resources.S_SEARCH}" />
                             <ToggleButton
                                 x:Name="SearchToggle"
                                 IsChecked="{Binding Pane.IsSearchExpanded, Mode=TwoWay}"

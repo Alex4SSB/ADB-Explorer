@@ -2,6 +2,8 @@
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
+using ADB_Explorer.Models;
+using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -40,6 +42,35 @@ public partial class MainWindow : Window, IUserPrompts
             Opened += (_, _) => SetIconSizes();
 
         ExecutableIcon.Apply();
+
+        Opened += (_, _) => _ = CheckForUpdatesAsync();
+    }
+
+    private static readonly HttpClient ReleasesClient = CreateReleasesClient();
+
+    private static HttpClient CreateReleasesClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ADB-Explorer");
+        return client;
+    }
+
+    /// <summary>Offers the release page of a newer version, as the Windows app does; packages are updated by their package manager.</summary>
+    private async Task CheckForUpdatesAsync()
+    {
+        if (AppInstall.IsPackaged || CoreData.Settings.CheckForUpdates is AppSettingsBase.UpdatesMode.Off)
+            return;
+
+        var release = await AppReleases.LatestAsync(ReleasesClient, AppReleases.Platform.Linux);
+        if (release is not { } latest || typeof(App).Assembly.GetName().Version is not { } current || latest.Version <= current)
+            return;
+
+        if (!await ConfirmAsync(Strings.Resources.S_NEW_VERSION_TITLE, string.Format(Strings.Resources.S_NEW_VERSION, "ADB Explorer", latest.Version), Strings.Resources.S_GO_TO_VERSION_PAGE))
+            return;
+
+        // The default browser, through xdg-open on Linux
+        var url = $"https://github.com/Alex4SSB/ADB-Explorer/releases/tag/v{latest.Version}";
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
     }
 
     /// <summary>Every size of the app icon on the X11 window, for the taskbar to pick from, instead of Avalonia's one bitmap.</summary>
@@ -123,6 +154,25 @@ public partial class MainWindow : Window, IUserPrompts
     {
         if (Clipboard is { } clipboard)
             await clipboard.SetTextAsync(text);
+    }
+
+    public async Task<bool> CopyImageAsync(Stream image)
+    {
+        if (Clipboard is not { } clipboard)
+            return false;
+
+        Avalonia.Media.Imaging.Bitmap bitmap;
+        try
+        {
+            bitmap = new(image);
+        }
+        catch
+        {
+            return false;
+        }
+
+        await clipboard.SetBitmapAsync(bitmap);
+        return true;
     }
 
     public void ChangeSelection(SelectionChange change) => FocusedPaneView.ChangeSelection(change);

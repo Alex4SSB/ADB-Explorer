@@ -12,8 +12,6 @@ public static class Network
 
     public readonly record struct HttpReachabilityResult(bool IsReachable, int? StatusCode, string? Error);
 
-    public readonly record struct AppReleaseInfo(Version Version, string? PortableArchiveUrl);
-
     private static readonly SocketsHttpHandler Handler = new()
     {
         AutomaticDecompression = DecompressionMethods.All,
@@ -168,57 +166,10 @@ public static class Network
         }
     }
 
-    public static async Task<AppReleaseInfo?> LatestAppReleaseAsync()
+    public static async Task<AppReleases.AppReleaseInfo?> LatestAppReleaseAsync()
     {
-        var response = await GetRequestAsync(Resources.Links.REPO_RELEASES_URL).ConfigureAwait(false);
-        if (response is null)
-            return null;
-
-        JArray json = (JArray)JsonConvert.DeserializeObject(response);
-
-        if (!json.HasValues)
-            return null;
-
-        var archSuffix = RuntimeInformation.ProcessArchitecture is Architecture.Arm64 ? "arm64" : "x64";
-
-        foreach (var release in json)
-        {
-            if (release["prerelease"].ToObject<bool>() || release["draft"].ToObject<bool>())
-                continue;
-
-            var match = AdbRegEx.RE_GITHUB_VERSION().Match(release["tag_name"].ToString());
-            if (!match.Success)
-                continue;
-
-            try
-            {
-                Version version = new(match.Value);
-                string? archiveUrl = null;
-
-                if (release["assets"] is JArray assets)
-                {
-                    foreach (var asset in assets)
-                    {
-                        var name = asset["name"]?.ToString();
-                        if (name is null || !name.EndsWith($"_{archSuffix}.7z", StringComparison.OrdinalIgnoreCase))
-                            continue;
-
-                        archiveUrl = asset["browser_download_url"]?.ToString();
-                        break;
-                    }
-
-                    // A release for other platforms only (Linux, macOS) isn't an update for this app
-                    if (archiveUrl is null && assets.Any(asset => asset["name"]?.ToString().EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase) is true))
-                        continue;
-                }
-
-                return new(version, archiveUrl);
-            }
-            catch
-            { }
-        }
-
-        return null;
+        var response = await GetRequestAsync(AppReleases.RELEASES_URL).ConfigureAwait(false);
+        return AppReleases.FindLatest(response, AppReleases.Platform.Windows, RuntimeInformation.ProcessArchitecture);
     }
 
     /// <summary>

@@ -248,7 +248,7 @@
                     <TextBox
                         IsReadOnly="True"
                         Text="{Binding Value}"
-                        Watermark="{x:Static strings:Resources.S_PLACEHOLDER_NOT_SET}" />
+                        PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_NOT_SET}" />
                     <ItemsControl Grid.Column="1" ItemsSource="{Binding Commands}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -371,7 +371,7 @@
                 VerticalAlignment="Center"
                 IsVisible="{Binding IsSearching}"
                 Text="{Binding SearchText}"
-                Watermark="{x:Static strings:Resources.S_SEARCH_SETTINGS}">
+                PlaceholderText="{x:Static strings:Resources.S_SEARCH_SETTINGS}">
                 <TextBox.InnerLeftContent>
                     <c:AppIconView
                         Margin="8,0,0,0"

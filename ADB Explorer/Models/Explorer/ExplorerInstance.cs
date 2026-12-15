@@ -188,7 +188,7 @@ public partial class ExplorerInstance : ExplorerPane<ExplorerInstance>
     public partial ListSortDirection? SortDirection { get; set; }
 
     [ObservableProperty]
-    public partial SortingSelector.SortingProperty? SortedColumn { get; set; }
+    public partial SortingProperty? SortedColumn { get; set; }
 
     [ObservableProperty]
     public partial ListSortDirection? PackageTypeColumnSortDirection { get; set; }

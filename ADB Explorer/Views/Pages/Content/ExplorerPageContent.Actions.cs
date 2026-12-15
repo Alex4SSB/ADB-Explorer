@@ -242,14 +242,14 @@ public partial class ExplorerPageContent
         if (Settings.SortingPerLocation && Settings.LocationSorting.TryGetValue(Instance.FileList.Path, out var sort))
         {
             if (Instance.FileList.Actions.IsAppDrive
-                && sort.Property is SortingSelector.SortingProperty.Date or SortingSelector.SortingProperty.Size)
+                && sort.Property is SortingProperty.Date or SortingProperty.Size)
             {
-                ViewModel.SetSort(SortingSelector.SortingProperty.Name, sort.Direction);
+                ViewModel.SetSort(SortingProperty.Name, sort.Direction);
             }
             else if (!Instance.FileList.Actions.IsAppDrive
-                && sort.Property is SortingSelector.SortingProperty.UserId or SortingSelector.SortingProperty.Version)
+                && sort.Property is SortingProperty.UserId or SortingProperty.Version)
             {
-                ViewModel.SetSort(SortingSelector.SortingProperty.Name, sort.Direction);
+                ViewModel.SetSort(SortingProperty.Name, sort.Direction);
             }
             else
             {
@@ -258,7 +258,7 @@ public partial class ExplorerPageContent
         }
         else
         {
-            ViewModel.SetSort(SortingSelector.SortingProperty.Name, ListSortDirection.Ascending);
+            ViewModel.SetSort(SortingProperty.Name, ListSortDirection.Ascending);
         }
     }
 

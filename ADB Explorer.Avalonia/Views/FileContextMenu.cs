@@ -210,10 +210,10 @@ public static class FileContextMenu
             entries.Add(new(R.S_MENU_COPY, Composed(ComposedIcons.Copy), () => vm.Pane.CopyCommand.Execute(null), "Ctrl+C"));
 
         if (vm.Pane.Actions.IsCopyLinkEnabled)
-            entries.Add(new(R.S_MENU_COPY_LINK, Composed(ComposedIcons.DocumentLink), static () => { }, "Ctrl+Shift+L"));
+            entries.Add(new(R.S_MENU_COPY_LINK, Composed(ComposedIcons.DocumentLink), () => vm.Pane.CopyLinkCommand.Execute(null), "Ctrl+Shift+L"));
 
         if (vm.Pane.Actions.IsCopyAsImageEnabled)
-            entries.Add(new(R.S_MENU_COPY_AS_IMAGE, Composed(ComposedIcons.ClipboardImage), static () => { }));
+            entries.Add(new(R.S_MENU_COPY_AS_IMAGE, Composed(ComposedIcons.ClipboardImage), () => vm.Pane.CopyAsImageCommand.Execute(null)));
 
         if (vm.Pane.PasteCommand.CanExecute(null))
         {
@@ -222,8 +222,8 @@ public static class FileContextMenu
             var paste = clipboard.IsCut ? Strings.Plurals.PasteCutItems(count) : Strings.Plurals.PasteCopiedItems(count);
             entries.Add(new(paste, Composed(ComposedIcons.Paste), () => vm.Pane.PasteCommand.Execute(null), "Ctrl+V"));
 
-            if (!clipboard.IsCut && count == 1 && vm.Pane.ActionDevice?.Root is RootStatus.Enabled)
-                entries.Add(new(R.S_MENU_PASTE_LINK, Composed(ComposedIcons.DocumentLink), static () => { }, "Ctrl+L"));
+            if (vm.Pane.CanPasteLink())
+                entries.Add(new(R.S_MENU_PASTE_LINK, Composed(ComposedIcons.DocumentLink), () => vm.Pane.PasteLinkCommand.Execute(null), "Ctrl+L"));
         }
 
         return entries;
@@ -260,7 +260,7 @@ public static class FileContextMenu
             entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), () => vm.Pane.OpenItemLocation(result)));
 
         if (vm.Pane.Actions.IsFollowLinkEnabled)
-            entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), static () => { }, "Shift+Enter"));
+            entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), () => vm.Pane.FollowLinkCommand.Execute(null), "Shift+Enter"));
 
         if (vm.Pane.OpenApkLocationCommand.CanExecute(null))
             entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), () => vm.Pane.OpenApkLocationCommand.Execute(null), "Enter"));
@@ -281,7 +281,7 @@ public static class FileContextMenu
         }
 
         if (vm.Pane.Actions.UpdateModifiedEnabled)
-            entries.Add(new(R.S_MENU_UPDATE_MODIFIED, AppIcon(Ic.Calendar), static () => { }));
+            entries.Add(new(R.S_MENU_UPDATE_MODIFIED, AppIcon(Ic.Calendar), () => vm.Pane.UpdateModifiedCommand.Execute(null)));
 
         return entries;
     }

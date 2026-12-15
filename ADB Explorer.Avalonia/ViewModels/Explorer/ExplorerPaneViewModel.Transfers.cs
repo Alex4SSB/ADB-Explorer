@@ -29,6 +29,28 @@ public sealed partial class ExplorerPaneViewModel
         await PullInto(device, items, folder);
     }
 
+    /// <summary>A double-clicked row: folders open, files are pulled to the default folder when "pull on double-click" is on.</summary>
+    public void DoubleClick(FileItem item)
+    {
+        if (item.IsFolderLike || !PullOnDoubleClick())
+            Open(item);
+    }
+
+    /// <returns>Whether the selection was pulled to the default folder, as the Windows app's double-click does.</returns>
+    private bool PullOnDoubleClick()
+    {
+        var settings = CoreData.Settings;
+        if (!settings.DoubleClickToPull || !settings.IsPullOnDoubleClickEnabled || !Actions.PullEnabled || ActionDevice is not { } device)
+            return false;
+
+        List<FileClassBase> items = [.. ActionItems.Select(i => i.File).OfType<FileClassBase>()];
+        if (items.Count == 0)
+            return false;
+
+        _ = PullInto(device, items, settings.DefaultFolder);
+        return true;
+    }
+
     /// <summary>Pulls dragged items into the folder a file manager named for an XDS drop.</summary>
     public Task PullDropped(IReadOnlyList<FileItem> dragged, string folder)
     {

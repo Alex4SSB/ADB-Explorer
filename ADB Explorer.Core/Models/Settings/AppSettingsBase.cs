@@ -127,6 +127,9 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
         CustomDeviceNames ??= [];
         SharedStorageFileRates ??= [];
 
+        _locationSorting ??= [];
+        LocationSorting = _locationSorting;
+
         _locationThumbSize ??= [];
         LocationThumbSize = _locationThumbSize;
         LocationThumbSize.TryAdd(
@@ -143,8 +146,18 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
             kv.Value is not ThumbnailSize.Disabled
             and not ThumbnailSize.Tiles).ToDictionary();
 
+        // Name ascending is the default, so it isn't worth saving
+        _locationSorting = LocationSorting.Where(kv => kv.Value.Property != SortingProperty.Name || kv.Value.Direction != System.ComponentModel.ListSortDirection.Ascending).ToDictionary();
+
         OnSerializing();
     }
+
+    /// <summary>The sort chosen for each folder, when <see cref="SortingPerLocation"/> is on.</summary>
+    [JsonIgnore]
+    [ObservableProperty]
+    public partial Dictionary<string, DirSortingOption> LocationSorting { get; set; } = [];
+
+    public Dictionary<string, DirSortingOption> _locationSorting { get; set; } = [];
 
     /// <summary>The view size chosen for each folder, when <see cref="ThumbSizePerLocation"/> is on.</summary>
     [JsonIgnore]

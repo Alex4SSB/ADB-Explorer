@@ -159,6 +159,11 @@ public sealed partial class ExplorerPaneViewModel
         BackupPackagesCommand.NotifyCanExecuteChanged();
         OpenApkLocationCommand.NotifyCanExecuteChanged();
         SearchApkOnWebCommand.NotifyCanExecuteChanged();
+        CopyLinkCommand.NotifyCanExecuteChanged();
+        PasteLinkCommand.NotifyCanExecuteChanged();
+        FollowLinkCommand.NotifyCanExecuteChanged();
+        UpdateModifiedCommand.NotifyCanExecuteChanged();
+        CopyAsImageCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsBusyChanged(bool value) => UpdateFileActions();
@@ -559,6 +564,80 @@ public sealed partial class ExplorerPaneViewModel
     [RelayCommand(CanExecute = nameof(CanCut))]
     private void Cut() => SetClipboard([.. ActionItems], ClipboardEffect.Move);
 
+    /// <summary>Sets each file's modified time to the date in its name, when that is earlier, as the Windows app's Update modified.</summary>
+    [RelayCommand(CanExecute = nameof(CanUpdateModified))]
+    private async Task UpdateModified()
+    {
+        if (ActionDevice is not { } device)
+            return;
+
+        List<(FileItem Item, DateTime Date)> changes = [];
+        foreach (var item in ActionItems)
+        {
+            if (FileNameDate.EarlierThanModified(item.Name, item.Modified) is DateTime date)
+                changes.Add((item, date));
+        }
+
+        if (changes.Count == 0)
+            return;
+
+        await RunDeviceOperation(device, FileOperationBase.OperationType.Update, Strings.Resources.S_MENU_UPDATE_MODIFIED,
+            [.. changes.Select(c => c.Item)], ActionFolder, token =>
+        {
+            List<string> errors = [];
+            foreach (var (item, date) in changes)
+            {
+                token.ThrowIfCancellationRequested();
+
+                if (!DeviceFileCommands.SetModified(device.ID, item.FullPath, date, out var error))
+                    errors.Add($"{item.Name}: {error.Trim()}");
+            }
+
+            if (errors.Count > 0)
+                throw new Exception(string.Join("; ", errors));
+        });
+    }
+
+    private bool CanUpdateModified() => Actions.UpdateModifiedEnabled;
+
+    /// <summary>Puts the selected picture on the clipboard as an image, as the Windows app's Copy as image.</summary>
+    [RelayCommand(CanExecute = nameof(CanCopyAsImage))]
+    private async Task CopyAsImage()
+    {
+        if (ActionDevice is not { } device || ActionItems is not [var item] || Prompts is not { } prompts)
+            return;
+
+        using var stream = await Task.Run(() => DeviceFileContent.ReadAsync(device, item.FullPath));
+        if (stream is null || !await prompts.CopyImageAsync(stream))
+            await prompts.ShowMessageAsync(Strings.Resources.S_READ_FILE_ERROR_TITLE, item.FullPath);
+    }
+
+    private bool CanCopyAsImage() => Actions.IsCopyAsImageEnabled;
+
+    /// <summary>Copies the item so that Paste creates a symbolic link to it, as the Windows app's Copy link.</summary>
+    [RelayCommand(CanExecute = nameof(CanCopyLink))]
+    private void CopyLink() => SetClipboard([.. ActionItems], ClipboardEffect.Link);
+
+    private bool CanCopyLink() => Actions.IsCopyLinkEnabled;
+
+    /// <summary>Links the one copied item into the open folder, as the Windows app's Paste link.</summary>
+    [RelayCommand(CanExecute = nameof(CanPasteLink))]
+    private async Task PasteLink()
+    {
+        if (ActionDevice is { } device && CanPasteLink())
+            await TransferOnDevice(device, ClipboardItems, ActionFolder, isCut: false, ActionListing, asLink: true);
+    }
+
+    /// <summary>One item copied in this app, pasted with root into a folder that allows symbolic links.</summary>
+    internal bool CanPasteLink()
+        => Actions.PasteEnabled
+            && !CopyPaste.IsCut
+            && CopyPaste.HasClipboardFiles
+            && ClipboardItems.Count == 1
+            && ActionDevice?.Root is RootStatus.Enabled
+            && !ArchivePath.IsArchivePath(ActionFolder, ActionDevice.ID)
+            && !DrivePaths.GetRestrictions(ActionFolder, ActionDevice).NoSymbolicLinks;
+
     /// <summary>Pastes into the open folder; copies get a new name when theirs is taken.</summary>
     [RelayCommand(CanExecute = nameof(CanPaste))]
     private async Task Paste()
@@ -576,7 +655,8 @@ public sealed partial class ExplorerPaneViewModel
             return;
 
         var isCut = CopyPaste.IsCut;
-        var succeeded = await TransferOnDevice(device, ClipboardItems, ActionFolder, isCut, ActionListing);
+        var asLink = CopyPaste.PasteEffect is ClipboardEffect.Link;
+        var succeeded = await TransferOnDevice(device, ClipboardItems, ActionFolder, isCut, ActionListing, asLink);
 
         // A failed or declined move keeps the items cut, to try again
         if (isCut && succeeded)
@@ -588,13 +668,20 @@ public sealed partial class ExplorerPaneViewModel
     /// a move onto a taken name asks first, then replaces it.
     /// </summary>
     /// <param name="listing">The folder's items, or null to read its names from the device.</param>
+    /// <param name="asLink">Creates symbolic links to the items instead of copies.</param>
     /// <returns>Whether every item was placed.</returns>
-    private async Task<bool> TransferOnDevice(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, string folder, bool isCut, IEnumerable<FileItem>? listing)
+    private async Task<bool> TransferOnDevice(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, string folder, bool isCut, IEnumerable<FileItem>? listing, bool asLink = false)
     {
         var existing = await FolderEntries(device, folder, listing);
         var taken = existing.Keys.ToHashSet(StringComparer.Ordinal);
         if (ArchivePath.TryParse(folder, out var targetArchive, out var targetInside, device.ID))
+        {
+            // Archives hold no symbolic links, as in the Windows app
+            if (asLink)
+                return false;
+
             return await TransferIntoArchive(device, items, targetArchive, targetInside, isCut, existing);
+        }
 
         if (await ResolveMoveConflicts(items, folder, isCut, existing) is not { } resolved)
             return false;
@@ -633,7 +720,9 @@ public sealed partial class ExplorerPaneViewModel
 
                 string error;
                 bool done;
-                if (TryExtract(device, item, target, out error) is { } extracted)
+                if (asLink)
+                    done = DeviceFileCommands.Link(device.ID, item.FullPath, target, out error);
+                else if (TryExtract(device, item, target, out error) is { } extracted)
                     done = extracted;
                 else if (isCut)
                     done = DeviceFileCommands.Move(device.ID, item.FullPath, target, out error);

@@ -48,7 +48,13 @@ public partial class App : Application
                     SettingsStore.Write(settingsPath, CoreData.Settings);
 
                 // Resolutions read while browsing only reach the thumbnail index here, as in the Windows app
-                ThumbnailStore.SaveAllThumbsToCsv();
+                if (CoreData.Settings.PersistThumbs)
+                    ThumbnailStore.SaveAllThumbsToCsv();
+                else
+                    ClearThumbnailCache();
+
+                if (CoreData.Settings.KillAdbOnExit)
+                    KillAdb();
             };
 
             var args = desktop.Args ?? [];
@@ -138,6 +144,34 @@ public partial class App : Application
     }
 
     /// <summary>Developer aid: renders the window to a PNG once the first listing has had time to load.</summary>
+    /// <summary>Without "keep thumbnails", each device's thumbnail folder goes on exit, as in the Windows app.</summary>
+    private static void ClearThumbnailCache()
+    {
+        try
+        {
+            foreach (var dir in Directory.GetDirectories(ThumbnailStore.Platform.AppDataPath))
+                Directory.Delete(dir, true);
+        }
+        catch
+        { }
+    }
+
+    /// <summary>Stops the adb server, as the Windows app does on exit when "kill adb on exit" is on.</summary>
+    private static void KillAdb()
+    {
+        AdbService.CancelAllCommands();
+        try
+        {
+            AdbService.KillAdbServer();
+        }
+        catch
+        {
+            // The server may be gone already, or adb not found
+        }
+
+        AdbService.WaitForCommands(TimeSpan.FromSeconds(1));
+    }
+
     private static void SaveSnapshotThenExit(MainWindow window, IClassicDesktopStyleApplicationLifetime desktop, string path)
     {
         DispatcherTimer.RunOnce(() =>

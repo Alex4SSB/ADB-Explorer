@@ -168,6 +168,8 @@ public static class DebugControl
                 "lastkey" => Task.FromResult(_lastKey),
                 // Where the last mouse press went, in window coordinates, and the element it hit
                 "lastpress" => Task.FromResult(_lastPress),
+                // Closes the window as its close button does, so the app exits normally
+                "quit" => Task.FromResult(Quit()),
                 // Renders the main window to a PNG
                 "shot" => Task.FromResult(Shot(arg)),
                 // The details pane as shown, or: open, close, details, preview, type <text>, save
@@ -573,12 +575,18 @@ public static class DebugControl
             + $"first={vm.Pane.Items.FirstOrDefault()?.FullPath}";
     }
 
+    private static string Quit()
+    {
+        Dispatcher.UIThread.Post(_window.Close);
+        return "ok";
+    }
+
     private static string Activate(string name)
     {
         if (_viewModel.Pane.Items.FirstOrDefault(i => i.Name == name) is not { } item)
             return $"error: no item {name}";
 
-        _viewModel.Pane.Open(item);
+        _viewModel.Pane.DoubleClick(item);
 
         return "ok";
     }
@@ -832,7 +840,7 @@ public static class DebugControl
 
         using var bitmap = new RenderTargetBitmap(size, new Vector(96 * scale, 96 * scale));
         bitmap.Render(_window);
-        bitmap.Save(file);
+        bitmap.Save(file, PngBitmapEncoderOptions.Default);
 
         return "ok";
     }
@@ -1005,6 +1013,8 @@ public static class DebugControl
         public Task<IReadOnlyList<string>> PickPathsAsync(string title, bool files) => Task.FromResult<IReadOnlyList<string>>([folder]);
 
         public Task CopyTextAsync(string text) => inner.CopyTextAsync(text);
+
+        public Task<bool> CopyImageAsync(Stream image) => inner.CopyImageAsync(image);
 
         public void ChangeSelection(SelectionChange change) => inner.ChangeSelection(change);
 

@@ -69,9 +69,9 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
 
         var sortProp = col switch
         {
-            SortingSelector.SortingProperty.Date => nameof(FileClass.ModifiedTime),
-            SortingSelector.SortingProperty.Size => nameof(FileClass.Size),
-            SortingSelector.SortingProperty.Type => $"{nameof(FolderViewModel)}.{nameof(FolderViewModel.TypeName)}",
+            SortingProperty.Date => nameof(FileClass.ModifiedTime),
+            SortingProperty.Size => nameof(FileClass.Size),
+            SortingProperty.Type => $"{nameof(FolderViewModel)}.{nameof(FolderViewModel.TypeName)}",
             _ => nameof(FileClass.SortName),
         };
 
@@ -97,13 +97,13 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
         }
     }
 
-    private void ApplyPackageSortToView(ICollectionView view, SortingSelector.SortingProperty col, ListSortDirection dir)
+    private void ApplyPackageSortToView(ICollectionView view, SortingProperty col, ListSortDirection dir)
     {
         var sortProp = col switch
         {
-            SortingSelector.SortingProperty.Type => nameof(Package.Type),
-            SortingSelector.SortingProperty.UserId => nameof(Package.Uid),
-            SortingSelector.SortingProperty.Version => nameof(Package.Version),
+            SortingProperty.Type => nameof(Package.Type),
+            SortingProperty.UserId => nameof(Package.Uid),
+            SortingProperty.Version => nameof(Package.Version),
             _ => nameof(Package.DisplayName),
         };
 
@@ -113,7 +113,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
             view.SortDescriptions.Add(new(sortProp, dir));
 
             // Secondary name sort (same direction) when the primary column is not name.
-            if (col is not SortingSelector.SortingProperty.Name)
+            if (col is not SortingProperty.Name)
                 view.SortDescriptions.Add(new(nameof(Package.DisplayName), dir));
         }
 
@@ -123,7 +123,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
         // whenever a live-sorted collection reorders, which breaks clicking to select.
         EnablePackageLiveSorting(view);
 
-        Instance.PackageTypeColumnSortDirection = col is SortingSelector.SortingProperty.Type ? dir : null;
+        Instance.PackageTypeColumnSortDirection = col is SortingProperty.Type ? dir : null;
 
         if (Data.Settings.SortingPerLocation)
         {
@@ -212,9 +212,9 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
             listView.IsLiveSorting = false;
     }
 
-    public void SetSort(SortingSelector.DirSortingOption sort) => SetSort(sort.Property, sort.Direction);
+    public void SetSort(DirSortingOption sort) => SetSort(sort.Property, sort.Direction);
 
-    public void SetSort(SortingSelector.SortingProperty column, ListSortDirection direction)
+    public void SetSort(SortingProperty column, ListSortDirection direction)
     {
         _suppressSortApply = true;
         Instance.SortedColumn = column;
@@ -756,7 +756,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
 
                 // Default: Name, ascending.
                 Instance.SortDirection ??= ListSortDirection.Ascending;
-                Instance.SortedColumn ??= SortingSelector.SortingProperty.Name;
+                Instance.SortedColumn ??= SortingProperty.Name;
 
                 // Bind first. DataGrid.OnItemsSourceChanged clears SortDescriptions that
                 // don't match a column SortDirection, which used to wipe the sort applied
@@ -772,7 +772,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
                     : file => !FileHelper.IsHiddenRecycleItem((FileClass)file);
 
                 Instance.SortDirection ??= ListSortDirection.Ascending;
-                Instance.SortedColumn ??= SortingSelector.SortingProperty.Name;
+                Instance.SortedColumn ??= SortingProperty.Name;
 
                 if (!view.SortDescriptions.Any(d => d.PropertyName
                         is nameof(FileClass.IsTemp)
@@ -785,9 +785,9 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
 
                     var sortProp = Instance.SortedColumn.Value switch
                     {
-                        SortingSelector.SortingProperty.Date => nameof(FileClass.ModifiedTime),
-                        SortingSelector.SortingProperty.Size => nameof(FileClass.Size),
-                        SortingSelector.SortingProperty.Type => $"{nameof(FolderViewModel)}.{nameof(FolderViewModel.TypeName)}",
+                        SortingProperty.Date => nameof(FileClass.ModifiedTime),
+                        SortingProperty.Size => nameof(FileClass.Size),
+                        SortingProperty.Type => $"{nameof(FolderViewModel)}.{nameof(FolderViewModel.TypeName)}",
                         _ => nameof(FileClass.SortName),
                     };
 

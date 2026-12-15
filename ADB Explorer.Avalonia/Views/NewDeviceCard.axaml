@@ -56,7 +56,7 @@
                     <TextBox
                         Grid.Column="1"
                         Text="{Binding IpAddress}"
-                        Watermark="{x:Static strings:Resources.S_PLACEHOLDER_HOST}" />
+                        PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_HOST}" />
                 </Grid>
                 <views:DevicePairingFields />
             </StackPanel>

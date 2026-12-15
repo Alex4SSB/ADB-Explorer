@@ -397,6 +397,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         SortColumn = column;
         SortDescending = descending;
         ApplySort();
+        RememberSort();
     }
 
     [RelayCommand]
@@ -411,6 +412,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         }
 
         ApplySort();
+        RememberSort();
     }
 
     /// <summary>Opens a folder, a link to one, or an archive that can be browsed; other files have nothing to open yet.</summary>
@@ -507,6 +509,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         CurrentPath = path;
         PathText = path;
         UpdateTabState(path);
+        RestoreSort();
         UpdateCrumbs();
         NotifyTabChanged();
         GoBackCommand.NotifyCanExecuteChanged();

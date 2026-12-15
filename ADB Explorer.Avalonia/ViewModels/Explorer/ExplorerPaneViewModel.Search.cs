@@ -227,14 +227,27 @@ public sealed partial class ExplorerPaneViewModel
     private string? _selectAfterListing;
 
     /// <summary>Opens a search result's folder with the result selected, as the Windows app's Open file location.</summary>
-    public void OpenItemLocation(FileItem item)
+    public void OpenItemLocation(FileItem item) => OpenPathLocation(item.FullPath);
+
+    /// <summary>Opens the folder of <paramref name="path"/>, with it selected.</summary>
+    private void OpenPathLocation(string path)
     {
-        if (ParentPath(item.FullPath) is not { } parent)
+        if (ParentPath(path) is not { } parent)
             return;
 
-        _selectAfterListing = item.FullPath;
+        _selectAfterListing = path;
         Navigate(parent);
     }
+
+    /// <summary>Opens the folder a symbolic link points into, with its target selected, as the Windows app's Follow link.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand(CanExecute = nameof(CanFollowLink))]
+    private void FollowLink()
+    {
+        if (ActionItems is [{ File.LinkTarget: { Length: > 0 } target }])
+            OpenPathLocation(target);
+    }
+
+    private bool CanFollowLink() => Actions.IsFollowLinkEnabled;
 
     private void SelectAfterListing()
     {

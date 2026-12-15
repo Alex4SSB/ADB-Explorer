@@ -99,6 +99,9 @@ public partial class ExplorerPaneView : UserControl
             ("Ctrl+X", pane.CutCommand),
             ("Ctrl+V", pane.PasteCommand),
             ("Ctrl+Shift+C", pane.CopyItemPathCommand),
+            ("Ctrl+Shift+L", pane.CopyLinkCommand),
+            ("Ctrl+L", pane.PasteLinkCommand),
+            ("Shift+Enter", pane.FollowLinkCommand),
             ("Shift+F10", pane.InstallPackagesCommand),
             ("Ctrl+O", pane.SearchApkOnWebCommand),
         ];

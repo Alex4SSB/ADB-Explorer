@@ -174,7 +174,7 @@ file static class ContextSelectorMenus
 {
     private static ExplorerInstance Instance => Data.ActiveExplorerInstance;
 
-    private static SelectorSubMenu SortBy(string name, SortingSelector.SortingProperty property, Func<bool>? canExecute = null)
+    private static SelectorSubMenu SortBy(string name, SortingProperty property, Func<bool>? canExecute = null)
         => new(name, null, canExecute ?? (() => true),
                () => Instance.SortedColumn = property,
                () => Instance.SortedColumn == property);
@@ -199,12 +199,12 @@ file static class ContextSelectorMenus
             return new BaseIcon(() => new SortDirectionIcon { Direction = direction }, 16);
         },
         [
-            SortBy(Strings.Resources.S_COLUMN_NAME, SortingSelector.SortingProperty.Name),
-            SortBy(Strings.Resources.S_COLUMN_DATE_MODIFIED, SortingSelector.SortingProperty.Date, () => !Data.FileActions.IsAppDrive),
-            SortBy(Strings.Resources.S_COLUMN_SIZE, SortingSelector.SortingProperty.Size, () => !Data.FileActions.IsAppDrive),
-            SortBy(Strings.Resources.S_COLUMN_TYPE, SortingSelector.SortingProperty.Type),
-            SortBy(Strings.Resources.S_COLUMN_USER_ID, SortingSelector.SortingProperty.UserId, () => Data.FileActions.IsAppDrive),
-            SortBy(Strings.Resources.S_COLUMN_VERSION, SortingSelector.SortingProperty.Version, () => Data.FileActions.IsAppDrive),
+            SortBy(Strings.Resources.S_COLUMN_NAME, SortingProperty.Name),
+            SortBy(Strings.Resources.S_COLUMN_DATE_MODIFIED, SortingProperty.Date, () => !Data.FileActions.IsAppDrive),
+            SortBy(Strings.Resources.S_COLUMN_SIZE, SortingProperty.Size, () => !Data.FileActions.IsAppDrive),
+            SortBy(Strings.Resources.S_COLUMN_TYPE, SortingProperty.Type),
+            SortBy(Strings.Resources.S_COLUMN_USER_ID, SortingProperty.UserId, () => Data.FileActions.IsAppDrive),
+            SortBy(Strings.Resources.S_COLUMN_VERSION, SortingProperty.Version, () => Data.FileActions.IsAppDrive),
         ],
         [
             SortIn(Strings.Resources.S_SORT_ASCENDING, ListSortDirection.Ascending),

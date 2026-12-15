@@ -135,6 +135,10 @@ public sealed partial class SettingsPageViewModel : ObservableObject
             _ => null,
         };
 
+        /// <summary>Without "substitute illegal names": it replaces characters Windows forbids, and Linux forbids none a device name can hold.</summary>
+        protected override List<AbstractSetting>? FileOperationsGroup()
+            => [.. (base.FileOperationsGroup() ?? []).Where(s => s.Description != Strings.Resources.S_SETTINGS_SUBSTITUTE_NAMES)];
+
         /// <summary>The animations' switch, which only this app has.</summary>
         protected override List<AbstractSetting>? GraphicsGroup()
             => [.. base.GraphicsGroup() ?? [], new BoolSetting(() => Settings.DisableAnimation, Strings.Resources.S_SETTINGS_ANIMATION, icon: Icon(AppIcon.Play))];
@@ -184,7 +188,6 @@ public sealed partial class SettingsPageViewModel : ObservableObject
             [
                 new(AppSettingsBase.UpdatesMode.Off, Strings.Resources.S_SETTINGS_INACTIVE),
                 new(AppSettingsBase.UpdatesMode.Check, Strings.Resources.S_SETTINGS_UPDATES_CHECK),
-                new(AppSettingsBase.UpdatesMode.Update, Strings.Resources.S_SETTINGS_UPDATES_UPDATE),
             ], icon: Icon(AppIcon.Sync)),
             new BoolSetting(() => Settings.ShowMessageOnCrash, Strings.Resources.S_SETTINGS_CRASH_DIALOG, icon: Icon(AppIcon.ErrorCircle)),
             new LongDescriptionSetting(Strings.Resources.S_CRASH_REPORTING_TITLE, Strings.Resources.S_CRASH_REPORTING_NOTICE, Icon(AppIcon.ErrorCircle)),

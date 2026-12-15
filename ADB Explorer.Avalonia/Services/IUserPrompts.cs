@@ -26,6 +26,9 @@ public interface IUserPrompts
 
     Task CopyTextAsync(string text);
 
+    /// <summary>Puts the picture in <paramref name="image"/> on the clipboard; false when it can't be decoded.</summary>
+    Task<bool> CopyImageAsync(Stream image);
+
     /// <summary>Changes the file list's selection, for the toolbar's select all / none / invert.</summary>
     void ChangeSelection(SelectionChange change);
 
