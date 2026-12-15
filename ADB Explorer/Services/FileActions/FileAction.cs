@@ -20,6 +20,13 @@ public static class AppActions
     private static bool DeleteOpensDialog(string description)
         => description != Strings.Resources.S_DELETE_ACTION || !Data.Settings.EnableRecycle;
 
+    /// <summary>Delete opens a dialog depending on the recycle bin setting, so its text follows it.</summary>
+    public static void RefreshDeleteDisplayNames()
+    {
+        foreach (var action in List.Where(a => a.Name is FileActionType.Delete or FileActionType.ContextDelete or FileActionType.KeyboardDelete))
+            action.RefreshDisplayName();
+    }
+
     private static void RunOnExplorer(Action action)
     {
         using (Data.Use(Data.Files))
@@ -822,6 +829,8 @@ public class FileAction : ObservableObject
             OnPropertyChanged(nameof(DisplayName));
         };
     }
+
+    public void RefreshDisplayName() => OnPropertyChanged(nameof(DisplayName));
 
     public override string ToString()
     {

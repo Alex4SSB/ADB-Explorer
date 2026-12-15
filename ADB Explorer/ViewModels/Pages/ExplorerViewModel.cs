@@ -534,6 +534,7 @@ public partial class ExplorerViewModel : ObservableObject, INavigationAware
             case nameof(AppSettings.EnableRecycle):
                 UpdateDriveView();
                 Tree.Sync();
+                AppActions.RefreshDeleteDisplayNames();
                 break;
 
             // Illegal names turn from blocking into renaming the copies, or back
