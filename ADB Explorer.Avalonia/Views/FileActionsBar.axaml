@@ -67,21 +67,21 @@
             </StackPanel>
             <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                    <MenuItem Command="{Binding Pane.PushFoldersCommand}" Header="{x:Static strings:Resources.S_MENU_FOLDERS}">
+                    <MenuItem Command="{Binding Pane.PushFoldersCommand}" Header="{Binding Source={x:Static strings:Resources.S_MENU_FOLDERS}, StringFormat={}{0}...}">
                         <MenuItem.Icon>
                             <c:AppIconView Icon="Folder" />
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem
                         Command="{Binding Pane.PushFilesCommand}"
-                        Header="{x:Static strings:Resources.S_MENU_FILES}"
+                        Header="{Binding Source={x:Static strings:Resources.S_MENU_FILES}, StringFormat={}{0}...}"
                         InputGesture="Alt+V">
                         <MenuItem.Icon>
                             <c:AppIconView Icon="Document" />
                         </MenuItem.Icon>
                     </MenuItem>
                     <Separator />
-                    <MenuItem Command="{Binding Pane.PushPackagesCommand}" Header="{x:Static strings:Resources.S_PUSH_PKG}">
+                    <MenuItem Command="{Binding Pane.PushPackagesCommand}" Header="{Binding Source={x:Static strings:Resources.S_PUSH_PKG}, StringFormat={}{0}...}">
                         <MenuItem.Icon>
                             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Install}" />
                         </MenuItem.Icon>
@@ -173,6 +173,7 @@
         </Button>
         <Button
             Classes="toolItem"
+            x:Name="DeleteButton"
             Command="{Binding Pane.DeleteCommand}"
             ToolTip.Tip="{x:Static strings:Resources.S_DELETE_ACTION}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.Delete}" Size="18" />

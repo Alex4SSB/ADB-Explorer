@@ -13,8 +13,12 @@ public static class AppActions
     {
         var action = List.Find(a => a.Name == type);
 
-        return $"{action.Description} ({action.GestureTooltip})";
+        return $"{action.DisplayName} ({action.GestureTooltip})";
     }
+
+    /// <summary>Only a delete that skips the recycle bin asks for confirmation.</summary>
+    private static bool DeleteOpensDialog(string description)
+        => description != Strings.Resources.S_DELETE_ACTION || !Data.Settings.EnableRecycle;
 
     private static void RunOnExplorer(Action action)
     {
@@ -131,13 +135,19 @@ public static class AppActions
             Data.FileActions.PullDescription,
             new(Key.C, ModifierKeys.Alt),
             true,
-            clearClipboard: true),
+            clearClipboard: true)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.ContextPull,
             () => Actions.PullEnabled,
             () => FileActionLogic.PullFiles(),
             Data.FileActions.PullDescription,
             new(Key.C, ModifierKeys.Alt),
-            clearClipboard: true),
+            clearClipboard: true)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.Push,
             () => Explorer.PushEnabled,
             () => { },
@@ -152,24 +162,36 @@ public static class AppActions
             () => Explorer.PushFilesFoldersEnabled,
             () => RunOnExplorer(() => FileActionLogic.PushItems(true, false)),
             Strings.Resources.S_MENU_FOLDERS,
-            clearClipboard: true),
+            clearClipboard: true)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.ContextPushFolders,
             () => Actions.PushFilesFoldersEnabled,
             () => FileActionLogic.PushItems(true, false),
             Strings.Resources.S_MENU_FOLDERS,
-            clearClipboard: true),
+            clearClipboard: true)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.PushFiles,
             () => Gesture.PushFilesFoldersEnabled,
             () => RunOnGesture(() => FileActionLogic.PushItems(false, false)),
             Strings.Resources.S_MENU_FILES,
             new(Key.V, ModifierKeys.Alt),
             true,
-            clearClipboard: true),
+            clearClipboard: true)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.ContextPushFiles,
             () => Actions.PushFilesFoldersEnabled,
             () => FileActionLogic.PushItems(false, false),
             Strings.Resources.S_MENU_FILES,
-            clearClipboard: true),
+            clearClipboard: true)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.Refresh,
             () => Data.FileActions.IsRefreshEnabled && !Data.FileActions.ListingInProgress,
             FileActionLogic.Refresh,
@@ -382,19 +404,28 @@ public static class AppActions
             Data.FileActions.DeleteDescription,
             Gestures[FileActionType.Delete],
             true,
-            clearClipboard: true),
+            clearClipboard: true)
+        {
+            OpensDialog = () => DeleteOpensDialog(Data.FileActions.DeleteDescription.Value),
+        },
         new(FileActionType.ContextDelete,
             () => Actions.DeleteEnabled,
             () => FileActionLogic.DeleteFiles(Data.FileActions.ContextDeleteDescription.Value == Strings.Resources.S_PERM_DEL),
             Data.FileActions.ContextDeleteDescription,
             Gestures[FileActionType.Delete],
-            clearClipboard: true),
+            clearClipboard: true)
+        {
+            OpensDialog = () => DeleteOpensDialog(Data.FileActions.ContextDeleteDescription.Value),
+        },
         new(FileActionType.Delete,
             () => Explorer.DeleteEnabled,
             () => RunOnExplorer(() => FileActionLogic.DeleteFiles()),
             Data.FileActions.DeleteDescription,
             Gestures[FileActionType.Delete],
-            clearClipboard: true),
+            clearClipboard: true)
+        {
+            OpensDialog = () => DeleteOpensDialog(Data.FileActions.DeleteDescription.Value),
+        },
         new(FileActionType.CopyItemPath,
             () => Gesture.IsCopyItemPathEnabled,
             () => RunOnGesture(FileActionLogic.CopyItemPath),
@@ -431,40 +462,61 @@ public static class AppActions
             () => RunOnExplorer(FileActionLogic.UninstallPackages),
             Strings.Resources.S_UNINSTALL,
             Gestures[FileActionType.Uninstall],
-            true),
+            true)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.ContextUninstall,
             () => Actions.UninstallPackageEnabled,
             FileActionLogic.UninstallPackages,
             Strings.Resources.S_UNINSTALL,
-            Gestures[FileActionType.Uninstall]),
+            Gestures[FileActionType.Uninstall])
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.BackupPackage,
             () => Explorer.BackupPackageEnabled,
             () => RunOnExplorer(FileActionLogic.BackupPackages),
             Strings.Resources.S_MENU_BACKUP_PACKAGE,
-            info: Strings.Resources.S_BACKUP_PACKAGE_INFO),
+            info: Strings.Resources.S_BACKUP_PACKAGE_INFO)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.ContextBackupPackage,
             () => Actions.BackupPackageEnabled,
             FileActionLogic.BackupPackages,
             Strings.Resources.S_MENU_BACKUP_PACKAGE,
-            info: Strings.Resources.S_BACKUP_PACKAGE_INFO),
+            info: Strings.Resources.S_BACKUP_PACKAGE_INFO)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.SubMenuUninstall,
             () => Actions.SubmenuUninstallEnabled,
             FileActionLogic.UninstallPackages,
             Strings.Resources.S_UNINSTALL,
-            Gestures[FileActionType.Uninstall]),
+            Gestures[FileActionType.Uninstall])
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.PushPackages,
             () => Data.FileActions.PushPackageEnabled,
             FileActionLogic.PushPackages,
             Strings.Resources.S_PUSH_PKG,
             Gestures[FileActionType.PushPackages],
             true,
-            info: Strings.Resources.S_PUSH_PACKAGES_INFO),
+            info: Strings.Resources.S_PUSH_PACKAGES_INFO)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.ContextPushPackages,
             () => Actions.ContextPushPackagesEnabled,
             FileActionLogic.PushPackages,
             Strings.Resources.S_PUSH_PKG,
             Gestures[FileActionType.PushPackages],
-            info: Strings.Resources.S_PUSH_PACKAGES_INFO),
+            info: Strings.Resources.S_PUSH_PACKAGES_INFO)
+        {
+            OpensDialog = () => true,
+        },
         new(FileActionType.None,
             new(),
             "",
@@ -685,7 +737,14 @@ public class FileAction : ObservableObject
 
     public KeyBinding? KeyBinding { get; }
 
+    /// <summary>The operation's name. Never carries the ellipsis, as it also names file operations.</summary>
     public string Description { get; private set; }
+
+    /// <summary>Whether running the action opens a dialog first (a picker or a confirmation).</summary>
+    public Func<bool>? OpensDialog { get; init; }
+
+    /// <summary>Menu and tooltip text: the description, with "..." when the action opens a dialog.</summary>
+    public string DisplayName => OpensDialog?.Invoke() is true ? $"{Description}..." : Description;
 
     public bool UseForGesture { get; }
 
@@ -760,6 +819,7 @@ public class FileAction : ObservableObject
         {
             Description = e.NewValue;
             OnPropertyChanged(nameof(Description));
+            OnPropertyChanged(nameof(DisplayName));
         };
     }
 

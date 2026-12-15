@@ -29,6 +29,9 @@ public static class FileContextMenu
     /// <summary>An icon wider than the menu's icon slot, drawn at full size over the gap before the text (App.axaml).</summary>
     private const string WideIcon = "wideIcon";
 
+    /// <summary>An item that opens a dialog first ends in "...".</summary>
+    private static string Dialog(string header, bool opensDialog = true) => opensDialog ? $"{header}..." : header;
+
     private sealed record Entry(string Header, Control? Icon, Action? Run, string? Gesture = null, IReadOnlyList<object>? Children = null, bool IsChecked = false);
 
     /// <param name="isTreeMenu">The tree's menu shows no shortcuts and no empty placeholder, as in the Windows app.</param>
@@ -161,7 +164,7 @@ public static class FileContextMenu
         if (vm.Pane.ActionItems.Count > 0)
         {
             return vm.Pane.Actions.PullEnabled
-                ? [new(R.S_PULL_ACTION, TransferIcon(pull: true), () => vm.Pane.PullCommand.Execute(null), "Alt+C")]
+                ? [new(Dialog(R.S_PULL_ACTION), TransferIcon(pull: true), () => vm.Pane.PullCommand.Execute(null), "Alt+C")]
                 : [];
         }
 
@@ -172,8 +175,8 @@ public static class FileContextMenu
         [
             new(R.S_BUTTON_PUSH, TransferIcon(pull: false), null, Children:
             [
-                new Entry(R.S_MENU_FOLDERS, AppIcon(Ic.Folder), () => vm.Pane.PushFoldersCommand.Execute(null)),
-                new Entry(R.S_MENU_FILES, AppIcon(Ic.Document), () => vm.Pane.PushFilesCommand.Execute(null), "Alt+V"),
+                new Entry(Dialog(R.S_MENU_FOLDERS), AppIcon(Ic.Folder), () => vm.Pane.PushFoldersCommand.Execute(null)),
+                new Entry(Dialog(R.S_MENU_FILES), AppIcon(Ic.Document), () => vm.Pane.PushFilesCommand.Execute(null), "Alt+V"),
             ]),
         ];
     }
@@ -290,7 +293,7 @@ public static class FileContextMenu
         {
             if (vm.Pane.Actions.UninstallPackageEnabled)
             {
-                List<Entry> entries = [new(R.S_UNINSTALL, Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null))];
+                List<Entry> entries = [new(Dialog(R.S_UNINSTALL), Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null))];
                 if (vm.Pane.SearchApkOnWebCommand.CanExecute(null))
                     entries.Add(new(R.S_MENU_SEARCH_WEB, Composed(ComposedIcons.GlobeSearch), () => vm.Pane.SearchApkOnWebCommand.Execute(null), "Ctrl+O"));
 
@@ -298,7 +301,7 @@ public static class FileContextMenu
             }
 
             if (vm.Pane.Actions.ContextPushPackagesEnabled)
-                return [new(R.S_PUSH_PKG, Composed(ComposedIcons.Install), () => vm.Pane.PushPackagesCommand.Execute(null))];
+                return [new(Dialog(R.S_PUSH_PKG), Composed(ComposedIcons.Install), () => vm.Pane.PushPackagesCommand.Execute(null))];
 
             return [];
         }
@@ -311,7 +314,7 @@ public static class FileContextMenu
             children.Add(new(R.S_MENU_INSTALL, Composed(ComposedIcons.Install), () => vm.Pane.InstallPackagesCommand.Execute(null), "Shift+F10"));
 
         if (vm.Pane.UninstallPackagesCommand.CanExecute(null))
-            children.Add(new(R.S_UNINSTALL, Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null)));
+            children.Add(new(Dialog(R.S_UNINSTALL), Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null)));
 
         if (children.Count == 0)
             return [];
@@ -326,7 +329,7 @@ public static class FileContextMenu
             entries.Add(new(R.S_RESTORE_ACTION, Composed(ComposedIcons.Restore), () => vm.Pane.RestoreCommand.Execute(null)));
 
         if (vm.Pane.DeleteCommand.CanExecute(null))
-            entries.Add(new(vm.Pane.DeleteEmptiesBin ? R.S_EMPTY_TRASH : R.S_DELETE_ACTION, Composed(ComposedIcons.Delete), () => vm.Pane.DeleteCommand.Execute(null), "Delete"));
+            entries.Add(new(Dialog(vm.Pane.DeleteEmptiesBin ? R.S_EMPTY_TRASH : R.S_DELETE_ACTION, vm.Pane.DeleteOpensDialog), Composed(ComposedIcons.Delete), () => vm.Pane.DeleteCommand.Execute(null), "Delete"));
 
         return entries;
     }

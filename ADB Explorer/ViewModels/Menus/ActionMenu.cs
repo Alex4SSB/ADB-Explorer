@@ -51,7 +51,7 @@ public abstract partial class ActionBase : ObservableObject, IMenuItem
     [ObservableProperty]
     public partial string? Info { get; protected set; }
 
-    public string Tooltip => $"{Action.Description}{(string.IsNullOrEmpty(Action.GestureTooltip) ? "" : $" ({Action.GestureTooltip})")}";
+    public string Tooltip => $"{Action.DisplayName}{(string.IsNullOrEmpty(Action.GestureTooltip) ? "" : $" ({Action.GestureTooltip})")}";
 
     public bool AnimateOnClick => ActionAnimationSource is AnimationSource.Click;
 
@@ -89,7 +89,7 @@ public abstract partial class ActionBase : ObservableObject, IMenuItem
 
         Action.PropertyChanged += (sender, e) =>
         {
-            if (e.PropertyName == nameof(FileAction.Description))
+            if (e.PropertyName == nameof(FileAction.DisplayName))
                 OnPropertyChanged(nameof(Tooltip));
         };
     }

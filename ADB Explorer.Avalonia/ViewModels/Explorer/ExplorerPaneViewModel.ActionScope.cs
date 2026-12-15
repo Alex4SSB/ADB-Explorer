@@ -36,6 +36,10 @@ public sealed partial class ExplorerPaneViewModel
     public bool CanSaveLocation => _scope is not { ForbidSavedLocation: true };
 
     /// <summary>Whether Delete empties the recycle bin: nothing selected in it, or the bin's own menu.</summary>
+    /// <summary>Whether Delete asks first: it skips the recycle bin, so it can't be undone.</summary>
+    public bool DeleteOpensDialog => DeleteEmptiesBin || !CoreData.Settings.EnableRecycle || IsRecycleBin
+        || (ActionDevice is { } device && ArchivePath.IsArchivePath(ActionFolder, device.ID));
+
     public bool DeleteEmptiesBin => _scope is { IsRecycleBin: true, Items.Count: 0 } || (_scope is null && IsRecycleBin && SelectedItems.Count == 0) || IsBinCardSelected;
 
     /// <summary>The drive view with the recycle bin's card selected, where Delete empties the bin.</summary>

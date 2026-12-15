@@ -27,6 +27,7 @@ public partial class FileActionsBar : UserControl
     {
         InitializeComponent();
         AddGesturesToTips();
+        ToolTip.AddToolTipOpeningHandler(DeleteButton, (_, _) => ToolTip.SetTip(DeleteButton, DeleteTip()));
         ClipToBounds = true;
     }
 
@@ -288,12 +289,29 @@ public partial class FileActionsBar : UserControl
         [R.S_MENU_SEARCH_WEB] = "Ctrl+O",
     };
 
+    /// <summary>Actions that open a dialog first: their tooltips end in "...".</summary>
+    private static readonly HashSet<string> OpenDialog = [R.S_PULL_ACTION, R.S_MENU_BACKUP_PACKAGE, R.S_UNINSTALL];
+
     private void AddGesturesToTips()
     {
         foreach (var button in this.GetLogicalDescendants().OfType<Control>())
         {
-            if (ToolTip.GetTip(button) is string tip && Gestures.TryGetValue(tip, out var gesture))
-                ToolTip.SetTip(button, $"{tip} ({gesture})");
+            if (ToolTip.GetTip(button) is not string tip || ReferenceEquals(button, DeleteButton))
+                continue;
+
+            var text = OpenDialog.Contains(tip) ? $"{tip}..." : tip;
+            if (Gestures.TryGetValue(tip, out var gesture))
+                text = $"{text} ({gesture})";
+
+            ToolTip.SetTip(button, text);
         }
+    }
+
+    /// <summary>Delete asks first only when it skips the recycle bin.</summary>
+    private string DeleteTip()
+    {
+        var tip = _pane?.DeleteOpensDialog is true ? $"{R.S_DELETE_ACTION}..." : R.S_DELETE_ACTION;
+
+        return $"{tip} ({Gestures[R.S_DELETE_ACTION]})";
     }
 }

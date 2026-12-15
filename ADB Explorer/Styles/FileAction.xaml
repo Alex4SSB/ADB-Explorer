@@ -248,7 +248,7 @@
         x:Key="SubMenuItemStyle"
         BasedOn="{StaticResource ActionMenuItemStyle}"
         TargetType="controls:AdbMenuItem">
-        <Setter Property="Header" Value="{Binding Action.Description}" />
+        <Setter Property="Header" Value="{Binding Action.DisplayName}" />
         <Setter Property="InputGestureText" Value="{Binding Action.GestureString}" />
         <Setter Property="Icon" Value="{Binding IconContent}" />
         <Setter Property="ToolTip" Value="{StaticResource SubMenuInfoTooltip}" />
