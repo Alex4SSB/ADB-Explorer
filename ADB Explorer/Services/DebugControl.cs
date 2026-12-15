@@ -75,6 +75,12 @@ public static class DebugControl
                 "search" => Search(arg),
                 // Pulls the selection into a local folder, as Pull after picking that folder
                 "pull" => Pull(arg),
+                // Drags the selection onto a local folder's shell drop target, as dropping it on that folder would
+                "dragto" => DragTo(arg),
+                // min or restore the main window; minimized, it's inactive as when the user switches to File Explorer
+                "window" => SetWindow(arg),
+                // How many file descriptors the app's own clipboard or drag data holds; 0 while they're prepared
+                "transfer" => (Data.CopyPaste.SelfTransfer?.FileGroup?.FileDescriptors.Count() ?? 0).ToString(),
                 // Each device as name=its connection types
                 "devices" => DescribeDevices(),
                 // Gives keyboard focus to list, search, path or preview (the details pane's text editor)
@@ -121,7 +127,8 @@ public static class DebugControl
             + $"driveView={actions.IsDriveViewVisible} explorer={actions.IsExplorerVisible} search={actions.IsSearchMode} listing={actions.ListingInProgress} "
             + $"selected={actions.SelectedItemsCount} items={instance.FileList.DirList?.FileList.Count} "
             + $"drive={instance.FileList.CurrentDrive?.Path}>{instance.FileList.CurrentDrive?.LinkTargetPath} "
-            + $"first={instance.FileList.DirList?.FileList.FirstOrDefault()?.ParsedFullPath}";
+            + $"first={instance.FileList.DirList?.FileList.FirstOrDefault()?.ParsedFullPath} "
+            + $"windowActive={App.Current.MainWindow?.IsActive}";
     }
 
     private static string DescribeThumbnail(string name)
@@ -246,6 +253,85 @@ public static class DebugControl
             return "error: nothing selected";
 
         FileActionLogic.PullFiles(folder);
+
+        return "ok";
+    }
+
+    /// <summary>
+    /// The OLE drag loop needs the mouse, so this calls the folder's drop target as that loop would.
+    /// The drop source's feedback (cursor, Esc) isn't exercised.
+    /// </summary>
+    private static string DragTo(string folder)
+    {
+        if (!Directory.Exists(folder))
+            return $"error: no folder {folder}";
+
+        if (!Data.SelectedFiles.Any())
+            return "error: nothing selected";
+
+        var vfdo = AdbDataObject.PrepareTransfer(Data.SelectedFiles.ToList(), DragDropEffects.None);
+        if (vfdo is null)
+            return "error: no device";
+
+        Data.CopyPaste.BeginSelfDrag();
+        Data.CopyPaste.UpdateSelfVFDO(true);
+
+        // A user's drag takes longer than preparing the descriptors; pump, as their preparation ends on this thread
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (vfdo.FileGroup?.FileDescriptors.Any() != true && DateTime.UtcNow < deadline)
+        {
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            App.AppDispatcher!.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () => frame.Continue = false);
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+            Thread.Sleep(50);
+        }
+
+        using Vanara.Windows.Shell.ShellItem item = new(folder);
+        // BHID_SFUIObject, which Vanara's GetHandler doesn't allow for IDropTarget
+        Guid sfUIObject = new("3981e225-f559-11d3-8e3a-00c04f6837d5");
+        item.IShellItem.BindToHandler(null, sfUIObject, typeof(Vanara.PInvoke.Ole32.IDropTarget).GUID, out var handler).ThrowIfFailed();
+        var target = (Vanara.PInvoke.Ole32.IDropTarget)handler!;
+        var dataObject = (System.Runtime.InteropServices.ComTypes.IDataObject)vfdo;
+        var buttons = Vanara.PInvoke.MouseButtonState.MK_LBUTTON;
+        Vanara.PInvoke.POINT point = new(0, 0);
+        var effect = Vanara.PInvoke.Ole32.DROPEFFECT.DROPEFFECT_COPY | Vanara.PInvoke.Ole32.DROPEFFECT.DROPEFFECT_MOVE;
+
+        // DoDragDrop sets this for the whole loop
+        vfdo.UpdateData(AdbDataFormats.DragLoop, BitConverter.GetBytes(1));
+        try
+        {
+            target.DragEnter(dataObject, buttons, point, ref effect).ThrowIfFailed();
+            target.DragOver(buttons, point, ref effect).ThrowIfFailed();
+
+            // As the drop source's feedback keeps one effect, preferring Copy
+            effect = Vanara.PInvoke.Ole32.DROPEFFECT.DROPEFFECT_COPY;
+            vfdo.CurrentEffect = DragDropEffects.Copy;
+            target.Drop(dataObject, 0, point, ref effect).ThrowIfFailed();
+        }
+        finally
+        {
+            vfdo.UpdateData(AdbDataFormats.DragLoop, BitConverter.GetBytes(0));
+            Data.CopyPaste.DragStatus = CopyPasteService.DragState.None;
+        }
+
+        return $"ok effect={effect}";
+    }
+
+    private static string SetWindow(string state)
+    {
+        var window = App.Current.MainWindow;
+        switch (state)
+        {
+            case "min":
+                window.WindowState = WindowState.Minimized;
+                break;
+            case "restore":
+                window.WindowState = WindowState.Normal;
+                window.Activate();
+                break;
+            default:
+                return $"error: unknown window state {state}";
+        }
 
         return "ok";
     }

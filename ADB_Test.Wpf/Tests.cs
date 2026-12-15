@@ -342,15 +342,6 @@ namespace ADB_Test
             Assert.AreEqual(12, ByteHelper.PatternAt(Encoding.Unicode.GetBytes("foobar\0"), [0, 0], evenAlign: true));
         }
 
-        [TestMethod]
-        public void FileSizeTest()
-        {
-            long number = (long)Math.Pow(Math.Pow(9, 9), 2);
-            NativeMethods.FILESIZE size = new(number);
-
-            Assert.AreEqual(number, size.GetSize());
-        }
-
         public class TestItem(int value) : INotifyPropertyChanged
         {
             public event PropertyChangedEventHandler PropertyChanged;

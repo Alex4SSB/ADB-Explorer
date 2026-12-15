@@ -48,20 +48,6 @@ public static partial class NativeMethods
         public override readonly string ToString() => DateTimeUTC.ToString(CultureInfo.CurrentCulture);
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct FILESIZE(long size)
-    {
-        // 64-bit Int as 2 swapped Little Endian DWORDs
-        // So as a whole, cannot be treated neither as LE nor BE
-
-        public UInt32 nFileSizeHigh = (uint)(size >> 32);
-        public UInt32 nFileSizeLow = (uint)(size & 0xffffffff);
-
-        public readonly long GetSize() => ((long)nFileSizeHigh << 32) | nFileSizeLow;
-
-        public override readonly string ToString() => UnitFormatter.BytesToSize(GetSize());
-    }
-
     #endregion
 
     #region Icon

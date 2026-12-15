@@ -29,6 +29,11 @@ public sealed class DebugApp : IDisposable
 
     public string DataFolder { get; }
 
+    private string _desktopName = "";
+
+    /// <summary>Starts another program on the app's hidden desktop, so its windows (such as the shell's copy progress) stay off screen.</summary>
+    public Process StartOnDesktop(string exe, string arguments) => StartOnDesktop(exe, arguments, $@"WinSta0\{_desktopName}");
+
     private DebugApp(Process process, IntPtr desktop, NamedPipeClientStream pipe, string dataFolder)
     {
         _process = process;
@@ -75,7 +80,7 @@ public sealed class DebugApp : IDisposable
         Process process;
         try
         {
-            process = StartOnDesktop(exe!, settingsPath, $@"WinSta0\{desktopName}");
+            process = StartOnDesktop(exe!, $"\"{settingsPath}\"", $@"WinSta0\{desktopName}");
         }
         catch
         {
@@ -96,7 +101,7 @@ public sealed class DebugApp : IDisposable
             throw;
         }
 
-        return new(process, desktop, pipe, dataFolder);
+        return new(process, desktop, pipe, dataFolder) { _desktopName = desktopName };
     }
 
     /// <summary>Sends one command and returns its reply line.</summary>
@@ -157,12 +162,12 @@ public sealed class DebugApp : IDisposable
         return null;
     }
 
-    private static Process StartOnDesktop(string exe, string settingsPath, string desktop)
+    private static Process StartOnDesktop(string exe, string arguments, string desktop)
     {
         var startup = new StartupInfo { Size = Marshal.SizeOf<StartupInfo>(), Desktop = desktop };
-        var commandLine = $"\"{exe}\" \"{settingsPath}\"";
+        var commandLine = $"\"{exe}\" {arguments}";
 
-        if (!CreateProcess(exe, commandLine, IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, Path.GetDirectoryName(exe), ref startup, out var info))
+        if (!CreateProcess(exe, commandLine, IntPtr.Zero, IntPtr.Zero, false, CreateNoWindow, IntPtr.Zero, Path.GetDirectoryName(exe), ref startup, out var info))
             throw new InvalidOperationException($"CreateProcess failed ({Marshal.GetLastWin32Error()})");
 
         CloseHandle(info.Thread);
@@ -172,6 +177,7 @@ public sealed class DebugApp : IDisposable
     }
 
     private const uint DesktopAllAccess = 0x01FF;
+    private const uint CreateNoWindow = 0x08000000;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct StartupInfo

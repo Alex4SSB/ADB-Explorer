@@ -81,7 +81,7 @@ public partial class CopyPasteService
 
     public void UpdateSelfVFDO(bool isDrag, DragDropEffects pasteEffect = DragDropEffects.None)
     {
-        if (VirtualFileDataObject.SelfFiles is null || !VirtualFileDataObject.SelfFiles.Any())
+        if (SelfTransfer is not { Files.Count: > 0 } transfer)
             return;
 
         if (isDrag)
@@ -99,22 +99,22 @@ public partial class CopyPasteService
         if (copyDevice is not null
             && (SourceDevice is null || !ReferenceEquals(Data.Active, Data.Files)))
             SourceDevice = copyDevice;
-        var transferParent = FileHelper.GetSearchTransferParent(VirtualFileDataObject.SelfFiles);
+        var transferParent = FileHelper.GetSearchTransferParent(transfer.Files);
         if (Data.FileActions.IsSearchMode)
             Data.SearchTransferParent = transferParent;
 
         DragParent = transferParent;
 
         // The dragged items themselves - descriptors also list every file nested in a dragged folder
-        DragFiles = [.. VirtualFileDataObject.SelfFiles.Select(FileHelper.GetSearchTransferName)];
+        DragFiles = [.. transfer.Files.Select(FileHelper.GetSearchTransferName)];
 
         // FileDescriptors may still be the empty placeholder while PrepareDescriptors runs (especially archive extract-to-tmp)
-        var descriptors = VirtualFileDataObject.SelfFileGroup?.FileDescriptors?.ToArray();
+        var descriptors = transfer.FileGroup?.FileDescriptors?.ToArray();
         Descriptors = descriptors is { Length: > 0 } ? descriptors : [];
 
         if (!isDrag)
         {
-            Files = [.. VirtualFileDataObject.SelfFiles.Select(f => f.FullPath)];
+            Files = [.. transfer.Files.Select(f => f.FullPath)];
             ParentFolder = DragParent;
         }
 

@@ -114,12 +114,12 @@ public partial class ExplorerListHost
     private void InitiateDrag(DependencyObject dragSource)
     {
         IEnumerable<FileClass> selectedItems;
-        VirtualFileDataObject? vfdo;
+        AdbDataObject? vfdo;
         DragDropEffects allowedEffects;
         if (FileActions.IsAppDrive)
         {
-            vfdo = VirtualFileDataObject.PrepareTransfer(ActiveSelectedItems.Cast<Package>());
-            selectedItems = VirtualFileDataObject.SelfFiles!;
+            vfdo = AdbDataObject.PrepareTransfer(ActiveSelectedItems.Cast<Package>());
+            selectedItems = vfdo?.Files ?? [];
             allowedEffects = DragDropEffects.Copy;
         }
         else
@@ -131,7 +131,7 @@ public partial class ExplorerListHost
                 : DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link;
 
             // No preferred effect: Explorer then defaults to Copy, while a preferred Copy alone makes it refuse Shift's Move
-            vfdo = VirtualFileDataObject.PrepareTransfer(selectedItems, DragDropEffects.None);
+            vfdo = AdbDataObject.PrepareTransfer(selectedItems, DragDropEffects.None);
         }
 
         if (vfdo is null)
@@ -145,7 +145,7 @@ public partial class ExplorerListHost
             var package = ActiveSelectedItems.OfType<Package>().FirstOrDefault();
             // Prefer the parsed launcher icon already shown in the tile (not APK shell / placeholder).
             CopyPaste.DragBitmap = package?.Icon
-                ?? VirtualFileDataObject.SelfFiles?.FirstOrDefault()?.ApkIcon
+                ?? vfdo.Files.FirstOrDefault()?.ApkIcon
                 ?? package?.IconViewModel.LargeIcon;
         }
         else

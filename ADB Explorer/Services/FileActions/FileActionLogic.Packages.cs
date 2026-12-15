@@ -91,7 +91,7 @@ internal static partial class FileActionLogic
 
         IsPasteEnabled();
 
-        var vfdo = VirtualFileDataObject.PrepareTransfer(items, VirtualFileDataObject.DataObjectMethod.Clipboard);
+        var vfdo = AdbDataObject.PrepareTransfer(items, VirtualFileDataObject.DataObjectMethod.Clipboard);
         if (vfdo is null)
             return;
 

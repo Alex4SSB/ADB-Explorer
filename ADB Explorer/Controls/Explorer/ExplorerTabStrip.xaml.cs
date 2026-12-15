@@ -264,8 +264,8 @@ public partial class ExplorerTabStrip : UserControl
     private static (LogicalDeviceViewModel Device, string Path, string Name)? DraggedFolder()
     {
         if (Data.CopyPaste.DragStatus is not CopyPasteService.DragState.Active
-            || VirtualFileDataObject.SelfDevice is not { Status: DeviceStatus.Ok } device
-            || VirtualFileDataObject.SelfFiles?.ToList() is not [{ Type: AbstractFile.FileType.Folder } folder])
+            || Data.CopyPaste.SelfTransfer?.Device is not { Status: DeviceStatus.Ok } device
+            || Data.CopyPaste.SelfTransfer.Files is not [{ Type: AbstractFile.FileType.Folder } folder])
             return null;
 
         var path = folder.FullPath;

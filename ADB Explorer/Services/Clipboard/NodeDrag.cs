@@ -26,11 +26,11 @@ public static class NodeDrag
             return;
 
         var files = list.SelectedFiles.ToList();
-        VirtualFileDataObject? vfdo;
+        AdbDataObject? vfdo;
         using (Data.Use(list))
         {
             // No preferred effect: Explorer then defaults to Copy, while a preferred Copy alone makes it refuse Shift's Move
-            vfdo = VirtualFileDataObject.PrepareTransfer(files, DragDropEffects.None);
+            vfdo = AdbDataObject.PrepareTransfer(files, DragDropEffects.None);
             if (vfdo is null)
                 return;
 

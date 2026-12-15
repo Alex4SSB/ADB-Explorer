@@ -1,9 +1,9 @@
-﻿using Vanara.Windows.Shell;
+﻿using Vanara.Extensions;
+using Vanara.Windows.Shell;
 using static ADB_Explorer.Services.NativeMethods;
 using FD_FLAGS = Vanara.PInvoke.Shell32.FD_FLAGS;
+using FILEDESCRIPTOR = Vanara.PInvoke.Shell32.FILEDESCRIPTOR;
 using FileFlagsAndAttributes = Vanara.PInvoke.FileFlagsAndAttributes;
-using POINT = Vanara.PInvoke.POINT;
-using SIZE = Vanara.PInvoke.SIZE;
 
 namespace ADB_Explorer.Services;
 
@@ -11,9 +11,9 @@ public class FileGroup
 {
     public readonly IEnumerable<FileDescriptor> FileDescriptors;
 
-    private FILEGROUPDESCRIPTOR GroupDescriptor;
+    private readonly byte[] _groupDescriptorBytes;
 
-    public IEnumerable<byte> GroupDescriptorBytes => GroupDescriptor.Bytes;
+    public IEnumerable<byte> GroupDescriptorBytes => _groupDescriptorBytes;
 
     public IEnumerable<FileDescriptor.StreamContents> DataStreams => FileDescriptors.Select(f => f.Stream).OfType<FileDescriptor.StreamContents>();
 
@@ -21,7 +21,7 @@ public class FileGroup
     {
         FileDescriptors = fileDescriptors;
 
-        GroupDescriptor = new(FileDescriptors);
+        _groupDescriptorBytes = FileGroupDescriptor.ToBytes([.. FileDescriptors.Select(FileGroupDescriptor.Create)]);
     }
 }
 
@@ -93,7 +93,7 @@ public class FileDescriptor
         {
             try
             {
-                var self = VirtualFileDataObject.SelfFileGroup?.FileDescriptors?.ToArray();
+                var self = Data.CopyPaste.SelfTransfer?.FileGroup?.FileDescriptors?.ToArray();
                 return self is { Length: > 0 } ? self : null;
             }
             catch (Exception)
@@ -107,12 +107,12 @@ public class FileDescriptor
             if (dataObject.GetData(AdbDataFormats.FileDescriptor) is not MemoryStream fdStream)
                 return null;
 
-            var fileGroup = FILEGROUPDESCRIPTOR.FromStream(fdStream);
-            // Placeholder empty descriptor bytes (set before PrepareDescriptors finishes) leave descriptors null.
-            if (fileGroup.descriptors is null || fileGroup.cItems == 0)
+            var descriptors = FileGroupDescriptor.FromStream(fdStream);
+            // Placeholder empty descriptor bytes (set before PrepareDescriptors finishes) hold no descriptors
+            if (descriptors.Length == 0)
                 return null;
 
-            return [.. fileGroup.descriptors.Select(FILEDESCRIPTOR.GetFile)];
+            return [.. descriptors.Select(FileGroupDescriptor.GetFile)];
         }
         catch (COMException)
         {
@@ -124,138 +124,94 @@ public class FileDescriptor
     }
 }
 
-[StructLayout(LayoutKind.Sequential)]
-struct FILEGROUPDESCRIPTOR : IByteStruct
+/// <summary>
+/// Reads and writes CFSTR_FILEDESCRIPTORW data: a count, then one <see cref="FILEDESCRIPTOR"/> per item.
+/// </summary>
+static class FileGroupDescriptor
 {
-    public UInt32 cItems;
-    public FILEDESCRIPTOR[] descriptors;
+    private static readonly int DescriptorSize = Marshal.SizeOf<FILEDESCRIPTOR>();
 
-    public readonly IEnumerable<byte> Bytes
+    public static byte[] ToBytes(IReadOnlyCollection<FILEDESCRIPTOR> descriptors)
     {
-        get
-        {
-            List<byte> bytes = [.. BytesFromStructure(cItems)];
+        List<byte> bytes = [.. BytesFromStructure((uint)descriptors.Count)];
 
-            foreach (var item in descriptors)
-            {
-                bytes.AddRange(item.Bytes);
-            }
+        foreach (var item in descriptors)
+            bytes.AddRange(BytesFromStructure(item));
 
-            return bytes;
-        }
+        return [.. bytes];
     }
 
-    public FILEGROUPDESCRIPTOR(IEnumerable<FileDescriptor> fileDescriptors)
+    /// <summary>Reads as many descriptors as the data holds, up to its count; a truncated tail is dropped.</summary>
+    public static FILEDESCRIPTOR[] FromStream(Stream stream)
     {
-        descriptors = [.. fileDescriptors.Select(f => new FILEDESCRIPTOR(f))];
-
-        cItems = (uint)descriptors.Length;
-    }
-
-    public static FILEGROUPDESCRIPTOR FromBytes(IEnumerable<byte> bytes)
-        => new()
-        {
-            cItems = StructureFromBytes<UInt32>(bytes.Take(sizeof(UInt32))),
-            descriptors = [.. bytes.Skip(sizeof(UInt32))
-                               .Chunk(Marshal.SizeOf<FILEDESCRIPTOR>())
-                               .Select(FILEDESCRIPTOR.FromBytes)]
-        };
-
-    public static FILEGROUPDESCRIPTOR FromStream(MemoryStream stream)
-    {
-        FILEGROUPDESCRIPTOR fgd = new();
-        var fdSize = Marshal.SizeOf<FILEDESCRIPTOR>();
         using BinaryReader reader = new(stream);
 
+        uint count;
         try
         {
-            fgd.cItems = reader.ReadUInt32();
+            count = reader.ReadUInt32();
         }
-        catch (Exception)
+        catch (EndOfStreamException)
         {
-            fgd.descriptors = [];
-            return fgd;
-        }
-
-        if (fgd.cItems == 0)
-        {
-            fgd.descriptors = [];
-            return fgd;
+            return [];
         }
 
-        Array.Resize(ref fgd.descriptors, (int)fgd.cItems);
-
-        for (int i = 0; i < fgd.cItems; i++)
+        List<FILEDESCRIPTOR> descriptors = [];
+        for (int i = 0; i < count; i++)
         {
-            try
-            {
-                var fdBytes = reader.ReadBytes(fdSize);
-                fgd.descriptors[i] = FILEDESCRIPTOR.FromBytes(fdBytes);
-            }
-            catch
-            {
+            var fdBytes = reader.ReadBytes(DescriptorSize);
+            if (fdBytes.Length < DescriptorSize)
                 break;
-            }
+
+            descriptors.Add(StructureFromBytes<FILEDESCRIPTOR>(fdBytes));
         }
 
-        return fgd;
+        return [.. descriptors];
     }
-}
 
-[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-struct FILEDESCRIPTOR : IByteStruct
-{
-    public FD_FLAGS dwFlags;
-    public Guid clsid;
-    public SIZE sizel;
-    public POINT pointl;
-    public FileFlagsAndAttributes dwFileAttributes;
-    public FILETIME ftCreationTime;
-    public FILETIME ftLastAccessTime;
-    public FILETIME ftLastWriteTime;
-    public FILESIZE nFileSize;
-    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = Vanara.PInvoke.Kernel32.MAX_PATH)]
-    public string cFileName;
-
-    public readonly IEnumerable<byte> Bytes => BytesFromStructure(this);
-
-    public FILEDESCRIPTOR(FileDescriptor file)
+    public static FILEDESCRIPTOR Create(FileDescriptor file)
     {
-        cFileName = file.Name;
+        FILEDESCRIPTOR descriptor = new()
+        {
+            cFileName = file.Name,
+            dwFlags = FD_FLAGS.FD_PROGRESSUI | FD_FLAGS.FD_ATTRIBUTES | FD_FLAGS.FD_UNICODE,
+            dwFileAttributes = FileFlagsAndAttributes.FILE_ATTRIBUTE_VIRTUAL,
+        };
 
-        dwFlags |= FD_FLAGS.FD_PROGRESSUI | FD_FLAGS.FD_ATTRIBUTES | FD_FLAGS.FD_UNICODE;
-        dwFileAttributes |= FileFlagsAndAttributes.FILE_ATTRIBUTE_VIRTUAL;
-
-        // Set optional directory flag
         if (file.IsDirectory)
+            descriptor.dwFileAttributes |= FileFlagsAndAttributes.FILE_ATTRIBUTE_DIRECTORY;
+
+        if (file.ChangeTimeUtc is { } changeTime)
         {
-            dwFileAttributes |= FileFlagsAndAttributes.FILE_ATTRIBUTE_DIRECTORY;
+            descriptor.dwFlags |= FD_FLAGS.FD_WRITESTIME;
+            descriptor.ftLastWriteTime = changeTime.ToFileTimeStruct();
         }
 
-        // Set optional timestamp
-        if (file.ChangeTimeUtc.HasValue)
+        if (file.Length is { } length)
         {
-            dwFlags |= FD_FLAGS.FD_WRITESTIME;
-
-            ftLastWriteTime = new(file.ChangeTimeUtc.Value);
+            descriptor.dwFlags |= FD_FLAGS.FD_FILESIZE;
+            descriptor.nFileSize = unchecked((ulong)length);
         }
 
-        // Set optional length
-        if (file.Length.HasValue)
-        {
-            dwFlags |= FD_FLAGS.FD_FILESIZE;
-
-            nFileSize = new(file.Length.Value);
-        }
+        return descriptor;
     }
 
-    public static FileDescriptor GetFile(FILEDESCRIPTOR descriptor) => new()
+    public static FileDescriptor GetFile(FILEDESCRIPTOR descriptor)
     {
-        Name = descriptor.cFileName,
-        IsDirectory = descriptor.dwFlags.HasFlag(FD_FLAGS.FD_ATTRIBUTES) && descriptor.dwFileAttributes.HasFlag(FileFlagsAndAttributes.FILE_ATTRIBUTE_DIRECTORY),
-        Length = descriptor.dwFlags.HasFlag(FD_FLAGS.FD_FILESIZE) ? descriptor.nFileSize.GetSize() : null,
-        ChangeTimeUtc = descriptor.dwFlags.HasFlag(FD_FLAGS.FD_WRITESTIME) ? descriptor.ftLastWriteTime.SafeDateTimeUTC : null,
-    };
+        DateTime? changeTime = null;
+        if (descriptor.dwFlags.HasFlag(FD_FLAGS.FD_WRITESTIME))
+            changeTime = new FILETIME(descriptor.ftLastWriteTime).SafeDateTimeUTC;
 
-    public static FILEDESCRIPTOR FromBytes(IEnumerable<byte> bytes) => StructureFromBytes<FILEDESCRIPTOR>(bytes);
+        long? length = null;
+        if (descriptor.dwFlags.HasFlag(FD_FLAGS.FD_FILESIZE))
+            length = unchecked((long)descriptor.nFileSize);
+
+        return new()
+        {
+            Name = descriptor.cFileName,
+            IsDirectory = descriptor.dwFlags.HasFlag(FD_FLAGS.FD_ATTRIBUTES) && descriptor.dwFileAttributes.HasFlag(FileFlagsAndAttributes.FILE_ATTRIBUTE_DIRECTORY),
+            Length = length,
+            ChangeTimeUtc = changeTime,
+        };
+    }
 }

@@ -461,7 +461,7 @@ internal static partial class FileActionLogic
         IsPasteEnabled();
 
         var dropEffect = isCopy ? DragDropEffects.Copy : DragDropEffects.Move;
-        var vfdo = VirtualFileDataObject.PrepareTransfer(itemsToCut, dropEffect, VirtualFileDataObject.DataObjectMethod.Clipboard);
+        var vfdo = AdbDataObject.PrepareTransfer(itemsToCut, dropEffect, VirtualFileDataObject.DataObjectMethod.Clipboard);
         if (vfdo is null)
             return;
 
@@ -482,7 +482,7 @@ internal static partial class FileActionLogic
         IsPasteEnabled();
 
         var dropEffect = DragDropEffects.Link;
-        var vfdo = VirtualFileDataObject.PrepareTransfer(itemsToCopy, dropEffect, VirtualFileDataObject.DataObjectMethod.Clipboard);
+        var vfdo = AdbDataObject.PrepareTransfer(itemsToCopy, dropEffect, VirtualFileDataObject.DataObjectMethod.Clipboard);
         if (vfdo is null)
             return;
 

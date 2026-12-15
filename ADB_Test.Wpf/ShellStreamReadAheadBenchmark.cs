@@ -149,7 +149,7 @@ public partial class ShellStreamTests
     {
         var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
         List<FileClass.ShellPullItem> items = [.. files.Select(f => new FileClass.ShellPullItem(f, new SyncFile(f), [f.FullPath], null, null, null))];
-        var op = VirtualFileDataObject.CreateShellPulls(vfdo, items, device, Dispatcher.CurrentDispatcher).Single();
+        var op = AdbDataObject.CreateShellPulls(vfdo, items, device, Dispatcher.CurrentDispatcher).Single();
 
         vfdo.SetFileDescriptors([.. files.Select(f => new FileDescriptor
         {

@@ -414,7 +414,7 @@ public partial class FileClass : FileClassBase
     public void AttachShellPull(FileSyncOperation op) => _shellPull = op;
 
     public ShellPullItem PrepareDescriptors(
-        VirtualFileDataObject vfdo,
+        AdbDataObject vfdo,
         bool includeContent,
         LogicalDeviceViewModel device,
         FileList source)
@@ -503,7 +503,7 @@ public partial class FileClass : FileClassBase
         return new(this, pullSource, [.. devicePaths.Where((_, i) => !items[i].IsFolder)], archivePath, internalPath, stagingRoot);
     }
 
-    private static IntPtr CreateDescriptorStream(VirtualFileDataObject vfdo, FileSyncOperation? fileOp, string devicePath, FolderTree item, bool includeContent)
+    private static IntPtr CreateDescriptorStream(AdbDataObject vfdo, FileSyncOperation? fileOp, string devicePath, FolderTree item, bool includeContent)
     {
         if (fileOp is null || !includeContent || item.IsFolder)
             return 0;
@@ -559,7 +559,7 @@ public partial class FileClass : FileClassBase
 
     private void VFDO_OperationCompleted(object? sender, HRESULT hResult)
     {
-        if (sender is not VirtualFileDataObject vfdo)
+        if (sender is not AdbDataObject vfdo)
             return;
 
         // Clean device-side archive extract staging regardless of success.

@@ -16,11 +16,9 @@ namespace ADB_Explorer.Services;
 /// </summary>
 public partial class VirtualFileDataObject : ObservableObject, System.Runtime.InteropServices.ComTypes.IDataObject, IAsyncOperation
 {
-    public static FileGroup? SelfFileGroup { get; private set; }
-    public static IEnumerable<FileClass>? SelfFiles { get; private set; }
+    /// <summary>The file descriptors last set; a subclass may set an empty group while it prepares them.</summary>
+    public FileGroup? FileGroup { get; protected set; }
 
-    /// <summary>The device <see cref="SelfFiles"/> are on.</summary>
-    public static LogicalDeviceViewModel? SelfDevice { get; private set; }
     public bool IsContentIncluded { get; private set; } = true;
 
     /// <summary>
@@ -175,7 +173,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
                             ? $"[{dataObject.FORMATETC.lindex}]"
                             : "";
 
-                    DebugLog.PrintLine($"Get data: {adbDataFormat.Name}{index} (isUIThread={App.AppDispatcher?.CheckAccess()}, method={Method}, inOperation={_inOperation})");
+                    DebugLog.PrintLine($"Get data: {adbDataFormat.Name}{index} (isUIThread={Application.Current?.Dispatcher.CheckAccess()}, method={Method}, inOperation={_inOperation})");
 #endif
 
                     // Populate the STGMEDIUM
@@ -306,7 +304,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
         }
 
 #if !DEPLOY
-        DebugLog.PrintLine($"Set data: {format.Name} ({data.Length} bytes, isUIThread={App.AppDispatcher?.CheckAccess()})");
+        DebugLog.PrintLine($"Set data: {format.Name} ({data.Length} bytes, isUIThread={Application.Current?.Dispatcher.CheckAccess()})");
 #endif
 
         OnTargetDataSet(format, data);
@@ -324,7 +322,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
 #if !DEPLOY
             DebugLog.PrintLine($"  {description}");
 #endif
-            Data.CopyPaste.PostShellDropDescription(description);
+            OnDropDescriptionSet(description);
         }
         else if (format == AdbDataFormats.PasteSucceeded)
         {
@@ -343,6 +341,18 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
     }
 
 #endregion
+
+    /// <summary>A target set the drop description. Runs inside its COM call, so it must not wait.</summary>
+    protected virtual void OnDropDescriptionSet(NativeMethods.DropDescription? description) { }
+
+    /// <summary>The effect the drag currently shows changed.</summary>
+    protected virtual void OnCurrentEffectChanged(DragDropEffects effect) { }
+
+    /// <summary>The drag source decided whether the drag goes on (S_OK), drops or is canceled.</summary>
+    protected virtual void OnQueryContinueDrag(HRESULT result) { }
+
+    /// <summary>Lets a subclass change the effect a target reported, before the cursor is set.</summary>
+    protected virtual DragDropEffects AdjustFeedbackEffect(DragDropEffects effect) => effect;
 
     public static FORMATETC CreateFormat(AdbDataFormat dataFormat, int index = -1) => new()
     {
@@ -433,7 +443,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
     public void SetFileDescriptors(IEnumerable<FileDescriptor> fileDescriptors, bool includeContent = true)
     {
         FileGroup group = new(fileDescriptors);
-        SelfFileGroup = group;
+        FileGroup = group;
 
         UpdateData(AdbDataFormats.FileDescriptor, group.GroupDescriptorBytes);
 
@@ -442,18 +452,8 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
             UpdateData(AdbDataFormats.FileContents, group.DataStreams);
     }
 
-    public void SetAdbDrag(IEnumerable<FileClass> files, LogicalDeviceViewModel device)
-    {
-        SelfFiles = [.. files];
-        SelfDevice = device;
-        var adbDrag = NativeMethods.AdbDragList.Create(device, files);
-        SetData(AdbDataFormats.AdbDrop, adbDrag.Bytes);
-    }
-
     public void SetFileDrop(params IEnumerable<string> files)
         => SetData(AdbDataFormats.FileDrop, new NativeMethods.CFHDROP(files).Bytes);
-
-    public List<FileSyncOperation> Operations { get; private set; } = [];
 
     public DragDropKeyStates DragModifiers { get; set; }
 
@@ -463,7 +463,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
         set
         {
             if (FieldHelper.TrySet(ref field, value))
-                Data.CopyPaste.CurrentDropEffect = value & ~DragDropEffects.Scroll;
+                OnCurrentEffectChanged(value & ~DragDropEffects.Scroll);
         }
     } = DragDropEffects.None;
 
@@ -668,191 +668,6 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
         public required Func<(IntPtr, HRESULT)> GetData { get; set; }
     }
 
-    public static VirtualFileDataObject? PrepareTransfer(IEnumerable<Package> packages,
-                                                        DataObjectMethod method = DataObjectMethod.DragDrop)
-    {
-        Data.FileActions.IsSelectionIllegalOnWindows =
-        Data.FileActions.IsSelectionConflictingNames = false;
-
-        CopyPasteService.ClearTempFolder();
-
-        var source = Data.Active;
-        var device = source.Device ?? Data.ActiveDevice;
-        if (device is null)
-            return null;
-
-        VirtualFileDataObject vfdo = new(DragDropEffects.Copy, method);
-
-        var packageList = packages.ToList();
-        var files = FileHelper.GetFilesFromTree(FileHelper.GetFolderTree(packageList.Select(p => p.Path), false, Data.DeviceCts.Token, device.ID)).ToList();
-
-        // Stamp parsed launcher icons onto the transfer files so any DragImage path prefers them
-        // over the generic APK shell placeholder.
-        foreach (var package in packageList)
-        {
-            if (package.Icon is null)
-                continue;
-
-            foreach (var file in files)
-            {
-                if (string.Equals(file.FullPath, package.Path, StringComparison.Ordinal)
-                    || string.Equals(file.FullName, FileHelper.GetFullName(package.Path), StringComparison.Ordinal))
-                {
-                    file.ApplyApkIcon(package.Icon);
-                }
-            }
-
-            // Single-APK packages: also stamp the sole top-level file when paths differ (apex, splits).
-            if (files.Count == 1 && packageList.Count == 1)
-                files[0].ApplyApkIcon(package.Icon);
-        }
-
-        vfdo.Operations = CreateShellPulls(vfdo, [.. files.Select(f => f.PrepareDescriptors(vfdo, true, device, source))], device, App.AppDispatcher);
-        vfdo.SetFileDescriptors(files.SelectMany(f => f.Descriptors ?? []));
-        vfdo.SetAdbDrag(files, device);
-
-        return vfdo;
-    }
-
-    public static VirtualFileDataObject? PrepareTransfer(IEnumerable<FileClass> files,
-                                                        DragDropEffects preferredEffect = DragDropEffects.Copy,
-                                                        DataObjectMethod method = DataObjectMethod.DragDrop)
-    {
-        CopyPasteService.ClearTempFolder();
-
-        var source = Data.Active;
-        var device = source.Device ?? Data.ActiveDevice;
-        if (device is null)
-            return null;
-
-        var actions = source.Actions;
-        var selectedFiles = source.SelectedFiles;
-        // With names substituted, these only rename the copies, and the content is included
-        var illegalOnWindows = !FileHelper.FileNameLegal(selectedFiles, RenameTarget.Windows);
-        var illegalNaming = !actions.IsRecycleBin
-            && !actions.IsAppDrive
-            && !FileHelper.FileNameLegal(selectedFiles, RenameTarget.RestrictedNaming);
-        FileActionLogic.SetSelectionNaming(actions, selectedFiles, illegalOnWindows, illegalNaming);
-        actions.IsSelectionConflictingNames = selectedFiles.Select(f => f.FullName)
-            .Distinct(StringComparer.InvariantCultureIgnoreCase)
-            .Count() != selectedFiles.Count();
-
-        VirtualFileDataObject vfdo = new(preferredEffect, method);
-
-        var fileList = files.ToList();
-        Data.SearchTransferParent = actions.IsSearchMode
-            ? FileHelper.GetSearchTransferParent(fileList)
-            : null;
-
-        var includeContent =
-            preferredEffect is not DragDropEffects.Link
-            && !actions.IsSelectionIllegalOnWindows
-            && !actions.IsSelectionIllegalNaming
-            && !actions.IsSelectionConflictingNames
-            && !actions.IsRecycleBin;
-
-        if (includeContent)
-        {
-            Data.RuntimeSettings.MainCursor = Cursors.AppStarting;
-            var fileSnapshot = fileList;
-            Task.Run(() =>
-            {
-                // Prepare file ops recursively for folders
-                return CreateShellPulls(vfdo, [.. fileSnapshot.Select(f => f.PrepareDescriptors(vfdo, true, device, source))], device, App.AppDispatcher);
-            }).ContinueWith(t =>
-            {
-                if (t.IsFaulted)
-                {
-#if !DEPLOY
-                    DebugLog.PrintLine($"PrepareDescriptors failed: {t.Exception?.GetBaseException().Message}");
-#endif
-                    App.SafeInvoke(() => Data.RuntimeSettings.MainCursor = Cursors.Arrow);
-                    return;
-                }
-
-                App.SafeInvoke(() =>
-                {
-                    var descriptors = fileSnapshot
-                        .Where(f => f.Descriptors is not null)
-                        .SelectMany(f => f.Descriptors!)
-                        .ToList();
-
-                    vfdo.SetFileDescriptors(descriptors);
-                    // Refresh self clipboard/drag UI now that real descriptors exist.
-                    if (Data.CopyPaste.IsAndroid)
-                        Data.CopyPaste.UpdateSelfVFDO(Data.CopyPaste.IsDrag);
-
-                    Data.RuntimeSettings.MainCursor = Cursors.Arrow;
-                });
-
-                vfdo.Operations = t.Result;
-            });
-
-            // We add these empty formats as placeholders, the data will be replaced once it is ready.
-            // This is done even when no folders are selected and we have all files beforehand.
-            // When sending data to the clipboard, if all data is available immediately,
-            // File Explorer will read the file contents to memory as soon as they appear in the clipboard.
-            vfdo.SetData(AdbDataFormats.FileDescriptor, []);
-            vfdo.SetData(AdbDataFormats.FileContents, []);
-            SelfFileGroup = new([]);
-        }
-        else // When the selection is illegal for Windows
-        {
-            // Next we provide the real file descriptors and file contents.
-            // File Explorer isn't supposed to use them, but since it's already implemented,
-            // might as well leave it for any other app to use.
-            fileList.ForEach(f => f.PrepareDescriptors(vfdo, false, device, source));
-            vfdo.SetFileDescriptors(fileList.SelectMany(f => f.Descriptors ?? []), false);
-        }
-
-        // Finally we provide the ADB drag data, which only we recongize
-        vfdo.SetAdbDrag(fileList, device);
-
-        return vfdo;
-    }
-
-    /// <summary>
-    /// The ops the shell's streams are pulled through: one per group of items sharing a parent, as with a regular pull.
-    /// An item staged out of an archive has a staging of its own to clean up, so an op of its own.
-    /// </summary>
-    internal static List<FileSyncOperation> CreateShellPulls(VirtualFileDataObject vfdo, IReadOnlyList<FileClass.ShellPullItem> items, LogicalDeviceViewModel device, Dispatcher dispatcher)
-    {
-        // Unused, as the files go to the shell; the op shows its destination as Windows
-        SyncFile target = new(Data.RuntimeSettings.TempDragPath, AbstractFile.FileType.Folder) { PathType = AbstractFile.FilePathType.Windows };
-        List<(FileSyncOperation Op, List<FileClass.ShellPullItem> Items)> groups = [];
-
-        foreach (var item in items.Where(i => i.StagingRoot is not null))
-        {
-            var op = FileSyncOperation.PullFile(item.Source, target, device, dispatcher);
-            op.SetArchivePullSource(item.ArchivePath!, item.InternalPath!, item.StagingRoot!, item.File.FullPath);
-            groups.Add((op, [item]));
-        }
-
-        foreach (var group in items.Where(i => i.StagingRoot is null).GroupBy(i => i.Source.ParentPath))
-        {
-            List<FileClass.ShellPullItem> members = [.. group];
-
-            FileSyncOperation op;
-            if (members.Count == 1)
-                op = FileSyncOperation.PullFile(members[0].Source, target, device, dispatcher);
-            else
-                op = FileSyncOperation.SyncBatch(FileOperation.OperationType.Pull, [.. members.Select(m => m.Source)], target, device, dispatcher);
-
-            groups.Add((op, members));
-        }
-
-        foreach (var (op, members) in groups)
-        {
-            op.StreamToShell(members.SelectMany(m => m.StreamOrder));
-            vfdo.OperationCompleted += (_, hResult) => op.EndShellStream(hResult == HRESULT.S_OK);
-
-            foreach (var member in members)
-                member.File.AttachShellPull(op);
-        }
-
-        return [.. groups.Select(g => g.Op)];
-    }
-
     public enum DataObjectMethod
     {
         DragDrop,
@@ -956,12 +771,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
                 }
             }
 
-            if (res != HRESULT.S_OK)
-            {
-                Data.CopyPaste.DragBitmap = null;
-                Data.CopyPaste.DragStatus = CopyPasteService.DragState.None;
-            }
-            Data.CopyPaste.DragResult = res;
+            vfdo.OnQueryContinueDrag(res);
 
 #if !DEPLOY
             DebugLog.PrintLine($"QueryContinueDrag result: {res}");
@@ -984,13 +794,7 @@ public partial class VirtualFileDataObject : ObservableObject, System.Runtime.In
             else if (dragDropEffects.HasFlag(DragDropEffects.Move))
                 dragDropEffects = DragDropEffects.Move;
 
-            if (!Data.CopyPaste.MouseWithinApp)
-            {
-                // When content is illegal for Windows, or user attempts to create a link - display 🚫
-                if (vfdo.DragModifiers.HasFlag(DragDropKeyStates.AltKey) || !vfdo.IsContentIncluded)
-                    dragDropEffects = DragDropEffects.None;
-            }
-
+            dragDropEffects = vfdo.AdjustFeedbackEffect(dragDropEffects);
             vfdo.CurrentEffect = dragDropEffects;
 
 #if !DEPLOY

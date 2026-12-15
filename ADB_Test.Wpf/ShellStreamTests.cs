@@ -139,7 +139,7 @@ public partial class ShellStreamTests
         var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
 
         // Items sharing a parent go in one op, which doesn't pretend to have a folder of ours as its target
-        var ops = VirtualFileDataObject.CreateShellPulls(vfdo, pullItems, viewModel, Dispatcher.CurrentDispatcher);
+        var ops = AdbDataObject.CreateShellPulls(vfdo, pullItems, viewModel, Dispatcher.CurrentDispatcher);
         Assert.HasCount(1, ops);
         var op = ops[0];
         Assert.IsTrue(op.IsBatch);

@@ -184,6 +184,9 @@ public partial class CopyPasteService : CopyPasteServiceBase
 
     public HRESULT DragResult { get; set; }
 
+    /// <summary>The device files this app last put on the clipboard or in a drag.</summary>
+    public AdbDataObject? SelfTransfer { get; set; }
+
     /// <summary>
     /// True from the start of an OLE drag until the next listing/tree mouse-down.
     /// Used to skip the context menu that would otherwise open after a right-click cancel.
@@ -293,9 +296,9 @@ public partial class CopyPasteService : CopyPasteServiceBase
         }
         else
         {
-            if (IsAndroid && VirtualFileDataObject.SelfFiles is not null)
+            if (IsAndroid && SelfTransfer is not null)
             {
-                foreach (var file in VirtualFileDataObject.SelfFiles)
+                foreach (var file in SelfTransfer.Files)
                 {
                     yield return file;
                 }

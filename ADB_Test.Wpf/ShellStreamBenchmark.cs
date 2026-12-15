@@ -299,7 +299,7 @@ public partial class ShellStreamTests
             [new(folderClass, new SyncFile(folderClass, tree), [.. items.Where(i => !i.IsFolder).Select(i => i.Name)], null, null, null)];
 
         var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
-        var op = VirtualFileDataObject.CreateShellPulls(vfdo, pullItems, device, Dispatcher.CurrentDispatcher).Single();
+        var op = AdbDataObject.CreateShellPulls(vfdo, pullItems, device, Dispatcher.CurrentDispatcher).Single();
         op.MaxThreads = maxThreads;
 
         var parent = FileHelper.GetParentPath(remoteFolder);
