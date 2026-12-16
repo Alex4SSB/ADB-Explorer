@@ -18,6 +18,12 @@ public sealed class AvaloniaThumbnailPlatform : ThumbnailPlatform
         return new(codec.Info.Width, codec.Info.Height);
     }
 
+    // SKCodec's formats in SkiaSharp's Linux build beyond the common photo types; it has no HEIF or AVIF decoder
+    private static readonly string[] SkiaExtraExtensions = [".ico", ".wbmp"];
+
+    public override bool CanDecodeImage(string extension) =>
+        SkiaExtraExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase);
+
     private static string CacheFolder()
     {
         if (!OperatingSystem.IsLinux())

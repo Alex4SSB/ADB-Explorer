@@ -206,6 +206,10 @@ public static class DebugControl
                 "iconmoving" => Task.FromResult(IconMoving(arg)),
                 // Opens a page by its location name (Devices, Settings...), or the explorer for "None"
                 "page" => Task.FromResult(OpenPage(arg)),
+                // The preview's thumbnails-off link, as clicking it
+                "thumbsettings" => Task.FromResult(OpenThumbnailSettings()),
+                // The shown page, and the Settings page's selected group and whether its search list is on
+                "settingsgroup" => Task.FromResult($"page={_viewModel.ActivePage} group={_viewModel.SettingsPage.SelectedGroup?.Name} searching={_viewModel.SettingsPage.IsSearching}"),
                 // Searches the settings; answers with the cards found, |-separated
                 "settingssearch" => Task.FromResult(SearchSettings(arg)),
                 // The GTK theme, default file manager, and the side pane's resolved colors (pane, selected row, selected text, pill)
@@ -382,6 +386,13 @@ public static class DebugControl
     /// <summary>A page by its location's name, a folder by its shown name.</summary>
     private static string HistoryEntry((string Name, AdbLocation Location) entry)
         => entry.Location.IsPage ? entry.Location.Location.ToString() : entry.Name;
+
+    private static string OpenThumbnailSettings()
+    {
+        _viewModel.DetailsPane.OpenThumbnailSettingsCommand.Execute(null);
+
+        return "ok";
+    }
 
     private static string OpenPage(string name)
     {

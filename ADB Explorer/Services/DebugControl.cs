@@ -93,6 +93,14 @@ public static class DebugControl
                 "dialog" => DescribeDialog(),
                 // Where keyboard focus is: dialog, rename, preview, search, path, list, or the focused element's type
                 "focused" => DescribeFocus(),
+                // Sets the thumbnail mode by ThumbnailMode name, as the Icons settings do
+                "thumbsmode" => SetThumbsMode(arg),
+                // What the preview pane shows: thumbsOff, photo, text, message <text> or none
+                "preview" => ActivePage() is { } previewPage ? previewPage.DetailsPaneControl.DescribePreview() : "error: no explorer page",
+                // The preview's thumbnails-off link, as clicking it
+                "thumbsettings" => OpenThumbnailSettings(),
+                // The shown page's type name, and on Settings the selected group; "page explorer" goes back to the explorer
+                "page" => arg == "explorer" ? ShowExplorerPage() : DescribePage(),
                 _ => $"error: unknown command {command}",
             });
 
@@ -470,6 +478,41 @@ public static class DebugControl
         => App.Services.GetRequiredService<Wpf.Ui.IContentDialogService>().GetDialogHostEx()?.Content as Wpf.Ui.Controls.ContentDialog
             ?? Descendants(App.Current.MainWindow).OfType<Wpf.Ui.Controls.ContentDialog>().FirstOrDefault(d => d.IsVisible);
 
+    private static string SetThumbsMode(string name)
+    {
+        if (!Enum.TryParse<AppSettings.ThumbnailMode>(name, true, out var mode))
+            return $"error: no thumbnail mode {name}";
+
+        Data.Settings.ThumbsMode = mode;
+
+        return "ok";
+    }
+
+    private static string OpenThumbnailSettings()
+    {
+        DetailsPane.OpenThumbnailSettings();
+
+        return "ok";
+    }
+
+    private static string ShowExplorerPage()
+    {
+        Data.CurrentPage.Value = typeof(Views.Pages.ExplorerPage);
+
+        return "ok";
+    }
+
+    private static string DescribePage()
+    {
+        var page = Data.CurrentPage.Value?.Name;
+        if (Data.CurrentPage.Value != typeof(Views.Pages.SettingsPage))
+            return $"{page}";
+
+        var settings = App.Services.GetService<SettingsViewModel>();
+
+        return $"{page} group={settings?.SelectedGroup?.Name} sorted={settings?.SortedView}";
+    }
+
     private static string SetPane(string state)
     {
         if (ActivePage() is not { } page)
@@ -484,6 +527,8 @@ public static class DebugControl
         if (!Enum.TryParse<SidePaneMode>(state, true, out var mode))
             return $"error: no pane mode {state}";
 
+        // As the pane's own toggle: navigating re-applies the setting, so a mode set on the pane alone wouldn't last
+        Data.Settings.SidePane = mode;
         page.DetailsPaneControl.Mode = mode;
         page.DetailsPaneControl.IsOpen = true;
 

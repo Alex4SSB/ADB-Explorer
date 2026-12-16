@@ -2016,6 +2016,14 @@ Not allowed characters become their fullwidth forms (? becomes ？), control cha
     <value>No preview available.</value>
     <comment>The hint displayed in the preview pane when the selected file(s) cannot be previewed</comment>
   </data>
+  <data name="S_PREVIEW_THUMBS_OFF" xml:space="preserve">
+    <value>Previewing images and videos requires thumbnails.</value>
+    <comment>The hint displayed in the preview pane when an image or video is selected while thumbnails are turned off</comment>
+  </data>
+  <data name="S_PREVIEW_THUMBS_SETTINGS" xml:space="preserve">
+    <value>Thumbnail settings</value>
+    <comment>Link in the preview pane that opens the Icons group of the settings page</comment>
+  </data>
   <data name="S_PDF_PASSWORD_PROTECTED" xml:space="preserve">
     <value>This PDF is password protected.</value>
     <comment>The hint displayed in the preview pane when the selected PDF is password protected</comment>

@@ -281,6 +281,27 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     FontSize="12" />
+                <StackPanel
+                    x:Name="ThumbsOffPanel"
+                    Margin="16"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        FontSize="12"
+                        Text="{x:Static strings:Resources.S_PREVIEW_THUMBS_OFF}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        Margin="0,8,0,0"
+                        HorizontalAlignment="Center"
+                        FontSize="12">
+                        <Hyperlink Click="ThumbnailSettingsLink_Click">
+                            <Run Text="{x:Static strings:Resources.S_PREVIEW_THUMBS_SETTINGS}" />
+                        </Hyperlink>
+                    </TextBlock>
+                </StackPanel>
                 <Border
                     Padding="16"
                     HorizontalAlignment="Center"

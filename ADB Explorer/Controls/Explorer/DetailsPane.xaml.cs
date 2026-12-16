@@ -546,6 +546,9 @@ public partial class DetailsPane : UserControl
 
         EditorTextBox.IsKeyboardFocusWithinChanged += (s, e) => UpdateIsEditorFocused();
 
+        // Weak: panes come and go with tabs, the settings object lives on
+        PropertyChangedEventManager.AddHandler(Data.Settings, OnThumbsModeChanged, nameof(AppSettings.ThumbsMode));
+
         RequestModeRefresh = () =>
         {
             Mode = Data.FileActions.IsPreviewAllowed

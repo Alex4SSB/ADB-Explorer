@@ -364,7 +364,7 @@ public static class FileHelper
 
     public static bool IsSupportedImageFile(FileClass file) => PathHelper.IsSupportedImageFile(file);
 
-    public static bool IsPhotoDir() => PathHelper.IsPhotoDir(Data.DirList.FileList);
+    public static bool IsPhotoDir() => PathHelper.IsPhotoDir(Data.DirList.FileList, ThumbnailService.HasDeviceThumbnailType);
 
     public static string? ResolveExecutableFromPath(string fileName) => PathHelper.ResolveExecutableFromPath(fileName);
 

@@ -120,6 +120,24 @@
                 IsVisible="{Binding Preview, Converter={x:Static vm:DetailsPaneConverters.IsKind}, ConverterParameter=Message}"
                 Text="{Binding PreviewMessage}"
                 TextWrapping="Wrap" />
+            <StackPanel
+                Margin="16"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsVisible="{Binding Preview, Converter={x:Static vm:DetailsPaneConverters.IsKind}, ConverterParameter=ThumbsOff}">
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    FontSize="12"
+                    Text="{x:Static strings:Resources.S_PREVIEW_THUMBS_OFF}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+                <HyperlinkButton
+                    Margin="0,8,0,0"
+                    HorizontalAlignment="Center"
+                    Command="{Binding OpenThumbnailSettingsCommand}"
+                    Content="{x:Static strings:Resources.S_PREVIEW_THUMBS_SETTINGS}"
+                    FontSize="12" />
+            </StackPanel>
             <c:FileThumbnailView
                 Margin="4"
                 HorizontalAlignment="Center"

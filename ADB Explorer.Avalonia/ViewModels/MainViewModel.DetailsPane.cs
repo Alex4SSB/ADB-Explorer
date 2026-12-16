@@ -26,6 +26,11 @@ public partial class MainViewModel
 
         _isPaneWired = true;
         DetailsPane.Prompts = () => Prompts;
+        DetailsPane.ThumbnailSettingsRequested += () =>
+        {
+            SettingsPage.ShowGroup(Strings.Resources.S_SETTINGS_GROUP_ICONS);
+            ActivePage = Navigation.SpecialLocation.Settings;
+        };
         CoreData.Settings.PropertyChanged += OnPaneSettingsChanged;
         PropertyChanged += OnPaneSourceChanged;
         WatchPane();

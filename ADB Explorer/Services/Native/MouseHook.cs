@@ -262,8 +262,11 @@ public static partial class NativeMethods
         /// <summary>Finds the top-level window under the cursor now, for when the hook isn't installed.</summary>
         public static HWND GetWindowUnderMouse()
         {
-            WindowUnderMouse = GetAncestor(WindowFromPoint(MousePosition), GetAncestorFlag.GA_ROOT);
+            WindowUnderMouse = RootWindowAt(MousePosition);
             return WindowUnderMouse;
         }
+
+        /// <summary>The top-level window at <paramref name="point"/>; unlike <see cref="GetWindowUnderMouse"/>, it changes nothing the hook tracks.</summary>
+        public static HWND RootWindowAt(POINT point) => GetAncestor(WindowFromPoint(point), GetAncestorFlag.GA_ROOT);
     }
 }

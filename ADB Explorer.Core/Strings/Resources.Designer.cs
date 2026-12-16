@@ -3286,6 +3286,24 @@ namespace ADB_Explorer.Strings {
                 return ResourceManager.GetString("S_PREVIEW_INVALID", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Previewing images and videos requires thumbnails..
+        /// </summary>
+        public static string S_PREVIEW_THUMBS_OFF {
+            get {
+                return ResourceManager.GetString("S_PREVIEW_THUMBS_OFF", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Thumbnail settings.
+        /// </summary>
+        public static string S_PREVIEW_THUMBS_SETTINGS {
+            get {
+                return ResourceManager.GetString("S_PREVIEW_THUMBS_SETTINGS", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Sets the side pane to preview mode.

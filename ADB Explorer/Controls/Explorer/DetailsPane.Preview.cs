@@ -34,8 +34,19 @@ public partial class DetailsPane
             return;
         }
 
+        var isMedia = file.Type is AbstractFile.FileType.File
+            && (AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.OrdinalIgnoreCase)
+                || ThumbnailService.GetPerceivedMediaType(file.Extension) is not null);
+
+        if (isMedia && !file.IsLink && Data.Settings.ThumbsMode is AppSettings.ThumbnailMode.Off)
+        {
+            ThumbsOffPanel.Visibility = Visibility.Visible;
+            return;
+        }
+
+        // Media is never read as text: each selection would pull the file only to discard it
         if (file.Type is not AbstractFile.FileType.File
-            || AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.OrdinalIgnoreCase)
+            || isMedia
             || file.IsApk
             || ArchiveHelper.GetFamily(file.FullName) is not ArchiveFamily.None
             || file.IsLink
@@ -269,8 +280,43 @@ public partial class DetailsPane
         PhotoPreviewOverlay.Source = ThumbnailService.IsVideoPaneThumbnailCandidate(file) ? file.FileIcon32 : null;
     }
 
+    private void OnThumbsModeChanged(object? sender, PropertyChangedEventArgs e) => App.SafeBeginInvoke(() =>
+    {
+        if (Mode is SidePaneMode.Preview)
+            RefreshSelection();
+    });
+
+    private void ThumbnailSettingsLink_Click(object sender, RoutedEventArgs e) => OpenThumbnailSettings();
+
+    internal static void OpenThumbnailSettings()
+    {
+        App.Services.GetService<SettingsViewModel>()?.EnsureGroupVisible(Strings.Resources.S_SETTINGS_GROUP_ICONS);
+        Data.CurrentPage.Value = typeof(Views.Pages.SettingsPage);
+    }
+
+    /// <summary>Debug pipe: which preview shows, as thumbsOff, photo, text or message.</summary>
+    internal string DescribePreview()
+    {
+        // Own Visibility, not IsVisible: the latter also needs every ancestor laid out
+        if (ThumbsOffPanel.Visibility is Visibility.Visible)
+            return "thumbsOff";
+
+        if (PhotoPreviewGrid.Visibility is Visibility.Visible)
+            return PhotoPreviewImage.Source is null ? "photo(empty)" : "photo";
+
+        if (EditorText is not null)
+            return "text";
+
+        var state = $"mode={Mode} open={IsOpen} files={SelectedFiles?.Count()}";
+        if (NoPreviewTextBlock.Visibility is Visibility.Visible)
+            return $"message {NoPreviewTextBlock.Text} ({state})";
+
+        return $"none ({state})";
+    }
+
     private void ClearPhotoPreview()
     {
+        ThumbsOffPanel.Visibility = Visibility.Collapsed;
         PhotoPreviewImage.Source = null;
         PhotoPreviewOverlay.Source = null;
         PhotoPreviewGrid.Visibility = Visibility.Collapsed;

@@ -160,6 +160,16 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         SyncTree();
     }
 
+    /// <summary>Images, and videos when video thumbnails are on: the types the device keeps thumbnails for.</summary>
+    private static bool HasDeviceThumbnailType(string extension)
+    {
+        var mimeType = Platform.Linux.MimeIcons.System.MimeTypeOf($"file{extension}");
+        if (mimeType.StartsWith("image/", StringComparison.Ordinal))
+            return true;
+
+        return CoreData.Settings.MovieThumbsEnabled && mimeType.StartsWith("video/", StringComparison.Ordinal);
+    }
+
     /// <summary>A drive's name and mount options arrive after the drive itself; the crumbs (and restrictions icon) follow them.</summary>
     private void OnDrivePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -607,7 +617,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         if (!listingDone && !linksDone)
             return;
 
-        if (listingDone && !IsSearchMode && SelectedDevice is { } device && PathHelper.IsPhotoDir(_lister.FileList))
+        if (listingDone && !IsSearchMode && SelectedDevice is { } device && PathHelper.IsPhotoDir(_lister.FileList, HasDeviceThumbnailType))
             ThumbnailLoader.Preload(device, AppSettingsBase.ThumbnailMode.OnPhotoDir);
 
         List<FileItem> listing = [.. _lister.FileList

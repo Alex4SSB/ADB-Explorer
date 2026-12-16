@@ -71,7 +71,8 @@ public static partial class ThumbnailStore
         && CoreData.Settings.MaxCustomThumbWeight > 0
         && file.Size is long size
         && size <= (long)CoreData.Settings.MaxCustomThumbWeight * 1024
-        && AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.InvariantCultureIgnoreCase);
+        && (AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.InvariantCultureIgnoreCase)
+            || Platform.CanDecodeImage(file.Extension));
 
     private static readonly HashSet<string> PendingCustomPulls = [];
 

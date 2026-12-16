@@ -124,10 +124,12 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _isInitialized = true;
     }
 
-    public void ShowWorkingDirectoriesGroup()
+    public void ShowWorkingDirectoriesGroup() => ShowGroup(Strings.Resources.S_SETTINGS_GROUP_WORK_DIRS);
+
+    private void ShowGroup(string groupName)
     {
         SelectedGroup = UISettings.SettingsList.OfType<SettingsGroup>()
-            .FirstOrDefault(group => group.Name == Strings.Resources.S_SETTINGS_GROUP_WORK_DIRS);
+            .FirstOrDefault(group => group.Name == groupName);
     }
 
     public void EnsureWorkingDirectoriesVisible()
@@ -136,6 +138,16 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
             InitializeViewModel();
         else
             ShowWorkingDirectoriesGroup();
+    }
+
+    /// <summary>Selects <paramref name="groupName"/>, leaving the sorted list view if it's on.</summary>
+    public void EnsureGroupVisible(string groupName)
+    {
+        if (!_isInitialized)
+            InitializeViewModel();
+
+        SortedView = false;
+        ShowGroup(groupName);
     }
 
     private void TranslateAdbStatus()

@@ -86,6 +86,14 @@ public static partial class ThumbnailService
 
     private static readonly ConcurrentDictionary<string, MediaType?> PerceivedMediaTypes = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Images, and videos when video thumbnails are on: the types the device keeps thumbnails for.</summary>
+    public static bool HasDeviceThumbnailType(string extension) => GetPerceivedMediaType(extension) switch
+    {
+        MediaType.images => true,
+        MediaType.video => Data.Settings.MovieThumbsEnabled,
+        _ => false,
+    };
+
     /// <summary>Whether Windows perceives files with <paramref name="extension"/> as images or videos (null for neither).</summary>
     internal static MediaType? GetPerceivedMediaType(string extension)
     {

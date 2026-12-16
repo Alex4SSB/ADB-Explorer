@@ -15,6 +15,12 @@ public class ThumbnailPlatform
     /// <summary>The pixel size of the image at <paramref name="path"/>, or null when it can't be read.</summary>
     public virtual MediaResolution? ReadImageSize(string path) => null;
 
+    /// <summary>
+    /// Whether this app decodes images with <paramref name="extension"/>, beyond the common photo types,
+    /// so a custom thumbnail pull of one isn't wasted.
+    /// </summary>
+    public virtual bool CanDecodeImage(string extension) => false;
+
     /// <summary>Pulls one file; <paramref name="finished"/> gets whether it arrived.</summary>
     public virtual void PullFile(LogicalDeviceViewModel device, string androidPath, string localPath, Action<bool> finished)
     {

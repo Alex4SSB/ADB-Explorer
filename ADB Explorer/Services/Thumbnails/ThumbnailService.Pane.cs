@@ -16,7 +16,8 @@ public static partial class ThumbnailService
         Data.Settings.ThumbsMode is not AppSettings.ThumbnailMode.Off
         && file.Type is AbstractFile.FileType.File
         && !file.IsLink
-        && AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.InvariantCultureIgnoreCase);
+        && (AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.InvariantCultureIgnoreCase)
+            || GetPerceivedMediaType(file.Extension) is MediaType.images);
 
     /// <summary>A video whose device thumbnail can stand in as its preview.</summary>
     public static bool IsVideoPaneThumbnailCandidate(FileClass file) =>

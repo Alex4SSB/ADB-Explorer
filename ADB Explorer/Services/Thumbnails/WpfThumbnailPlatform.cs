@@ -1,3 +1,5 @@
+using Vanara.PInvoke;
+
 namespace ADB_Explorer.Services;
 
 /// <summary>The Windows app's thumbnail hooks: its app data folder, WIC for image sizes, and its silent sync operations for pulls.</summary>
@@ -11,6 +13,67 @@ public sealed class WpfThumbnailPlatform : ThumbnailPlatform
         var frame = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
 
         return new(frame.PixelWidth, frame.PixelHeight);
+    }
+
+    private static readonly Lazy<HashSet<string>> WicDecoderExtensions = new(ReadWicDecoderExtensions);
+
+    public override bool CanDecodeImage(string extension) =>
+        !string.IsNullOrEmpty(extension) && WicDecoderExtensions.Value.Contains(extension);
+
+    /// <summary>
+    /// The file extensions of the WIC decoders BitmapImage decodes with, built-in and installed.
+    /// The registry lists only installed ones, so WIC's own enumerator is asked.
+    /// </summary>
+    private static HashSet<string> ReadWicDecoderExtensions()
+    {
+        HashSet<string> extensions = new(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var factory = (WindowsCodecs.IWICImagingFactory)new WindowsCodecs.WICImagingFactory();
+            var decoders = factory.CreateComponentEnumerator(WindowsCodecs.WICComponentType.WICDecoder,
+                WindowsCodecs.WICComponentEnumerateOptions.WICComponentEnumerateDefault);
+
+            var item = new IntPtr[1];
+            while (decoders.Next(1, item, out var fetched).Succeeded && fetched == 1)
+            {
+                try
+                {
+                    if (Marshal.GetObjectForIUnknown(item[0]) is not WindowsCodecs.IWICBitmapDecoderInfo info)
+                        continue;
+
+                    info.GetFileExtensions(0, null!, out var length);
+                    var buffer = new StringBuilder((int)length);
+                    info.GetFileExtensions(length, buffer, out _);
+
+                    foreach (var extension in buffer.ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        extensions.Add(extension);
+                }
+                finally
+                {
+                    Marshal.Release(item[0]);
+                }
+            }
+        }
+        catch (COMException)
+        { }
+
+        RemoveWithoutVideoCodec(extensions, HevcImageExtensions, NativeMethods.MFVideoFormat_HEVC);
+        RemoveWithoutVideoCodec(extensions, Av1ImageExtensions, NativeMethods.MFVideoFormat_AV1);
+
+        return extensions;
+    }
+
+    // The HEIF decoder is listed even without the codec its pictures are compressed with, then fails to decode them
+    private static readonly string[] HevcImageExtensions = [".heic", ".heics", ".heif", ".heifs", ".hif"];
+
+    private static readonly string[] Av1ImageExtensions = [".avif", ".avifs"];
+
+    private static void RemoveWithoutVideoCodec(HashSet<string> extensions, string[] needCodec, Guid codec)
+    {
+        if (!needCodec.Any(extensions.Contains) || NativeMethods.HasVideoDecoder(codec))
+            return;
+
+        extensions.ExceptWith(needCodec);
     }
 
     public override void PullFile(LogicalDeviceViewModel device, string androidPath, string localPath, Action<bool> finished)

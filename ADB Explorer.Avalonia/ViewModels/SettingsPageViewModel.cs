@@ -100,8 +100,14 @@ public sealed partial class SettingsPageViewModel : ObservableObject
     [ObservableProperty]
     public partial string? AdbStatus { get; set; }
 
-    public void ShowWorkingDirectoriesGroup() =>
-        SelectedGroup = Groups.FirstOrDefault(group => group.Name == Strings.Resources.S_SETTINGS_GROUP_WORK_DIRS) ?? SelectedGroup;
+    public void ShowWorkingDirectoriesGroup() => ShowGroup(Strings.Resources.S_SETTINGS_GROUP_WORK_DIRS);
+
+    /// <summary>Selects <paramref name="groupName"/>, leaving the sorted list if it's on.</summary>
+    public void ShowGroup(string groupName)
+    {
+        IsSearching = false;
+        SelectedGroup = Groups.FirstOrDefault(group => group.Name == groupName) ?? SelectedGroup;
+    }
 
     /// <param name="pickFolder">Asks for a folder, or for a file when the flag is set; null when cancelled.</param>
     /// <param name="choose">Asks a question with two answers besides Cancel.</param>

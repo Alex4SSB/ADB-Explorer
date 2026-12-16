@@ -40,6 +40,8 @@ public enum PreviewKind
     Text,
     Pdf,
     PdfPassword,
+    /// <summary>An image or video while thumbnails are off: a note and a link to their settings.</summary>
+    ThumbsOff,
 }
 
 /// <summary>A choice in the preview's syntax box: automatic, hex, none, or a highlighting definition by name.</summary>
@@ -179,8 +181,22 @@ public sealed partial class DetailsPaneViewModel : ObservableObject
         ];
     }
 
+    /// <summary>The thumbnails-off note's link: the main window opens the Icons settings.</summary>
+    public event Action? ThumbnailSettingsRequested;
+
+    [RelayCommand]
+    private void OpenThumbnailSettings() => ThumbnailSettingsRequested?.Invoke();
+
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(AppSettingsBase.ThumbsMode))
+        {
+            if (IsPreviewMode && _context is { } context)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => Show(context));
+
+            return;
+        }
+
         if (e.PropertyName is not nameof(AppSettingsBase.SidePane))
             return;
 
@@ -521,6 +537,12 @@ public sealed partial class DetailsPaneViewModel : ObservableObject
             return;
         }
 
+        if (!ThumbnailLoader.IsEnabled && IsMediaFile(file))
+        {
+            Preview = PreviewKind.ThumbsOff;
+            return;
+        }
+
         if (IsPdf(file))
         {
             var pdfCts = new CancellationTokenSource();
@@ -553,14 +575,29 @@ public sealed partial class DetailsPaneViewModel : ObservableObject
         if (AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.OrdinalIgnoreCase))
             return true;
 
-        return CoreData.Settings.MovieThumbsEnabled
-            && MimeIcons.System.MimeTypeOf(file.FullName).StartsWith("video/", StringComparison.Ordinal);
+        var mimeType = MimeIcons.System.MimeTypeOf(file.FullName);
+        if (mimeType.StartsWith("image/", StringComparison.Ordinal))
+            return true;
+
+        return CoreData.Settings.MovieThumbsEnabled && mimeType.StartsWith("video/", StringComparison.Ordinal);
     }
 
-    /// <summary>Small files that aren't pictures, packages, archives or PDFs.</summary>
+    /// <summary>An image or video by its type, beyond the common photo extensions.</summary>
+    private static bool IsMediaFile(FileClassBase file)
+    {
+        if (AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.OrdinalIgnoreCase))
+            return true;
+
+        var mimeType = MimeIcons.System.MimeTypeOf(file.FullName);
+
+        return mimeType.StartsWith("image/", StringComparison.Ordinal)
+            || mimeType.StartsWith("video/", StringComparison.Ordinal);
+    }
+
+    /// <summary>Small files that aren't media, packages, archives or PDFs; media would be pulled only to be discarded.</summary>
     private static bool IsTextCandidate(FileClassBase file)
     {
-        if (AdbExplorerConst.COMMON_PHOTO_EXT.Contains(file.Extension, StringComparer.OrdinalIgnoreCase)
+        if (IsMediaFile(file)
             || file.IsApk
             || ArchiveFormats.GetFamily(file.FullName) is not ArchiveFamily.None
             || file.Extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))

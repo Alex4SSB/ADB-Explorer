@@ -513,7 +513,7 @@ public partial class WpfDeviceUiTests
         _app = null;
 
         if (!string.IsNullOrEmpty(_serial) && _root.StartsWith("/sdcard/Download/adbx-ui-test-"))
-            Shell($"rm -rf '{_root}'");
+            Shell($"rm -rf '{_root}' '{_root}-media'");
     }
 
     [GeneratedRegex(@"items=(\d+)")]

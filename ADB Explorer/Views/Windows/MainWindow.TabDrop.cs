@@ -97,11 +97,31 @@ public partial class MainWindow
     private void TitleBar_DragLeave(object sender, DragEventArgs e)
     {
         // Leaving a tab bubbles up here too, while still over the title bar
-        if (new Rect(TitleBar.RenderSize).Contains(e.GetPosition(TitleBar)))
+        if (IsCursorOverTitleBar())
             return;
 
         TabStrip.HideNewTabTarget();
         Data.CopyPaste.DropEffect = Data.CopyPaste.CurrentDropEffect = DragDropEffects.None;
+    }
+
+    /// <summary>
+    /// Read at the cursor itself: leaving the window, the drag reports its last position, still over the title bar,
+    /// which would keep the new tab target, and its tooltip, for the rest of the drag.
+    /// </summary>
+    private bool IsCursorOverTitleBar()
+    {
+        var cursor = NativeMethods.MouseHook.GetCursorPosition();
+        if (NativeMethods.MouseHook.RootWindowAt(cursor) != (Vanara.PInvoke.HWND)new WindowInteropHelper(this).Handle)
+            return false;
+
+        try
+        {
+            return new Rect(TitleBar.RenderSize).Contains(TitleBar.PointFromScreen(new Point(cursor.X, cursor.Y)));
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private void TitleBar_Drop(object sender, DragEventArgs e)
