@@ -1854,4 +1854,10 @@ Otillåtna tecken ersätts med motsvarande fullbreddstecken (? blir ？), styrte
   <data name="S_DEVICE_UNREACHABLE" xml:space="preserve">
     <value>Ingen respons från {0}. Kontrollera att enheten är ansluten till samma nätverk och att adressen stämmer.</value>
   </data>
+  <data name="S_PREVIEW_THUMBS_OFF" xml:space="preserve">
+    <value>Förhandsgranskning av bilder och videor kräver tumnaglar.</value>
+  </data>
+  <data name="S_PREVIEW_THUMBS_SETTINGS" xml:space="preserve">
+    <value>Inställningar för tumnaglar</value>
+  </data>
 </root>
