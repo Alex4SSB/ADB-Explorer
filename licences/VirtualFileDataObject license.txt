@@ -1,6 +1,6 @@
 VirtualFileDataObject by David Anson
 https://dlaa.me/blog/post/9913083
-Used and modified in ADB Explorer (Services/Clipboard/VirtualFileDataObject.cs).
+Used and modified in the VirtualFileDataObject library (https://github.com/Alex4SSB/VirtualFileDataObject), which ADB Explorer uses as a NuGet package.
 
 The original source file has no license header. The author's site states:
 "Samples are released under the MIT license, except where otherwise indicated."

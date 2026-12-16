@@ -305,7 +305,7 @@ public static class DebugControl
         var effect = Vanara.PInvoke.Ole32.DROPEFFECT.DROPEFFECT_COPY | Vanara.PInvoke.Ole32.DROPEFFECT.DROPEFFECT_MOVE;
 
         // DoDragDrop sets this for the whole loop
-        vfdo.UpdateData(AdbDataFormats.DragLoop, BitConverter.GetBytes(1));
+        vfdo.SetData(ShellClipboardFormat.CFSTR_INDRAGLOOP, BitConverter.GetBytes(1));
         try
         {
             target.DragEnter(dataObject, buttons, point, ref effect).ThrowIfFailed();
@@ -318,7 +318,7 @@ public static class DebugControl
         }
         finally
         {
-            vfdo.UpdateData(AdbDataFormats.DragLoop, BitConverter.GetBytes(0));
+            vfdo.SetData(ShellClipboardFormat.CFSTR_INDRAGLOOP, BitConverter.GetBytes(0));
             Data.CopyPaste.DragStatus = CopyPasteService.DragState.None;
         }
 

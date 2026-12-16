@@ -177,7 +177,7 @@ public partial class CopyPasteService
     private void LoadDragThumbnail(IDataObject dataObject)
     {
         if (_thumbnailDrag is not null
-            || !dataObject.GetDataPresent(AdbDataFormats.FileContents)
+            || !dataObject.GetDataPresent(ShellClipboardFormat.CFSTR_FILECONTENTS)
             || GetSourceDataObject(dataObject) is not { } source)
         {
             return;
@@ -209,7 +209,7 @@ public partial class CopyPasteService
     /// Chromium's never does (it sets only FD_LINKUI), so its content's own size decides instead.
     /// </summary>
     internal static long? GetDragThumbnailSize(IDataObject dataObject)
-        => FileDescriptor.GetDescriptors(dataObject) is [{ Length: { } size }, ..] ? size : null;
+        => Data.CopyPaste.DescriptorsOf(dataObject) is [{ Length: { } size }, ..] ? size : null;
 
     /// <summary>
     /// The image in the drag's first FileContents, or null when it doesn't read as one,
@@ -428,7 +428,7 @@ public partial class CopyPasteService
         }
         else
         {
-            Descriptors = [.. paths!.Select(path => new FileDescriptor(ShellItem.Open(path)))];
+            Descriptors = [.. paths!.Select(path => ShellItemFiles.CreateDescriptor(ShellItem.Open(path)))];
             DragFiles = paths!;
         }
 
@@ -443,8 +443,8 @@ public partial class CopyPasteService
     {
         try
         {
-            if (dataObject.GetDataPresent(AdbDataFormats.FileDrop)
-                && dataObject.GetData(AdbDataFormats.FileDrop) is string[] { Length: > 0 } dropped)
+            if (dataObject.GetDataPresent(DataFormats.FileDrop)
+                && dataObject.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } dropped)
             {
                 // Read again at the drop for sources that name their files only then (7-Zip)
                 var paths = WithoutParentReferences(dropped);
@@ -465,8 +465,8 @@ public partial class CopyPasteService
     {
         try
         {
-            if (dataObject.GetDataPresent(AdbDataFormats.FileDrop)
-                && dataObject.GetData(AdbDataFormats.FileDrop) is string[] { Length: > 0 } names
+            if (dataObject.GetDataPresent(DataFormats.FileDrop)
+                && dataObject.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } names
                 && names.All(name => !string.IsNullOrEmpty(name) && !Path.IsPathRooted(name) && !FileHelper.HasParentReference(name)))
             {
                 return names;
@@ -593,7 +593,7 @@ public partial class CopyPasteService
 
     internal static bool IsAsyncSource(IDataObject dataObject)
     {
-        if (!dataObject.GetDataPresent(AdbDataFormats.FileDrop) || GetSourceDataObject(dataObject) is not IAsyncOperation asyncOperation)
+        if (!dataObject.GetDataPresent(DataFormats.FileDrop) || GetSourceDataObject(dataObject) is not IAsyncOperation asyncOperation)
             return false;
 
         try

@@ -19,7 +19,7 @@ public static class NodeDrag
     }
 
     /// <summary>Drags the node's folder or drive until the drag ends.</summary>
-    public static void Run(UIElement source, NavigationTreeNode node)
+    public static void Run(NavigationTreeNode node)
     {
         var list = FileList.FromTreeNode(node);
         if (list?.SelectedFiles.Any() != true)
@@ -45,10 +45,7 @@ public static class NodeDrag
 
         try
         {
-            vfdo.SendObjectToShell(
-                VirtualFileDataObject.DataObjectMethod.DragDrop,
-                source,
-                DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+            vfdo.TryDoDragDrop(DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
         }
         finally
         {

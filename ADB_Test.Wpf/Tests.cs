@@ -3,6 +3,7 @@ using ADB_Explorer.Converters;
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
+using VirtualFiles;
 using ADB_Explorer.Strings;
 using ADB_Explorer.ViewModels;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

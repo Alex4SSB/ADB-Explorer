@@ -108,7 +108,7 @@ public partial class ExplorerListHost
 
         // The card holds the mouse while pressed, which the drag takes over
         Mouse.Capture(null);
-        NodeDrag.Run(item, node);
+        NodeDrag.Run(node);
         e.Handled = true;
     }
 

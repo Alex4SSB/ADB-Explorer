@@ -148,10 +148,13 @@ public partial class CopyPasteService
         DragParent = "";
         string[] oldFiles = [.. DragFiles];
 
+        // Without the source flags the old names would be read as Windows paths until the source is known
+        DragFiles = [];
+
         // ADB Drop - for all Android to Android transfers (including self)
         // An incomplete payload is treated as absent, so the other formats are used instead
-        if (dataObject.GetDataPresent(AdbDataFormats.AdbDrop)
-            && dataObject.GetData(AdbDataFormats.AdbDrop) is MemoryStream adbStream
+        if (dataObject.GetDataPresent(AdbExplorerConst.ADB_DRAG_FORMAT)
+            && dataObject.GetData(AdbExplorerConst.ADB_DRAG_FORMAT) is MemoryStream adbStream
             && NativeMethods.AdbDragList.TryRead(adbStream) is { } dragList)
         {
             var deviceId = dragList.DeviceId;
@@ -173,7 +176,7 @@ public partial class CopyPasteService
 
             CurrentSource |= DataSource.Android;
 
-            if (dataObject.GetDataPresent(AdbDataFormats.FileDescriptor))
+            if (dataObject.GetDataPresent(ShellClipboardFormat.CFSTR_FILEDESCRIPTORW))
             {
                 // Descriptors are filled asynchronously (and for archives only after extract-to-tmp).
                 // Retry until ready; empty placeholder bytes must not be treated as a real group.
@@ -184,7 +187,7 @@ public partial class CopyPasteService
                         await Task.Delay(250).ConfigureAwait(false);
 
                         FileDescriptor[]? fds = null;
-                        App.SafeInvoke(() => fds = FileDescriptor.GetDescriptors(dataObject));
+                        App.SafeInvoke(() => fds = DescriptorsOf(dataObject));
                         if (fds is not { Length: > 0 })
                             continue;
 
@@ -199,7 +202,7 @@ public partial class CopyPasteService
             }
         }
         // Shell ID List - the only format Microsoft supports for anything added after Windows XP (non-ZIP archives, UNC paths, etc.)
-        else if (dataObject.GetDataPresent(AdbDataFormats.ShellidList))
+        else if (dataObject.GetDataPresent(ShellClipboardFormat.CFSTR_SHELLIDLIST))
         {
             SourceDevice = null;
             var ido = (System.Runtime.InteropServices.ComTypes.IDataObject)dataObject;
@@ -218,7 +221,7 @@ public partial class CopyPasteService
 
             if (shItems is not null)
             {
-                Descriptors = [.. shItems.Select(sh => new FileDescriptor(sh))];
+                Descriptors = [.. shItems.Select(ShellItemFiles.CreateDescriptor)];
                 DragFiles = [.. shItems.Select(sh => sh.ParsingName)];
 
                 CurrentSource &= ~DataSource.Android;
@@ -229,7 +232,7 @@ public partial class CopyPasteService
         // VFDO (FileGroupDescriptor + FileContents) - the only viable format for virtual files not mapped to a drive.
         // This is the format we supply to File Explorer. Also provided by File Explorer for contents of ZIP archives (introduced in Windows ME).
         // Not the new Outlook's, which is only a thumbnail of what it drags; its files come through FileDrop
-        else if (dataObject.GetDataPresent(AdbDataFormats.FileDescriptor) && !IsOutlookDescribedDrag(dataObject))
+        else if (dataObject.GetDataPresent(ShellClipboardFormat.CFSTR_FILEDESCRIPTORW) && !IsOutlookDescribedDrag(dataObject))
         {
             SourceDevice = null;
             GetDescriptors(dataObject);
@@ -237,7 +240,7 @@ public partial class CopyPasteService
             DragFiles = [.. Descriptors.Where(d => !d.Name.Contains('\\') && !FileHelper.HasParentReference(d.Name)).Select(d => d.Name)];
 
             CurrentSource |= DataSource.Virtual;
-            if (dataObject.GetDataPresent(AdbDataFormats.FileContents))
+            if (dataObject.GetDataPresent(ShellClipboardFormat.CFSTR_FILECONTENTS))
                 CurrentSource &= ~DataSource.Android;
         }
         // FileDrop alone: an app with no shell namespace of its own (7-Zip, WinRAR, the new Outlook).
@@ -253,9 +256,26 @@ public partial class CopyPasteService
             UpdateUI();
     }
 
+    /// <summary>The files a data object describes; our own drag gives its descriptors directly, as COM may not have them yet.</summary>
+    public FileDescriptor[]? DescriptorsOf(IDataObject dataObject)
+    {
+        if (!IsAndroid)
+            return FileDescriptor.FromDataObject(dataObject);
+
+        try
+        {
+            var self = SelfTransfer?.FileGroup?.FileDescriptors?.ToArray();
+            return self is { Length: > 0 } ? self : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     public void GetDescriptors(IDataObject dataObject)
     {
-        var fds = FileDescriptor.GetDescriptors(dataObject);
+        var fds = DescriptorsOf(dataObject);
         if (fds is not null)
         {
             Descriptors = fds;
@@ -502,13 +522,13 @@ public partial class CopyPasteService
                 }
                 // From archives, phones over MTP & DLNA servers, read straight from the shell.
                 // The source stays where it is, as it did when this went through the temp folder.
-                else if (dataObject.GetDataPresent(AdbDataFormats.ShellidList) && !isAppDrive)
+                else if (dataObject.GetDataPresent(ShellClipboardFormat.CFSTR_SHELLIDLIST) && !isAppDrive)
                 {
                     var shItems = ShellItemArray.FromDataObject((System.Runtime.InteropServices.ComTypes.IDataObject)dataObject);
                     VerifyAndPush(targetFolder, [.. shItems.Select(sh => new FileClass(sh))], DragDropEffects.Copy, device);
                 }
                 // Packages are installed from files on disk, so they go through the temp folder
-                else if (dataObject.GetDataPresent(AdbDataFormats.ShellidList))
+                else if (dataObject.GetDataPresent(ShellClipboardFormat.CFSTR_SHELLIDLIST))
                 {
                     ShellFolder tempDrag = new(Data.RuntimeSettings.TempDragPath);
                     var shItems = ShellItemArray.FromDataObject((System.Runtime.InteropServices.ComTypes.IDataObject)dataObject);
@@ -545,7 +565,7 @@ public partial class CopyPasteService
                 }
                 // Pasted virtual files with no ShellID List Array (e.g. mail attachments), read as they're pushed.
                 // The clipboard keeps the source's data available meanwhile; a drag's may be gone once dropped.
-                else if (dataObject.GetDataPresent(AdbDataFormats.FileContents)
+                else if (dataObject.GetDataPresent(ShellClipboardFormat.CFSTR_FILECONTENTS)
                     && !IsDrag
                     && !isAppDrive
                     && !ArchiveHelper.CanPasteIntoArchive(targetFolder, deviceId))
@@ -554,7 +574,7 @@ public partial class CopyPasteService
                 }
                 // Packages, a target archive, or a dragged source that must be read now: through the temp folder.
                 // Was supposed to be the main method for zip archives, but Vanara covers that in ShellItemArray.
-                else if (dataObject.GetDataPresent(AdbDataFormats.FileContents))
+                else if (dataObject.GetDataPresent(ShellClipboardFormat.CFSTR_FILECONTENTS))
                 {
                     Task.Run(() =>
                     {

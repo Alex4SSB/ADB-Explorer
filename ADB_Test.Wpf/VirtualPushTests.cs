@@ -3,6 +3,7 @@
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
+using VirtualFiles;
 using ADB_Explorer.ViewModels;
 using AdvancedSharpAdbClient;
 using AdvancedSharpAdbClient.Models;
@@ -158,7 +159,7 @@ public class VirtualPushTests
         {
             RunSta(() =>
             {
-                var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
+                var vfdo = new VirtualFileDataObject(DragDropEffects.Copy) { Method = VirtualFileDataObject.DataObjectMethod.Clipboard };
                 vfdo.SetFileDescriptors(descriptors);
 
                 var roots = CopyPasteService.GetContentTrees(vfdo, [.. descriptors]);
@@ -191,7 +192,7 @@ public class VirtualPushTests
     {
         RunSta(() =>
         {
-            var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
+            var vfdo = new VirtualFileDataObject(DragDropEffects.Copy) { Method = VirtualFileDataObject.DataObjectMethod.Clipboard };
             FileDescriptor[] descriptors =
             [
                 new() { Name = $@"..\{N("escape.bin")}", Length = 1 },

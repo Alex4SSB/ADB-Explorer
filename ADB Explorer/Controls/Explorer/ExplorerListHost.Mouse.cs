@@ -126,7 +126,7 @@ public partial class ExplorerListHost
             : CopyPasteService.DragState.None;
     }
 
-    private void TryBeginExplorerDragOrMarquee(Point point, bool abort, ScrollViewer scroller, DependencyObject? dragSource)
+    private void TryBeginExplorerDragOrMarquee(Point point, bool abort, ScrollViewer scroller)
     {
         if (abort || CopyPaste.WasDragging || CopyPaste.DragStatus is CopyPasteService.DragState.Active)
         {
@@ -147,7 +147,7 @@ public partial class ExplorerListHost
             && ActiveSelectedItems.Count > 0
             && ActiveSelectedItems[0] is FileClass or Package)
         {
-            InitiateDrag(dragSource);
+            InitiateDrag();
             return;
         }
 
@@ -606,7 +606,7 @@ public partial class ExplorerListHost
             || SuppressExplorerMarquee
             || (!SelectionRect.IsActive && HitTestHelper.IsInScrollBar(e.OriginalSource as DependencyObject));
 
-        TryBeginExplorerDragOrMarquee(point, abortDrag, ActiveScrollViewer, cell);
+        TryBeginExplorerDragOrMarquee(point, abortDrag, ActiveScrollViewer);
     }
 
     /// <summary>
@@ -739,10 +739,6 @@ public partial class ExplorerListHost
             || SuppressExplorerMarquee
             || (!SelectionRect.IsActive && HitTestHelper.IsInScrollBar(e.OriginalSource as DependencyObject));
 
-        DependencyObject dragSource = IconView;
-        if (IconView.SelectedItems.Count > 0)
-            dragSource = IconView.ItemContainerGenerator.ContainerFromItem(IconView.SelectedItems[0]) as DependencyObject ?? IconView;
-
-        TryBeginExplorerDragOrMarquee(point, abortDrag, IconView.ScrollViewer, dragSource);
+        TryBeginExplorerDragOrMarquee(point, abortDrag, IconView.ScrollViewer);
     }
 }

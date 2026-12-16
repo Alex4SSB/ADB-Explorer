@@ -91,12 +91,12 @@ internal static partial class FileActionLogic
 
         IsPasteEnabled();
 
-        var vfdo = AdbDataObject.PrepareTransfer(items, VirtualFileDataObject.DataObjectMethod.Clipboard);
+        var vfdo = AdbDataObject.PrepareTransfer(items);
         if (vfdo is null)
             return;
 
         Data.CopyPaste.UpdateSelfVFDO(isDrag: false, pasteEffect: DragDropEffects.Copy);
-        vfdo.SendObjectToShell(VirtualFileDataObject.DataObjectMethod.Clipboard, allowedEffects: DragDropEffects.Copy);
+        vfdo.TrySetClipboard(DragDropEffects.Copy);
         Data.CopyPaste.MarkSelfClipboardWritten();
     }
 

@@ -461,14 +461,14 @@ internal static partial class FileActionLogic
         IsPasteEnabled();
 
         var dropEffect = isCopy ? DragDropEffects.Copy : DragDropEffects.Move;
-        var vfdo = AdbDataObject.PrepareTransfer(itemsToCut, dropEffect, VirtualFileDataObject.DataObjectMethod.Clipboard);
+        var vfdo = AdbDataObject.PrepareTransfer(itemsToCut, dropEffect);
         if (vfdo is null)
             return;
 
         // Mark clipboard as self immediately so paste enablement works while descriptors
         // (and archive extract staging) finish asynchronously.
         Data.CopyPaste.UpdateSelfVFDO(isDrag: false, pasteEffect: dropEffect);
-        vfdo.SendObjectToShell(VirtualFileDataObject.DataObjectMethod.Clipboard, allowedEffects: dropEffect);
+        vfdo.TrySetClipboard(dropEffect);
         Data.CopyPaste.MarkSelfClipboardWritten();
     }
 
@@ -482,12 +482,12 @@ internal static partial class FileActionLogic
         IsPasteEnabled();
 
         var dropEffect = DragDropEffects.Link;
-        var vfdo = AdbDataObject.PrepareTransfer(itemsToCopy, dropEffect, VirtualFileDataObject.DataObjectMethod.Clipboard);
+        var vfdo = AdbDataObject.PrepareTransfer(itemsToCopy, dropEffect);
         if (vfdo is null)
             return;
 
         Data.CopyPaste.UpdateSelfVFDO(isDrag: false, pasteEffect: dropEffect);
-        vfdo.SendObjectToShell(VirtualFileDataObject.DataObjectMethod.Clipboard, allowedEffects: dropEffect);
+        vfdo.TrySetClipboard(dropEffect);
         Data.CopyPaste.MarkSelfClipboardWritten();
     }
 

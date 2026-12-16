@@ -3,6 +3,7 @@
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
+using VirtualFiles;
 using ADB_Explorer.ViewModels;
 using AdvancedSharpAdbClient;
 using AdvancedSharpAdbClient.Models;
@@ -147,7 +148,7 @@ public partial class ShellStreamTests
     /// <summary>As a drag of <paramref name="files"/> dropped in Explorer: one batch op, its files streamed in the shell's order.</summary>
     private static double StreamFiles(LogicalDeviceViewModel device, FileClass[] files, string localParent)
     {
-        var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
+        var vfdo = new VirtualFileDataObject(DragDropEffects.Copy) { Method = VirtualFileDataObject.DataObjectMethod.Clipboard };
         List<FileClass.ShellPullItem> items = [.. files.Select(f => new FileClass.ShellPullItem(f, new SyncFile(f), [f.FullPath], null, null, null))];
         var op = AdbDataObject.CreateShellPulls(vfdo, items, device, Dispatcher.CurrentDispatcher).Single();
 

@@ -4,9 +4,52 @@ namespace ADB_Explorer.Services;
 /// A <see cref="VirtualFileDataObject"/> holding files from a device: it prepares their descriptors and the pulls
 /// that stream them to the shell, and reports the drag's state to <see cref="CopyPasteService"/>.
 /// </summary>
-public class AdbDataObject(DragDropEffects preferredDropEffect = DragDropEffects.Copy | DragDropEffects.Move, VirtualFileDataObject.DataObjectMethod method = VirtualFileDataObject.DataObjectMethod.DragDrop)
-    : VirtualFileDataObject(preferredDropEffect, method)
+public class AdbDataObject : VirtualFileDataObject
 {
+    public AdbDataObject(DragDropEffects preferredDropEffect = DragDropEffects.Copy | DragDropEffects.Move)
+        : base(preferredDropEffect)
+    {
+        // Files streamed live from a device don't belong in clipboard history or on the user's other devices
+        ExcludeFromClipboardHistory = true;
+
+        // The drag window shows the effect
+        UseDefaultDragCursors = false;
+    }
+
+    /// <summary>Places the files on the clipboard; false when another app holds it.</summary>
+    public bool TrySetClipboard(DragDropEffects effect)
+    {
+        try
+        {
+            SetClipboard(effect);
+            return true;
+        }
+        catch (COMException e)
+        {
+            Log($"SetClipboard failed: {e.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>Drags the files until the drop or a cancel; None when OLE couldn't start the drag.</summary>
+    public DragDropEffects TryDoDragDrop(DragDropEffects allowedEffects)
+    {
+        Data.CopyPaste.BeginOwnDrag();
+        try
+        {
+            return DoDragDrop(allowedEffects);
+        }
+        catch (COMException e)
+        {
+            Log($"DoDragDrop failed: {e.Message}");
+            return DragDropEffects.None;
+        }
+        finally
+        {
+            Data.CopyPaste.EndOwnDrag();
+        }
+    }
+
     public IReadOnlyList<FileClass> Files { get; private set; } = [];
 
     /// <summary>The device <see cref="Files"/> are on.</summary>
@@ -19,10 +62,10 @@ public class AdbDataObject(DragDropEffects preferredDropEffect = DragDropEffects
         Files = [.. files];
         Device = device;
         var adbDrag = NativeMethods.AdbDragList.Create(device, Files);
-        SetData(AdbDataFormats.AdbDrop, adbDrag.Bytes);
+        SetData(AdbExplorerConst.ADB_DRAG_FORMAT, adbDrag.Bytes);
     }
 
-    protected override void OnDropDescriptionSet(NativeMethods.DropDescription? description)
+    protected override void OnDropDescriptionSet(DropDescription? description)
         => Data.CopyPaste.PostShellDropDescription(description);
 
     protected override void Log(string message)
@@ -56,8 +99,7 @@ public class AdbDataObject(DragDropEffects preferredDropEffect = DragDropEffects
         return effect;
     }
 
-    public static AdbDataObject? PrepareTransfer(IEnumerable<Package> packages,
-                                                 DataObjectMethod method = DataObjectMethod.DragDrop)
+    public static AdbDataObject? PrepareTransfer(IEnumerable<Package> packages)
     {
         Data.FileActions.IsSelectionIllegalOnWindows =
         Data.FileActions.IsSelectionConflictingNames = false;
@@ -69,7 +111,7 @@ public class AdbDataObject(DragDropEffects preferredDropEffect = DragDropEffects
         if (device is null)
             return null;
 
-        AdbDataObject vfdo = new(DragDropEffects.Copy, method);
+        AdbDataObject vfdo = new(DragDropEffects.Copy);
 
         var packageList = packages.ToList();
         var files = FileHelper.GetFilesFromTree(FileHelper.GetFolderTree(packageList.Select(p => p.Path), false, Data.DeviceCts.Token, device.ID)).ToList();
@@ -104,8 +146,7 @@ public class AdbDataObject(DragDropEffects preferredDropEffect = DragDropEffects
     }
 
     public static AdbDataObject? PrepareTransfer(IEnumerable<FileClass> files,
-                                                 DragDropEffects preferredEffect = DragDropEffects.Copy,
-                                                 DataObjectMethod method = DataObjectMethod.DragDrop)
+                                                 DragDropEffects preferredEffect = DragDropEffects.Copy)
     {
         CopyPasteService.ClearTempFolder();
 
@@ -126,7 +167,7 @@ public class AdbDataObject(DragDropEffects preferredDropEffect = DragDropEffects
             .Distinct(StringComparer.InvariantCultureIgnoreCase)
             .Count() != selectedFiles.Count();
 
-        AdbDataObject vfdo = new(preferredEffect, method);
+        AdbDataObject vfdo = new(preferredEffect);
 
         var fileList = files.ToList();
         Data.SearchTransferParent = actions.IsSearchMode
@@ -177,13 +218,9 @@ public class AdbDataObject(DragDropEffects preferredDropEffect = DragDropEffects
                 vfdo.Operations = t.Result;
             });
 
-            // We add these empty formats as placeholders, the data will be replaced once it is ready.
-            // This is done even when no folders are selected and we have all files beforehand.
-            // When sending data to the clipboard, if all data is available immediately,
-            // File Explorer will read the file contents to memory as soon as they appear in the clipboard.
-            vfdo.SetData(AdbDataFormats.FileDescriptor, []);
-            vfdo.SetData(AdbDataFormats.FileContents, []);
-            vfdo.FileGroup = new([]);
+            // Announced, but refused until the descriptors are ready, even when every file is known now:
+            // File Explorer reads a clipboard's contents to memory as soon as they're readable
+            vfdo.SetFileDescriptorsPending();
         }
         else // When the selection is illegal for Windows
         {

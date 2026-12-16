@@ -92,6 +92,7 @@
     <PackageReference Include="Stfu" Version="0.1.10" />
     <PackageReference Include="System.IO.Hashing" Version="11.0.1" />
     <PackageReference Include="System.Management" Version="11.0.1" />
+    <PackageReference Include="VFDO" Version="0.2.1" />
     <PackageReference Include="Vanara.PInvoke.CldApi" Version="5.0.8" />
     <PackageReference Include="Vanara.PInvoke.Direct2D" Version="5.0.8" />
     <PackageReference Include="Vanara.PInvoke.PortableDeviceApi" Version="5.0.8" />

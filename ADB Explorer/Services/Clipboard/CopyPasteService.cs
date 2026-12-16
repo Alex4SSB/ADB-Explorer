@@ -134,7 +134,7 @@ public partial class CopyPasteService : CopyPasteServiceBase
 
     /// <summary>What the shell target under the cursor says the drop does, when it writes one to our data object.</summary>
     [ObservableProperty]
-    public partial NativeMethods.DropDescription? ShellDropDescription { get; private set; }
+    public partial DropDescription? ShellDropDescription { get; private set; }
 
     /// <summary>Counts clears of <see cref="ShellDropDescription"/>, so a description posted before one is dropped.</summary>
     private int _shellDescriptionVersion;
@@ -143,7 +143,7 @@ public partial class CopyPasteService : CopyPasteServiceBase
     /// Sets a description a target wrote, from inside its COM call: on the UI thread without waiting,
     /// unless it was cleared meanwhile (it then belongs to a window the cursor left).
     /// </summary>
-    public void PostShellDropDescription(NativeMethods.DropDescription? description)
+    public void PostShellDropDescription(DropDescription? description)
     {
         var version = Volatile.Read(ref _shellDescriptionVersion);
         App.SafeBeginInvoke(() =>
@@ -279,14 +279,14 @@ public partial class CopyPasteService : CopyPasteServiceBase
         {
             foreach (var file in DragFiles)
             {
-                // Skip files removed from disk, or on a drive that's gone (ejected/disconnected),
-                // after being copied but before paste.
+                // Skip files removed from disk, or on a drive that's gone (ejected/disconnected), after being copied
+                // but before paste, and names that aren't paths (e.g. an archive's, relative to its root)
                 ShellItem item;
                 try
                 {
                     item = ShellItem.Open(file);
                 }
-                catch (Exception ex) when (ex is FileNotFoundException or Win32Exception)
+                catch (Exception ex) when (ex is FileNotFoundException or Win32Exception or ArgumentException)
                 {
                     continue;
                 }

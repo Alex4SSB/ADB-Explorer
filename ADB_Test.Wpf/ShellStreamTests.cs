@@ -3,6 +3,7 @@
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
+using VirtualFiles;
 using ADB_Explorer.ViewModels;
 using AdvancedSharpAdbClient;
 using AdvancedSharpAdbClient.Models;
@@ -136,7 +137,7 @@ public partial class ShellStreamTests
             new(looseClass, new SyncFile(looseClass), [loosePath], null, null, null),
         ];
 
-        var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
+        var vfdo = new VirtualFileDataObject(DragDropEffects.Copy) { Method = VirtualFileDataObject.DataObjectMethod.Clipboard };
 
         // Items sharing a parent go in one op, which doesn't pretend to have a folder of ours as its target
         var ops = AdbDataObject.CreateShellPulls(vfdo, pullItems, viewModel, Dispatcher.CurrentDispatcher);

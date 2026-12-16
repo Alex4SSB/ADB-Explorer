@@ -2,6 +2,7 @@
 
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
+using VirtualFiles;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
@@ -454,6 +455,20 @@ public class FileDropTests
         return [.. BitConverter.GetBytes((uint)payload.Length), .. payload.ToArray()];
     }
 
+    /// <summary>CF_HDROP bytes: a DROPFILES header, then the wide paths, each ending in a null, and a final null.</summary>
+    private static byte[] FileDropBytes(IEnumerable<string> paths)
+    {
+        var headerSize = Marshal.SizeOf<Vanara.PInvoke.Shell32.DROPFILES>();
+        var names = string.Join('\0', paths) + "\0\0";
+        var bytes = new byte[headerSize + Encoding.Unicode.GetByteCount(names)];
+
+        BitConverter.TryWriteBytes(bytes, headerSize);                            // pFiles
+        BitConverter.TryWriteBytes(bytes.AsSpan(headerSize - sizeof(int)), 1);    // fWide
+        Encoding.Unicode.GetBytes(names, bytes.AsSpan(headerSize));
+
+        return bytes;
+    }
+
     /// <summary>Chromium's DataObjectImpl as far as a drop target sees it, for a dragged download.</summary>
     /// <param name="hasThumbnail">Also offers a FileGroupDescriptor and FileContents, as the new Outlook does for a thumbnail.</param>
     private sealed class ChromiumLikeSource(string filePath, byte[]? customData = null, bool hasThumbnail = false, bool hasFileDrop = true)
@@ -497,7 +512,7 @@ public class FileDropTests
             {
                 // The download
                 File.WriteAllBytes(filePath, [1, 2, 3]);
-                bytes = new NativeMethods.CFHDROP([filePath]).Bytes.ToArray();
+                bytes = FileDropBytes([filePath]);
             }
 
             medium.tymed = TYMED.TYMED_HGLOBAL;

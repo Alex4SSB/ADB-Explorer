@@ -108,7 +108,7 @@ public partial class NavigationPane
         DragAutoScroll.Begin();
         try
         {
-            NodeDrag.Run(item, node);
+            NodeDrag.Run(node);
         }
         finally
         {

@@ -3,6 +3,7 @@
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
+using VirtualFiles;
 using ADB_Explorer.ViewModels;
 using AdvancedSharpAdbClient;
 using AdvancedSharpAdbClient.Models;
@@ -227,7 +228,7 @@ public partial class ShellStreamTests
 
     private static void CopyVirtual(string target, byte[][] contents, Func<byte[], nint> openStream)
     {
-        var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
+        var vfdo = new VirtualFileDataObject(DragDropEffects.Copy) { Method = VirtualFileDataObject.DataObjectMethod.Clipboard };
         vfdo.SetFileDescriptors([
             // FileContents' indexes skip descriptors without a stream, so folders get one, as the app's do
             new FileDescriptor { Name = "small", IsDirectory = true, Stream = () => 0 },
@@ -298,7 +299,7 @@ public partial class ShellStreamTests
         List<FileClass.ShellPullItem> pullItems =
             [new(folderClass, new SyncFile(folderClass, tree), [.. items.Where(i => !i.IsFolder).Select(i => i.Name)], null, null, null)];
 
-        var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
+        var vfdo = new VirtualFileDataObject(DragDropEffects.Copy) { Method = VirtualFileDataObject.DataObjectMethod.Clipboard };
         var op = AdbDataObject.CreateShellPulls(vfdo, pullItems, device, Dispatcher.CurrentDispatcher).Single();
         op.MaxThreads = maxThreads;
 

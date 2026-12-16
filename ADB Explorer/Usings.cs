@@ -45,9 +45,11 @@ global using ADB_Explorer.Services;
 global using ADB_Explorer.ViewModels;
 global using ADB_Explorer.ViewModels.Pages;
 global using ADB_Explorer.ViewModels.Windows;
+global using VirtualFiles;
 global using ADB_Explorer.Views;
 global using ADB_Explorer.Views.Pages;
 global using ADB_Explorer.Views.Windows;
 global using HANDLE = Vanara.PInvoke.HANDLE;
 global using HRESULT = Vanara.PInvoke.HRESULT;
+global using ShellClipboardFormat = Vanara.PInvoke.Shell32.ShellClipboardFormat;
 

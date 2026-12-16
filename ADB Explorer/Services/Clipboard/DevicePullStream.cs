@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices.ComTypes;
-using static ADB_Explorer.Services.NativeMethods;
 using STGTY = Vanara.PInvoke.Ole32.STGTY;
 
 namespace ADB_Explorer.Services;

@@ -20,8 +20,30 @@ public partial class CopyPasteService
     private static bool IsAndroidAbsolutePath(string path)
         => !string.IsNullOrEmpty(path) && path[0] == '/';
 
+    private bool _isOwnDragActive;
+    private bool _clipboardChangedDuringDrag;
+
+    /// <summary>Clipboard changes wait until our own drag ends: reading them resets the drag's source and files.</summary>
+    public void BeginOwnDrag() => _isOwnDragActive = true;
+
+    public void EndOwnDrag()
+    {
+        _isOwnDragActive = false;
+        if (!_clipboardChangedDuringDrag)
+            return;
+
+        _clipboardChangedDuringDrag = false;
+        GetClipboardPasteItems();
+    }
+
     public void GetClipboardPasteItems()
     {
+        if (_isOwnDragActive)
+        {
+            _clipboardChangedDuringDrag = true;
+            return;
+        }
+
         var CPDO = Clipboard.GetDataObject();
 
 #if !DEPLOY

@@ -17,7 +17,7 @@ public static class SyncFileShell
             {
                 item.IsVirtual = true;
                 if (!item.IsDirectory)
-                    item.OpenContent = () => ShellContentStream.Open(item.ShellItem, item.FullPath);
+                    item.OpenContent = () => ShellItemFiles.OpenContent(item.ShellItem, item.FullPath);
             }
 
             if (includeContent && item.IsDirectory)

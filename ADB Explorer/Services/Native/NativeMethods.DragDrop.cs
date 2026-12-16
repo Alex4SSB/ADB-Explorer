@@ -12,55 +12,6 @@ using static Vanara.PInvoke.User32;
 
 public static partial class NativeMethods
 {
-    [GeneratedComInterface]
-    [Guid("00000121-0000-0000-C000-000000000046")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    public partial interface IDropSource
-    {
-        [PreserveSig]
-        int QueryContinueDrag(int fEscapePressed, uint grfKeyState);
-        [PreserveSig]
-        int GiveFeedback(uint dwEffect);
-    }
-
-    // PreserveSig = false throws on failure; a return type would become an extra [out, retval] argument
-    [DllImport("Ole32.dll", ExactSpelling = true, PreserveSig = false)]
-    private static extern void DoDragDrop(IDataObject dataObject, IDropSource dropSource, DragDropEffects allowedEffects, out DragDropEffects finalEffect);
-
-    public static DragDropEffects MDoDragDrop(IDataObject dataObject, IDropSource dropSource, DragDropEffects allowedEffects)
-    {
-        DoDragDrop(dataObject, dropSource, allowedEffects, out var finalEffect);
-
-        return finalEffect;
-    }
-
-    /// <summary>
-    /// CFSTR_DROPDESCRIPTION, written to the source data object by a shell drop target.
-    /// </summary>
-    public record DropDescription(DROPIMAGETYPE Type, string Message, string Insert)
-    {
-        /// <summary>True when the target describes the drop, rather than clearing its description.</summary>
-        public bool IsValid => Type is not DROPIMAGETYPE.DROPIMAGE_INVALID && !string.IsNullOrEmpty(Message);
-
-        public static DropDescription? FromBytes(byte[] bytes)
-        {
-            // DWORD type, then two WCHAR[MAX_PATH] strings
-            if (bytes.Length < sizeof(int) + MAX_PATH * 2 * 2)
-                return null;
-
-            static string ReadString(byte[] bytes, int offset)
-            {
-                var text = Encoding.Unicode.GetString(bytes, offset, MAX_PATH * 2);
-                var end = text.IndexOf('\0');
-                return end < 0 ? text : text[..end];
-            }
-
-            return new((DROPIMAGETYPE)BitConverter.ToInt32(bytes, 0),
-                       ReadString(bytes, sizeof(int)),
-                       ReadString(bytes, sizeof(int) + MAX_PATH * 2));
-        }
-    }
-
     public interface IByteStruct
     {
         public byte[] Bytes { get; }
@@ -136,96 +87,15 @@ public static partial class NativeMethods
         }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct CFHDROP : IByteStruct
-    {
-        public DROPFILES dropFiles;
-        public string[] fileNames;
-
-        public byte[] Bytes
-        {
-            get
-            {
-                dropFiles.pFiles = (uint)Marshal.SizeOf<DROPFILES>();
-                dropFiles.fWide = true;
-
-                var names = string.Join('\0', fileNames) + "\0\0";
-                var bytes = new byte[dropFiles.pFiles + Encoding.Unicode.GetByteCount(names)];
-                BytesFromStructure(dropFiles).CopyTo(bytes, 0);
-                Encoding.Unicode.GetBytes(names, bytes.AsSpan((int)dropFiles.pFiles));
-
-                return bytes;
-            }
-        }
-
-        public CFHDROP(IEnumerable<string> fileNames)
-        {
-            this.fileNames = [.. fileNames];
-        }
-    }
-
-    /// <summary>
-    /// IStream with its buffers as pointers, so a stream we serve doesn't get a managed array
-    /// allocated and copied for every Read the shell makes.
-    /// </summary>
-    [ComImport]
-    [Guid("0000000c-0000-0000-C000-000000000046")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    public interface IPointerStream
-    {
-        [PreserveSig] HRESULT Read(IntPtr pv, int cb, IntPtr pcbRead);
-        [PreserveSig] HRESULT Write(IntPtr pv, int cb, IntPtr pcbWritten);
-        [PreserveSig] HRESULT Seek(long dlibMove, SeekOrigin dwOrigin, IntPtr plibNewPosition);
-        [PreserveSig] HRESULT SetSize(long libNewSize);
-        [PreserveSig] HRESULT CopyTo(IntPtr pstm, long cb, IntPtr pcbRead, IntPtr pcbWritten);
-        [PreserveSig] HRESULT Commit(int grfCommitFlags);
-        [PreserveSig] HRESULT Revert();
-        [PreserveSig] HRESULT LockRegion(long libOffset, long cb, int dwLockType);
-        [PreserveSig] HRESULT UnlockRegion(long libOffset, long cb, int dwLockType);
-        [PreserveSig] HRESULT Stat(out STATSTG pstatstg, int grfStatFlag);
-        [PreserveSig] HRESULT Clone(out IntPtr ppstm);
-    }
-
     [DllImport("Shell32.dll", CharSet = CharSet.Unicode)]
     private static extern uint DragQueryFile(HANDLE hDrop, uint iFile, StringBuilder? lpszFile, uint cch);
-
-    /// <summary>
-    /// A stream over a copy of <paramref name="medium"/>'s memory, which is then released.
-    /// Copied, as the source may own that memory (pUnkForRelease).
-    /// </summary>
-    public static IStream TakeHGlobalAsStream(ref STGMEDIUM medium)
-    {
-        byte[] content;
-        try
-        {
-            var size = (int)GlobalSize(medium.unionmember);
-            var data = GlobalLock(medium.unionmember);
-            content = new byte[size];
-
-            if (data != 0)
-            {
-                Marshal.Copy(data, content, 0, size);
-                GlobalUnlock(medium.unionmember);
-            }
-        }
-        finally
-        {
-            ReleaseStgMedium(medium);
-        }
-
-        CreateStreamOnHGlobal(IntPtr.Zero, true, out var stream).ThrowIfFailed();
-        stream.Write(content, content.Length, 0);
-        stream.Seek(0, 0, 0);
-
-        return stream;
-    }
 
     /// <summary>The paths in a data object's CF_HDROP, read from the source's own COM object.</summary>
     public static string[] GetFileDropPaths(IDataObject dataObject)
     {
         var format = new FORMATETC
         {
-            cfFormat = AdbDataFormats.FileDrop,
+            cfFormat = Vanara.PInvoke.CLIPFORMAT.CF_HDROP,
             dwAspect = DVASPECT.DVASPECT_CONTENT,
             lindex = -1,
             tymed = TYMED.TYMED_HGLOBAL,

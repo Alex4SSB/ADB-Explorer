@@ -34,8 +34,8 @@ public static partial class NativeMethods
                 {
                     EmptyClipboard();
 
-                    var okDib = SetClipboardData(AdbDataFormats.DeviceIndependentBitmap, (IntPtr)CopyToHGlobal(dib)) != 0;
-                    var okDibV5 = SetClipboardData(AdbDataFormats.Format17, (IntPtr)CopyToHGlobal(dibV5)) != 0;
+                    var okDib = SetClipboardData(Vanara.PInvoke.CLIPFORMAT.CF_DIB, (IntPtr)CopyToHGlobal(dib)) != 0;
+                    var okDibV5 = SetClipboardData(Vanara.PInvoke.CLIPFORMAT.CF_DIBV5, (IntPtr)CopyToHGlobal(dibV5)) != 0;
 
                     return okDib || okDibV5;
                 }

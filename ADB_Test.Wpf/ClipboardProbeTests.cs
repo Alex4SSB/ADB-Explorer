@@ -2,6 +2,7 @@
 
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
+using VirtualFiles;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
@@ -12,6 +13,7 @@ using System.Runtime.InteropServices.ComTypes;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
+using static Vanara.PInvoke.Shell32;
 using ComDataObject = System.Runtime.InteropServices.ComTypes.IDataObject;
 
 namespace ADB_Test;
@@ -48,7 +50,7 @@ public class ClipboardProbeTests
                     (_, true) => "WPF SetDataObject",
                     _ => "plain",
                 };
-                var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
+                var vfdo = new VirtualFileDataObject(DragDropEffects.Copy) { Method = VirtualFileDataObject.DataObjectMethod.Clipboard };
                 vfdo.SetFileDescriptors(new[] { "a.bin", "b.bin" }.Select(name => new FileDescriptor
                 {
                     Name = name,
@@ -62,7 +64,7 @@ public class ClipboardProbeTests
                 }).ToList());
 
                 if (exclude)
-                    vfdo.SetData(new AdbDataFormat("ExcludeClipboardContentFromMonitorProcessing"), [0, 0, 0, 0]);
+                    vfdo.SetData("ExcludeClipboardContentFromMonitorProcessing", [0, 0, 0, 0]);
 
                 Log(log, stage, "set on the clipboard");
                 var probe = new LoggingDataObject(vfdo, log, stage);
@@ -77,9 +79,9 @@ public class ClipboardProbeTests
                 Log(log, stage, "the app reads the clipboard");
                 var clipboard = Clipboard.GetDataObject();
                 Log(log, stage, $"formats: {string.Join(", ", clipboard.GetFormats())}");
-                _ = clipboard.GetDataPresent(AdbDataFormats.AdbDrop);
-                _ = clipboard.GetDataPresent(AdbDataFormats.FileDescriptor) && FileDescriptor.GetDescriptors(clipboard) is not null;
-                _ = clipboard.GetDataPresent(AdbDataFormats.FileContents);
+                _ = clipboard.GetDataPresent(AdbExplorerConst.ADB_DRAG_FORMAT);
+                _ = clipboard.GetDataPresent(ShellClipboardFormat.CFSTR_FILEDESCRIPTORW) && FileDescriptor.FromDataObject(clipboard) is not null;
+                _ = clipboard.GetDataPresent(ShellClipboardFormat.CFSTR_FILECONTENTS);
                 _ = VirtualFileDataObject.GetPreferredDropEffect(clipboard);
                 Log(log, stage, "the app is done reading");
 
@@ -95,7 +97,7 @@ public class ClipboardProbeTests
         RunSta(() =>
         {
             const string stage = "left at exit";
-            var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.Clipboard);
+            var vfdo = new VirtualFileDataObject(DragDropEffects.Copy) { Method = VirtualFileDataObject.DataObjectMethod.Clipboard };
             vfdo.SetFileDescriptors(new[] { "a.bin", "b.bin" }.Select(name => new FileDescriptor
             {
                 Name = name,
@@ -125,7 +127,7 @@ public class ClipboardProbeTests
         RunSta(() =>
         {
             const string stage = "hovering a folder";
-            var vfdo = new VirtualFileDataObject(DragDropEffects.Copy, VirtualFileDataObject.DataObjectMethod.DragDrop);
+            var vfdo = new VirtualFileDataObject(DragDropEffects.Copy) { Method = VirtualFileDataObject.DataObjectMethod.DragDrop };
             vfdo.SetFileDescriptors(new[] { "a.bin", "b.bin" }.Select(name => new FileDescriptor
             {
                 Name = name,

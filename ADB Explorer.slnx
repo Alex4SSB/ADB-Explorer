@@ -30,6 +30,8 @@
     <Build Solution="*|ARM64" Project="false" />
   </Project>
   <Project Path="ADB_Test.Avalonia\ADB_Test.Avalonia.csproj">
+    <BuildType Solution="Deploy|*" Project="Release" />
+    <Platform Project="x64" />
     <Build Solution="*|ARM64" Project="false" />
   </Project>
 </Solution>

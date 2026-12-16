@@ -527,13 +527,13 @@
             <TextBlock Margin="4,0" Style="{StaticResource FileOpDeviceTextblockStyle}" />
         </DataTemplate>
     </UserControl.Resources>
-    <Grid Margin="20,10">
+    <Grid Margin="0,10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition />
         </Grid.RowDefinitions>
         <StackPanel
-            Margin="0,10"
+            Margin="20,10"
             HorizontalAlignment="Left"
             Orientation="Horizontal">
             <local:AdbMenu Style="{StaticResource AdbMenuStyle}">
@@ -622,10 +622,11 @@
                 FontWeight="SemiBold"
                 Text="{Binding Source={x:Static Member=strings:Resources.S_FILE_OP_TOOLTIP}}" />
         </StackPanel>
-        <Separator Margin="-20,0,-20,4" VerticalAlignment="Bottom" />
+        <Separator Margin="0,0,0,4" VerticalAlignment="Bottom" />
         <ui:DataGrid
             x:Name="DetailedFileOpDataGrid"
             Grid.Row="1"
+            Margin="20,0"
             CellStyle="{StaticResource BaseCellStyle}"
             ColumnDisplayIndexChanged="DetailedFileOpDataGrid_ColumnDisplayIndexChanged"            ColumnHeaderStyle="{StaticResource FileOpColumnHeaderStyle}"
             ItemsSource="{Binding Operations}"

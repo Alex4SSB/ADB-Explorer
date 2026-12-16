@@ -111,7 +111,7 @@ public partial class ExplorerListHost
         CopyPaste.WasDragging = false;
     }
 
-    private void InitiateDrag(DependencyObject dragSource)
+    private void InitiateDrag()
     {
         IEnumerable<FileClass> selectedItems;
         AdbDataObject? vfdo;
@@ -157,7 +157,7 @@ public partial class ExplorerListHost
         DragAutoScroll.Begin();
         try
         {
-            vfdo.SendObjectToShell(VirtualFileDataObject.DataObjectMethod.DragDrop, dragSource, allowedEffects);
+            vfdo.TryDoDragDrop(allowedEffects);
         }
         finally
         {

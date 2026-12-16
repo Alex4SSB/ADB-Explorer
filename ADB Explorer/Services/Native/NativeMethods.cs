@@ -11,13 +11,6 @@ using static Vanara.PInvoke.User32;
 
 public static partial class NativeMethods
 {
-    #region Constants
-
-    public const int VARIANT_FALSE = 0;
-    public const int VARIANT_TRUE = -1;
-
-    #endregion
-
     #region General Use Structs
 
     [StructLayout(LayoutKind.Sequential)]
@@ -36,12 +29,6 @@ public static partial class NativeMethods
         }
 
         public readonly DateTime DateTimeUTC => DateTime.FromFileTime(dwDateTime).ToUniversalTime();
-
-        // Another app's FILETIME may hold anything, which DateTime can't always represent
-        public readonly DateTime? SafeDateTimeUTC
-            => dwDateTime >= 0 && dwDateTime <= MaxFileTime ? DateTime.FromFileTimeUtc(dwDateTime) : null;
-
-        private static readonly long MaxFileTime = DateTime.MaxValue.ToFileTimeUtc();
 
         public readonly DateTime DateTimeLocal => DateTime.FromFileTime(dwDateTime).ToLocalTime();
 
@@ -200,22 +187,4 @@ public static partial class NativeMethods
         uint length = (uint)builder.Capacity;
         return Kernel32.GetCurrentPackageFamilyName(ref length, builder).Succeeded ? builder.ToString() : null;
     }
-}
-
-/// <summary>
-/// Definition of the IAsyncOperation COM interface.
-/// </summary>
-/// <remarks>
-/// Pseudo-public because VirtualFileDataObject implements it.
-/// </remarks>
-[ComImport]
-[Guid("3D8B0590-F691-11d2-8EA9-006097DF5BD4")]
-[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-internal interface IAsyncOperation
-{
-    void SetAsyncMode([In] Int32 fDoOpAsync);
-    void GetAsyncMode([Out] out Int32 pfIsOpAsync);
-    void StartOperation([In] IBindCtx pbcReserved);
-    void InOperation([Out] out Int32 pfInAsyncOp);
-    void EndOperation([In] Int32 hResult, [In] IBindCtx pbcReserved, [In] UInt32 dwEffects);
 }
