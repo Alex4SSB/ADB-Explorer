@@ -1690,4 +1690,164 @@ Séléctionnez Personnalisé pour utiliser un emplacement qui ne sera pas suppri
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>Installer</value>
   </data>
+  <data name="S_MENU_ADD_SAVED_LOCATION" xml:space="preserve">
+    <value>Ajouter aux emplacements enregistrés</value>
+  </data>
+  <data name="S_MENU_REMOVE_SAVED_LOCATION" xml:space="preserve">
+    <value>Retirer des emplacements enregistrés</value>
+  </data>
+  <data name="S_FOLDER_CONTENT_VALUE" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="S_BUTTON_VIEW_SIZE" xml:space="preserve">
+    <value>Afficher la taille</value>
+  </data>
+  <data name="S_STATUS_CALCULATING_SIZE" xml:space="preserve">
+    <value>Calcul…</value>
+  </data>
+  <data name="S_STATUS_LOCKED" xml:space="preserve">
+    <value>{0} - Verrouillé. Déverrouillez l'appareil pour y accéder</value>
+  </data>
+  <data name="S_SETTINGS_AUTO_RETRY" xml:space="preserve">
+    <value>Relancer automatiquement les éléments en échec</value>
+  </data>
+  <data name="S_SETTINGS_UNIT_TIMES" xml:space="preserve">
+    <value>fois</value>
+  </data>
+  <data name="S_POPUP_SELECTED_RENAMED" xml:space="preserve">
+    <value>Certains des fichiers sélectionnés pourraient être renommés à l'emplacement cible</value>
+  </data>
+  <data name="S_POPUP_COPIED_RENAMED" xml:space="preserve">
+    <value>Certains des fichiers copiés seront renommés à cet emplacement</value>
+  </data>
+  <data name="S_SETTINGS_SUBSTITUTE_NAMES" xml:space="preserve">
+    <value>Remplacer les caractères non autorisés dans les noms de fichiers</value>
+  </data>
+  <data name="S_SETTINGS_SUBSTITUTE_NAMES_INFO" xml:space="preserve">
+    <value>Donne des caractères similaires à un fichier dont le nom n'est pas autorisé à la destination, au lieu de le refuser ou de le masquer.
+
+S'applique lors de :
+• la copie de l'appareil vers Windows
+• la copie vers le stockage utilisateur Android (stockage interne, cartes SD, clés USB), qui n'autorise pas \ : * ? " &lt; &gt; |
+• l'ouverture de l'appareil dans l'Explorateur de fichiers, hors du stockage utilisateur
+
+Les caractères non autorisés deviennent leur forme pleine chasse (? devient ？), les caractères de contrôle deviennent leurs symboles, de même qu'un point ou une espace final. Les noms réservés par Windows, comme CON ou NUL, reçoivent une première lettre en pleine chasse.</value>
+  </data>
+  <data name="S_SETTINGS_NEW_TAB_LOCATION" xml:space="preserve">
+    <value>Un nouvel onglet s'ouvre sur</value>
+  </data>
+  <data name="S_NEW_TAB_DUPLICATE" xml:space="preserve">
+    <value>Dupliquer l'onglet actuel</value>
+  </data>
+  <data name="S_NEW_TAB_DRIVE_VIEW" xml:space="preserve">
+    <value>Vue des lecteurs de l'appareil actuel</value>
+  </data>
+  <data name="S_NEW_TAB_NONE" xml:space="preserve">
+    <value>Aucun emplacement</value>
+  </data>
+  <data name="S_CLOSE_TAB" xml:space="preserve">
+    <value>Fermer l'onglet</value>
+  </data>
+  <data name="S_CLOSE_LEFT_PANE" xml:space="preserve">
+    <value>Fermer le volet gauche</value>
+  </data>
+  <data name="S_CLOSE_RIGHT_PANE" xml:space="preserve">
+    <value>Fermer le volet droit</value>
+  </data>
+  <data name="S_CLOSE_TOP_PANE" xml:space="preserve">
+    <value>Fermer le volet supérieur</value>
+  </data>
+  <data name="S_CLOSE_BOTTOM_PANE" xml:space="preserve">
+    <value>Fermer le volet inférieur</value>
+  </data>
+  <data name="S_SPLIT_HORIZONTALLY" xml:space="preserve">
+    <value>Diviser horizontalement</value>
+  </data>
+  <data name="S_SPLIT_VERTICALLY" xml:space="preserve">
+    <value>Diviser verticalement</value>
+  </data>
+  <data name="S_SWAP_PANES" xml:space="preserve">
+    <value>Échanger les volets</value>
+  </data>
+  <data name="S_CLOSE_OTHER_TABS" xml:space="preserve">
+    <value>Fermer les autres onglets</value>
+  </data>
+  <data name="S_CLOSE_TABS_TO_RIGHT" xml:space="preserve">
+    <value>Fermer les onglets à droite</value>
+  </data>
+  <data name="S_CLOSE_TABS_TO_LEFT" xml:space="preserve">
+    <value>Fermer les onglets à gauche</value>
+  </data>
+  <data name="S_MERGE_WITH_RIGHT_TAB" xml:space="preserve">
+    <value>Fusionner avec l'onglet de droite</value>
+  </data>
+  <data name="S_MERGE_WITH_LEFT_TAB" xml:space="preserve">
+    <value>Fusionner avec l'onglet de gauche</value>
+  </data>
+  <data name="S_DUPLICATE_TAB" xml:space="preserve">
+    <value>Dupliquer l'onglet</value>
+  </data>
+  <data name="S_NEW_TAB" xml:space="preserve">
+    <value>Nouvel onglet</value>
+  </data>
+  <data name="S_OPEN_IN_NEW_TAB" xml:space="preserve">
+    <value>Ouvrir dans un nouvel onglet</value>
+  </data>
+  <data name="S_SEARCH_CASE_SENSITIVE" xml:space="preserve">
+    <value>Respecter la casse</value>
+  </data>
+  <data name="S_SEARCH_CASE_SENSITIVE_INFO" xml:space="preserve">
+    <value>Respecter exactement la casse lors de la recherche.</value>
+  </data>
+  <data name="S_SEARCH_CONTENTS" xml:space="preserve">
+    <value>Contenu des fichiers</value>
+  </data>
+  <data name="S_SEARCH_CONTENTS_INFO" xml:space="preserve">
+    <value>Inclure aussi les fichiers dont le contenu contient le texte recherché.</value>
+  </data>
+  <data name="S_SEARCH_ARCHIVES" xml:space="preserve">
+    <value>Contenu des archives</value>
+  </data>
+  <data name="S_SEARCH_ARCHIVES_INFO" xml:space="preserve">
+    <value>Inclure aussi les fichiers situés dans les archives trouvées pendant la recherche.</value>
+  </data>
+  <data name="S_SEARCH_DISPLAY_PATH_RELATIVE" xml:space="preserve">
+    <value>Afficher le chemin relatif</value>
+  </data>
+  <data name="S_SEARCH_DISPLAY_PATH_RELATIVE_INFO" xml:space="preserve">
+    <value>Si cette option est sélectionnée, les résultats de recherche s'affichent avec un chemin relatif à l'emplacement actuel. Sinon, le chemin affiché est absolu.</value>
+  </data>
+  <data name="S_VIEW_SIZE_TOOLTIP" xml:space="preserve">
+    <value>Calcule et affiche la taille totale de tous les fichiers de ce dossier, de façon récursive.</value>
+  </data>
+  <data name="S_MENU_OPEN_IN_WINDOWS_EXPLORER" xml:space="preserve">
+    <value>Ouvrir dans {0}</value>
+  </data>
+  <data name="S_MOUNT_FAILED_TITLE" xml:space="preserve">
+    <value>Impossible d'afficher l'appareil dans {0}</value>
+  </data>
+  <data name="S_MOUNT_OPENING" xml:space="preserve">
+    <value>Ouverture dans {0}…</value>
+  </data>
+  <data name="S_DRAG_OPEN_IN_NEW_TAB" xml:space="preserve">
+    <value>Ouvrir dans un nouvel onglet</value>
+  </data>
+  <data name="S_DRAG_OPEN_IN_EXPLORER" xml:space="preserve">
+    <value>Ouvrir dans {0}</value>
+  </data>
+  <data name="S_FILE_EXPLORER" xml:space="preserve">
+    <value>Explorateur de fichiers</value>
+  </data>
+  <data name="S_TYPE_MTP" xml:space="preserve">
+    <value>MTP (transfert de fichiers)</value>
+  </data>
+  <data name="S_MTP_NO_STORAGE" xml:space="preserve">
+    <value>MTP : déverrouillez le téléphone ou réglez son mode USB sur Transfert de fichiers</value>
+  </data>
+  <data name="S_DEVICE_UNREACHABLE" xml:space="preserve">
+    <value>Aucune réponse de {0}. Vérifiez que l'appareil est sur le même réseau et que l'adresse est correcte.</value>
+  </data>
+  <data name="S_SETTINGS_ANIMATION" xml:space="preserve">
+    <value>Désactiver les animations</value>
+  </data>
 </root>
