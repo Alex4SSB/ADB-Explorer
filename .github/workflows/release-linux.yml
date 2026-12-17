@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # A release builds its tag; a manual run builds this workflow's commit under the given tag's version
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -101,7 +101,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       # A release builds its tag; a manual run builds this workflow's commit under the given tag's version
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The site is rebuilt from the release assets each time, so Pages holds no history of its own
       - name: Collect the newest release's packages
