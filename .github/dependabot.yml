@@ -22,3 +22,7 @@ updates:
     directory: "/"
     schedule:
       interval: monthly
+    # One PR a month for all actions
+    groups:
+      actions:
+        patterns: ["*"]
