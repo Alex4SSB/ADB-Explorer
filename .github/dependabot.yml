@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - "/ADB Explorer"
+      - "/ADB Explorer.Core"
+      - "/ADB Explorer.Avalonia"
+      - "/ADB_Test"
+      - "/ADB_Test.Avalonia"
+      - "/ADB_Test.Wpf"
+    schedule:
+      interval: weekly
+    groups:
+      # Vanara packages share Vanara.Core and must move together
+      vanara:
+        patterns: ["Vanara.*"]
+      minor-and-patch:
+        update-types: [minor, patch]
+        exclude-patterns: ["Vanara.*"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
