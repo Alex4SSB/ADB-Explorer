@@ -657,7 +657,7 @@ Cancelar Todas las Activas</value>
     <value>Escritura: {0}</value>
   </data>
   <data name="S_SETTINGS_GROUP_ABOUT" xml:space="preserve">
-    <value>Acerca de…</value>
+    <value>Acerca de</value>
   </data>
   <data name="S_FOLDER_EMPTY" xml:space="preserve">
     <value>Esta carpeta está vacía.</value>
@@ -1481,7 +1481,7 @@ Por favor, ayúdenos a localizar la app a su idioma en Weblate.</value>
     <value>Incapaz de localizar ADB desde la ruta PATH del sistema. Por favor emplee "{0}" para localizarlo.</value>
   </data>
   <data name="S_ADB_PATH_INVALID" xml:space="preserve">
-    <value>Proporcione la ruta {0} es de o bien un enlace de Windows o una ruta UNC (remota), la cual no está concedida.</value>
+    <value>Ruta {0} proporcionada es un atajo, un enlace o una ruta remota (UNC), la cual no está concedida.</value>
   </data>
   <data name="S_ADB_COMPROMISED" xml:space="preserve">
     <value>El ejecutable proporcionado no puede ser verificado como ADB. Asegúrese de descargar sólo las herramientas oficiales de Android Platform Tool desde Google.</value>
@@ -1548,5 +1548,311 @@ Elementos compatibles: miniaturas, PDF; otros archivos que cumplan con la restri
   </data>
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>Instalar</value>
+  </data>
+  <data name="S_DEVICE_UNREACHABLE" xml:space="preserve">
+    <value>No hay respuesta de {0}. Comprueba que el dispositivo está conectado a la misma red y que la dirección es correcta.</value>
+  </data>
+  <data name="S_NEW_VERSION_READY" xml:space="preserve">
+    <value>Ha sido descargado un {0} nuevo, con versión {1}, y está preparado para ser instalado.</value>
+  </data>
+  <data name="S_UPDATE_ON_CLOSE" xml:space="preserve">
+    <value>Actualizar al cerrar</value>
+  </data>
+  <data name="S_UPDATE_APPLY_FAILED" xml:space="preserve">
+    <value>No pudo ser preparada la actualización. Asegúrese que esté disponible un manipulador .7z ({0}, 7-Zip, NanaZip, etc.), o descargue la versión manualmente desde GitHub.</value>
+  </data>
+  <data name="S_NEW_ARCHIVE" xml:space="preserve">
+    <value>Archivador Nuevo</value>
+  </data>
+  <data name="S_SCREENSHOT" xml:space="preserve">
+    <value>Captura</value>
+  </data>
+  <data name="S_REPORT_ISSUE" xml:space="preserve">
+    <value>Parte de incidencia</value>
+  </data>
+  <data name="S_SETTINGS_ANIMATION" xml:space="preserve">
+    <value>Inhabilitar Animaciones</value>
+  </data>
+  <data name="S_SETTINGS_UPDATES_CHECK" xml:space="preserve">
+    <value>Marcar y notificar</value>
+  </data>
+  <data name="S_SETTINGS_UPDATES_UPDATE" xml:space="preserve">
+    <value>Actualizar e instalar</value>
+  </data>
+  <data name="S_MENU_STOP_LOADING" xml:space="preserve">
+    <value>Detener carga {0}</value>
+  </data>
+  <data name="S_MENU_SELECT_NONE" xml:space="preserve">
+    <value>Ninguna selección</value>
+  </data>
+  <data name="S_MENU_INVERT_SELECTION" xml:space="preserve">
+    <value>Invertir selección</value>
+  </data>
+  <data name="S_MENU_PASTE_IMAGE" xml:space="preserve">
+    <value>Pegar imagen</value>
+  </data>
+  <data name="S_MENU_COPY_LINK" xml:space="preserve">
+    <value>Copiar como enlace</value>
+  </data>
+  <data name="S_MENU_COPY_AS_IMAGE" xml:space="preserve">
+    <value>Copiar como imagen</value>
+  </data>
+  <data name="S_MENU_COPY_CONTENTS" xml:space="preserve">
+    <value>Copiar contenido</value>
+  </data>
+  <data name="S_MENU_EXTRACT_HERE" xml:space="preserve">
+    <value>Extraer aquí</value>
+  </data>
+  <data name="S_MENU_COMPRESS_TO" xml:space="preserve">
+    <value>Comprimir en</value>
+  </data>
+  <data name="S_ACTION_COMPRESS" xml:space="preserve">
+    <value>Comprimir</value>
+  </data>
+  <data name="S_ACTION_EXTRACT" xml:space="preserve">
+    <value>Extraer</value>
+  </data>
+  <data name="S_MENU_ARCHIVE" xml:space="preserve">
+    <value>Archivador</value>
+  </data>
+  <data name="S_MENU_BACKUP_PACKAGE" xml:space="preserve">
+    <value>Respaldar</value>
+  </data>
+  <data name="S_APK_BACKUP_OBB_FAILED" xml:space="preserve">
+    <value>La aplicación fue instalada, pero los archivos OBB no pudieron ser restaurados. Abra la aplicación una vez en el dispositivo e intente de nuevo.</value>
+  </data>
+  <data name="S_MENU_ADD_SAVED_LOCATION" xml:space="preserve">
+    <value>Añadir a lugares guardados</value>
+  </data>
+  <data name="S_MENU_REMOVE_SAVED_LOCATION" xml:space="preserve">
+    <value>Retirar de lugares guardados</value>
+  </data>
+  <data name="S_FOLDER_CONTENT_VALUE" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="S_BUTTON_VIEW_SIZE" xml:space="preserve">
+    <value>Tamaño de vista</value>
+  </data>
+  <data name="S_STATUS_CALCULATING_SIZE" xml:space="preserve">
+    <value>Calculando…</value>
+  </data>
+  <data name="S_PACKAGE_ID" xml:space="preserve">
+    <value>ID del paquete</value>
+  </data>
+  <data name="S_STATUS_LOCKED" xml:space="preserve">
+    <value>{0} - Bloqueado. Desbloquee el dispositivo para accederlo</value>
+  </data>
+  <data name="S_TYPE_MTP" xml:space="preserve">
+    <value>MTP (transferir archivo)</value>
+  </data>
+  <data name="S_MTP_NO_STORAGE" xml:space="preserve">
+    <value>MTP: desbloquea el teléfono, o ponga su modo de USB para transferir Archivo</value>
+  </data>
+  <data name="S_SETTINGS_AUTO_RETRY" xml:space="preserve">
+    <value>Auto reintentar elementos incorrectos</value>
+  </data>
+  <data name="S_SETTINGS_UNIT_TIMES" xml:space="preserve">
+    <value>veces</value>
+  </data>
+  <data name="S_POPUP_SELECTED_RENAMED" xml:space="preserve">
+    <value>Algunos de los archivos seleccionados podrían ser renombrados en la ubicación de destino</value>
+  </data>
+  <data name="S_POPUP_COPIED_RENAMED" xml:space="preserve">
+    <value>Algunos de los archivos copiados serán renombrados en esta ubicación</value>
+  </data>
+  <data name="S_SETTINGS_SUBSTITUTE_NAMES" xml:space="preserve">
+    <value>Caracteres sustitutos que no están concedidos dentro de los nombres del archivo</value>
+  </data>
+  <data name="S_THUMB_SNACKBAR_APK_ICONS" xml:space="preserve">
+    <value>Cargando iconos de apl</value>
+  </data>
+  <data name="S_THUMBSIZE_TILES" xml:space="preserve">
+    <value>Azulejos</value>
+  </data>
+  <data name="S_SETTINGS_NEW_TAB_LOCATION" xml:space="preserve">
+    <value>Pestaña nueva abierta en</value>
+  </data>
+  <data name="S_NEW_TAB_DUPLICATE" xml:space="preserve">
+    <value>Duplicar lengüeta actual</value>
+  </data>
+  <data name="S_NEW_TAB_DRIVE_VIEW" xml:space="preserve">
+    <value>Vista de unidad de dispositivo actual</value>
+  </data>
+  <data name="S_NEW_TAB_NONE" xml:space="preserve">
+    <value>Sin ubicación</value>
+  </data>
+  <data name="S_CLOSE_TAB" xml:space="preserve">
+    <value>Cerrar lengüeta</value>
+  </data>
+  <data name="S_CLOSE_LEFT_PANE" xml:space="preserve">
+    <value>Cerrar panel izquierdo</value>
+  </data>
+  <data name="S_CLOSE_RIGHT_PANE" xml:space="preserve">
+    <value>Cerrar panel derecho</value>
+  </data>
+  <data name="S_CLOSE_TOP_PANE" xml:space="preserve">
+    <value>Cerrar panel superior</value>
+  </data>
+  <data name="S_CLOSE_BOTTOM_PANE" xml:space="preserve">
+    <value>Cerrar panel inferior</value>
+  </data>
+  <data name="S_SPLIT_HORIZONTALLY" xml:space="preserve">
+    <value>Desglosar horizontalmente</value>
+  </data>
+  <data name="S_SPLIT_VERTICALLY" xml:space="preserve">
+    <value>Desglosar verticalmente</value>
+  </data>
+  <data name="S_SWAP_PANES" xml:space="preserve">
+    <value>Intercambiar paneles</value>
+  </data>
+  <data name="S_CLOSE_OTHER_TABS" xml:space="preserve">
+    <value>Cerrar otras lengüetas</value>
+  </data>
+  <data name="S_CLOSE_TABS_TO_RIGHT" xml:space="preserve">
+    <value>Cerrar lengüetas a la derecha</value>
+  </data>
+  <data name="S_CLOSE_TABS_TO_LEFT" xml:space="preserve">
+    <value>Cerrar lengüetas a la izquierda</value>
+  </data>
+  <data name="S_MERGE_WITH_RIGHT_TAB" xml:space="preserve">
+    <value>Fusionar con lengüetas a la derecha</value>
+  </data>
+  <data name="S_MERGE_WITH_LEFT_TAB" xml:space="preserve">
+    <value>Fusionar con lengüetas a la izquierda</value>
+  </data>
+  <data name="S_DUPLICATE_TAB" xml:space="preserve">
+    <value>Duplicar lengüetas</value>
+  </data>
+  <data name="S_NEW_TAB" xml:space="preserve">
+    <value>Lengüeta nueva</value>
+  </data>
+  <data name="S_PREVIEW_THUMBS_OFF" xml:space="preserve">
+    <value>La vista previa de imágenes y vídeos requiere miniaturas.</value>
+  </data>
+  <data name="S_PREVIEW_THUMBS_SETTINGS" xml:space="preserve">
+    <value>Ajustes de miniaturas</value>
+  </data>
+  <data name="S_SETTINGS_UNAVAILABLE_ON_SYSTEM" xml:space="preserve">
+    <value>No disponible en este sistema.</value>
+  </data>
+  <data name="S_OPEN_IN_NEW_TAB" xml:space="preserve">
+    <value>Abre una lengüeta nueva</value>
+  </data>
+  <data name="S_UPDATE_SIGNATURE_INVALID" xml:space="preserve">
+    <value>La actualización descargada no está firmada por el mismo certificado que esta instalación. La actualización fue descartada.</value>
+  </data>
+  <data name="S_SETTINGS_DISABLE_ADB_LIMITATIONS_INFO" xml:space="preserve">
+    <value>Deshabilitar la ruta ADB " cheques ejecutables.
+
+Las comprobaciones intentan evitar que un usuario insospechado inicie un archivo posiblemente malicioso como ADB, e incluyen:
+• La ruta no debe ser un remoto CNU o un enlace simbólico
+• El executable debe estar firmado por Código de autenticación por Google o emparejar el listado predefinido de hash SHA-256
+• Debe devolver una cadena legible de la versión cuando se ejecuta con --versión</value>
+  </data>
+  <data name="S_SEARCH_OPTIONS" xml:space="preserve">
+    <value>Opciones de búsqueda</value>
+  </data>
+  <data name="S_SEARCH_RESULTS_IN" xml:space="preserve">
+    <value>Resultados de búsqueda en {0}</value>
+  </data>
+  <data name="S_SEARCH_ALL_SUBFOLDERS" xml:space="preserve">
+    <value>Todas los subcarpetas</value>
+  </data>
+  <data name="S_SEARCH_CASE_SENSITIVE" xml:space="preserve">
+    <value>Distinción capitulina</value>
+  </data>
+  <data name="S_SEARCH_CASE_SENSITIVE_INFO" xml:space="preserve">
+    <value>Coincidir con el tipo de letra exacta cuando se busque.</value>
+  </data>
+  <data name="S_SEARCH_CONTENTS" xml:space="preserve">
+    <value>Contenido del archivo</value>
+  </data>
+  <data name="S_SEARCH_CONTENTS_INFO" xml:space="preserve">
+    <value>Buscar también archivos cuyo contenido contenga el texto de búsqueda.</value>
+  </data>
+  <data name="S_SEARCH_ARCHIVES" xml:space="preserve">
+    <value>Contenido del archivador</value>
+  </data>
+  <data name="S_SEARCH_ARCHIVES_INFO" xml:space="preserve">
+    <value>También coincida con archivos dentro de archivadores encontrados durante la búsqueda.</value>
+  </data>
+  <data name="S_SEARCH_CURRENT_FOLDER" xml:space="preserve">
+    <value>Carpeta actual</value>
+  </data>
+  <data name="S_SEARCH" xml:space="preserve">
+    <value>Búsqueda</value>
+  </data>
+  <data name="S_SEARCH_OPTIONS_INFO" xml:space="preserve">
+    <value>Opciones y filtrado de búsqueda avanzadas.</value>
+  </data>
+  <data name="S_CLOSE_SEARCH_INFO" xml:space="preserve">
+    <value>Sale del modo de resultados de la búsqueda.</value>
+  </data>
+  <data name="S_NEWER" xml:space="preserve">
+    <value>más nuevo</value>
+  </data>
+  <data name="S_BIGGER" xml:space="preserve">
+    <value>más grande</value>
+  </data>
+  <data name="S_PER_FILE_CONFLICT_TABLE_TITLE" xml:space="preserve">
+    <value>Para cada conflicto, seleccione el destino para omitirlo, u origen para reemplazar.</value>
+  </data>
+  <data name="S_TOOLTIP_REPLACED" xml:space="preserve">
+    <value>El archivo será reemplazado.</value>
+  </data>
+  <data name="S_TOOLTIP_SKIPPED" xml:space="preserve">
+    <value>El archivo será omitido.</value>
+  </data>
+  <data name="S_BACKUP_PACKAGE_INFO" xml:space="preserve">
+    <value>Crea un .APKBKP de la instalación de apl y datos de OBB</value>
+  </data>
+  <data name="S_NAVIGATION_PANE" xml:space="preserve">
+    <value>Panel de navegación</value>
+  </data>
+  <data name="S_MENU_SHOW" xml:space="preserve">
+    <value>Mostrar</value>
+  </data>
+  <data name="S_RENAME_ICON_LETTER" xml:space="preserve">
+    <value>A</value>
+  </data>
+  <data name="S_THUMBSIZE_CONTENT" xml:space="preserve">
+    <value>Contenido</value>
+  </data>
+  <data name="S_SEARCH_DISPLAY_PATH_RELATIVE" xml:space="preserve">
+    <value>Exhibir ruta relativa</value>
+  </data>
+  <data name="S_SEARCH_DISPLAY_PATH_RELATIVE_INFO" xml:space="preserve">
+    <value>Cuando se selecciona, se exhiben los resultados de búsqueda con una ruta relativa al lugar actual. De lo contrario la ruta exhibida es absoluta.</value>
+  </data>
+  <data name="S_VIEW_SIZE_TOOLTIP" xml:space="preserve">
+    <value>Calcula y exhibe el tamaño total de todos los archivos bajo esta carpeta recursivamente.</value>
+  </data>
+  <data name="S_MENU_OPEN_IN_WINDOWS_EXPLORER" xml:space="preserve">
+    <value>Abrir en {0}</value>
+  </data>
+  <data name="S_MOUNT_FAILED_TITLE" xml:space="preserve">
+    <value>No pudo mostrar el dispositivo en {0}</value>
+  </data>
+  <data name="S_MOUNT_OPENING" xml:space="preserve">
+    <value>Abriendo en {0}…</value>
+  </data>
+  <data name="S_DRAG_OPEN_IN_NEW_TAB" xml:space="preserve">
+    <value>Abrir dentro de pestaña nueva</value>
+  </data>
+  <data name="S_DRAG_OPEN_IN_EXPLORER" xml:space="preserve">
+    <value>Abrir en {0}</value>
+  </data>
+  <data name="S_FILE_EXPLORER" xml:space="preserve">
+    <value>Explorador de Archivo</value>
+  </data>
+  <data name="S_SETTINGS_SUBSTITUTE_NAMES_INFO" xml:space="preserve">
+    <value>Permite copiar un archivo cuyo nombre en el destino no admite caracteres similares, en lugar de rechazarlo u ocultarlo.
+
+Se aplica cuando:
+• Se copia desde el dispositivo a Windows
+• Se copia al almacenamiento de usuario de Android (almacenamiento interno, tarjetas SD, unidades USB), que no admite \ : * ? " &lt; &gt; |
+• Se abre el dispositivo en el Explorador de archivos, fuera del almacenamiento de usuario
+
+Los caracteres no permitidos se convierten en su forma completa (? se convierte en ？), los caracteres de control se convierten en sus símbolos, al igual que el punto o el espacio final. Los nombres reservados por Windows, como CON o NUL, conservan la primera letra completa.</value>
   </data>
 </root>
