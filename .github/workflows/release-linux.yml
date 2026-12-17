@@ -28,7 +28,7 @@ jobs:
       # A release builds its tag; a manual run builds this workflow's commit under the given tag's version
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
