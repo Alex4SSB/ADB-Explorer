@@ -20,6 +20,27 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  package-families:
+    name: Package family versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Each project is restored on its own: restoring the .slnx skips the test projects
+      - name: Restore
+        shell: bash
+        run: |
+          for p in */*.csproj; do
+            dotnet restore "$p" -p:EnableWindowsTargeting=true
+          done
+
+      - name: Check each package family resolves to one version
+        run: python3 scripts/check-package-families.py
+
   shared:
     name: Shared tests (${{ matrix.os }})
     strategy:
