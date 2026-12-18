@@ -23,6 +23,7 @@ namespace ADB_Test;
 /// Mounts each USB device in turn, under the user's profile.
 /// </summary>
 [TestClass]
+[TestCategory("Device")]
 public class DeviceMountTests
 {
     // Every name the tests create is pseudo-accented, with an emoji, to cover non-ASCII names end to end

@@ -21,6 +21,7 @@ namespace ADB_Test;
 
 /// <summary>Files opened through the mount the way File Explorer and the apps it starts do: several readers at once, and reads abandoned midway.</summary>
 [TestClass]
+[TestCategory("Device")]
 public class DeviceMountStressTests
 {
     // Pseudo-accented names, with an emoji, to cover non-ASCII names end to end

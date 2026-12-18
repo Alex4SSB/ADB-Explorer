@@ -20,6 +20,7 @@ namespace ADB_Test;
 /// Listing, stat and folder trees over the sync protocol (LIS2/LST2/STA2, or LIST/STAT v1), on every USB device.
 /// </summary>
 [TestClass]
+[TestCategory("Device")]
 public class SyncProtocolTests
 {
     // Pseudo-accented names, with an emoji, to cover non-ASCII names end to end

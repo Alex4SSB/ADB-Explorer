@@ -18,6 +18,7 @@ namespace ADB_Test;
 /// tar -cv member sizes collected through find list every member, links included, on every USB device.
 /// </summary>
 [TestClass]
+[TestCategory("Device")]
 public class ArchiveMemberBytesTests
 {
     // Pseudo-accented names, with an emoji, to cover non-ASCII names end to end

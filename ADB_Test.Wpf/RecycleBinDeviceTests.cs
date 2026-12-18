@@ -14,6 +14,7 @@ namespace ADB_Test;
 
 /// <summary>The shared recycle bin on a real device: recycle, index, restore and delete. Touches only its own entries.</summary>
 [TestClass]
+[TestCategory("Device")]
 public class RecycleBinDeviceTests
 {
     [ClassInitialize]
