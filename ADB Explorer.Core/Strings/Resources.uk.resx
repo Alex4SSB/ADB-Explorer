@@ -1849,4 +1849,10 @@ ADB доступний як частина Android SDK Platform Tools.
   <data name="S_SETTINGS_ANIMATION" xml:space="preserve">
     <value>Вимкнути анімацію</value>
   </data>
+  <data name="S_PREVIEW_THUMBS_OFF" xml:space="preserve">
+    <value>Для попереднього перегляду зображень та відео потрібні мініатюри.</value>
+  </data>
+  <data name="S_PREVIEW_THUMBS_SETTINGS" xml:space="preserve">
+    <value>Налаштування мініатюр</value>
+  </data>
 </root>
