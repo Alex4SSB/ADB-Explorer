@@ -1855,4 +1855,13 @@ ADB доступний як частина Android SDK Platform Tools.
   <data name="S_PREVIEW_THUMBS_SETTINGS" xml:space="preserve">
     <value>Налаштування мініатюр</value>
   </data>
+  <data name="S_THIRD_PARTY_NOTICES" xml:space="preserve">
+    <value>Повідомлення третіх осіб</value>
+  </data>
+  <data name="S_LICENSE_TEXT" xml:space="preserve">
+    <value>Текст ліцензії</value>
+  </data>
+  <data name="S_CREDITS_OTHERS" xml:space="preserve">
+    <value>Інші</value>
+  </data>
 </root>
