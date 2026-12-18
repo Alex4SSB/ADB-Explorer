@@ -1860,4 +1860,13 @@ Otillåtna tecken ersätts med motsvarande fullbreddstecken (? blir ？), styrte
   <data name="S_PREVIEW_THUMBS_SETTINGS" xml:space="preserve">
     <value>Inställningar för tumnaglar</value>
   </data>
+  <data name="S_THIRD_PARTY_NOTICES" xml:space="preserve">
+    <value>Tredjepartsnotiser</value>
+  </data>
+  <data name="S_LICENSE_TEXT" xml:space="preserve">
+    <value>Licenstext</value>
+  </data>
+  <data name="S_CREDITS_OTHERS" xml:space="preserve">
+    <value>Andra</value>
+  </data>
 </root>
