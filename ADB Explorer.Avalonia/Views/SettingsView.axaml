@@ -131,16 +131,28 @@
         </DataTemplate>
 
         <DataTemplate x:DataType="core:MultiLinkSetting">
-            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
                 <ContentControl
                     Grid.RowSpan="2"
                     Margin="0,0,16,0"
                     VerticalAlignment="Top"
                     Content="{Binding IconContent}" />
-                <TextBlock Grid.Column="1" Text="{Binding Description}" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Text="{Binding Description}" />
+                <HyperlinkButton
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Command="{Binding HeaderLink.Command.Command, FallbackValue={x:Null}}"
+                    IsVisible="{Binding HeaderLink, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    ToolTip.Tip="{Binding HeaderLink.ToolTip, FallbackValue={x:Null}}">
+                    <TextBlock Text="{Binding HeaderLink.Description, FallbackValue={x:Null}}" />
+                </HyperlinkButton>
                 <ItemsControl
                     Grid.Row="1"
                     Grid.Column="1"
+                    Grid.ColumnSpan="2"
                     Margin="-8,4,0,0"
                     ItemsSource="{Binding Links}">
                     <ItemsControl.ItemsPanel>

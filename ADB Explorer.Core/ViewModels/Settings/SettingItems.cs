@@ -177,10 +177,13 @@ public class LongDescriptionSetting(string description, string altText, object? 
     public string AltText { get; set; } = altText;
 }
 
-public class MultiLinkSetting(string description, List<LinkSetting> links, object? icon = null)
+public class MultiLinkSetting(string description, List<LinkSetting> links, object? icon = null, LinkSetting? headerLink = null)
     : AbstractSetting(null, description, icon: icon)
 {
     public List<LinkSetting> Links { get; set; } = links;
+
+    /// <summary>A link shown in the card's header, such as the licence the listed links share.</summary>
+    public LinkSetting? HeaderLink { get; } = headerLink;
 }
 
 public class LinkSetting : AbstractSetting

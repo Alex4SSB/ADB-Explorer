@@ -258,7 +258,44 @@
             </ui:CardAction>
         </DataTemplate>
         <DataTemplate x:Key="MultiLinkSettingTemplate" DataType="viewmodels:MultiLinkSetting">
-            <ui:CardExpander Style="{StaticResource SettingsCardExpanderStyle}">
+            <ui:CardExpander x:Name="LinksCard" Style="{StaticResource SettingsCardExpanderStyle}">
+                <ui:CardExpander.Header>
+                    <Grid MinHeight="37">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="{Binding Description}"
+                            TextWrapping="Wrap" />
+                        <ui:HyperlinkButton
+                            Grid.Column="1"
+                            Margin="8,0"
+                            VerticalAlignment="Center"
+                            Content="{Binding HeaderLink.Description}"
+                            NavigateUri="{Binding HeaderLink.Url}">
+                            <ui:HyperlinkButton.Style>
+                                <Style BasedOn="{StaticResource DefaultUiHyperlinkButtonStyle}" TargetType="ui:HyperlinkButton">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Setter Property="ToolTip">
+                                        <Setter.Value>
+                                            <ToolTip Content="{Binding HeaderLink.Url}" Style="{StaticResource LinkTooltipStyle}" />
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsExpanded, ElementName=LinksCard}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding HeaderLink}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ui:HyperlinkButton.Style>
+                        </ui:HyperlinkButton>
+                    </Grid>
+                </ui:CardExpander.Header>
                 <ItemsControl FlowDirection="LeftToRight" ItemsSource="{Binding Links}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>

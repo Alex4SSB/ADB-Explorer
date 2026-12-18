@@ -3,6 +3,7 @@ using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Models.Icons;
+using ADB_Explorer.Resources;
 using Avalonia.Controls;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
@@ -209,20 +210,17 @@ public sealed partial class SettingsPageViewModel : ObservableObject
                 new(AppSettingsBase.UpdatesMode.Check, Strings.Resources.S_SETTINGS_UPDATES_CHECK),
             ], icon: Icon(AppIcon.Sync)),
             .. CrashReportingSettings(),
-            new MultiLinkSetting(Strings.Resources.S_ATTRIBUTIONS,
+            Credits.Notices(Icon(AppIcon.Wrench)),
+            .. Credits.Cards(
             [
-                new("Avalonia", new("https://github.com/AvaloniaUI/Avalonia")),
-                new("FluentAvalonia", new("https://github.com/amwx/FluentAvalonia")),
-                new("AdvancedSharpAdb", new("https://github.com/SharpAdb/AdvancedSharpAdbClient")),
-                new("CommunityToolkit.Mvvm", new("https://github.com/CommunityToolkit/dotnet")),
-                new("Fluent System Icons", new("https://github.com/microsoft/fluentui-system-icons/tree/main")),
-                new("Icons8", new("https://icons8.com")),
-                new("Vecteezy", new("https://www.vecteezy.com/free-vector/apk")),
-                new("LGPL v3", new("https://opensource.org/license/lgpl-3-0")),
-                new("Apache", new("https://www.apache.org/licenses/LICENSE-2.0")),
-                new("Grafana Labs", new("https://grafana.com/")),
-                new(Strings.Resources.S_CC_NAME, new("https://creativecommons.org/licenses/by-sa/3.0/")),
-            ], Icon(AppIcon.Wrench)),
+                new(Credits.Licence.Mit, "Avalonia", new("https://github.com/AvaloniaUI/Avalonia")),
+                new(Credits.Licence.Mit, "FluentAvalonia", new("https://github.com/amwx/FluentAvalonia")),
+                new(Credits.Licence.Mit, "AvaloniaEdit", new("https://github.com/AvaloniaUI/AvaloniaEdit")),
+                new(Credits.Licence.Mit, "Svg.Skia", new("https://github.com/wieslawsoltes/Svg.Skia")),
+                new(Credits.Licence.MsPl, "SVG.NET", new("https://github.com/svg-net/SVG")),
+                new(Credits.Licence.Mit, "PDFtoImage", new("https://github.com/sungaila/PDFtoImage")),
+                new(Credits.Licence.Bsd3, "PDFium", new("https://pdfium.googlesource.com/pdfium/")),
+            ], () => Icon(AppIcon.Wrench)),
             new LongDescriptionSetting(Strings.Resources.S_ANDROID_ICONS_TITLE,
                 $"{Strings.Resources.S_ANDROID_ROBOT_LIC}\n\n{Strings.Resources.S_APK_ICON_LIC}", Icon(AppIcon.Info)),
         ];

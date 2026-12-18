@@ -55,6 +55,10 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup Condition="Exists('FaroCollector.url') And '$(Configuration)' == 'Debug'">
     <Content Include="FaroCollector.url" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

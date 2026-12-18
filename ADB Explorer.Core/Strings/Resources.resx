@@ -616,6 +616,18 @@ Select Custom to use a location that will not be removed on uninstall. The custo
     <value>After a crash, you may optionally send a diagnostic report to help us fix it. Reports are sent only when you click Send Report and usually include the exception message, stack trace, app and system version, and the page that was open. The data is processed by Grafana Labs (Grafana Cloud). See the Privacy Policy link above.</value>
     <comment>About settings notice describing optional crash reporting and Grafana as processor</comment>
   </data>
+  <data name="S_THIRD_PARTY_NOTICES" xml:space="preserve">
+    <value>Third-party notices</value>
+    <comment>About page link that opens the file with the copyright notices and license texts of the libraries the app includes</comment>
+  </data>
+  <data name="S_LICENSE_TEXT" xml:space="preserve">
+    <value>License text</value>
+    <comment>Link in the header of a license card on the About page, opens the text of that license</comment>
+  </data>
+  <data name="S_CREDITS_OTHERS" xml:space="preserve">
+    <value>Others</value>
+    <comment>About page card title for credits under their own terms, such as icon sites that ask for a link</comment>
+  </data>
   <data name="S_ATTRIBUTIONS" xml:space="preserve">
     <value>Attributions &amp; Third Party Licenses</value>
     <comment>The title of the about section listing licenses</comment>

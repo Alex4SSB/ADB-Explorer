@@ -18,7 +18,7 @@ public static class UISettings
     private static void OpenLink(LinkSetting link)
     {
         if (link.FilePath is { } path)
-            Process.Start("explorer.exe", path);
+            PlatformServices.Shell.OpenFolder(path);
         else
             Network.OpenUrl(link.Url.ToString(), RuntimeSettings.DefaultBrowserPath);
     }
@@ -109,25 +109,17 @@ public class WpfSettingsCatalog : SettingsCatalog
             settings.Add(new LongDescriptionSetting(Strings.Resources.S_CRASH_REPORTING_TITLE, Strings.Resources.S_CRASH_REPORTING_NOTICE, Icon(new BaseIcon(AppIcon.ErrorCircle))));
         }
 
-        settings.Add(new MultiLinkSetting(Strings.Resources.S_ATTRIBUTIONS, [
-            new("WpfUi", Resources.Links.WPF_UI),
-            new("AdvancedSharpAdb", Resources.Links.ADVANCED_SHARP_ADB),
-            new("Vanara", Resources.Links.VANARA),
-            new("VirtualFileDataObject", Resources.Links.VIRTUAL_FILE_DATA_OBJECT),
-            new("QRCoder", Resources.Links.QR_CODER),
-            new("Emoji.Wpf", Resources.Links.EMOJI_WPF),
-            new("AvalonEdit", Resources.Links.AVALONEDIT),
-            new("CommunityToolkit.Mvvm", Resources.Links.MVVM_TOOLKIT),
-            new("WindowsAPICodePack", Resources.Links.API_CODEPACK),
-            new("Newtonsoft.Json", Resources.Links.JSON),
-            new("Fluent System Icons", Resources.Links.FLUENT_SYSTEM_ICONS),
-            new("Icons8", Resources.Links.ICONS8),
-            new("Vecteezy", Resources.Links.VECTEEZY),
-            new("Grafana Labs", Resources.Links.GRAFANA_LABS),
-            new("LGPL v3", Resources.Links.LGPL3),
-            new("Apache", Resources.Links.L_APACHE_LIC),
-            new(Strings.Resources.S_CC_NAME, Resources.Links.L_CC_LIC),
-        ], Icon(new BaseIcon(AppIcon.Wrench))));
+        settings.Add(Resources.Credits.Notices(Icon(new BaseIcon(AppIcon.Wrench))));
+        settings.AddRange(Resources.Credits.Cards([
+            new(Resources.Credits.Licence.Mit, "WpfUi", Resources.Links.WPF_UI),
+            new(Resources.Credits.Licence.Mit, "Vanara", Resources.Links.VANARA),
+            new(Resources.Credits.Licence.Mit, "VirtualFileDataObject", Resources.Links.VIRTUAL_FILE_DATA_OBJECT),
+            new(Resources.Credits.Licence.Mit, "AvalonEdit", Resources.Links.AVALONEDIT),
+            new(Resources.Credits.Licence.Mit, "Newtonsoft.Json", Resources.Links.JSON),
+            new(Resources.Credits.Licence.Lgpl3, "FileToIcon", Resources.Links.FILE_TO_ICON),
+            new(Resources.Credits.Licence.Others, "Emoji.Wpf", Resources.Links.EMOJI_WPF),
+            new(Resources.Credits.Licence.CodePack, "WindowsAPICodePack", Resources.Links.API_CODEPACK),
+        ], () => Icon(new BaseIcon(AppIcon.Wrench))));
         settings.Add(new LongDescriptionSetting(Strings.Resources.S_ANDROID_ICONS_TITLE, $"{Strings.Resources.S_ANDROID_ROBOT_LIC}\n\n{Strings.Resources.S_APK_ICON_LIC}", Icon(new BaseIcon(AppIcon.Info))));
 
         return settings;

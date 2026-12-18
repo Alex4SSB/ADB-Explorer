@@ -387,14 +387,32 @@ namespace ADB_Explorer.Strings {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Attributions &amp; Third Party Licenses.
+        ///   Looks up a localized string similar to Third-party notices.
         /// </summary>
-        public static string S_ATTRIBUTIONS {
+        public static string S_THIRD_PARTY_NOTICES {
             get {
-                return ResourceManager.GetString("S_ATTRIBUTIONS", resourceCulture);
+                return ResourceManager.GetString("S_THIRD_PARTY_NOTICES", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to License text.
+        /// </summary>
+        public static string S_LICENSE_TEXT {
+            get {
+                return ResourceManager.GetString("S_LICENSE_TEXT", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Others.
+        /// </summary>
+        public static string S_CREDITS_OTHERS {
+            get {
+                return ResourceManager.GetString("S_CREDITS_OTHERS", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Disable Auto Play
         ///Cancel All Running.
