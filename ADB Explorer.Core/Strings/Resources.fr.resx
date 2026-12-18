@@ -1458,7 +1458,7 @@ Veuillez nous aider à localiser l’application dans votre langue sur Weblate.<
     <value>Impossible de localiser ADB à partir du système PATH. Veuillez utiliser "{0}" pour le localiser.</value>
   </data>
   <data name="S_ADB_PATH_INVALID" xml:space="preserve">
-    <value>Le chemin {0} fourni est soit un raccourci Windows, soit un chemin UNC (distanciel), qui n'est pas autorisé.</value>
+    <value>Le chemin {0} fourni est soit un raccourci, un lien , ou un chemin UNC (distanciel), qui n'est pas autorisé.</value>
   </data>
   <data name="S_ADB_COMPROMISED" xml:space="preserve">
     <value>L'exécutable fourni ne peut être vérifié en tant qu'ADB. Assurez-vous de télécharger uniquement les outils de plateforme Android officiels de Google.</value>
@@ -1849,5 +1849,20 @@ Les caractères non autorisés deviennent leur forme pleine chasse (? devient �
   </data>
   <data name="S_SETTINGS_ANIMATION" xml:space="preserve">
     <value>Désactiver les animations</value>
+  </data>
+  <data name="S_THIRD_PARTY_NOTICES" xml:space="preserve">
+    <value>Avis de tiers</value>
+  </data>
+  <data name="S_LICENSE_TEXT" xml:space="preserve">
+    <value>Texte de licence</value>
+  </data>
+  <data name="S_CREDITS_OTHERS" xml:space="preserve">
+    <value>Autres</value>
+  </data>
+  <data name="S_PREVIEW_THUMBS_OFF" xml:space="preserve">
+    <value>La visualisation des images et vidéos nécessite l'activation des vignettes.</value>
+  </data>
+  <data name="S_PREVIEW_THUMBS_SETTINGS" xml:space="preserve">
+    <value>Paramètres des miniatures</value>
   </data>
 </root>
