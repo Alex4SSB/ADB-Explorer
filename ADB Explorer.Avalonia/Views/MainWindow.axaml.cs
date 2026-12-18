@@ -20,6 +20,11 @@ public partial class MainWindow : Window, IUserPrompts
     public MainWindow()
     {
         InitializeComponent();
+
+        // For styles that differ in high contrast, where a resource lookup can't fall back
+        Classes.Set("highContrast", LinuxHighContrast.IsActive);
+        LinuxHighContrast.Changed += () => Classes.Set("highContrast", LinuxHighContrast.IsActive);
+
         InitializeSidebar();
         InitializeHeaderBar();
         InitializeTreeMenu();
@@ -43,34 +48,19 @@ public partial class MainWindow : Window, IUserPrompts
 
         ExecutableIcon.Apply();
 
-        Opened += (_, _) => _ = CheckForUpdatesAsync();
+        Opened += (_, _) => StartTitleBarMenu();
     }
 
-    private static readonly HttpClient ReleasesClient = CreateReleasesClient();
-
-    private static HttpClient CreateReleasesClient()
+    /// <summary>The title bar menu's indicator and notifications; a newer release is one of them, as in the Windows app.</summary>
+    private void StartTitleBarMenu()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("ADB-Explorer");
-        return client;
-    }
-
-    /// <summary>Offers the release page of a newer version, as the Windows app does; packages are updated by their package manager.</summary>
-    private async Task CheckForUpdatesAsync()
-    {
-        if (AppInstall.IsPackaged || CoreData.Settings.CheckForUpdates is AppSettingsBase.UpdatesMode.Off)
+        if (ViewModel is not { } viewModel || typeof(App).Assembly.GetName().Version is not { } version)
             return;
 
-        var release = await AppReleases.LatestAsync(ReleasesClient, AppReleases.Platform.Linux);
-        if (release is not { } latest || typeof(App).Assembly.GetName().Version is not { } current || latest.Version <= current)
-            return;
+        viewModel.StartActivityIndicator();
 
-        if (!await ConfirmAsync(Strings.Resources.S_NEW_VERSION_TITLE, string.Format(Strings.Resources.S_NEW_VERSION, "ADB Explorer", latest.Version), Strings.Resources.S_GO_TO_VERSION_PAGE))
-            return;
-
-        // The default browser, through xdg-open on Linux
-        var url = $"https://github.com/Alex4SSB/ADB-Explorer/releases/tag/v{latest.Version}";
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+        // Packages are updated by their package manager
+        _ = viewModel.InitNotificationsAsync(version, checkReleases: !AppInstall.IsPackaged);
     }
 
     /// <summary>Every size of the app icon on the X11 window, for the taskbar to pick from, instead of Avalonia's one bitmap.</summary>
@@ -204,14 +194,14 @@ public partial class MainWindow : Window, IUserPrompts
         return [.. picked.Select(item => item.TryGetLocalPath()).OfType<string>()];
     }
 
-    public async Task<bool> ConfirmAsync(string title, string message, string confirmText)
+    public async Task<bool> ConfirmAsync(string title, string message, string confirmText, string? closeText = null)
     {
         var dialog = new FAContentDialog
         {
             Title = title,
             Content = new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 400 },
             PrimaryButtonText = confirmText,
-            CloseButtonText = Strings.Resources.S_CANCEL,
+            CloseButtonText = closeText ?? Strings.Resources.S_CANCEL,
             DefaultButton = FAContentDialogButton.Close,
         };
 

@@ -13,10 +13,13 @@
     <UserControl.Styles>
         <Style Selector="Border#Card">
             <Setter Property="Background" Value="{DynamicResource AppRowHoverBackground}" />
-            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
-            <Setter Property="Padding" Value="12,8" />
+        </Style>
+        <!--  As the Windows app's card: 14,16 around the header and around the action strip below it  -->
+        <Style Selector="Border.cardPart">
+            <Setter Property="Padding" Value="14,16" />
         </Style>
         <Style Selector="Border#Card:pointerover">
             <Setter Property="BorderBrush" Value="{DynamicResource AppDividerBrush}" />
@@ -56,6 +59,8 @@
 
     <Border x:Name="Card">
         <StackPanel>
+            <Border Classes="cardPart">
+            <StackPanel>
             <!--  Name row: status badge, name (or its editor), edit buttons  -->
             <Grid Margin="0,4" ColumnDefinitions="Auto,*,Auto">
                 <Panel VerticalAlignment="Center">
@@ -239,8 +244,15 @@
                 </StackPanel>
             </StackPanel>
 
-            <!--  Actions, then Browse; Browse drops to a row of its own when it doesn't fit  -->
-            <WrapPanel Margin="0,10,0,4" ItemSpacing="22" LineSpacing="8">
+            </StackPanel>
+            </Border>
+
+            <!--  The action strip, under a divider as in the Windows app: actions on the left, Browse on the right  -->
+            <Border
+                Classes="cardPart"
+                BorderBrush="{DynamicResource AppDividerBrush}"
+                BorderThickness="0,1,0,0">
+            <DockPanel LastChildFill="False">
                 <Border
                     x:Name="ActionBar"
                     Padding="1,3"
@@ -285,11 +297,13 @@
                     </StackPanel>
                 </Border>
                 <Button
+                    DockPanel.Dock="Right"
                     Classes="accent"
                     Command="{Binding BrowseCommand.Command}"
                     Content="{x:Static strings:Resources.S_BUTTON_BROWSE}"
                     IsVisible="{Binding BrowseCommand.IsEnabled}" />
-            </WrapPanel>
+            </DockPanel>
+            </Border>
         </StackPanel>
     </Border>
 </UserControl>

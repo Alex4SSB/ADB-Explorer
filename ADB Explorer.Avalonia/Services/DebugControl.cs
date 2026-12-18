@@ -212,6 +212,8 @@ public static class DebugControl
                 "settingsgroup" => Task.FromResult($"page={_viewModel.ActivePage} group={_viewModel.SettingsPage.SelectedGroup?.Name} searching={_viewModel.SettingsPage.IsSearching}"),
                 // Searches the settings; answers with the cards found, |-separated
                 "settingssearch" => Task.FromResult(SearchSettings(arg)),
+                // Reads a setting by its property name, or sets it: "setting ShowExtensions False"
+                "setting" => Task.FromResult(DebugSettings.Run(arg)),
                 // The GTK theme, default file manager, and the side pane's resolved colors (pane, selected row, selected text, pill)
                 "sidebarlook" => Task.FromResult(SidebarLook()),
                 // Each shown tree row as "x y selected name", |-separated, in window pixels; "top" scrolls the tree to its top
@@ -935,7 +937,7 @@ public static class DebugControl
             pill = $"#{pillBrush.Color.ToUInt32():x8}";
 
         var variant = Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? "dark" : "light";
-        return $"variant={variant} pane={Color("AppSidebarBackground")} selected={Color("TreeViewItemBackgroundSelected")} selectedtext={Color("TreeViewItemForegroundSelected")} pill={pill}";
+        return $"variant={variant} pane={Color("AppSidebarBackground")} selected={Color("TreeViewItemBackgroundSelected")} selectedtext={Color("TreeViewItemForegroundSelected")} pill={pill} contrast={LinuxLook.Appearance.HighContrast} scheme={LinuxLook.Appearance.ColorScheme} gtk={LinuxLook.Appearance.GtkTheme}";
     }
 
     private static string TreeToTop()
@@ -1018,7 +1020,7 @@ public static class DebugControl
     {
         public Task<string?> AskTextAsync(string title, string initialText, string confirmText) => inner.AskTextAsync(title, initialText, confirmText);
 
-        public Task<bool> ConfirmAsync(string title, string message, string confirmText) => inner.ConfirmAsync(title, message, confirmText);
+        public Task<bool> ConfirmAsync(string title, string message, string confirmText, string? closeText = null) => inner.ConfirmAsync(title, message, confirmText, closeText);
 
         public Task<PromptChoice> ChooseAsync(string title, string message, string primaryText, string? secondaryText) => inner.ChooseAsync(title, message, primaryText, secondaryText);
 

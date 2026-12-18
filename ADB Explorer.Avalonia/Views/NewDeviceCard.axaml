@@ -57,6 +57,15 @@
                         Grid.Column="1"
                         Text="{Binding IpAddress}"
                         PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_HOST}" />
+                    <!--  A red underline unless it's an address or a host name, as the Windows app's AltBorder  -->
+                    <Border Grid.Column="1" Classes="invalidMark">
+                        <Border.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!IsIpAddressValid" />
+                                <Binding Path="!IsHostNameValid" />
+                            </MultiBinding>
+                        </Border.IsVisible>
+                    </Border>
                 </Grid>
                 <views:DevicePairingFields />
             </StackPanel>

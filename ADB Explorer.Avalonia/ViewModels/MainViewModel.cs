@@ -179,7 +179,8 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (e.PropertyName is nameof(AppSettingsBase.ShowHiddenItems))
+        // Names drop or regain their extensions at once, as the Windows app's DisplayName
+        if (e.PropertyName is nameof(AppSettingsBase.ShowHiddenItems) or nameof(AppSettingsBase.ShowExtensions))
         {
             foreach (var pane in Tabs.AllInstances)
             {

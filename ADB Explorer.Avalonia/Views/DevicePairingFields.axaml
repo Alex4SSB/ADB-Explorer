@@ -21,6 +21,11 @@
                 MaxLength="5"
                 Text="{Binding ConnectPort}"
                 PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_PORT}" />
+            <!--  A red underline while the value is invalid, as the Windows app's AltBorder  -->
+            <Border
+                Grid.Column="1"
+                Classes="invalidMark"
+                IsVisible="{Binding !IsConnectPortValid}" />
         </Grid>
 
         <Grid ColumnDefinitions="*,Auto,*">
@@ -49,6 +54,10 @@
                 MaxLength="7"
                 Text="{Binding UIPairingCode}"
                 PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_CODE}" />
+            <Border
+                Grid.Column="1"
+                Classes="invalidMark"
+                IsVisible="{Binding !IsPairingCodeValid}" />
         </Grid>
 
         <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsPairingEnabled}">
@@ -66,6 +75,10 @@
                 MaxLength="5"
                 Text="{Binding PairingPort}"
                 PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_PAIRING_PORT}" />
+            <Border
+                Grid.Column="1"
+                Classes="invalidMark"
+                IsVisible="{Binding !IsPairingPortValid}" />
         </Grid>
     </StackPanel>
 </UserControl>

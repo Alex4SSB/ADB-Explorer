@@ -457,7 +457,7 @@ public partial class NavigationBox : UserControl
     private void UpdateRestrictions()
     {
         var restrictions = DriveRestrictions.None;
-        if (_viewModel is { Pane.IsDrivesView: false, IsExplorerPage: true, SelectedDevice: { } device } viewModel)
+        if (_viewModel is { Pane.IsDrivesView: false, Pane.IsSearchMode: false, IsExplorerPage: true, SelectedDevice: { } device } viewModel)
             restrictions = DrivePaths.GetRestrictions(viewModel.Pane.CurrentPath, device);
 
         RestrictionsButton.IsVisible = restrictions.HasAny;
@@ -474,7 +474,8 @@ public partial class NavigationBox : UserControl
     private void UpdateSavedLocations()
     {
         SavedMenu.Items.Clear();
-        if (_viewModel is not { SelectedDevice: { } device } viewModel)
+        // Search results have no star, as in the Windows app
+        if (_viewModel is not { SelectedDevice: { } device, Pane.IsSearchMode: false } viewModel)
         {
             SavedButton.IsVisible = false;
             return;

@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Transformation;
 using DriveType = ADB_Explorer.Models.AbstractDrive.DriveType;
 
 namespace ADB_Explorer.AvaloniaUI.Models;
@@ -58,7 +59,8 @@ public static class DriveVisuals
 
     public static readonly IValueConverter IsType = new FuncValueConverter<DriveType, string, bool>((type, name) => type.ToString() == name);
 
-    public static readonly FuncValueConverter<bool?, AppIcon> SectionChevron = new(expanded => expanded is true ? AppIcon.ChevronDown : AppIcon.ChevronRight);
+    /// <summary>The drives section's down chevron, turned up while expanded, as the Windows app's expander.</summary>
+    public static readonly FuncValueConverter<bool?, ITransform> SectionChevronTurn = new(expanded => TransformOperations.Parse(expanded is true ? "rotate(180deg)" : "rotate(0deg)"));
 
     public static readonly FuncValueConverter<long?, bool> IsUnknownCount = new(count => count == -1);
 
@@ -85,7 +87,7 @@ public static class DriveVisuals
             return null;
 
         var panel = new Panel { Width = size, Height = size };
-        if (CreateThemeImage(size, IconNames(type, trashEmpty)) is { } image)
+        if (CreateIconImage(size, IconNames(type, trashEmpty)) is { } image)
             panel.Children.Add(image);
 
         if (type is DriveType.Root)
@@ -100,6 +102,31 @@ public static class DriveVisuals
         }
 
         return panel;
+    }
+
+    /// <summary>
+    /// A drive's theme icon; in high contrast its symbolic variant in the text color, as GTK's own high contrast
+    /// icons, since full color drive artwork is pale grey in some themes (Mint-Y).
+    /// </summary>
+    private static Control? CreateIconImage(double size, string[] names)
+    {
+        if (!LinuxHighContrast.IsActive)
+            return CreateThemeImage(size, names);
+
+        var pixels = (int)Math.Ceiling(size * 2);
+        var path = ThemeIcon.FindFile(LinuxLook.Appearance.IconTheme, pixels, [.. names.Select(n => n + "-symbolic")]);
+        if (path is null || LoadBitmap(path, pixels) is not { } bitmap)
+            return CreateThemeImage(size, names);
+
+        var tinted = new Border
+        {
+            Width = size,
+            Height = size,
+            OpacityMask = new ImageBrush(bitmap) { Stretch = Stretch.Uniform },
+        };
+        tinted.Bind(Border.BackgroundProperty, tinted.GetResourceObservable("SystemColorWindowTextColorBrush"));
+
+        return tinted;
     }
 
     /// <summary>The first of <paramref name="names"/> in the icon theme, read at twice the size for sharp scaling.</summary>

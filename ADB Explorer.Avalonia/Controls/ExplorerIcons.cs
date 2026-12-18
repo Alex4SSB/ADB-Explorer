@@ -48,10 +48,12 @@ public static class ExplorerIcons
         var down = Arrow(active: descending);
         down.Margin = new Thickness(-4, 0, 0, 0);
         down.RenderTransform = new RotateTransform(180);
+        Grid.SetColumn(down, 1);
 
-        return new StackPanel
+        // Two equal columns with centered arrows, as the WPF Grid lays them out
+        return new Grid
         {
-            Orientation = Orientation.Horizontal,
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
             VerticalAlignment = VerticalAlignment.Center,
             Children = { up, down },
         };
@@ -59,7 +61,8 @@ public static class ExplorerIcons
 
     private static AppIconView Arrow(bool active)
     {
-        var arrow = new AppIconView { Icon = AppIcon.ArrowUp, Size = active ? 14 : 10, IsBold = active };
+        // No IsBold: WPF's FluentIcon draws paths and ignores FontWeight
+        var arrow = new AppIconView { Icon = AppIcon.ArrowUp, Size = active ? 14 : 10, HorizontalAlignment = HorizontalAlignment.Center };
         if (active)
             arrow.Classes.Add("accentGlyph");
 

@@ -27,6 +27,17 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="VerticalAlignment" Value="Bottom" />
         </Style>
+        <!--  Links whose text is a TextBlock underline on hover only, as WPF UI's  -->
+        <Style Selector="HyperlinkButton:pointerover > TextBlock">
+            <Setter Property="TextDecorations" Value="Underline" />
+        </Style>
+        <!--  Under an invalid text box: the Windows app's AltBorder, a red 2 px line along the box's rounded bottom  -->
+        <Style Selector="Border.invalidMark">
+            <Setter Property="BorderBrush" Value="Red" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
         <Style Selector="MenuItem /template/ ContentPresenter#PART_IconPresenter">
             <Setter Property="ClipToBounds" Value="False" />
         </Style>

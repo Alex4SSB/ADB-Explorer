@@ -135,12 +135,6 @@ public partial class AppSettings : AppSettingsBase
 
     #endregion
 
-    public string? PrivacyCheckAppVersion { get; set; }
-
-    public DateTime? PendingPrivacyUpdate { get; set; }
-
-    public DateTime? LastAcknowledgedPrivacyUpdate { get; set; }
-
     private bool _translationApplied;
 
     [JsonIgnore]

@@ -27,7 +27,17 @@
                 BorderThickness="0"
                 IsChecked="True">
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                    <c:AppIconView Icon="{Binding #DrivesSectionToggle.IsChecked, Converter={x:Static m:DriveVisuals.SectionChevron}}" Size="12" />
+                    <!--  As the Windows app's expander: down when collapsed, turned up when expanded  -->
+                    <c:AppIconView
+                        Icon="ChevronDown"
+                        RenderTransform="{Binding #DrivesSectionToggle.IsChecked, Converter={x:Static m:DriveVisuals.SectionChevronTurn}}"
+                        Size="12">
+                        <c:AppIconView.Transitions>
+                            <Transitions>
+                                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.167" />
+                            </Transitions>
+                        </c:AppIconView.Transitions>
+                    </c:AppIconView>
                     <c:AppIconView Icon="HardDrive" Size="18" />
                     <TextBlock VerticalAlignment="Center" Text="{x:Static strings:Resources.S_BUTTON_DRIVES}" />
                 </StackPanel>
@@ -105,6 +115,10 @@
                     <Style Selector="Border.usageFill">
                         <Setter Property="CornerRadius" Value="3" />
                         <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                    </Style>
+                    <!--  High contrast: the text color, as a full bar is  -->
+                    <Style Selector=":is(Window).highContrast Grid.usage Border.usageFill">
+                        <Setter Property="Background" Value="{DynamicResource AppUsageFillBrush}" />
                     </Style>
                     <Style Selector="Grid.usage.warning Border.usageFill">
                         <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBrush}" />
@@ -229,6 +243,14 @@
                     <Setter Property="BorderThickness" Value="0" />
                     <Setter Property="CornerRadius" Value="0" />
                 </Style>
+                <!--  As the WPF header: an up arrow beside the text that turns over in 1/3 s for descending  -->
+                <Style Selector="c|AppIconView.sortArrow">
+                    <Setter Property="Transitions">
+                        <Transitions>
+                            <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.333" />
+                        </Transitions>
+                    </Setter>
+                </Style>
                 <Style Selector="Thumb.columnResize">
                     <Setter Property="Width" Value="7" />
                     <Setter Property="Margin" Value="0,0,-4,0" />
@@ -252,21 +274,18 @@
                     Classes="columnHeader"
                     Command="{Binding SortByCommand}"
                     CommandParameter="{x:Static m:SortColumn.Name}">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
                         <TextBlock
-                            HorizontalAlignment="Left"
                             Text="{x:Static strings:Resources.S_COLUMN_NAME}"
                             TextTrimming="CharacterEllipsis" />
                         <c:AppIconView
                             Grid.Column="1"
                             Margin="4,0,0,0"
-                            Icon="ChevronDown"
+                            Classes="sortArrow"
+                            Icon="ArrowUp"
                             IsVisible="{Binding SortColumn, Converter={x:Static vm:DetailsColumns.IsSortedBy}, ConverterParameter=Name}"
-                            Size="10">
-                            <c:AppIconView.RenderTransform>
-                                <RotateTransform Angle="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.ChevronAngle}}" />
-                            </c:AppIconView.RenderTransform>
-                        </c:AppIconView>
+                            RenderTransform="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.SortArrowTurn}}"
+                            Size="14" />
                     </Grid>
                 </Button>
                 <Thumb
@@ -279,21 +298,18 @@
                     Classes="columnHeader"
                     Command="{Binding SortByCommand}"
                     CommandParameter="{x:Static m:SortColumn.Modified}">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
                         <TextBlock
-                            HorizontalAlignment="Left"
                             Text="{Binding DateColumnHeader}"
                             TextTrimming="CharacterEllipsis" />
                         <c:AppIconView
                             Grid.Column="1"
                             Margin="4,0,0,0"
-                            Icon="ChevronDown"
+                            Classes="sortArrow"
+                            Icon="ArrowUp"
                             IsVisible="{Binding SortColumn, Converter={x:Static vm:DetailsColumns.IsSortedBy}, ConverterParameter=Modified}"
-                            Size="10">
-                            <c:AppIconView.RenderTransform>
-                                <RotateTransform Angle="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.ChevronAngle}}" />
-                            </c:AppIconView.RenderTransform>
-                        </c:AppIconView>
+                            RenderTransform="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.SortArrowTurn}}"
+                            Size="14" />
                     </Grid>
                 </Button>
                 <Thumb
@@ -306,21 +322,18 @@
                     Classes="columnHeader"
                     Command="{Binding SortByCommand}"
                     CommandParameter="{x:Static m:SortColumn.Type}">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
                         <TextBlock
-                            HorizontalAlignment="Left"
                             Text="{Binding TypeColumnHeader}"
                             TextTrimming="CharacterEllipsis" />
                         <c:AppIconView
                             Grid.Column="1"
                             Margin="4,0,0,0"
-                            Icon="ChevronDown"
+                            Classes="sortArrow"
+                            Icon="ArrowUp"
                             IsVisible="{Binding SortColumn, Converter={x:Static vm:DetailsColumns.IsSortedBy}, ConverterParameter=Type}"
-                            Size="10">
-                            <c:AppIconView.RenderTransform>
-                                <RotateTransform Angle="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.ChevronAngle}}" />
-                            </c:AppIconView.RenderTransform>
-                        </c:AppIconView>
+                            RenderTransform="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.SortArrowTurn}}"
+                            Size="14" />
                     </Grid>
                 </Button>
                 <Thumb
@@ -333,21 +346,18 @@
                     Classes="columnHeader"
                     Command="{Binding SortByCommand}"
                     CommandParameter="{x:Static m:SortColumn.Size}">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
                         <TextBlock
-                            HorizontalAlignment="Left"
                             Text="{Binding SizeColumnHeader}"
                             TextTrimming="CharacterEllipsis" />
                         <c:AppIconView
                             Grid.Column="1"
                             Margin="4,0,0,0"
-                            Icon="ChevronDown"
+                            Classes="sortArrow"
+                            Icon="ArrowUp"
                             IsVisible="{Binding SortColumn, Converter={x:Static vm:DetailsColumns.IsSortedBy}, ConverterParameter=Size}"
-                            Size="10">
-                            <c:AppIconView.RenderTransform>
-                                <RotateTransform Angle="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.ChevronAngle}}" />
-                            </c:AppIconView.RenderTransform>
-                        </c:AppIconView>
+                            RenderTransform="{Binding SortDescending, Converter={x:Static vm:DetailsColumns.SortArrowTurn}}"
+                            Size="14" />
                     </Grid>
                 </Button>
                 <Thumb
@@ -371,9 +381,12 @@
                     <Setter Property="HorizontalAlignment" Value="Left" />
                     <Setter Property="Padding" Value="12,0" />
                     <Setter Property="MinHeight" Value="32" />
+                    <!--  2 above and below, as the Windows app's row border  -->
+                    <Setter Property="Margin" Value="0,2" />
                 </Style>
                 <Style Selector="ListBox#FileList.iconView ListBoxItem">
                     <!--  No margin: the rubber band takes cell sizes from the items' bounds  -->
+                    <Setter Property="Margin" Value="0" />
                     <Setter Property="Padding" Value="4" />
                     <Setter Property="VerticalAlignment" Value="Top" />
                 </Style>
@@ -393,7 +406,7 @@
                                     Margin="0,4,0,0"
                                     MaxLines="2"
                                     IsVisible="{Binding !Rename.IsActive}"
-                                    Text="{Binding Name}"
+                                    Text="{Binding DisplayName}"
                                     TextAlignment="Center"
                                     TextTrimming="CharacterEllipsis"
                                     TextWrapping="Wrap" />
@@ -401,7 +414,7 @@
                                     Margin="0,4,0,0"
                                     Classes="renameBox"
                                     IsVisible="{Binding Rename.IsActive}"
-                                    Text="{Binding Name, Mode=OneTime}" />
+                                    Text="{Binding DisplayName, Mode=OneTime}" />
                             </StackPanel>
                         </DataTemplate>
                     </Setter>
@@ -427,7 +440,11 @@
                 <!--  A Content row, as the Windows app's: picture, name over type, then date and size  -->
                 <DataTemplate x:Key="ContentItemTemplate" x:DataType="m:FileItem">
                     <!--  The picture and name columns line up across rows (Grid.IsSharedSizeScope on the list), as the Windows app's grid columns  -->
-                    <Grid Height="56" ToolTip.Tip="{Binding FullPath}">
+                    <!--  The Windows app's Content row: 7 above and below, its text at 13  -->
+                    <Grid
+                        Margin="0,7"
+                        TextElement.FontSize="13"
+                        ToolTip.Tip="{Binding FullPath}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" SharedSizeGroup="ContentPicture" />
                             <ColumnDefinition Width="Auto" SharedSizeGroup="ContentName" />
@@ -449,15 +466,15 @@
                                 HighlightBrush="{DynamicResource AppSearchHighlightBrush}"
                                 IsVisible="{Binding !Rename.IsActive}"
                                 Query="{Binding $parent[ListBox].((vm:ExplorerPaneViewModel)DataContext).HighlightQuery}"
-                                Text="{Binding Name}" />
+                                Text="{Binding DisplayName}" />
                             <TextBox
                                 Classes="renameBox"
                                 IsVisible="{Binding Rename.IsActive}"
-                                Text="{Binding Name, Mode=OneTime}" />
+                                Text="{Binding DisplayName, Mode=OneTime}" />
                             <TextBlock
-                                FontSize="12"
+                                Margin="0,2,0,0"
                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                IsVisible="{Binding SearchFolder, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                IsVisible="{Binding SearchFolder, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                 Text="{Binding SearchFolder}"
                                 TextTrimming="CharacterEllipsis" />
                         </StackPanel>
@@ -465,21 +482,17 @@
                             Grid.Column="2"
                             Margin="12,0"
                             VerticalAlignment="Center"
-                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                            Text="{Binding TypeName}"
+                            Text="{Binding ContentTypeText}"
                             TextTrimming="CharacterEllipsis" />
                         <StackPanel
                             Grid.Column="3"
                             Margin="12,0"
                             VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ContentModifiedText}" />
                             <TextBlock
-                                FontSize="12"
+                                Margin="0,2,0,0"
                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                Text="{Binding ModifiedText}" />
-                            <TextBlock
-                                FontSize="12"
-                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                Text="{Binding SizeText}" />
+                                Text="{Binding ContentSizeText}" />
                         </StackPanel>
                     </Grid>
                 </DataTemplate>
@@ -497,7 +510,7 @@
             </ListBox.ContextFlyout>
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="m:FileItem">
-                    <Grid MinHeight="32">
+                    <Grid MinHeight="32" TextElement.FontSize="{x:Static vm:DetailsColumns.RowFontSize}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="30" />
                             <ColumnDefinition Width="{Binding $parent[ListBox].((vm:ExplorerPaneViewModel)DataContext).Columns.NameWidth, Converter={x:Static vm:DetailsColumns.ToGridLength}}" />
@@ -525,7 +538,7 @@
                                 CaseSensitive="{Binding $parent[ListBox].((vm:ExplorerPaneViewModel)DataContext).SearchCaseSensitive}"
                                 HighlightBrush="{DynamicResource AppSearchHighlightBrush}"
                                 Query="{Binding $parent[ListBox].((vm:ExplorerPaneViewModel)DataContext).HighlightQuery}"
-                                Text="{Binding Name}" />
+                                Text="{Binding DisplayName}" />
                             <TextBlock
                                 Margin="10,0,10,4"
                                 FontSize="11"
@@ -540,7 +553,7 @@
                             VerticalAlignment="Center"
                             Classes="renameBox"
                             IsVisible="{Binding Rename.IsActive}"
-                            Text="{Binding Name, Mode=OneTime}" />
+                            Text="{Binding DisplayName, Mode=OneTime}" />
                         <TextBlock Grid.Column="2" Text="{Binding ModifiedText}" />
                         <TextBlock Grid.Column="3" Text="{Binding TypeName}" />
                         <!--  A folder's "View size" link, then its counted size, as the Windows app's Size column  -->

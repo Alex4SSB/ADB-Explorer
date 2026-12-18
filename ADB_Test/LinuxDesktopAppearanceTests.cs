@@ -98,4 +98,22 @@ public class LinuxDesktopAppearanceTests
         Assert.AreEqual(0, left.Count);
         CollectionAssert.AreEqual(new[] { "minimize", "maximize", "close" }, right.ToArray());
     }
+
+    [TestMethod]
+    public void HighContrastFromPortalOrThemeName()
+    {
+        // GNOME: the portal's contrast, with dark style on; GTK still draws the light theme
+        var gnome = DesktopAppearance.Default with { HighContrast = true, ColorScheme = DesktopColorScheme.Dark, GtkTheme = "HighContrast" };
+        Assert.IsTrue(gnome.IsHighContrast);
+        Assert.IsFalse(gnome.IsHighContrastInverse);
+
+        // Cinnamon: contrast stays 0, only the theme name says so
+        var cinnamon = DesktopAppearance.Default with { GtkTheme = "HighContrastInverse" };
+        Assert.IsTrue(cinnamon.IsHighContrast);
+        Assert.IsTrue(cinnamon.IsHighContrastInverse);
+
+        var normal = DesktopAppearance.Default with { ColorScheme = DesktopColorScheme.Dark, GtkTheme = "Yaru-dark" };
+        Assert.IsFalse(normal.IsHighContrast);
+        Assert.IsFalse(normal.IsHighContrastInverse);
+    }
 }

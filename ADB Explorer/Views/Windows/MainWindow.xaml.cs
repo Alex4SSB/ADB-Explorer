@@ -306,7 +306,7 @@ public partial class MainWindow : INavigationWindow
 
     private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (_isDialogOpen || DiskUsagePollingService.ServerUnresponsive)
+        if (_isDialogOpen || AdbActivity.ServerUnresponsive)
             return;
 
         if (Data.CurrentPage.Value != typeof(ExplorerPage))
@@ -332,7 +332,7 @@ public partial class MainWindow : INavigationWindow
             return;
         }
 
-        if (_isDialogOpen || DiskUsagePollingService.ServerUnresponsive)
+        if (_isDialogOpen || AdbActivity.ServerUnresponsive)
             return;
 
         if (Data.CurrentPage.Value == typeof(ExplorerPage))

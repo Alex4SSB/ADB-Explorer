@@ -37,4 +37,9 @@ public class AvaloniaApkIconPlatform : ApkIconPlatform
     public override bool IsAppDrive => _pane()?.IsAppDrive is true;
 
     public override bool IsDarkTheme => _isDark;
+
+    public override bool IsHighContrast => LinuxHighContrast.IsActive;
+
+    public override SkiaSharp.SKColor? HighContrastBackground
+        => LinuxHighContrast.WindowColor is { } window ? new SkiaSharp.SKColor(window.R, window.G, window.B, window.A) : null;
 }

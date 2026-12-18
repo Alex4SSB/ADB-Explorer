@@ -251,6 +251,7 @@ public sealed partial class MainViewModel
     public void ApplyAdbStatus()
     {
         IsNavigationEnabled = AdbState.Current.Status is AdbStatus.Valid;
+        IsAdbValid = IsNavigationEnabled;
         if (!IsNavigationEnabled)
         {
             SettingsPage.ShowWorkingDirectoriesGroup();

@@ -334,7 +334,7 @@ public partial class ExplorerPageContent
 
         if (location.Location is Navigation.SpecialLocation.DriveView)
         {
-            if (DiskUsagePollingService.ServerUnresponsive || Instance.EffectiveDevice is null)
+            if (AdbActivity.ServerUnresponsive || Instance.EffectiveDevice is null)
                 return;
 
             Instance.FileList.Actions.IsRecycleBin = false;
@@ -401,7 +401,7 @@ public partial class ExplorerPageContent
 
     private void DriveViewNav()
     {
-        if (DiskUsagePollingService.ServerUnresponsive || Instance.EffectiveDevice is null)
+        if (AdbActivity.ServerUnresponsive || Instance.EffectiveDevice is null)
             return;
 
         DeviceCts.Cancel();

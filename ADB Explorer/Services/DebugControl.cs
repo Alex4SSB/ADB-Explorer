@@ -99,8 +99,14 @@ public static class DebugControl
                 "preview" => ActivePage() is { } previewPage ? previewPage.DetailsPaneControl.DescribePreview() : "error: no explorer page",
                 // The preview's thumbnails-off link, as clicking it
                 "thumbsettings" => OpenThumbnailSettings(),
-                // The shown page's type name, and on Settings the selected group; "page explorer" goes back to the explorer
-                "page" => arg == "explorer" ? ShowExplorerPage() : DescribePage(),
+                // The shown page's type name, and on Settings the selected group; "page explorer" (or devices, settings...) shows that page
+                "page" => string.IsNullOrEmpty(arg) ? DescribePage() : ShowPage(arg),
+                // Selects settings group <n>, as clicking it in the groups list
+                "settingsgroup" => SelectSettingsGroup(arg),
+                // Searches the settings as the sorted list's search box, or "off" to leave it
+                "settingssearch" => SearchSettings(arg),
+                // Reads a setting by its property name, or sets it: "setting ShowExtensions False"
+                "setting" => DebugSettings.Run(arg),
                 _ => $"error: unknown command {command}",
             });
 
@@ -495,11 +501,49 @@ public static class DebugControl
         return "ok";
     }
 
-    private static string ShowExplorerPage()
+    private static string ShowPage(string name)
     {
-        Data.CurrentPage.Value = typeof(Views.Pages.ExplorerPage);
+        var page = typeof(Views.Pages.ExplorerPage).Assembly.GetType($"{typeof(Views.Pages.ExplorerPage).Namespace}.{name}Page", false, true);
+        if (page is null)
+            return $"error: no page {name}";
+
+        Data.CurrentPage.Value = page;
 
         return "ok";
+    }
+
+    private static string SelectSettingsGroup(string index)
+    {
+        if (App.Services.GetService<SettingsViewModel>() is not { } settings)
+            return "error: no settings";
+
+        var groups = UISettings.SettingsList.OfType<SettingsGroup>().ToList();
+        if (!int.TryParse(index, out var n) || n < 0 || n >= groups.Count)
+            return $"error: no group {index}";
+
+        settings.SortedView = false;
+        settings.SelectedGroup = groups[n];
+
+        return groups[n].Name;
+    }
+
+    private static string SearchSettings(string query)
+    {
+        if (App.Services.GetService<SettingsViewModel>() is not { } settings)
+            return "error: no settings";
+
+        if (query == "off")
+        {
+            settings.SearchText = "";
+            settings.SortedView = false;
+
+            return "ok";
+        }
+
+        settings.SortedView = true;
+        settings.SearchText = query;
+
+        return string.Join('|', settings.SortedSettings.Cast<AbstractSetting>().Select(s => s.Description));
     }
 
     private static string DescribePage()

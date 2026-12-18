@@ -388,7 +388,7 @@ public sealed partial class DetailsPaneViewModel : ObservableObject
             Add(Rows, Strings.Resources.S_ITEM_LOCATION, PathHelper.GetParentPath(file.FullPath), isLtr: true);
 
         if (file.Type is AbstractFile.FileType.File && (file.ShellLsSize ?? file.Size) is long size)
-            Add(Rows, Strings.Resources.S_COLUMN_SIZE, UnitFormatter.BytesToSize(size));
+            Add(Rows, Strings.Resources.S_COLUMN_SIZE, UnitFormatter.BytesToSize(size, true));
 
         AddFolderSize(context, file);
         AddDates(context, file);

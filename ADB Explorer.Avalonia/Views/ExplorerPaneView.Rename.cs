@@ -39,7 +39,7 @@ public partial class ExplorerPaneView
             if (BoxOf(item) is not { } box)
                 return;
 
-            box.Text = item.Name;
+            box.Text = item.DisplayName;
             box.Focus();
             box.SelectAll();
         }, DispatcherPriority.Loaded);
@@ -53,7 +53,7 @@ public partial class ExplorerPaneView
         if (end is ExplorerPaneViewModel.RenameEnd.Cancel)
             Pane!.CancelRename(item);
         else
-            Pane!.CommitRename(item, BoxOf(item)?.Text ?? item.Name);
+            Pane!.CommitRename(item, BoxOf(item)?.Text ?? item.DisplayName);
 
         FocusList();
     }

@@ -28,6 +28,15 @@ public sealed partial record DesktopAppearance(
     string? IconTheme = null,
     string? GtkTheme = null)
 {
+    /// <summary>The portal's contrast (GNOME), or a HighContrast GTK theme (Cinnamon, Xfce, MATE), as Firefox checks.</summary>
+    public bool IsHighContrast => HighContrast || GtkTheme?.Contains("HighContrast", StringComparison.OrdinalIgnoreCase) is true;
+
+    /// <summary>
+    /// Light text on a dark background: only an Inverse theme. GNOME draws the light HighContrast theme
+    /// even with dark style on, so the color scheme doesn't say which.
+    /// </summary>
+    public bool IsHighContrastInverse => IsHighContrast && GtkTheme?.Contains("Inverse", StringComparison.OrdinalIgnoreCase) is true;
+
     /// <summary>GNOME's default: close on the right.</summary>
     public const string DefaultButtonLayout = "appmenu:close";
 

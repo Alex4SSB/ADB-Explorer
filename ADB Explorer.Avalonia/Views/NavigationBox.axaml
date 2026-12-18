@@ -57,6 +57,8 @@
     <Border
         Height="32"
         Background="{DynamicResource AppHeaderButtonBackground}"
+        BorderBrush="{DynamicResource AppAddressBarBorderBrush}"
+        BorderThickness="1"
         ClipToBounds="True"
         CornerRadius="{DynamicResource ControlCornerRadius}">
         <Panel>

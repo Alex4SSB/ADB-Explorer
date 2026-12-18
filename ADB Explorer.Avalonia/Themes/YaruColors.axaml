@@ -7,6 +7,13 @@
             <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#2E2E2E" />
             <SolidColorBrush x:Key="AppContentBackground" Color="#1E1E1E" />
             <SolidColorBrush x:Key="AppDividerBrush" Color="#24FFFFFF" />
+            <!--  As the WPF navigation view separator: fades out at both ends  -->
+            <LinearGradientBrush x:Key="AppSidebarSeparatorBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+                <GradientStop Offset="0" Color="Transparent" />
+                <GradientStop Offset="0.3" Color="#24FFFFFF" />
+                <GradientStop Offset="0.7" Color="#24FFFFFF" />
+                <GradientStop Offset="1" Color="Transparent" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="AppRowHoverBackground" Color="#12FFFFFF" />
             <SolidColorBrush x:Key="AppRowActiveBackground" Color="#1FFFFFFF" />
             <SolidColorBrush x:Key="AppSidebarActiveBackground" Color="#1FFFFFFF" />
@@ -38,6 +45,13 @@
             <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#EBEBEB" />
             <SolidColorBrush x:Key="AppContentBackground" Color="#FFFFFF" />
             <SolidColorBrush x:Key="AppDividerBrush" Color="#1F000000" />
+            <!--  As the WPF navigation view separator: fades out at both ends  -->
+            <LinearGradientBrush x:Key="AppSidebarSeparatorBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+                <GradientStop Offset="0" Color="Transparent" />
+                <GradientStop Offset="0.3" Color="#1F000000" />
+                <GradientStop Offset="0.7" Color="#1F000000" />
+                <GradientStop Offset="1" Color="Transparent" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="AppRowHoverBackground" Color="#0D000000" />
             <SolidColorBrush x:Key="AppRowActiveBackground" Color="#1A000000" />
             <SolidColorBrush x:Key="AppSidebarActiveBackground" Color="#1A000000" />

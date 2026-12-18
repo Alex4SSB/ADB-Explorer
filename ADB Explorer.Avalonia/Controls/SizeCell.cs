@@ -27,13 +27,15 @@ public sealed class SizeCell : UserControl
         TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
     };
 
+    // As the Windows app's link: 4,0 inside the cell, underlined on hover only (App.axaml)
     private readonly HyperlinkButton _link = new()
     {
         Padding = new(4, 2),
-        Margin = new(6, 0),
+        Margin = new(4, 0),
         VerticalAlignment = VerticalAlignment.Center,
         HorizontalAlignment = HorizontalAlignment.Right,
-        Content = Strings.Resources.S_BUTTON_VIEW_SIZE,
+        // Margin 0 over the details row's TextBlock style, which spaces its cells 10 a side
+        Content = new TextBlock { Text = Strings.Resources.S_BUTTON_VIEW_SIZE, Margin = default },
     };
 
     public SizeCell()

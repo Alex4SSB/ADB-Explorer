@@ -5,6 +5,7 @@
     xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
     xmlns:core="using:ADB_Explorer.ViewModels"
     xmlns:glob="using:System.Globalization"
+    xmlns:helpers="using:ADB_Explorer.Helpers"
     xmlns:strings="using:ADB_Explorer.Strings"
     xmlns:icons="using:ADB_Explorer.Models.Icons"
     xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
@@ -27,20 +28,58 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
+        <!--  WPF UI's CardControl: card fill and stroke, 1 px border, 14,16 padding, 70 high  -->
         <Style Selector="Border.card">
-            <Setter Property="Background" Value="{DynamicResource AppRowHoverBackground}" />
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
-            <Setter Property="Padding" Value="16,12" />
-            <Setter Property="MinHeight" Value="64" />
+            <Setter Property="Padding" Value="14,16" />
+            <Setter Property="MinHeight" Value="70" />
+            <Setter Property="TextElement.FontSize" Value="14" />
         </Style>
         <Style Selector="Border.card.link">
             <Setter Property="Padding" Value="0" />
         </Style>
+        <!--  As the Windows app's card brushes: the system color's border over a 12% fill of it  -->
         <Style Selector="Border.card.caution">
-            <Setter Property="Background" Value="#26F2C661" />
+            <Setter Property="Background">
+                <SolidColorBrush Opacity="0.12" Color="{DynamicResource SystemFillColorCaution}" />
+            </Setter>
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}" />
         </Style>
         <Style Selector="Border.card.danger">
-            <Setter Property="Background" Value="#26E01B24" />
+            <Setter Property="Background">
+                <SolidColorBrush Opacity="0.12" Color="{DynamicResource SystemFillColorCritical}" />
+            </Setter>
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Style>
+        <!--  The Windows app's switches show their On/Off label on the left, not as content  -->
+        <Style Selector="ToggleSwitch.setting">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="OnContent" Value="{x:Null}" />
+            <Setter Property="OffContent" Value="{x:Null}" />
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="NumericUpDown">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <!--  The actions above a setting's control, right aligned as the Windows app's  -->
+        <!--  Laid out right to left as the Windows app's RightHorizontalItemsControlStyle, each button itself unmirrored  -->
+        <Style Selector="ItemsControl.actions > ContentPresenter">
+            <Setter Property="FlowDirection" Value="LeftToRight" />
+        </Style>
+        <Style Selector="ItemsControl.actions">
+            <Setter Property="FlowDirection" Value="RightToLeft" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="4" />
+                </ItemsPanelTemplate>
+            </Setter>
         </Style>
         <Style Selector="TextBlock.secondary">
             <Setter Property="Opacity" Value="0.7" />
@@ -48,7 +87,7 @@
         </Style>
         <!--  Wpf.Ui's Danger button: its palette red, 90% over, 70% pressed  -->
         <Style Selector="Button.danger">
-            <Setter Property="Background" Value="#F44336" />
+            <Setter Property="Background" Value="{DynamicResource AppDangerButtonBackground}" />
         </Style>
         <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="#E6F44336" />
@@ -70,10 +109,7 @@
                     FontSize="{Binding FontSize}"
                     FontWeight="Bold"
                     Text="{Binding Description}" />
-                <TextBlock
-                    HorizontalAlignment="Center"
-                    Classes="secondary"
-                    Text="{Binding AltText}" />
+                <TextBlock HorizontalAlignment="Center" Text="{Binding AltText}" />
             </StackPanel>
         </DataTemplate>
 
@@ -114,10 +150,12 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="core:LinkSetting">
+                            <!--  Its text in a TextBlock, which the theme doesn't underline: WPF UI's links underline on hover only (App.axaml)  -->
                             <HyperlinkButton
                                 Command="{Binding Command.Command}"
-                                Content="{Binding Description}"
-                                ToolTip.Tip="{Binding ToolTip}" />
+                                ToolTip.Tip="{Binding ToolTip}">
+                                <TextBlock Text="{Binding Description}" />
+                            </HyperlinkButton>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -138,7 +176,7 @@
                 CornerRadius="{DynamicResource ControlCornerRadius}"
                 ToolTip.Tip="{Binding ToolTip}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                    <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                    <ContentControl Margin="0,0,14,0" Content="{Binding IconContent}" />
                     <TextBlock
                         Grid.Column="1"
                         VerticalAlignment="Center"
@@ -155,7 +193,7 @@
 
         <DataTemplate x:DataType="core:BoolSetting">
             <Grid ColumnDefinitions="Auto,*,Auto">
-                <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                <ContentControl Margin="0,0,14,0" Content="{Binding IconContent}" />
                 <TextBlock
                     Grid.Column="1"
                     VerticalAlignment="Center"
@@ -163,14 +201,20 @@
                     TextWrapping="Wrap" />
                 <StackPanel
                     Grid.Column="2"
-                    IsVisible="{Binding IsEnabled}"
-                    Orientation="Horizontal"
-                    Spacing="8">
-                    <ItemsControl ItemsSource="{Binding Commands}" />
-                    <ToggleSwitch
-                        IsChecked="{Binding Value}"
-                        OffContent="{Binding Label}"
-                        OnContent="{Binding Label}" />
+                    Margin="14,0,0,0"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding IsEnabled}">
+                    <ItemsControl
+                        Classes="actions"
+                        IsVisible="{Binding !!Commands.Length}"
+                        ItemsSource="{Binding Commands}" />
+                    <StackPanel
+                        HorizontalAlignment="Right"
+                        Orientation="Horizontal"
+                        Spacing="10">
+                        <TextBlock VerticalAlignment="Center" Text="{Binding Label}" />
+                        <ToggleSwitch Classes="setting" IsChecked="{Binding Value}" />
+                    </StackPanel>
                 </StackPanel>
                 <!--  As the Windows app's: a setting this system can't use says so instead of a dead switch  -->
                 <TextBlock
@@ -186,7 +230,7 @@
         <!--  The accent swatch; picking a color isn't connected yet  -->
         <DataTemplate x:DataType="vm:AccentColorSetting">
             <Grid ColumnDefinitions="Auto,*,Auto">
-                <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                <ContentControl Margin="0,0,14,0" Content="{Binding IconContent}" />
                 <TextBlock
                     Grid.Column="1"
                     VerticalAlignment="Center"
@@ -210,7 +254,7 @@
 
         <DataTemplate x:DataType="core:NumericSetting">
             <Grid ColumnDefinitions="Auto,*,Auto">
-                <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                <ContentControl Margin="0,0,14,0" Content="{Binding IconContent}" />
                 <TextBlock
                     Grid.Column="1"
                     VerticalAlignment="Center"
@@ -233,57 +277,54 @@
         </DataTemplate>
 
         <DataTemplate x:DataType="core:TextboxSetting">
-            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-                <ContentControl
-                    Grid.RowSpan="2"
-                    Margin="0,0,16,0"
-                    Content="{Binding IconContent}" />
-                <TextBlock Grid.Column="1" Text="{Binding Description}" />
-                <Grid
-                    Grid.Row="1"
-                    Grid.Column="1"
-                    Margin="0,8,0,0"
-                    ColumnDefinitions="*,Auto"
-                    ColumnSpacing="8">
-                    <TextBox
-                        IsReadOnly="True"
-                        Text="{Binding Value}"
-                        PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_NOT_SET}" />
-                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Commands}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="4" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </Grid>
-            </Grid>
-        </DataTemplate>
-
-        <DataTemplate x:DataType="core:SettingsAction">
-            <Button Command="{Binding Command}" ToolTip.Tip="{Binding Tooltip}">
-                <c:AppIconView Icon="{Binding Icon}" />
-            </Button>
-        </DataTemplate>
-
-        <!--  The UI language  -->
-        <DataTemplate x:DataType="core:IComboSetting">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
-                <ContentControl Margin="0,0,8,0" Content="{Binding IconContent}" />
+            <!--  As the Windows app's: the header on the left, a 250 wide box on the right with its actions above  -->
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <ContentControl Margin="0,0,14,0" Content="{Binding IconContent}" />
                 <TextBlock
                     Grid.Column="1"
                     VerticalAlignment="Center"
                     Text="{Binding Description}"
                     TextWrapping="Wrap" />
+                <StackPanel Grid.Column="2" Margin="14,0,0,0">
+                    <ItemsControl Classes="actions" ItemsSource="{Binding Commands}" />
+                    <TextBox
+                        Width="250"
+                        IsReadOnly="True"
+                        Text="{Binding Value}"
+                        PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_NOT_SET}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:DataType="core:SettingsAction">
+            <!--  The Windows app's RestartAppButtonStyle: a small accent button with a 14 px icon  -->
+            <Button
+                Padding="2,2,3,3"
+                Classes="accent"
+                CornerRadius="{DynamicResource ControlCornerRadius}"
+                Command="{Binding Command}"
+                ToolTip.Tip="{Binding Tooltip}">
+                <c:AppIconView Icon="{Binding Icon}" Size="14" />
+            </Button>
+        </DataTemplate>
+
+        <!--  The UI language  -->
+        <DataTemplate x:DataType="core:IComboSetting">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <ContentControl Margin="0,0,14,0" Content="{Binding IconContent}" />
                 <TextBlock
-                    Grid.Column="2"
+                    Grid.Column="1"
                     VerticalAlignment="Center"
-                    Opacity="0.7"
+                    Text="{Binding Description}"
+                    TextWrapping="Wrap" />
+                <StackPanel Grid.Column="2" Margin="14,0,0,0">
+                <ItemsControl Classes="actions" ItemsSource="{Binding Commands}" />
+                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <TextBlock
+                    Margin="6,0"
+                    VerticalAlignment="Center"
                     Text="{Binding AltLabel}" />
-                <ItemsControl Grid.Column="3" ItemsSource="{Binding Commands}" />
                 <ComboBox
-                    Grid.Column="4"
-                    MinWidth="220"
                     ItemsSource="{Binding ItemsSource}"
                     SelectedItem="{Binding SelectedItem}">
                     <ComboBox.ItemTemplate>
@@ -304,13 +345,15 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
+                </StackPanel>
+                </StackPanel>
             </Grid>
         </DataTemplate>
 
         <!--  Any SimpleComboSetting<T>  -->
         <DataTemplate x:DataType="core:IEnumSetting">
             <Grid ColumnDefinitions="Auto,*,Auto">
-                <ContentControl Margin="0,0,16,0" Content="{Binding IconContent}" />
+                <ContentControl Margin="0,0,14,0" Content="{Binding IconContent}" />
                 <TextBlock
                     Grid.Column="1"
                     VerticalAlignment="Center"
@@ -318,7 +361,7 @@
                     TextWrapping="Wrap" />
                 <ComboBox
                     Grid.Column="2"
-                    MinWidth="180"
+                    Margin="14,0,0,0"
                     ItemsSource="{Binding Options}"
                     SelectedItem="{Binding SelectedOption}">
                     <ComboBox.ItemTemplate>
@@ -393,7 +436,14 @@
     </Border>
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
         <!--  The theme's pill shrinks in place; ours flies from the old group to the new one, as WinUI's (SettingsView.axaml.cs)  -->
-        <Panel Width="220" IsVisible="{Binding !IsSearching}">
+        <!--  As the Windows app's: a gray divider right of the group list, as tall as the list  -->
+        <Border
+            Margin="0,0,6,0"
+            VerticalAlignment="Top"
+            BorderBrush="Gray"
+            BorderThickness="0,0,1,0"
+            IsVisible="{Binding !IsSearching}">
+        <Panel>
         <ListBox
             x:Name="GroupList"
             Margin="8"
@@ -409,7 +459,16 @@
                 <DataTemplate x:DataType="core:SettingsGroup">
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <ContentControl Content="{Binding IconContent}" />
-                        <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
+                        <TextBlock VerticalAlignment="Center">
+                            <Run Text="{Binding Name}" /><Run>
+                                <Run.Text>
+                                    <MultiBinding Converter="{x:Static m:SettingsConverters.AdbGroupSuffix}">
+                                        <Binding Path="Name" />
+                                        <Binding Path="Version" Source="{x:Static helpers:AdbState.Current}" />
+                                    </MultiBinding>
+                                </Run.Text>
+                            </Run>
+                        </TextBlock>
                     </StackPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>
@@ -425,13 +484,13 @@
                 RadiusY="2" />
         </Canvas>
         </Panel>
+        </Border>
 
         <ScrollViewer Grid.Column="1" Padding="8,8,24,24">
             <StackPanel Spacing="4">
                 <TextBlock
-                    Margin="0,8,0,12"
+                    Margin="10,6"
                     FontSize="24"
-                    FontWeight="SemiBold"
                     IsVisible="{Binding !IsSearching}"
                     Text="{Binding SelectedGroup.Name}" />
                 <ItemsControl
@@ -482,9 +541,10 @@
                             Grid.Row="1"
                             Grid.Column="1"
                             HorizontalAlignment="Center"
-                            Content="{x:Static strings:Resources.S_ADB_DOWNLOAD}"
                             NavigateUri="{x:Static vm:SettingsPageViewModel.AdbPage}"
-                            ToolTip.Tip="{x:Static vm:SettingsPageViewModel.AdbPage}" />
+                            ToolTip.Tip="{x:Static vm:SettingsPageViewModel.AdbPage}">
+                            <TextBlock Text="{x:Static strings:Resources.S_ADB_DOWNLOAD}" />
+                        </HyperlinkButton>
                     </Grid>
                 </Border>
             </StackPanel>

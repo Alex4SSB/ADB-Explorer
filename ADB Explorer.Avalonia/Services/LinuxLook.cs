@@ -42,7 +42,7 @@ public static class LinuxLook
         CoreData.Settings.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(AppSettingsBase.Theme))
-                app.RequestedThemeVariant = ThemeVariantFor(Appearance);
+                ApplyThemeVariant(app, Appearance);
         };
 
         _monitor = new DesktopAppearanceMonitor();
@@ -57,10 +57,10 @@ public static class LinuxLook
         var changed = appearance != Appearance;
         Appearance = appearance;
 
-        app.RequestedThemeVariant = ThemeVariantFor(appearance);
+        ApplyThemeVariant(app, appearance);
 
         if (app.Styles.OfType<FluentAvaloniaTheme>().FirstOrDefault() is { } theme)
-            theme.CustomAccentColor = AccentColor(appearance.Accent);
+            theme.CustomAccentColor = app.RequestedThemeVariant == FluentAvaloniaTheme.HighContrastTheme ? null : AccentColor(appearance.Accent);
 
         ApplyFont(app, appearance);
 
@@ -68,9 +68,23 @@ public static class LinuxLook
             Changed?.Invoke();
     }
 
-    /// <summary>The app's Theme setting, or the desktop's color scheme when it's left at the default.</summary>
+    /// <summary>The variant, and high contrast's colors only while it's shown.</summary>
+    private static void ApplyThemeVariant(Application app, DesktopAppearance appearance)
+    {
+        var variant = ThemeVariantFor(appearance);
+        app.RequestedThemeVariant = variant;
+        LinuxHighContrast.Apply(app, variant == FluentAvaloniaTheme.HighContrastTheme ? appearance : null);
+    }
+
+    /// <summary>
+    /// The app's Theme setting, or the desktop's color scheme when it's left at the default;
+    /// a high contrast desktop only shows when it is, as the Windows app does.
+    /// </summary>
     private static ThemeVariant ThemeVariantFor(DesktopAppearance appearance)
     {
+        if (CoreData.Settings.Theme is AppSettingsBase.AppTheme.WindowsDefault && appearance.IsHighContrast)
+            return FluentAvaloniaTheme.HighContrastTheme;
+
         return CoreData.Settings.Theme switch
         {
             AppSettingsBase.AppTheme.Light => ThemeVariant.Light,

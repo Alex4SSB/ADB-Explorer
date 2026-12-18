@@ -135,7 +135,7 @@ internal class AdbThemeService
                 return;
             }
 
-            CurrentTheme = ApplicationThemeManager.GetSystemTheme();
+            CurrentTheme = DebugHighContrast.Current?.Theme ?? ApplicationThemeManager.GetSystemTheme();
 
             ApplyAppThemeDictionary();
 
@@ -162,6 +162,11 @@ internal class AdbThemeService
                 actualTheme = SystemTheme.Dark;
                 break;
 
+            case AppSettings.AppTheme.WindowsDefault when DebugHighContrast.Current is { } forced:
+                ApplyForcedHighContrast(forced.Theme);
+                actualTheme = forced.Theme;
+                break;
+
             case AppSettings.AppTheme.WindowsDefault:
                 ApplicationThemeManager.ApplySystemTheme();
                 actualTheme = ApplicationThemeManager.GetSystemTheme();
@@ -169,6 +174,41 @@ internal class AdbThemeService
         }
 
         CurrentTheme = actualTheme;
+    }
+
+    /// <summary>WPF UI picks its HC dictionary from the real system theme, so the forced one replaces it.</summary>
+    private static void ApplyForcedHighContrast(SystemTheme theme)
+    {
+        ApplicationThemeManager.Apply(ApplicationTheme.HighContrast);
+
+        if (Application.Current is null)
+            return;
+
+        var name = theme switch
+        {
+            SystemTheme.HC1 => "HC1",
+            SystemTheme.HC2 => "HC2",
+            SystemTheme.HCBlack => "HCBlack",
+            _ => "HCWhite",
+        };
+
+        Uri source = new($"pack://application:,,,/Wpf.Ui;component/Resources/Theme/{name}.xaml", UriKind.Absolute);
+        // Searched as WPF UI's ResourceDictionaryManager does: the app's dictionaries and the ones they merge
+        var top = Application.Current.Resources.MergedDictionaries;
+        var lists = top.Select(d => d.MergedDictionaries).Prepend(top).ToList();
+
+        foreach (var list in lists)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i].Source?.OriginalString.Contains("/Resources/Theme/", StringComparison.OrdinalIgnoreCase) is true
+                    && list[i].Source!.OriginalString.Contains("Wpf.Ui", StringComparison.OrdinalIgnoreCase))
+                {
+                    list[i] = new ResourceDictionary { Source = source };
+                    return;
+                }
+            }
+        }
     }
 
     private static void ApplyAppThemeDictionary()
@@ -372,8 +412,18 @@ internal class AdbThemeService
     {
         var isActive = window.IsActive;
 
-        var captionColor = isActive ? SystemColors.ActiveCaptionColor : SystemColors.InactiveCaptionColor;
-        var captionTextColor = isActive ? SystemColors.ActiveCaptionTextColor : SystemColors.InactiveCaptionTextColor;
+        Color captionColor;
+        Color captionTextColor;
+        if (DebugHighContrast.Current is { } forced)
+        {
+            captionColor = isActive ? forced.ActiveCaption : forced.InactiveCaption;
+            captionTextColor = isActive ? forced.ActiveCaptionText : forced.InactiveCaptionText;
+        }
+        else
+        {
+            captionColor = isActive ? SystemColors.ActiveCaptionColor : SystemColors.InactiveCaptionColor;
+            captionTextColor = isActive ? SystemColors.ActiveCaptionTextColor : SystemColors.InactiveCaptionTextColor;
+        }
 
         WindowCompositionRefresh.ApplyBorderColor(window, captionColor);
 
@@ -482,16 +532,16 @@ internal class AdbThemeService
 
         var resources = Application.Current.Resources;
 
-        var windowText = SystemColors.WindowTextColor;
-        var window = SystemColors.WindowColor;
+        var windowText = DebugHighContrast.Current?.WindowText ?? SystemColors.WindowTextColor;
+        var window = DebugHighContrast.Current?.Window ?? SystemColors.WindowColor;
         // WPF's SystemColors renames the Win32 button-face/button-text roles (the names WPF UI's
         // own XAML keys use) to Control/ControlText.
-        var buttonFace = SystemColors.ControlColor;
-        var buttonText = SystemColors.ControlTextColor;
-        var grayText = SystemColors.GrayTextColor;
-        var highlight = SystemColors.HighlightColor;
-        var highlightText = SystemColors.HighlightTextColor;
-        var hotlight = SystemColors.HotTrackColor;
+        var buttonFace = DebugHighContrast.Current?.ButtonFace ?? SystemColors.ControlColor;
+        var buttonText = DebugHighContrast.Current?.ButtonText ?? SystemColors.ControlTextColor;
+        var grayText = DebugHighContrast.Current?.GrayText ?? SystemColors.GrayTextColor;
+        var highlight = DebugHighContrast.Current?.Highlight ?? SystemColors.HighlightColor;
+        var highlightText = DebugHighContrast.Current?.HighlightText ?? SystemColors.HighlightTextColor;
+        var hotlight = DebugHighContrast.Current?.Hotlight ?? SystemColors.HotTrackColor;
 
         SetColor(resources, "SystemColorWindowTextColor", windowText);
         SetColor(resources, "SystemColorWindowColor", window);

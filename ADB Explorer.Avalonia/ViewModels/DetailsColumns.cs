@@ -1,6 +1,9 @@
 using ADB_Explorer.AvaloniaUI.Models;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
+using Avalonia.Media.Transformation;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
@@ -22,8 +25,20 @@ public partial class DetailsColumns : ObservableObject
     [ObservableProperty]
     public partial double TypeWidth { get; set; } = 150;
 
+    /// <summary>The rows' text size, as the Windows app's details grid.</summary>
+    public const double RowFontSize = 13;
+
     [ObservableProperty]
-    public partial double SizeWidth { get; set; } = 90;
+    public partial double SizeWidth { get; set; } = FitViewSizeLink();
+
+    /// <summary>The Windows app sizes this column to its content: wide enough for a folder's "View size" link.</summary>
+    private static double FitViewSizeLink()
+    {
+        using var layout = new TextLayout(Strings.Resources.S_BUTTON_VIEW_SIZE, Typeface.Default, RowFontSize, null);
+
+        // The link's padding (4 a side) and margin (4 a side), plus the column's resize gap
+        return Math.Max(MinWidth, Math.Ceiling(layout.Width) + 24);
+    }
 
     public void Resize(SortColumn column, double delta)
     {
@@ -49,6 +64,6 @@ public partial class DetailsColumns : ObservableObject
     /// <summary>(SortColumn, column name) to whether that column's header shows the sort chevron.</summary>
     public static readonly IValueConverter IsSortedBy = new FuncValueConverter<SortColumn, string, bool>((sorted, name) => sorted.ToString() == name);
 
-    /// <summary>The chevron points down when descending and up when ascending.</summary>
-    public static readonly FuncValueConverter<bool, double> ChevronAngle = new(descending => descending ? 0 : 180);
+    /// <summary>The header's up arrow, turned over when descending; a transform so a transition can animate it.</summary>
+    public static readonly FuncValueConverter<bool, ITransform> SortArrowTurn = new(descending => TransformOperations.Parse(descending ? "rotate(180deg)" : "rotate(0deg)"));
 }

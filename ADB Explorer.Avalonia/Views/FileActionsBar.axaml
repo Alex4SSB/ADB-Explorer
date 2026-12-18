@@ -51,9 +51,11 @@
                     Size="14" />
             </StackPanel>
         </Button>
+        <!--  Push, New and Rename are hidden in search results, as the Windows app's IsPushMenuVisible and IsNewMenuVisible  -->
         <Button
             Classes="toolItem"
             IsEnabled="{Binding Pane.Actions.PushEnabled}"
+            IsVisible="{Binding !Pane.IsSearchMode}"
             ToolTip.Tip="{x:Static strings:Resources.S_BUTTON_PUSH}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <StackPanel Orientation="Horizontal" Spacing="-4">
@@ -63,7 +65,7 @@
                         Icon="ChevronLeft"
                         Size="14" />
                 </StackPanel>
-                <c:AppIconView Icon="ChevronDown" Size="12" />
+                <c:AppIconView Margin="0,2,0,0" Icon="ChevronDown" Size="8" />
             </StackPanel>
             <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -94,14 +96,17 @@
             Margin="4,10"
             Background="{DynamicResource AppDividerBrush}" />
         <!--  New: icon, name and chevron, with folder, file and archive under it  -->
-        <Button
-            Classes="toolItem"
-            IsVisible="{Binding !Pane.IsDrivesView}"
-            ToolTip.Tip="{x:Static strings:Resources.S_MENU_NEW}">
+        <Button Classes="toolItem" ToolTip.Tip="{x:Static strings:Resources.S_MENU_NEW}">
+            <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="!Pane.IsDrivesView" />
+                    <Binding Path="!Pane.IsSearchMode" />
+                </MultiBinding>
+            </Button.IsVisible>
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.AddCircle}" Size="18" />
-                <TextBlock VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_MENU_NEW}" />
-                <c:AppIconView Icon="ChevronDown" Size="12" />
+                <TextBlock Margin="0,0,0,4" VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_MENU_NEW}" />
+                <c:AppIconView Margin="0,2,0,0" Icon="ChevronDown" Size="8" />
             </StackPanel>
             <Button.Flyout>
                 <MenuFlyout Opening="OnArchiveMenusOpening" Placement="BottomEdgeAlignedLeft">
@@ -160,6 +165,7 @@
             c:ActionAnimation.Kind="Bounce"
             Command="{Binding Pane.RenameCommand}"
             Focusable="False"
+            IsVisible="{Binding !Pane.IsSearchMode}"
             ToolTip.Tip="{x:Static strings:Resources.S_MENU_RENAME}">
             <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.RenameA}" Size="18" />
         </Button>
@@ -296,8 +302,8 @@
             ToolTip.Tip="{x:Static strings:Resources.S_SORT}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <ContentControl x:Name="SortIcon" VerticalAlignment="Center" />
-                <TextBlock VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_SORT}" />
-                <c:AppIconView Icon="ChevronDown" Size="12" />
+                <TextBlock Margin="0,0,0,2" VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_SORT}" />
+                <c:AppIconView Margin="0,2,0,0" Icon="ChevronDown" Size="8" />
             </StackPanel>
             <Button.Flyout>
                 <MenuFlyout Opening="OnSortOpening" Placement="BottomEdgeAlignedLeft" />
@@ -310,8 +316,8 @@
             ToolTip.Tip="{x:Static strings:Resources.S_THUMBSIZE_TOOLTIP}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <ContentControl x:Name="ViewIcon" VerticalAlignment="Center" />
-                <TextBlock VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_THUMBSIZE_TITLE}" />
-                <c:AppIconView Icon="ChevronDown" Size="12" />
+                <TextBlock Margin="0,0,0,2" VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_THUMBSIZE_TITLE}" />
+                <c:AppIconView Margin="0,2,0,0" Icon="ChevronDown" Size="8" />
             </StackPanel>
             <Button.Flyout>
                 <MenuFlyout Opening="OnViewOpening" Placement="BottomEdgeAlignedLeft" />
@@ -330,8 +336,8 @@
             ToolTip.Tip="{x:Static strings:Resources.S_SEARCH_OPTIONS_INFO}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <c:ComposedIconView Icon="{x:Static icons:ComposedIcons.SearchSettings}" Size="20" />
-                <TextBlock VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_SEARCH_OPTIONS}" />
-                <c:AppIconView Icon="ChevronDown" Size="12" />
+                <TextBlock Margin="0,0,0,2" VerticalAlignment="Center" Classes="toolLabel" Text="{x:Static strings:Resources.S_SEARCH_OPTIONS}" />
+                <c:AppIconView Margin="0,2,0,0" Icon="ChevronDown" Size="8" />
             </StackPanel>
             <Button.Flyout>
                 <MenuFlyout Opening="OnSearchOpening" Placement="BottomEdgeAlignedLeft" />

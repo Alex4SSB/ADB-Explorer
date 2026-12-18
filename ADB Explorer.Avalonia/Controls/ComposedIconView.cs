@@ -78,7 +78,7 @@ public class ComposedIconView : Control
             }
 
             if (icon.LetterBox is { } box)
-                DrawLetter(context, box, monochrome ? Foreground : ColorResource("SystemAccentColor") ?? Foreground);
+                DrawLetter(context, box, monochrome ? Foreground : AccentColor() ?? Foreground);
         }
     }
 
@@ -108,11 +108,30 @@ public class ComposedIconView : Control
     {
         // Clips are in artboard units, like the shape before its own transform
         using var clip = PushClip(context, layer);
-        using var transform = layer.Transform is [var m11, var m12, var m21, var m22, var dx, var dy]
-            ? (DrawingContext.PushedState?)context.PushTransform(new Matrix(m11, m12, m21, m22, dx, dy))
-            : null;
 
-        context.DrawGeometry(brush, null, GeometryOf(layer.Data));
+        context.DrawGeometry(brush, null, ShapeOf(layer));
+    }
+
+    private static readonly Dictionary<ComposedIconLayer, Geometry> Shapes = [];
+
+    /// <summary>The layer's shape with its own transform baked in.</summary>
+    /// <remarks>A pushed mirror transform under a clip got the shape culled, so the side pane icon lost its accent half.</remarks>
+    private static Geometry ShapeOf(ComposedIconLayer layer)
+    {
+        if (layer.Transform is not [var m11, var m12, var m21, var m22, var dx, var dy])
+            return GeometryOf(layer.Data);
+
+        lock (Shapes)
+        {
+            if (!Shapes.TryGetValue(layer, out var shape))
+            {
+                shape = Geometry.Parse(layer.Data);
+                shape.Transform = new MatrixTransform(new Matrix(m11, m12, m21, m22, dx, dy));
+                Shapes[layer] = shape;
+            }
+
+            return shape;
+        }
     }
 
     private static DrawingContext.PushedState? PushClip(DrawingContext context, ComposedIconLayer layer)
@@ -134,12 +153,15 @@ public class ComposedIconView : Control
 
         return layer.Role switch
         {
-            ComposedLayerRole.Accent => ColorResource("SystemAccentColor") ?? Foreground,
+            ComposedLayerRole.Accent => AccentColor() ?? Foreground,
             ComposedLayerRole.Critical => BrushResource("SystemFillColorCriticalBrush") ?? Brushes.IndianRed,
             ComposedLayerRole.Caution => BrushResource("SystemFillColorCautionBrush") ?? Brushes.Goldenrod,
             _ => Foreground,
         };
     }
+
+    /// <summary>High contrast's text-colored accent first, as the Windows app's IconAccentBrush.</summary>
+    private IBrush? AccentColor() => ColorResource("AppIconAccentColor") ?? ColorResource("SystemAccentColor");
 
     private IBrush? ColorResource(string key)
         => this.TryFindResource(key, ActualThemeVariant, out var value) && value is Color color ? new ImmutableSolidColorBrush(color) : null;

@@ -7,6 +7,13 @@
             <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#202020" />
             <SolidColorBrush x:Key="AppContentBackground" Color="#272727" />
             <SolidColorBrush x:Key="AppDividerBrush" Color="#1AFFFFFF" />
+            <!--  As the WPF navigation view separator: fades out at both ends  -->
+            <LinearGradientBrush x:Key="AppSidebarSeparatorBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+                <GradientStop Offset="0" Color="Transparent" />
+                <GradientStop Offset="0.3" Color="#1AFFFFFF" />
+                <GradientStop Offset="0.7" Color="#1AFFFFFF" />
+                <GradientStop Offset="1" Color="Transparent" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="AppRowHoverBackground" Color="#0FFFFFFF" />
             <!--  Search matches in names, as the Windows app's SearchHighlight  -->
             <SolidColorBrush x:Key="AppSearchHighlightBrush" Color="#FFFDFB00" />
@@ -32,6 +39,13 @@
             <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#F3F3F3" />
             <SolidColorBrush x:Key="AppContentBackground" Color="#FAFAFA" />
             <SolidColorBrush x:Key="AppDividerBrush" Color="#14000000" />
+            <!--  As the WPF navigation view separator: fades out at both ends  -->
+            <LinearGradientBrush x:Key="AppSidebarSeparatorBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+                <GradientStop Offset="0" Color="Transparent" />
+                <GradientStop Offset="0.3" Color="#14000000" />
+                <GradientStop Offset="0.7" Color="#14000000" />
+                <GradientStop Offset="1" Color="Transparent" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="AppRowHoverBackground" Color="#09000000" />
             <SolidColorBrush x:Key="AppSearchHighlightBrush" Color="#FFFFFD00" />
             <SolidColorBrush x:Key="AppRowActiveBackground" Color="#0F000000" />
@@ -51,6 +65,12 @@
             <SolidColorBrush x:Key="AppFlatButtonPressedBackground" Color="#06000000" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
+    <!--  Wpf.Ui's palette red; high contrast replaces it with the highlight, as the Windows app's PaletteRedBrush  -->
+    <SolidColorBrush x:Key="AppDangerButtonBackground" Color="#F44336" />
+    <!--  Cards show by their fill; high contrast has none, so it outlines them as the Windows app's HC cards  -->
+    <SolidColorBrush x:Key="AppCardBorderBrush" Color="Transparent" />
+    <!--  Outlined only in high contrast, as the Windows app's address box  -->
+    <SolidColorBrush x:Key="AppAddressBarBorderBrush" Color="Transparent" />
     <CornerRadius x:Key="AppRowCornerRadius">4</CornerRadius>
     <!--  ControlCornerRadius on one side, for joined buttons (a crumb and its chevron)  -->
     <CornerRadius x:Key="AppControlLeftCornerRadius">4,0,0,4</CornerRadius>

@@ -322,6 +322,10 @@ public sealed partial class ExplorerPaneViewModel
             return true;
         }
 
+        // A hidden extension is kept, as the Windows app's RenameFile and CreateNewItem do
+        if (trimmed.Length > 0)
+            trimmed += item.HiddenExtension;
+
         if (!item.IsTemp && trimmed == item.Name)
         {
             EndRename(item);

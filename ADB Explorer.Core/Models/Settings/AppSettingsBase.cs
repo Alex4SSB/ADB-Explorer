@@ -423,6 +423,12 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
 
     public string LastVersion { get; set; } = "0.0.0";
 
+    public string? PrivacyCheckAppVersion { get; set; }
+
+    public DateTime? PendingPrivacyUpdate { get; set; }
+
+    public DateTime? LastAcknowledgedPrivacyUpdate { get; set; }
+
     [ObservableProperty]
     public partial bool ShowLaunchWsaMessage { get; set; } = true;
 

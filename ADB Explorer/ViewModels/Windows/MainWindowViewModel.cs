@@ -182,8 +182,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     public async void InitNotifications()
     {
-        if (Data.Settings.ShowLanguageNotification &&
-            (Data.Settings.OriginalUICulture is null || Data.Settings.OriginalUICulture.Name != "en-US"))
+        if (AppNotices.ShowsLanguageNotice(Data.Settings))
         {
             App.SafeInvoke(() =>
             {
@@ -205,7 +204,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         var appVersion = Data.AppVersion.ToString();
-        var isUpgrade = Data.AppVersion > new Version(Data.Settings.LastVersion);
+        var isUpgrade = AppNotices.IsUpgrade(Data.Settings, Data.AppVersion);
 
         if (isUpgrade)
         {
@@ -220,33 +219,14 @@ public partial class MainWindowViewModel : ObservableObject
                         cancelText: Strings.Resources.S_BUTTON_CLOSE);
 
                     if (res.Item1 is ContentDialogResult.Primary)
-                        Network.OpenUrl($"https://github.com/Alex4SSB/ADB-Explorer/releases/tag/v{appVersion}", Data.RuntimeSettings.DefaultBrowserPath);
+                        Network.OpenUrl(RepoLinks.ReleasePage(appVersion).ToString(), Data.RuntimeSettings.DefaultBrowserPath);
 
                     Data.Settings.LastVersion = appVersion;
                 }, Strings.Resources.S_NEW_VERSION_TITLE,
                 Notifications));
             });
 
-            if (Data.Settings.PrivacyCheckAppVersion != appVersion)
-            {
-                var privacyUpdatedTask = Network.GetPrivacyPolicyLastUpdatedAsync();
-                var appVersionReleaseTask = Network.GetReleasePublishedDateAsync(appVersion);
-                await Task.WhenAll(privacyUpdatedTask, appVersionReleaseTask);
-
-                var privacyUpdated = await privacyUpdatedTask;
-                var appVersionRelease = await appVersionReleaseTask;
-
-                if (privacyUpdated is not null && appVersionRelease is not null)
-                {
-                    Data.Settings.PrivacyCheckAppVersion = appVersion;
-
-                    if (appVersionRelease > privacyUpdated
-                        && (Data.Settings.LastAcknowledgedPrivacyUpdate is null || privacyUpdated > Data.Settings.LastAcknowledgedPrivacyUpdate))
-                    {
-                        Data.Settings.PendingPrivacyUpdate = privacyUpdated;
-                    }
-                }
-            }
+            await AppNotices.CheckPrivacyUpdateAsync(Network.Client, Data.Settings, appVersion);
         }
 
         if (Data.Settings.PendingPrivacyUpdate is not null)
@@ -319,7 +299,7 @@ public partial class MainWindowViewModel : ObservableObject
                         icon: DialogService.DialogIcon.Informational);
 
                     if (res.Item1 is ContentDialogResult.Primary)
-                        Network.OpenUrl($"https://github.com/Alex4SSB/ADB-Explorer/releases/tag/v{release.Version}", Data.RuntimeSettings.DefaultBrowserPath);
+                        Network.OpenUrl(RepoLinks.ReleasePage(release.Version.ToString()).ToString(), Data.RuntimeSettings.DefaultBrowserPath);
                 }, Strings.Resources.S_NEW_VERSION_TITLE,
                 Notifications));
             });

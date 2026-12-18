@@ -29,7 +29,7 @@ public partial class ExplorerPageContent
             switch (request)
             {
                 case ExplorerRequest.DriveViewNav:
-                    if (!DiskUsagePollingService.ServerUnresponsive)
+                    if (!AdbActivity.ServerUnresponsive)
                         DriveViewNav();
                     break;
 

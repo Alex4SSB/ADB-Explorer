@@ -17,6 +17,16 @@ public static class SettingsConverters
 
     public static readonly FuncValueConverter<CultureInfo?, bool> IsNotInvariant = new(culture => !Equals(culture, CultureInfo.InvariantCulture));
 
+    /// <summary>" - v36.0.2" after the ADB group's name once the version is known, as the Windows app's group list.</summary>
+    public static readonly FuncMultiValueConverter<object?, string> AdbGroupSuffix = new(values =>
+    {
+        var list = values.ToList();
+        if (list.Count < 2 || list[0] is not "ADB" || list[1] is not Version version)
+            return "";
+
+        return $" - v{version}";
+    });
+
     public static readonly IValueConverter IntToDecimal = new FuncValueConverter<int, decimal?>(
         value => value,
         value => (int)(value ?? 0));

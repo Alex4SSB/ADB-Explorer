@@ -703,11 +703,21 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
             _ => Order(shown, i => i.Name, NameComparer),
         };
 
+        // The selection survives a re-sort or a hidden items change, as the Windows app's filtered view keeps it
+        var selected = SelectedItems.ToHashSet();
         Items.Clear();
         foreach (var item in sorted)
         {
             Items.Add(item);
         }
+
+        foreach (var item in Items.Where(selected.Contains).ToList())
+        {
+            if (!SelectedItems.Contains(item))
+                SelectedItems.Add(item);
+        }
+
+        UpdateStatus();
     }
 
     /// <summary>Folders stay first in either direction.</summary>
@@ -735,9 +745,10 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         if (SelectedDevice is null)
             return;
 
-        // Search results are one crumb naming them, as the Windows app's breadcrumb label
+        // Search results: the device, then a crumb naming them, as the Windows app's breadcrumb
         if (IsSearchMode && SearchOrigin is { } origin)
         {
+            Crumbs.Add(new(SelectedDevice.Name, DrivesLocation));
             Crumbs.Add(new(AdbLocation.ForSearch(SearchQueryText, origin).GetBreadcrumbLabel(SelectedDevice), "", IsPage: true));
             return;
         }

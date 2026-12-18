@@ -6,12 +6,6 @@ public class DiskUsagePollingService(IServiceProvider serviceProvider) : Backgro
 {
     private MainWindowViewModel? _mainWindowVM;
 
-    public static bool ServerUnresponsive =>
-        Data.Settings.PollDevices
-        && DateTime.Now.Subtract(AdbService.LastServerResponse) > AdbExplorerConst.SERVER_RESPONSE_TIMEOUT
-        && !AdbService.IsCommandActive
-        && !SyncTransferTracker.HasRecentActivity(AdbExplorerConst.SERVER_RESPONSE_TIMEOUT);
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         AdbService.CommandActiveChanged += OnCommandActiveChanged;
@@ -25,28 +19,16 @@ public class DiskUsagePollingService(IServiceProvider serviceProvider) : Backgro
 
                 _mainWindowVM ??= serviceProvider.GetRequiredService<MainWindowViewModel>();
 
-                // Pull = device→PC = PC disk write; Push = PC→device = PC disk read
-                var (pullRate, pushRate) = SyncTransferTracker.Snapshot();
+                var sample = AdbActivity.Take();
 
                 App.SafeInvoke(() =>
                 {
-                    _mainWindowVM.ServerUnresponsive = ServerUnresponsive;
-                    _mainWindowVM.LastResponse = $"{Strings.Resources.S_TOOLTIP_UNRESPONSIVE}: {UnitFormatter.ToTime(DateTime.Now.Subtract(AdbService.LastServerResponse).TotalSeconds, digits: 0)}";
-                    
-                    _mainWindowVM.AdbWriteRate = (pullRate is > 0 and < AdbExplorerConst.MAX_DISK_DISPLAY_RATE ? pullRate : 0).BytesToSize(true) + "/s";
-                    _mainWindowVM.AdbReadRate  = (pushRate is > 0 and < AdbExplorerConst.MAX_DISK_DISPLAY_RATE ? pushRate : 0).BytesToSize(true) + "/s";
-
-                    if (ServerUnresponsive)
-                    {
-                        _mainWindowVM.IsAdbWriteActive = false;
-                        _mainWindowVM.IsAdbReadActive  = false;
-                    }
-                    else
-                    {
-                        var isCommandActive = AdbService.IsCommandActive;
-                        _mainWindowVM.IsAdbWriteActive = isCommandActive || (pullRate > AdbExplorerConst.DISK_WRITE_THRESHOLD && pullRate < AdbExplorerConst.MAX_DISK_DISPLAY_RATE);
-                        _mainWindowVM.IsAdbReadActive  = isCommandActive || (pushRate > AdbExplorerConst.DISK_READ_THRESHOLD  && pushRate < AdbExplorerConst.MAX_DISK_DISPLAY_RATE);
-                    }
+                    _mainWindowVM.ServerUnresponsive = sample.ServerUnresponsive;
+                    _mainWindowVM.LastResponse = sample.LastResponse;
+                    _mainWindowVM.AdbWriteRate = sample.WriteRate;
+                    _mainWindowVM.AdbReadRate = sample.ReadRate;
+                    _mainWindowVM.IsAdbWriteActive = sample.IsWriteActive;
+                    _mainWindowVM.IsAdbReadActive = sample.IsReadActive;
                 });
             }
             catch (OperationCanceledException) { }
@@ -58,7 +40,7 @@ public class DiskUsagePollingService(IServiceProvider serviceProvider) : Backgro
         if (isActive)
             AdbService.LastServerResponse = DateTime.Now;
 
-        if (!isActive || ServerUnresponsive)
+        if (!isActive || AdbActivity.ServerUnresponsive)
             return;
 
         _mainWindowVM ??= serviceProvider.GetRequiredService<MainWindowViewModel>();

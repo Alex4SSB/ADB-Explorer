@@ -37,6 +37,7 @@
                     Text="{Binding Value}"
                     TextTrimming="CharacterEllipsis"
                     ToolTip.Tip="{Binding Value}" />
+                <!--  Its text in a TextBlock, which the theme doesn't underline: WPF UI's links underline on hover only (App.axaml)  -->
                 <HyperlinkButton
                     Grid.Column="2"
                     Padding="4,0"
@@ -44,10 +45,11 @@
                     VerticalAlignment="Center"
                     Command="{Binding Action}"
                     CommandParameter="{Binding ActionParameter}"
-                    Content="{Binding ActionText}"
                     FontSize="12"
                     IsVisible="{Binding Action, Converter={x:Static ObjectConverters.IsNotNull}}"
-                    ToolTip.Tip="{Binding ActionTip}" />
+                    ToolTip.Tip="{Binding ActionTip}">
+                    <TextBlock Text="{Binding ActionText}" />
+                </HyperlinkButton>
             </Grid>
         </DataTemplate>
     </UserControl.DataTemplates>
@@ -135,8 +137,9 @@
                     Margin="0,8,0,0"
                     HorizontalAlignment="Center"
                     Command="{Binding OpenThumbnailSettingsCommand}"
-                    Content="{x:Static strings:Resources.S_PREVIEW_THUMBS_SETTINGS}"
-                    FontSize="12" />
+                    FontSize="12">
+                    <TextBlock Text="{x:Static strings:Resources.S_PREVIEW_THUMBS_SETTINGS}" />
+                </HyperlinkButton>
             </StackPanel>
             <c:FileThumbnailView
                 Margin="4"

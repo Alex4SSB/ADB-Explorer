@@ -1,3 +1,4 @@
+using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -30,8 +31,10 @@ public sealed partial class ExplorerPaneViewModel
     public static IReadOnlyList<ThumbnailSize> ViewSizes { get; } =
         [ThumbnailSize.ExtraLarge, ThumbnailSize.Large, ThumbnailSize.Medium, ThumbnailSize.Content, ThumbnailSize.Disabled];
 
-    /// <summary>The drives view and the recycle bin keep their own layouts.</summary>
-    public bool CanChangeViewSize => !IsDrivesView && !IsRecycleBin;
+    /// <summary>The drives view and the recycle bin keep their own layouts; sizes need thumbnails on, as in the Windows app.</summary>
+    public bool CanChangeViewSize => HasViewSize && ThumbnailLoader.IsEnabled;
+
+    private bool HasViewSize => !IsDrivesView && !IsRecycleBin;
 
     partial void OnIsSearchModeChanged(bool value) => ApplyLocationThumbSize();
 
@@ -63,7 +66,7 @@ public sealed partial class ExplorerPaneViewModel
             return;
         }
 
-        if (!CanChangeViewSize)
+        if (!HasViewSize)
         {
             ThumbsSize = ThumbnailSize.Disabled;
             return;

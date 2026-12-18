@@ -7,7 +7,8 @@ public interface IUserPrompts
     /// <returns>The text entered, or null when cancelled.</returns>
     Task<string?> AskTextAsync(string title, string initialText, string confirmText);
 
-    Task<bool> ConfirmAsync(string title, string message, string confirmText);
+    /// <summary>Cancel dismisses it unless <paramref name="closeText"/> names the button, as the notices' Close.</summary>
+    Task<bool> ConfirmAsync(string title, string message, string confirmText, string? closeText = null);
 
     /// <summary>A confirmation with a second choice; no <paramref name="secondaryText"/> shows only the first.</summary>
     Task<PromptChoice> ChooseAsync(string title, string message, string primaryText, string? secondaryText);

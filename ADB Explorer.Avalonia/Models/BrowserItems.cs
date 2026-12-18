@@ -54,6 +54,23 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
         return new(file.FullName, file.FullPath, kind, file.Type, file.Size, file.ModifiedTime) { File = file };
     }
 
+    /// <summary>The name as listed: a file's extension only with Show extensions on, as the Windows app's DisplayName.</summary>
+    public string DisplayName => Package is null ? new FilePath(FullPath, Name, Type).DisplayName : Name;
+
+    /// <summary>The extension a typed name gets back while extensions are hidden, as the Windows app's rename.</summary>
+    public string HiddenExtension
+    {
+        get
+        {
+            if (CoreData.Settings.ShowExtensions || Package is not null)
+                return "";
+
+            var path = new FilePath(FullPath, Name, Type);
+
+            return path.IsRegularFile ? path.Extension : "";
+        }
+    }
+
     /// <summary>An Apps drive row: its name is the app's, its path the package id, its file the installed APK.</summary>
     public static FileItem From(PackageBase package)
     {
@@ -90,12 +107,24 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
     public Control? Icon => FileIcons.For(this);
 
     /// <summary>Sizes show for files only, as in the Windows app.</summary>
-    public string SizeText => Package?.VersionText ?? (Type is AbstractFile.FileType.File && Size is long size ? UnitFormatter.BytesToSize(size) : "");
+    public string SizeText => Package?.VersionText ?? (Type is AbstractFile.FileType.File && Size is long size ? UnitFormatter.BytesToSize(size, true) : "");
 
     /// <summary>The date column; an app's package type, the Windows app's second Apps column.</summary>
     public string ModifiedText => Package is { } package
         ? $"{package.Type}"
         : TabularDateFormatter.Format(Modified, CoreData.Settings.ActualFormatCulture);
+
+    /// <summary>The Content view's "Type: …" line; an app's own line as it is.</summary>
+    public string ContentTypeText => Package is null ? Labeled(Strings.Resources.S_COLUMN_TYPE, TypeName) : TypeName;
+
+    /// <summary>The Content view's "Date modified: …" line; an app's own line as it is.</summary>
+    public string ContentModifiedText => Package is null ? Labeled(Strings.Resources.S_COLUMN_DATE_MODIFIED, ModifiedText) : ModifiedText;
+
+    /// <summary>The Content view's "Size: …" line; an app's own line as it is.</summary>
+    public string ContentSizeText => Package is null ? Labeled(Strings.Resources.S_COLUMN_SIZE, SizeText) : SizeText;
+
+    /// <summary>"Label: value", or nothing without a value, as the Windows app's FormatLabeledValue.</summary>
+    private static string Labeled(string label, string value) => string.IsNullOrEmpty(value) ? "" : $"{label}: {value}";
 
     /// <summary>The Type column in the system's words: shared-mime-info descriptions, and GNOME Files' link wording.</summary>
     public string TypeName => _typeName ??= Package is { } package ? $"{package.Uid}" : GetTypeName();
