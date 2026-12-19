@@ -232,20 +232,31 @@ public partial class MainWindow : INavigationWindow
                 if (!await AdbHelper.CheckAdbVersion() || Data.DevicesObject is null)
                     return;
 
+                // Devices drop while the servers swap, so the app waits under a fog
+                ShowAdbSwitching(true);
                 await Task.Run(AdbService.StopForNewAdb);
                 if (AdbService.IsMdnsDisabledByUser)
                     await Task.Run(() => AdbService.KillAdbServer(restart: true));
                 else
-                    Data.MdnsService.Restart();
+                    await Data.MdnsService.Restart();
             }
             finally
             {
+                ShowAdbSwitching(false);
                 _adbSwitch.Release();
             }
         };
     }
 
     private readonly SemaphoreSlim _adbSwitch = new(1, 1);
+
+    /// <summary>The fog over the window while adb switches; the tabs and the menu are disabled under it too.</summary>
+    private void ShowAdbSwitching(bool show)
+    {
+        AdbSwitchOverlay.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        TabStrip.IsEnabled = !show;
+        TitleMenu.IsEnabled = !show;
+    }
 
     internal void TryCompleteAdbDependentInitialization() =>
         App.SafeInvoke(CompleteAdbDependentInitializationCore);

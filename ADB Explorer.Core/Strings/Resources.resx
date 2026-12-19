@@ -232,11 +232,16 @@
   <data name="S_WSA_PKG_TIP" xml:space="preserve">
     <value>Launch WSA in background</value>
   </data>
+  <data name="S_PUSH_TO" xml:space="preserve">
+    <value>Push to {0}</value>
+    <comment>Push action and push dialog title. {0} is the name of the device folder the items are pushed into</comment>
+  </data>
+  <data name="S_PULL_ITEMS" xml:space="preserve">
+    <value>Pull {0}</value>
+    <comment>Pull action. {0} is the name of the item to pull, or a count such as "3 items"</comment>
+  </data>
   <data name="S_PULL_ACTION" xml:space="preserve">
     <value>Pull</value>
-  </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>Pull (Link Target)</value>
   </data>
   <data name="S_RESTORE_ACTION" xml:space="preserve">
     <value>Restore</value>
@@ -422,18 +427,6 @@ Visible content may be incomplete.</value>
   <data name="S_REPORT_ISSUE" xml:space="preserve">
     <value>Report an Issue</value>
     <comment>Tooltip of the title bar button that opens a new GitHub issue in the browser</comment>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>Select folders to push</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>Select folders to push into {0}</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>Select files to push</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>Select files to push into {0}</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>Clear</value>
@@ -2746,6 +2739,10 @@ The checks attempt to prevent an unsuspecting user from launching a possibly mal
   <data name="S_SETTINGS_ADB_SOURCE" xml:space="preserve">
     <value>ADB is used from:</value>
     <comment>The setting that picks where adb comes from: PATH or a path the user chose</comment>
+  </data>
+  <data name="S_SWITCHING_ADB" xml:space="preserve">
+    <value>Switching ADB…</value>
+    <comment>Shown over the window while the app swaps to another adb, which disconnects the devices</comment>
   </data>
   <data name="S_ADB_SOURCE_PATH" xml:space="preserve">
     <value>Environment PATH</value>

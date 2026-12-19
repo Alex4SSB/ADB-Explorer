@@ -828,6 +828,18 @@ namespace ADB_Explorer.Strings {
             }
         }
         
+        public static string S_PULL_ITEMS {
+            get {
+                return ResourceManager.GetString("S_PULL_ITEMS", resourceCulture);
+            }
+        }
+        
+        public static string S_PUSH_TO {
+            get {
+                return ResourceManager.GetString("S_PUSH_TO", resourceCulture);
+            }
+        }
+        
         /// <summary>
         ///   Looks up a localized string similar to Push.
         /// </summary>
@@ -3390,15 +3402,6 @@ namespace ADB_Explorer.Strings {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Pull (Link Target).
-        /// </summary>
-        public static string S_PULL_ACTION_LINK {
-            get {
-                return ResourceManager.GetString("S_PULL_ACTION_LINK", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Installs APK(s) directly from Windows..
         /// </summary>
         public static string S_PUSH_PACKAGES_INFO {
@@ -3886,42 +3889,6 @@ namespace ADB_Explorer.Strings {
         public static string S_SECONDS_SHORT {
             get {
                 return ResourceManager.GetString("S_SECONDS_SHORT", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Select files to push.
-        /// </summary>
-        public static string S_SELECT_FILE_PUSH {
-            get {
-                return ResourceManager.GetString("S_SELECT_FILE_PUSH", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Select files to push into {0}.
-        /// </summary>
-        public static string S_SELECT_FILE_PUSH_DESTINATION {
-            get {
-                return ResourceManager.GetString("S_SELECT_FILE_PUSH_DESTINATION", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Select folders to push.
-        /// </summary>
-        public static string S_SELECT_FOLDER_PUSH {
-            get {
-                return ResourceManager.GetString("S_SELECT_FOLDER_PUSH", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Select folders to push into {0}.
-        /// </summary>
-        public static string S_SELECT_FOLDER_PUSH_DESTINATION {
-            get {
-                return ResourceManager.GetString("S_SELECT_FOLDER_PUSH_DESTINATION", resourceCulture);
             }
         }
         
@@ -6088,6 +6055,15 @@ namespace ADB_Explorer.Strings {
         public static string S_SETTINGS_ADB_SOURCE {
             get {
                 return ResourceManager.GetString("S_SETTINGS_ADB_SOURCE", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Switching ADB….
+        /// </summary>
+        public static string S_SWITCHING_ADB {
+            get {
+                return ResourceManager.GetString("S_SWITCHING_ADB", resourceCulture);
             }
         }
         

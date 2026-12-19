@@ -228,9 +228,6 @@
   <data name="S_PULL_ACTION" xml:space="preserve">
     <value>הורד</value>
   </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>הורד (את יעד הקישור)</value>
-  </data>
   <data name="S_RESTORE_ACTION" xml:space="preserve">
     <value>שחזר</value>
   </data>
@@ -388,18 +385,6 @@ ADB מסופק כחלק מ Android SDK Platform Tools.
   </data>
   <data name="S_MERGE_OR_REPLACE" xml:space="preserve">
     <value>מזג או החלף</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>בחר תיקיות להעלאה</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>בחר תיקיות להעלאה לתוך {0}</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>בחר קבצים להעלאה</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>בחר קבצים להעלאה לתוך {0}</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>נקה</value>

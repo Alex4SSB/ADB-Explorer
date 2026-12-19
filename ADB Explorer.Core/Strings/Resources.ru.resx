@@ -228,9 +228,6 @@
   <data name="S_PULL_ACTION" xml:space="preserve">
     <value>Вытащить</value>
   </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>Вытащить (Целевую ссылку)</value>
-  </data>
   <data name="S_RESTORE_ACTION" xml:space="preserve">
     <value>Восстановить</value>
   </data>
@@ -376,18 +373,6 @@ ADB доступен как часть Android SDK Platform Tools.
   </data>
   <data name="S_MERGE_OR_REPLACE" xml:space="preserve">
     <value>Объединить или заменить</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>Выберите папки для отправки</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>Выберите папки для отправки в {0}</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>Выберите файлы для отправки</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>Выберите файлы для отправки в {0}</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>Очистить</value>

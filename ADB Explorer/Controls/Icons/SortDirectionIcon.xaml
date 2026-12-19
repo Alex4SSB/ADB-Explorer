@@ -18,15 +18,15 @@
             </Grid.ColumnDefinitions>
             <controls:FluentIcon
                 d:FontSize="14"
-                d:FontWeight="Bold"
-                d:Foreground="#4CC2FF"
-                Icon="ArrowUp">
+                d:Foreground="#4CC2FF">
                 <controls:FluentIcon.Style>
                     <Style BasedOn="{StaticResource GlyphFont}" TargetType="controls:FluentIcon">
                         <Setter Property="FontSize" Value="10" />
+                        <Setter Property="Icon" Value="ArrowSortUp" />
                         <Style.Triggers>
+                            <!--  The filled arrow stands in for the bold glyph the active direction had  -->
                             <DataTrigger Binding="{Binding Direction}" Value="Ascending">
-                                <Setter Property="FontWeight" Value="Bold" />
+                                <Setter Property="Icon" Value="ArrowSortUpFilled" />
                                 <Setter Property="Foreground" Value="{DynamicResource IconAccentBrush}" />
                                 <Setter Property="FontSize" Value="14" />
                             </DataTrigger>
@@ -45,19 +45,15 @@
             </controls:FluentIcon>
             <controls:FluentIcon
                 Grid.Column="1"
-                Margin="-4,0,0,0"
-                d:FontSize="10"
-                Icon="ArrowUp"
-                RenderTransformOrigin="0.5,0.5">
-                <controls:FluentIcon.RenderTransform>
-                    <RotateTransform Angle="180" />
-                </controls:FluentIcon.RenderTransform>
+                Margin="-5,0,0,0"
+                d:FontSize="10">
                 <controls:FluentIcon.Style>
                     <Style BasedOn="{StaticResource GlyphFont}" TargetType="controls:FluentIcon">
                         <Setter Property="FontSize" Value="10" />
+                        <Setter Property="Icon" Value="ArrowSortDown" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Direction}" Value="Descending">
-                                <Setter Property="FontWeight" Value="Bold" />
+                                <Setter Property="Icon" Value="ArrowSortDownFilled" />
                                 <Setter Property="Foreground" Value="{DynamicResource IconAccentBrush}" />
                                 <Setter Property="FontSize" Value="14" />
                             </DataTrigger>

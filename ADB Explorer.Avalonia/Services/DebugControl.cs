@@ -443,7 +443,7 @@ public static class DebugControl
     private static string IconMoving(string key)
     {
         var tip = Strings.Resources.ResourceManager.GetString(key, Strings.Resources.Culture) ?? key;
-        var button = _window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible && Equals(ToolTip.GetTip(b), tip));
+        var button = _window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible && ToolTip.GetTip(b)?.ToString() == tip);
 
         return button?.Content is Control { RenderTransform: not null } ? "moving" : "still";
     }
@@ -453,7 +453,7 @@ public static class DebugControl
         // A string's resource name, so the tests don't depend on the UI language
         var tip = Strings.Resources.ResourceManager.GetString(key, Strings.Resources.Culture) ?? key;
         var button = _window.GetVisualDescendants().OfType<Button>()
-            .FirstOrDefault(b => b.IsEffectivelyVisible && ToolTip.GetTip(b) is string shown && (shown == tip || shown.StartsWith(tip + " (", StringComparison.Ordinal)));
+            .FirstOrDefault(b => b.IsEffectivelyVisible && ToolTip.GetTip(b)?.ToString() is { } shown && (shown == tip || shown.StartsWith(tip + " (", StringComparison.Ordinal)));
         if (button?.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), _window) is not { } point)
             return "error: no button " + tip;
 

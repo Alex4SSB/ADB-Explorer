@@ -96,8 +96,36 @@
     <DataTemplate x:Key="DualActionButtonTemplate">
         <ContentPresenter Content="{Binding IconContent}" />
     </DataTemplate>
+    <!--  An item with accented text (Pull, Push) draws its "{0}" in the accent color; others stay a plain TextBlock.  -->
     <DataTemplate x:Key="SubMenuTemplate">
-        <TextBlock Text="{Binding}" TextOptions.TextFormattingMode="Display" />
+        <Grid>
+            <TextBlock Text="{Binding}" TextOptions.TextFormattingMode="Display">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding (helpers:StyleHelper.AccentRanges), RelativeSource={RelativeSource Self}, Converter={StaticResource NullToBooleanConverter}}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <emoji:TextBlock
+                ForegroundRanges="{Binding (helpers:StyleHelper.AccentRanges), RelativeSource={RelativeSource Self}}"
+                RangeForeground="{DynamicResource AccentFillColorDefaultBrush}"
+                Text="{Binding}"
+                TextOptions.TextFormattingMode="Display">
+                <emoji:TextBlock.Style>
+                    <Style TargetType="emoji:TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding (helpers:StyleHelper.AccentRanges), RelativeSource={RelativeSource Self}}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </emoji:TextBlock.Style>
+            </emoji:TextBlock>
+        </Grid>
     </DataTemplate>
     <DataTemplate x:Key="SubMenuSeparatorTemplate">
         <Separator Margin="5,3" Background="{DynamicResource SeparatorForeground}" />
@@ -111,6 +139,16 @@
         SeparatorTemplate="{StaticResource MenuSeparatorTemplate}"
         SubMenuSeparatorTemplate="{StaticResource SubMenuSeparatorTemplate}"
         SubMenuTemplate="{StaticResource SubMenuTemplate}" />
+    <!--  A toolbar action's tooltip with its "{0}" accented, the reverse of the drag tooltip.  -->
+    <ToolTip
+        x:Key="AccentedActionTooltip"
+        x:Shared="False"
+        Style="{StaticResource FluentTooltipStyle}">
+        <emoji:TextBlock
+            ForegroundRanges="{Binding Action.AccentRanges}"
+            RangeForeground="{DynamicResource AccentFillColorDefaultBrush}"
+            Text="{Binding Tooltip}" />
+    </ToolTip>
     <Style
         x:Key="ActionMenuItemStyle"
         BasedOn="{StaticResource AdbMenuItemHoverStyle}"
@@ -143,6 +181,11 @@
         <Setter Property="helpers:StyleHelper.AnimateOnClick" Value="{Binding AnimateOnClick}" />
         <Setter Property="helpers:StyleHelper.ActivateAnimation" Value="{Binding ActivateAnimation}" />
         <Setter Property="helpers:StyleHelper.MirrorContentInRTL" Value="{Binding MirrorInRTL}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Action.HasAccent}" Value="True">
+                <Setter Property="ToolTip" Value="{DynamicResource AccentedActionTooltip}" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
     <Style
         x:Key="CompoundIconMenuStyle"
@@ -250,6 +293,7 @@
         TargetType="controls:AdbMenuItem">
         <Setter Property="Header" Value="{Binding Action.DisplayName}" />
         <Setter Property="InputGestureText" Value="{Binding Action.GestureString}" />
+        <Setter Property="helpers:StyleHelper.AccentRanges" Value="{Binding Action.AccentRanges}" />
         <Setter Property="Icon" Value="{Binding IconContent}" />
         <Setter Property="ToolTip" Value="{StaticResource SubMenuInfoTooltip}" />
         <Style.Triggers>

@@ -29,4 +29,14 @@ public static class DisplayNames
             names.TryAdd((deviceId, item.Key), AbstractDrive.GetDriveDisplayName(item.Value));
         }
     }
+
+    /// <summary>The name a drive shows for <paramref name="path"/>, else its folder name.</summary>
+    public static string Of(string path, string? deviceId)
+    {
+        var trimmed = path.Length > 1 ? path.TrimEnd('/') : path;
+        if (CoreData.CurrentDisplayNames.TryGetValue((deviceId, trimmed), out var name))
+            return name;
+
+        return ViewModels.NavigationTreeNode.FolderDisplayName(trimmed, deviceId);
+    }
 }

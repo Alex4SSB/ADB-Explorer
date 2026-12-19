@@ -139,11 +139,19 @@ public partial class App : Application
         // Started once; after a path change the old adb's server gives way to the new one's, and mDNS is checked again
         if (Interlocked.Exchange(ref _adbStarted, 1) == 1)
         {
-            AdbService.StopForNewAdb();
-            if (!UsesMdns)
-                AdbService.KillAdbServer(restart: true);
-            else
-                Dispatcher.UIThread.Post(mdns.Restart);
+            Dispatcher.UIThread.Post(() => viewModel.IsSwitchingAdb = true);
+            try
+            {
+                AdbService.StopForNewAdb();
+                if (!UsesMdns)
+                    AdbService.KillAdbServer(restart: true);
+                else
+                    mdns.Restart().Wait(cancellationToken);
+            }
+            finally
+            {
+                Dispatcher.UIThread.Post(() => viewModel.IsSwitchingAdb = false);
+            }
 
             return;
         }

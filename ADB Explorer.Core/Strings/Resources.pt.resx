@@ -228,9 +228,6 @@
   <data name="S_PULL_ACTION" xml:space="preserve">
     <value>Transferir</value>
   </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>Transferir (Associar Dispositivo Alvo)</value>
-  </data>
   <data name="S_RESTORE_ACTION" xml:space="preserve">
     <value>Restaurar</value>
   </data>
@@ -380,18 +377,6 @@ O conteúdo visível pode estar incompleto.</value>
   </data>
   <data name="S_MERGE_OR_REPLACE" xml:space="preserve">
     <value>Juntar ou Substituir</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>Selecione as pastas para carregar</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>Selecione as pastas para carregar para {0}</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>Selecione os ficheiros para carregar</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>Selecione os ficheiros para carregar para {0}</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>Limpar</value>

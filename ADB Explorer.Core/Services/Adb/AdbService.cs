@@ -497,6 +497,9 @@ public partial class AdbService
 
     public static void VerifyAdbVersion(string adbPath)
     {
+        // A failed check leaves no version, so the settings don't show the previous adb's
+        AdbState.Current.Version = null;
+
         if (string.IsNullOrEmpty(adbPath))
         {
             AdbState.Current.Status = AdbStatus.NotFound;

@@ -41,13 +41,12 @@ public static class ExplorerIcons
         };
     }
 
-    /// <summary>The Windows app's SortDirectionIcon: an up and a down arrow, the active one larger, bold and accented.</summary>
+    /// <summary>The Windows app's SortDirectionIcon: an up and a down arrow, the active one larger, filled and accented.</summary>
     public static Control SortDirection(bool descending)
     {
-        var up = Arrow(active: !descending);
-        var down = Arrow(active: descending);
-        down.Margin = new Thickness(-4, 0, 0, 0);
-        down.RenderTransform = new RotateTransform(180);
+        var up = Arrow(descending ? AppIcon.ArrowSortUp : AppIcon.ArrowSortUpFilled, active: !descending);
+        var down = Arrow(descending ? AppIcon.ArrowSortDownFilled : AppIcon.ArrowSortDown, active: descending);
+        down.Margin = new Thickness(-5, 0, 0, 0);
         Grid.SetColumn(down, 1);
 
         // Two equal columns with centered arrows, as the WPF Grid lays them out
@@ -59,10 +58,10 @@ public static class ExplorerIcons
         };
     }
 
-    private static AppIconView Arrow(bool active)
+    // The active arrow is the filled icon, which stands in for the bold glyph it once was
+    private static AppIconView Arrow(AppIcon icon, bool active)
     {
-        // No IsBold: WPF's FluentIcon draws paths and ignores FontWeight
-        var arrow = new AppIconView { Icon = AppIcon.ArrowUp, Size = active ? 14 : 10, HorizontalAlignment = HorizontalAlignment.Center };
+        var arrow = new AppIconView { Icon = icon, Size = active ? 14 : 10, HorizontalAlignment = HorizontalAlignment.Center };
         if (active)
             arrow.Classes.Add("accentGlyph");
 

@@ -39,6 +39,13 @@ public partial class AdbState : ObservableObject
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
+        // Checks run off the UI thread, and the settings' ADB title missed changes raised there
+        if (PlatformServices.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+        {
+            dispatcher.Post(() => OnPropertyChanged(e));
+            return;
+        }
+
         base.OnPropertyChanged(e);
         if (e.PropertyName == nameof(Version))
             OnPropertyChanged(nameof(VersionString));

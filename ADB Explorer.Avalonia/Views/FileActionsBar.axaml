@@ -40,6 +40,7 @@
         Orientation="Horizontal">
         <!--  Transfers  -->
         <Button
+            x:Name="PullButton"
             Classes="toolItem"
             Command="{Binding Pane.PullCommand}"
             ToolTip.Tip="{x:Static strings:Resources.S_PULL_ACTION}">
@@ -53,6 +54,7 @@
         </Button>
         <!--  Push, New and Rename are hidden in search results, as the Windows app's IsPushMenuVisible and IsNewMenuVisible  -->
         <Button
+            x:Name="PushButton"
             Classes="toolItem"
             IsEnabled="{Binding Pane.Actions.PushEnabled}"
             IsVisible="{Binding !Pane.IsSearchMode}"

@@ -117,7 +117,9 @@ public partial class DevicesHelpViewModel : ObservableObject
     private void UpdateTip(List<LogicalDeviceViewModel> devices)
     {
         Tip = null;
-        if (!Data.Settings.ShowTips)
+
+        // With no phone, the setup notice is the only one
+        if (!Data.Settings.ShowTips || ShowsSetupCard)
             return;
 
         var single = SingleConnectionDevice(devices);

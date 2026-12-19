@@ -1,3 +1,5 @@
+using ADB_Explorer.Helpers;
+using ADB_Explorer.ViewModels;
 using static ADB_Explorer.Models.AbstractFile;
 
 namespace ADB_Explorer.Services;
@@ -136,14 +138,45 @@ public static class FileActionRules
         actions.RestoreEnabled = false;
     }
 
+    /// <summary>"Push to {folder}": the single selected folder, else the listed one.</summary>
+    public static string PushDescription(FileActionContext c)
+    {
+        string? target;
+        if (c.IsSelectedPasteTarget && c.SelectedItem is { } item)
+            target = DisplayNames.Of(item.FullPath, c.DeviceId);
+        else if (c.ListingPath is { } listing)
+            target = DisplayNames.Of(listing, c.DeviceId);
+        else
+            target = null;
+
+        if (string.IsNullOrEmpty(target))
+            return Strings.Resources.S_BUTTON_PUSH;
+
+        return string.Format(Strings.Resources.S_PUSH_TO, target);
+    }
+
+    /// <summary>"Pull {item}", or "Pull {n} items" for several.</summary>
+    public static string PullDescription(FileActionContext c)
+    {
+        string what;
+        if (c.SelectedItem is { } item)
+            what = DisplayNames.Of(item.FullPath, c.DeviceId);
+        else if (c.Selection.Count > 1)
+            what = Strings.Plurals.Items(c.Selection.Count);
+        else
+            return Strings.Resources.S_PULL_ACTION;
+
+        return string.Format(Strings.Resources.S_PULL_ITEMS, what);
+    }
+
     /// <summary>Pull, rename, cut, copy and links. Name checks the app ran before (illegal on Windows, conflicting) block pull.</summary>
     public static void ApplyTransfers(FileActionContext c, FileActionsEnableBase actions)
     {
         var selectedItem = c.SelectedItem;
 
-        actions.PullDescription.Value = c.IsFollowLinkEnabled
-            ? Strings.Resources.S_PULL_ACTION_LINK
-            : Strings.Resources.S_PULL_ACTION;
+        actions.PullDescription.Value = PullDescription(c);
+
+        actions.PushDescription.Value = PushDescription(c);
 
         // Pull from archive extracts selected members to /data/local/tmp then pulls.
         if (c.IsAppDrive)

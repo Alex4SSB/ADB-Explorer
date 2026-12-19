@@ -228,9 +228,6 @@
   <data name="S_PULL_ACTION" xml:space="preserve">
     <value>Çek</value>
   </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>Çek (Bağlantı Hedefi)</value>
-  </data>
   <data name="S_RESTORE_ACTION" xml:space="preserve">
     <value>Geri Yükle</value>
   </data>
@@ -357,18 +354,6 @@ Görünen içerik eksik olabilir.</value>
   </data>
   <data name="S_MERGE_OR_REPLACE" xml:space="preserve">
     <value>Birleştir veya Değiştir</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>Göndermek için klasörleri seçin</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>{0} içine aktarılacak klasörleri seçin</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>Gönderilecek dosyaları seçin</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>{0} içine aktarılacak dosyaları seçin</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>Temizle</value>

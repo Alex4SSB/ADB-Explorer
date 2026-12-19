@@ -92,6 +92,10 @@ public class NewUserHelpUiTests
     [TestCleanup]
     public void CloseDialog()
     {
+        // Skipped tests never started the app
+        if (_app is null)
+            return;
+
         App.Send("help close");
         App.SendUntil("dialog", r => r == "none", DialogTimeout);
     }

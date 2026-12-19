@@ -375,6 +375,14 @@ public partial class FileActionsEnableBase : ObservableObject
 
     public ObservableProperty<string> PullDescription = new();
 
+    public ObservableProperty<string> PushDescription = new() { Value = Strings.Resources.S_BUTTON_PUSH };
+
+    /// <summary>The context menu's pull text: that of the list it was opened on (a tree node or drive, too).</summary>
+    public ObservableProperty<string> ContextPullDescription = new() { Value = Strings.Resources.S_PULL_ACTION };
+
+    /// <summary>The context menu's push text, from the same list as <see cref="ContextPullDescription"/>.</summary>
+    public ObservableProperty<string> ContextPushDescription = new() { Value = Strings.Resources.S_BUTTON_PUSH };
+
     public ObservableProperty<string> NavRefreshDescription = new() { Value = Strings.Resources.S_MENU_REFRESH };
 
     #endregion

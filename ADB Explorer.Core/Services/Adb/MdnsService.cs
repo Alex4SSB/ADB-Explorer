@@ -83,7 +83,7 @@ public class MdnsService : ObservableObject
     }
 
     /// <summary>Stops adb's server off the UI thread (it can take seconds), then checks mDNS again on the new one.</summary>
-    public void Restart() => Task.Run(() =>
+    public Task Restart() => Task.Run(() =>
     {
         AdbService.KillAdbServer();
         if (AdbState.Current.Status is not AdbStatus.Valid)

@@ -228,9 +228,6 @@
   <data name="S_PULL_ACTION" xml:space="preserve">
     <value>デバイスから受信</value>
   </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>デバイスから受信(リンク先)</value>
-  </data>
   <data name="S_RESTORE_ACTION" xml:space="preserve">
     <value>復元</value>
   </data>
@@ -357,18 +354,6 @@ ADBはAndroid SDK Platform Toolsの一部として提供されています。
   </data>
   <data name="S_MERGE_OR_REPLACE" xml:space="preserve">
     <value>マージまたは置換</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>送信するフォルダを選択</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>{0} に送信するフォルダを選択</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>送信するファイルを送信</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>{0} に送信するファイルを選択</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>クリア</value>

@@ -32,7 +32,8 @@ public static class FileContextMenu
     /// <summary>An item that opens a dialog first ends in "…".</summary>
     private static string Dialog(string header, bool opensDialog = true) => opensDialog ? $"{header}…" : header;
 
-    private sealed record Entry(string Header, Control? Icon, Action? Run, string? Gesture = null, IReadOnlyList<object>? Children = null, bool IsChecked = false);
+    /// <param name="AccentFormat">The format <paramref name="Header"/> is made from, whose "{0}" is accented.</param>
+    private sealed record Entry(string Header, Control? Icon, Action? Run, string? Gesture = null, IReadOnlyList<object>? Children = null, bool IsChecked = false, string? AccentFormat = null);
 
     /// <param name="isTreeMenu">The tree's menu shows no shortcuts and no empty placeholder, as in the Windows app.</param>
     public static void Fill(MenuFlyout flyout, MainViewModel vm, bool isTreeMenu = false)
@@ -161,24 +162,22 @@ public static class FileContextMenu
 
     private static List<Entry> Transfers(MainViewModel vm)
     {
-        if (vm.Pane.ActionItems.Count > 0)
+        // Filled while the menu's target is the action scope, so a tree node's menu names that node
+        var actions = vm.Pane.Actions;
+        List<Entry> entries = [];
+        if (vm.Pane.ActionItems.Count > 0 && actions.PullEnabled)
+            entries.Add(new(Dialog(actions.PullDescription.Value), TransferIcon(pull: true), () => vm.Pane.PullCommand.Execute(null), "Alt+C", AccentFormat: R.S_PULL_ITEMS));
+
+        if (actions.ContextPushEnabled)
         {
-            return vm.Pane.Actions.PullEnabled
-                ? [new(Dialog(R.S_PULL_ACTION), TransferIcon(pull: true), () => vm.Pane.PullCommand.Execute(null), "Alt+C")]
-                : [];
-        }
-
-        if (!vm.Pane.Actions.ContextPushEnabled)
-            return [];
-
-        return
-        [
-            new(R.S_BUTTON_PUSH, TransferIcon(pull: false), null, Children:
+            entries.Add(new(actions.PushDescription.Value, TransferIcon(pull: false), null, Children:
             [
                 new Entry(Dialog(R.S_MENU_FOLDERS), AppIcon(Ic.Folder), () => vm.Pane.PushFoldersCommand.Execute(null)),
                 new Entry(Dialog(R.S_MENU_FILES), AppIcon(Ic.Document), () => vm.Pane.PushFilesCommand.Execute(null), "Alt+V"),
-            ]),
-        ];
+            ], AccentFormat: R.S_PUSH_TO));
+        }
+
+        return entries;
     }
 
     private static List<Entry> New(MainViewModel vm)
@@ -346,7 +345,8 @@ public static class FileContextMenu
 
     private static MenuItem Item(Entry entry)
     {
-        var item = new MenuItem { Header = entry.Header, Icon = entry.Icon };
+        object header = entry.AccentFormat is null ? entry.Header : new AccentedText(entry.Header, entry.AccentFormat);
+        var item = new MenuItem { Header = header, Icon = entry.Icon };
         if (entry.Icon?.Classes.Contains(WideIcon) is true)
             item.Classes.Add(WideIcon);
 

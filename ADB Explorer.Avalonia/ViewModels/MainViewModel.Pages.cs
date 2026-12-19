@@ -262,6 +262,10 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     public partial bool IsNavigationEnabled { get; set; } = true;
 
+    /// <summary>While adb's server swaps for another adb's; devices drop meanwhile, so the window waits under a fog.</summary>
+    [ObservableProperty]
+    public partial bool IsSwitchingAdb { get; set; }
+
     /// <summary>As the Windows app: without a usable adb only Settings shows, open on Working Directories.</summary>
     public void ApplyAdbStatus()
     {

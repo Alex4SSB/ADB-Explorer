@@ -330,4 +330,16 @@ public enum AppIcon
 
     /// <summary>Desktop Off (replaces Segoe U+F71D).</summary>
     DesktopOff,
+
+    /// <summary>Arrow Sort Up, the sort direction icon's narrow up arrow.</summary>
+    ArrowSortUp,
+
+    /// <summary>Arrow Sort Up filled, the active sort direction.</summary>
+    ArrowSortUpFilled,
+
+    /// <summary>Arrow Sort Down, the sort direction icon's narrow down arrow.</summary>
+    ArrowSortDown,
+
+    /// <summary>Arrow Sort Down filled, the active sort direction.</summary>
+    ArrowSortDownFilled,
 }

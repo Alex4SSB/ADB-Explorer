@@ -228,9 +228,6 @@
   <data name="S_PULL_ACTION" xml:space="preserve">
     <value>இழு</value>
   </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>இழு (இணைப்பு இலக்கு)</value>
-  </data>
   <data name="S_RESTORE_ACTION" xml:space="preserve">
     <value>மீட்டமை</value>
   </data>
@@ -376,18 +373,6 @@ SDK இயங்குதளக் கருவிகளைப் பதிவ�
   </data>
   <data name="S_MERGE_OR_REPLACE" xml:space="preserve">
     <value>ஒன்றிணைக்கவும் அல்லது மாற்றவும்</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>தள்ளுவதற்கு கோப்புறைகளைத் தேர்ந்தெடுக்கவும்</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>{0} இல் தள்ள கோப்புறைகளைத் தேர்ந்தெடுக்கவும்</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>தள்ள கோப்புகளைத் தேர்ந்தெடுக்கவும்</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>{0} இல் தள்ள கோப்புகளைத் தேர்ந்தெடுக்கவும்</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>தெளிவு</value>

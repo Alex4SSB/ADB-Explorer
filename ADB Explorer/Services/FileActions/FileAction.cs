@@ -145,26 +145,34 @@ public static class AppActions
             clearClipboard: true)
         {
             OpensDialog = () => true,
+            AccentFormat = Strings.Resources.S_PULL_ITEMS,
         },
         new(FileActionType.ContextPull,
             () => Actions.PullEnabled,
             () => FileActionLogic.PullFiles(),
-            Data.FileActions.PullDescription,
+            Data.FileActions.ContextPullDescription,
             new(Key.C, ModifierKeys.Alt),
             clearClipboard: true)
         {
             OpensDialog = () => true,
+            AccentFormat = Strings.Resources.S_PULL_ITEMS,
         },
         new(FileActionType.Push,
             () => Explorer.PushEnabled,
             () => { },
-            Strings.Resources.S_BUTTON_PUSH,
-            clearClipboard: true),
+            Data.FileActions.PushDescription,
+            clearClipboard: true)
+        {
+            AccentFormat = Strings.Resources.S_PUSH_TO,
+        },
         new(FileActionType.ContextPush,
             () => Actions.ContextPushEnabled,
             () => { },
-            Strings.Resources.S_BUTTON_PUSH,
-            clearClipboard: true),
+            Data.FileActions.ContextPushDescription,
+            clearClipboard: true)
+        {
+            AccentFormat = Strings.Resources.S_PUSH_TO,
+        },
         new(FileActionType.PushFolders,
             () => Explorer.PushFilesFoldersEnabled,
             () => RunOnExplorer(() => FileActionLogic.PushItems(true, false)),
@@ -753,6 +761,15 @@ public class FileAction : ObservableObject
     /// <summary>Menu and tooltip text: the description, with "…" when the action opens a dialog.</summary>
     public string DisplayName => OpensDialog?.Invoke() is true ? $"{Description}…" : Description;
 
+    /// <summary>The format <see cref="Description"/> is made from, whose "{0}" is accented.</summary>
+    public string? AccentFormat { get; init; }
+
+    public bool HasAccent => AccentFormat is not null;
+
+    /// <summary>The accented part of <see cref="DisplayName"/>; the trailing "…" doesn't move it.</summary>
+    public IEnumerable<(int Start, int Length)>? AccentRanges
+        => InsertRange.Of(AccentFormat, Description) is { } range ? [range] : null;
+
     public bool UseForGesture { get; }
 
     /// <summary>Additional shortcuts for the same command; listed in the tooltip.</summary>
@@ -827,6 +844,7 @@ public class FileAction : ObservableObject
             Description = e.NewValue;
             OnPropertyChanged(nameof(Description));
             OnPropertyChanged(nameof(DisplayName));
+            OnPropertyChanged(nameof(AccentRanges));
         };
     }
 

@@ -175,9 +175,6 @@
   <data name="S_LS_ERROR_TITLE" xml:space="preserve">
     <value>Eroare la listarea directorului</value>
   </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>Descarcă (ținta legăturii)</value>
-  </data>
   <data name="S_WIN_ROOT_ILLEGAL_TITLE" xml:space="preserve">
     <value>Descarcă la rădăcina unității Windows</value>
   </data>
@@ -329,18 +326,6 @@ Conținutul afișat poate fi incomplet.</value>
   </data>
   <data name="S_MERGE_OR_REPLACE" xml:space="preserve">
     <value>Fuzionează sau înlocuiește</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>Selectează dosarele de încărcat</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>Selectează dosarele de încărcat în {0}</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>Selectează fișierele de încărcat în {0}</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>Selectează fișierele de încărcat</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>Curăță</value>

@@ -9,29 +9,19 @@ internal static partial class FileActionLogic
     {
         Data.RaiseFocusNavigationBox(false);
 
-        string targetPath, targetName = "";
-        string title = "";
+        string targetPath;
         var deviceId = ActionDevice?.ID ?? "";
         if (isContextMenu && Data.SelectedFiles.Count() == 1)
         {
             var selected = Data.SelectedFiles.First();
             var path = selected.IsLink ? selected.LinkTarget : selected.FullPath;
             targetPath = ArchiveHelper.ResolvePasteTargetPath(path, deviceId);
-            targetName = selected.FullName;
-
-            title = isFolderPicker
-                ? Strings.Resources.S_SELECT_FOLDER_PUSH_DESTINATION
-                : Strings.Resources.S_SELECT_FILE_PUSH_DESTINATION;
         }
         else
-        {
             targetPath = GetUiPasteTargetPath();
 
-            title = isFolderPicker
-                ? Strings.Resources.S_SELECT_FOLDER_PUSH
-                : Strings.Resources.S_SELECT_FILE_PUSH;
-        }
-        
+        var title = string.Format(Strings.Resources.S_PUSH_TO, DisplayNames.Of(targetPath, deviceId));
+
         var dialog = new CommonOpenFileDialog()
         {
             IsFolderPicker = isFolderPicker,

@@ -84,7 +84,7 @@
                         Orientation="Horizontal"
                         Spacing="12" />
                     <!--  The tab strip moves here on Linux (MainWindow.HeaderBar), as the Windows app's tabs sit in its title bar  -->
-                    <Panel x:Name="HeaderTabsHost" Grid.Column="1" />
+                    <Panel x:Name="HeaderTabsHost" Grid.Column="1" IsEnabled="{Binding !IsSwitchingAdb}" />
                     <TextBlock
                         x:Name="HeaderTitle"
                         Grid.Column="0"
@@ -95,7 +95,7 @@
                         IsHitTestVisible="False"
                         Text="{Binding $parent[Window].Title}" />
                     <!--  As the Windows app's title bar menu, left of the window buttons  -->
-                    <views:TitleBarMenu Grid.Column="2" Margin="0,0,4,0" />
+                    <views:TitleBarMenu Grid.Column="2" Margin="0,0,4,0" IsEnabled="{Binding !IsSwitchingAdb}" />
                     <StackPanel
                         x:Name="HeaderRightButtons"
                         Grid.Column="3"
@@ -758,6 +758,30 @@
                 </DockPanel>
             </Grid>
         </DockPanel>
+
+        <!--  While adb switches, fogs the window below the header bar, whose window buttons stay usable  -->
+        <Grid IsVisible="{Binding IsSwitchingAdb}" RowDefinitions="Auto,*">
+            <Panel Height="{Binding #HeaderBar.Bounds.Height}" IsVisible="{Binding #HeaderBar.IsVisible}" />
+            <Panel Grid.Row="1" Background="#4D000000">
+                <Border
+                    Padding="24,16"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource AppContentBackground}"
+                    BorderBrush="{DynamicResource AppDividerBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <c:ProgressRing
+                            Width="20"
+                            Height="20"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource AccentFillColorDefaultBrush}" />
+                        <TextBlock VerticalAlignment="Center" Text="{x:Static strings:Resources.S_SWITCHING_ADB}" />
+                    </StackPanel>
+                </Border>
+            </Panel>
+        </Grid>
 
         <!--  Edges to resize the window by, where the app draws its own frame  -->
         <Panel x:Name="ResizeGrips" IsVisible="False" />

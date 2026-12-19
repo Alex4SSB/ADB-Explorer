@@ -228,9 +228,6 @@
   <data name="S_PULL_ACTION" xml:space="preserve">
     <value>Baixar</value>
   </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>Baixar (destino do link)</value>
-  </data>
   <data name="S_RESTORE_ACTION" xml:space="preserve">
     <value>Restaurar</value>
   </data>
@@ -376,18 +373,6 @@ O conteúdo visível pode estar incompleto.</value>
   </data>
   <data name="S_MERGE_OR_REPLACE" xml:space="preserve">
     <value>Mesclar ou Substituir</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>Selecionar pastas para empurrar (Enviar)</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>Selecionar pastas para empurrar (Enviar) em {0}</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>Selecionar arquivos para empurrar (Enviar)</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>Selecionar arquivos para empurrar (Enviar) em {0}</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>Limpar</value>

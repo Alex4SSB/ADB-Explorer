@@ -93,6 +93,20 @@ public static class StyleHelper
             typeof(StyleHelper),
             null);
 
+    public static IEnumerable<(int Start, int Length)>? GetAccentRanges(DependencyObject element) =>
+        (IEnumerable<(int Start, int Length)>?)element.GetValue(AccentRangesProperty);
+
+    public static void SetAccentRanges(DependencyObject element, IEnumerable<(int Start, int Length)>? value) =>
+        element.SetValue(AccentRangesProperty, value);
+
+    /// <summary>The accented parts of a menu item's text, set on the item and read by its header template.</summary>
+    public static readonly DependencyProperty AccentRangesProperty =
+        DependencyProperty.RegisterAttached(
+            "AccentRanges",
+            typeof(IEnumerable<(int Start, int Length)>),
+            typeof(StyleHelper),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));
+
     public static bool GetIsMenuHighlighted(UIElement control) =>
         (bool)control.GetValue(IsMenuHighlightedProperty);
 

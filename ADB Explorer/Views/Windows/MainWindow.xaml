@@ -8,6 +8,7 @@
     xmlns:local="clr-namespace:ADB_Explorer.Views.Windows"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="clr-namespace:ADB_Explorer.Models"
+    xmlns:strings="clr-namespace:ADB_Explorer.Strings;assembly=ADB_Explorer.Core"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="{Binding ViewModel.ApplicationTitle, Mode=OneWay}"
     MinWidth="950"
@@ -657,6 +658,35 @@
             DragOver="TabReorderOverlay_DragOver"
             Drop="TabReorderOverlay_Drop"
             Visibility="Collapsed" />
+
+        <!--  While adb switches, fogs the window below the title bar, whose caption buttons stay usable.  -->
+        <Grid
+            x:Name="AdbSwitchOverlay"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            Background="{DynamicResource SmokeFillColorDefaultBrush}"
+            Visibility="Collapsed">
+            <Border
+                Padding="24,16"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Orientation="Horizontal">
+                    <ui:ProgressRing
+                        Width="20"
+                        Height="20"
+                        VerticalAlignment="Center"
+                        IsIndeterminate="True" />
+                    <TextBlock
+                        Margin="12,0,0,0"
+                        VerticalAlignment="Center"
+                        Text="{x:Static strings:Resources.S_SWITCHING_ADB}" />
+                </StackPanel>
+            </Border>
+        </Grid>
 
     </Grid>
 </ui:FluentWindow>

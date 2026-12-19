@@ -109,6 +109,8 @@ public static class DebugControl
                 "setting" => DebugSettings.Run(arg),
                 // The new-user help: "help guide [step] [connection]", "help step <step>", "help close", "help tour", "help tip", "help usb"
                 "help" => Help(arg),
+                // The adb in use as checked, and the version the settings' ADB group shows
+                "adb" => $"{AdbState.Current.Status} {AdbState.Current.Version} {AdbState.Current.Path}",
                 _ => $"error: unknown command {command}",
             });
 

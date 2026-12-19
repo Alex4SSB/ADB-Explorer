@@ -23,7 +23,7 @@ public sealed partial class ExplorerPaneViewModel
             return;
 
         List<FileClassBase> items = [.. ActionItems.Select(i => i.File).OfType<FileClassBase>()];
-        if (items.Count == 0 || await Prompts.PickPathAsync(Strings.Resources.S_PULL_ACTION, file: false) is not { } folder)
+        if (items.Count == 0 || await Prompts.PickPathAsync(Actions.PullDescription.Value, file: false) is not { } folder)
             return;
 
         await PullInto(device, items, folder);
@@ -125,12 +125,26 @@ public sealed partial class ExplorerPaneViewModel
         if (Prompts is null || ActionDevice is not { } device)
             return;
 
-        var title = files ? Strings.Resources.S_SELECT_FILE_PUSH : Strings.Resources.S_SELECT_FOLDER_PUSH;
+        // As in the Windows app, a single selected folder is the target, else the open folder
+        string target;
+        IReadOnlyList<FileItem>? listing;
+        if (ActionItems is [{ File.IsDirectory: true } folder])
+        {
+            target = folder.FullPath;
+            listing = null;
+        }
+        else
+        {
+            target = ActionFolder;
+            listing = ActionListing;
+        }
+
+        var title = string.Format(Strings.Resources.S_PUSH_TO, DisplayNames.Of(target, device.ID));
         var paths = await Prompts.PickPathsAsync(title, files);
         if (paths.Count == 0)
             return;
 
-        await PushPaths(device, paths, ActionFolder, ActionListing);
+        await PushPaths(device, paths, target, listing);
     }
 
     /// <summary>Pushes local files or folders into a device folder, asking before replacing items it's known to have.</summary>

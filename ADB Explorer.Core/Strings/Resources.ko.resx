@@ -228,9 +228,6 @@
   <data name="S_PULL_ACTION" xml:space="preserve">
     <value>가져오기</value>
   </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>가져오기 (링크 대상)</value>
-  </data>
   <data name="S_RESTORE_ACTION" xml:space="preserve">
     <value>복원</value>
   </data>
@@ -357,18 +354,6 @@ ADB는 Android SDK 플랫폼 도구에 포함되어 있습니다.
   </data>
   <data name="S_MERGE_OR_REPLACE" xml:space="preserve">
     <value>병합 또는 바꾸기</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>푸시할 폴더 선택</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>{0}에 푸시할 폴더 선택</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>푸시할 파일 선택</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>{0}에 푸시할 파일 선택</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>지우기</value>

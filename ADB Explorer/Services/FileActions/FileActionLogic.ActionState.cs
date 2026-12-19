@@ -319,6 +319,13 @@ internal static partial class FileActionLogic
         FileActionRules.ApplyTransfers(c, actions);
         IsPasteEnabled();
 
+        // The context menu names what it acts on, so a tree node's or drive's menu shows its own text.
+        if (ReferenceEquals(c.List, Data.Active))
+        {
+            Data.FileActions.ContextPullDescription.Value = actions.PullDescription.Value;
+            Data.FileActions.ContextPushDescription.Value = actions.PushDescription.Value;
+        }
+
         // Search results have no folder of their own to link into.
         string? pasteLinkTarget;
         if (!c.HasFileSelection)

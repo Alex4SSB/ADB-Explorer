@@ -28,6 +28,8 @@ public partial class FileActionsBar : UserControl
         InitializeComponent();
         AddGesturesToTips();
         ToolTip.AddToolTipOpeningHandler(DeleteButton, (_, _) => ToolTip.SetTip(DeleteButton, DeleteTip()));
+        ToolTip.AddToolTipOpeningHandler(PullButton, (_, _) => ToolTip.SetTip(PullButton, TransferTip(pull: true)));
+        ToolTip.AddToolTipOpeningHandler(PushButton, (_, _) => ToolTip.SetTip(PushButton, TransferTip(pull: false)));
         ClipToBounds = true;
     }
 
@@ -296,7 +298,7 @@ public partial class FileActionsBar : UserControl
     {
         foreach (var button in this.GetLogicalDescendants().OfType<Control>())
         {
-            if (ToolTip.GetTip(button) is not string tip || ReferenceEquals(button, DeleteButton))
+            if (ToolTip.GetTip(button) is not string tip || button == DeleteButton || button == PullButton || button == PushButton)
                 continue;
 
             var text = OpenDialog.Contains(tip) ? $"{tip}…" : tip;
@@ -305,6 +307,20 @@ public partial class FileActionsBar : UserControl
 
             ToolTip.SetTip(button, text);
         }
+    }
+
+    /// <summary>Names what is pulled, or the folder pushed into, accented.</summary>
+    private AccentedText TransferTip(bool pull)
+    {
+        string tip;
+        if (pull)
+            tip = $"{_pane?.Actions.PullDescription.Value ?? R.S_PULL_ACTION}…";
+        else
+            tip = _pane?.Actions.PushDescription.Value ?? R.S_BUTTON_PUSH;
+
+        var gesture = Gestures[pull ? R.S_PULL_ACTION : R.S_BUTTON_PUSH];
+
+        return new($"{tip} ({gesture})", pull ? R.S_PULL_ITEMS + "… (" + gesture + ")" : R.S_PUSH_TO + " (" + gesture + ")");
     }
 
     /// <summary>Delete asks first only when it skips the recycle bin.</summary>

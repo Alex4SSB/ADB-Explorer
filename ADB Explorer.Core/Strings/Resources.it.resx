@@ -228,9 +228,6 @@
   <data name="S_PULL_ACTION" xml:space="preserve">
     <value>Prendi dal dispositivo (Pull)</value>
   </data>
-  <data name="S_PULL_ACTION_LINK" xml:space="preserve">
-    <value>Prendi dal dispositivo (Pull) l'elemento all'origine del collegamento</value>
-  </data>
   <data name="S_RESTORE_ACTION" xml:space="preserve">
     <value>Ripristina</value>
   </data>
@@ -357,18 +354,6 @@ Il contenuto che vedi potrebbe essere incompleto.</value>
   </data>
   <data name="S_MERGE_OR_REPLACE" xml:space="preserve">
     <value>Unisci o Sostituisci</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH" xml:space="preserve">
-    <value>Seleziona le cartelle da inviare</value>
-  </data>
-  <data name="S_SELECT_FOLDER_PUSH_DESTINATION" xml:space="preserve">
-    <value>Seleziona le cartelle da mettere in {0}</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH" xml:space="preserve">
-    <value>Seleziona i file da inviare</value>
-  </data>
-  <data name="S_SELECT_FILE_PUSH_DESTINATION" xml:space="preserve">
-    <value>Seleziona i file da mettere in {0}</value>
   </data>
   <data name="S_BUTTON_CLEAR" xml:space="preserve">
     <value>Pulisci</value>
