@@ -177,10 +177,21 @@ public class SettingsCatalog
         ];
     }
 
+    /// <summary>Whether a new adb path takes a restart; an app that swaps adb's server at once has none.</summary>
+    protected virtual bool AdbPathNeedsRestart => true;
+
     protected virtual List<AbstractSetting>? WorkDirsGroup() =>
     [
+        new SimpleComboSetting<AppSettingsBase.AdbSourceMode>(() => Settings.AdbSource, R.S_SETTINGS_ADB_SOURCE,
+        [
+            new(AppSettingsBase.AdbSourceMode.EnvironmentPath, R.S_ADB_SOURCE_PATH),
+            new(AppSettingsBase.AdbSourceMode.CustomPath, R.S_ADB_SOURCE_CUSTOM),
+        ]),
         new TextboxSetting(() => Settings.ManualAdbPath, R.S_SETTINGS_OVERRIDE_ADB,
-            commands: Actions(ActionType.ChangeAdbPath, ActionType.ClearAdbPath, ActionType.ResetApp)),
+            visibleProp: AbstractSetting.ExtractPropertyInfo(() => Settings.AdbSource),
+            commands: AdbPathNeedsRestart
+                ? Actions(ActionType.ChangeAdbPath, ActionType.ClearAdbPath, ActionType.ResetApp)
+                : Actions(ActionType.ChangeAdbPath, ActionType.ClearAdbPath)),
         new TextboxSetting(() => Settings.DefaultFolder, R.S_SETTINGS_DEFAULT_FOLDER,
             commands: Actions(ActionType.ChangeDefaultPath, ActionType.ClearDefaultPath)),
     ];

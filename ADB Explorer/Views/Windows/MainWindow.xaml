@@ -638,7 +638,10 @@
                 <controls:ExplorerTabStrip x:Name="TabStrip" Margin="8,10,0,0" />
             </ui:TitleBar.CenterContent>
             <ui:TitleBar.TrailingContent>
-                <controls:TitleBarMenu Margin="0,0,10,0" DataContext="{Binding ViewModel}" />
+                <controls:TitleBarMenu
+                    x:Name="TitleMenu"
+                    Margin="0,0,10,0"
+                    DataContext="{Binding ViewModel}" />
             </ui:TitleBar.TrailingContent>
         </ui:TitleBar>
 

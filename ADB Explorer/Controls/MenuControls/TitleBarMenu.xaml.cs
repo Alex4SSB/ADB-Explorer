@@ -10,6 +10,10 @@ public partial class TitleBarMenu : UserControl
     public static ICommand ReportIssueCommand { get; } = new RelayCommand(() =>
         Network.OpenUrl(Links.ADB_EXPLORER_ISSUES.ToString(), Data.RuntimeSettings.DefaultBrowserPath));
 
+    public static ICommand SetupGuideCommand { get; } = new RelayCommand(() => NewUserHelp.ShowSetupGuide());
+
+    public static ICommand TourCommand { get; } = new RelayCommand(NewUserHelp.StartTour);
+
     public TitleBarMenu()
     {
         InitializeComponent();

@@ -289,22 +289,22 @@
         </DataTemplate>
 
         <DataTemplate x:DataType="core:TextboxSetting">
-            <!--  As the Windows app's: the header on the left, a 250 wide box on the right with its actions above  -->
-            <Grid ColumnDefinitions="Auto,*,Auto">
+            <!--  As the Windows app's: the header on the left, the box with its actions above filling the rest  -->
+            <Grid ColumnDefinitions="Auto,*">
                 <ContentControl Margin="0,0,14,0" Content="{Binding IconContent}" />
-                <TextBlock
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    Text="{Binding Description}"
-                    TextWrapping="Wrap" />
-                <StackPanel Grid.Column="2" Margin="14,0,0,0">
-                    <ItemsControl Classes="actions" ItemsSource="{Binding Commands}" />
-                    <TextBox
-                        Width="250"
-                        IsReadOnly="True"
-                        Text="{Binding Value}"
-                        PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_NOT_SET}" />
-                </StackPanel>
+                <c:HeaderFillPanel Grid.Column="1">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Text="{Binding Description}"
+                        TextWrapping="Wrap" />
+                    <StackPanel>
+                        <ItemsControl Classes="actions" ItemsSource="{Binding Commands}" />
+                        <TextBox
+                            IsReadOnly="True"
+                            Text="{Binding Value}"
+                            PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_NOT_SET}" />
+                    </StackPanel>
+                </c:HeaderFillPanel>
             </Grid>
         </DataTemplate>
 
@@ -508,7 +508,8 @@
                 <ItemsControl
                     IsVisible="{Binding !IsSearching}"
                     ItemTemplate="{StaticResource SettingCard}"
-                    ItemsSource="{Binding GroupCards}">
+                    ItemsSource="{Binding GroupCards}"
+                    c:HeaderFillPanel.Scope="{x:Static helpers:HeaderFillScopes.Group}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="4" />
@@ -519,7 +520,8 @@
                     Margin="0,8,0,0"
                     IsVisible="{Binding IsSearching}"
                     ItemTemplate="{StaticResource SettingCard}"
-                    ItemsSource="{Binding SearchResults}">
+                    ItemsSource="{Binding SearchResults}"
+                    c:HeaderFillPanel.Scope="{x:Static helpers:HeaderFillScopes.Search}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Spacing="4" />

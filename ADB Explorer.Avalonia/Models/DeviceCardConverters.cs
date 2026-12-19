@@ -1,6 +1,7 @@
 ﻿using ADB_Explorer.Models;
 using ADB_Explorer.Models.Icons;
 using ADB_Explorer.Services;
+using ADB_Explorer.AvaloniaUI.ViewModels;
 using Avalonia.Data.Converters;
 
 namespace ADB_Explorer.AvaloniaUI.Models;
@@ -95,18 +96,20 @@ public static class DeviceCardConverters
 
     public static readonly FuncValueConverter<MdnsService.MdnsState, bool> IsMdnsRunning = new(s => s is MdnsService.MdnsState.Running);
 
+    public static readonly FuncValueConverter<MdnsService.MdnsState, bool> IsMdnsUnsupported = new(s => s is MdnsService.MdnsState.Unsupported);
+
     /// <summary>The mDNS card's badge glyph, as the Windows app's: checking, down or running.</summary>
     public static readonly FuncValueConverter<MdnsService.MdnsState, AppIcon> MdnsIcon = new(s => s switch
     {
         MdnsService.MdnsState.Running => AppIcon.Checkmark,
-        MdnsService.MdnsState.NotRunning => AppIcon.Dismiss,
+        MdnsService.MdnsState.NotRunning or MdnsService.MdnsState.Unsupported => AppIcon.Dismiss,
         _ => AppIcon.Question,
     });
 
     public static readonly FuncValueConverter<MdnsService.MdnsState, Avalonia.Media.IBrush> MdnsBrush = new(s => s switch
     {
         MdnsService.MdnsState.Running => SuccessBrush,
-        MdnsService.MdnsState.NotRunning => CriticalBrush,
+        MdnsService.MdnsState.NotRunning or MdnsService.MdnsState.Unsupported => CriticalBrush,
         _ => CautionBrush,
     });
 
@@ -114,8 +117,15 @@ public static class DeviceCardConverters
     {
         MdnsService.MdnsState.Running => Strings.Resources.S_MDNS_ON,
         MdnsService.MdnsState.NotRunning => Strings.Resources.S_SERVER_DOWN,
+        MdnsService.MdnsState.Unsupported => Strings.Resources.S_MDNS_UNSUPPORTED,
         _ => Strings.Resources.S_MDNS_IN_PROGRESS,
     });
+
+    public static readonly FuncValueConverter<PlatformToolsSetupViewModel.StepState, bool> IsStepRunning = new(s => s is PlatformToolsSetupViewModel.StepState.Running);
+
+    public static readonly FuncValueConverter<PlatformToolsSetupViewModel.StepState, bool> IsStepDone = new(s => s is PlatformToolsSetupViewModel.StepState.Done);
+
+    public static readonly FuncValueConverter<PlatformToolsSetupViewModel.StepState, bool> IsStepFailed = new(s => s is PlatformToolsSetupViewModel.StepState.Failed);
 
     public static readonly FuncValueConverter<string?, string> AwaitingResponse = new(time => string.IsNullOrEmpty(time)
         ? ""

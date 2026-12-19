@@ -1865,4 +1865,10 @@ Les caractères non autorisés deviennent leur forme pleine chasse (? devient �
   <data name="S_PREVIEW_THUMBS_SETTINGS" xml:space="preserve">
     <value>Paramètres des miniatures</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>Désactiver mDNS</value>
+  </data>
 </root>

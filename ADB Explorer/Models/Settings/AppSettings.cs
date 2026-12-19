@@ -17,6 +17,22 @@ public partial class AppSettings : AppSettingsBase
     [ObservableProperty]
     public partial bool IsCredentialVaultWritable { get; set; } = true;
 
+    /// <summary>Tips on the Devices page, such as connecting over both USB and Wi-Fi.</summary>
+    [ObservableProperty]
+    public partial bool ShowTips { get; set; } = true;
+
+    /// <summary>Tips the user closed, by <see cref="AppTip"/> name.</summary>
+    [ObservableProperty]
+    public partial List<string> DismissedTips { get; set; } = [];
+
+    /// <summary>The phone setup guide was opened, or offered on a fresh install.</summary>
+    public bool SetupGuideOffered { get; set; }
+
+    /// <summary>A phone has been online at least once, so the user is past setting up.</summary>
+    public bool HasConnectedDevice { get; set; }
+
+    public bool TourShown { get; set; }
+
     /// <summary>
     /// Whether ADB security restrictions are disabled for this session. Defaults to the safe state
     /// (restrictions enabled) and is set only at launch, once the vault load completes.

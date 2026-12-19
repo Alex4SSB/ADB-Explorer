@@ -5,6 +5,7 @@
     xmlns:converters="clr-namespace:ADB_Explorer.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:helpers="clr-namespace:ADB_Explorer.Helpers"
+    xmlns:coreHelpers="clr-namespace:ADB_Explorer.Helpers;assembly=ADB_Explorer.Core"
     xmlns:local="clr-namespace:ADB_Explorer.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="clr-namespace:ADB_Explorer.Models"
@@ -475,8 +476,43 @@
                 </ComboBox>
             </ui:CardControl>
         </DataTemplate>
+        <!--  Wpf.Ui's card, with the header and content in a HeaderFillPanel so the content widens into free space  -->
+        <ControlTemplate x:Key="HeaderFillCardTemplate" TargetType="ui:CardControl">
+            <Border
+                Padding="{TemplateBinding Padding}"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+                <Grid VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ContentControl
+                        x:Name="ControlIcon"
+                        Margin="0,0,14,0"
+                        VerticalAlignment="Center"
+                        Content="{TemplateBinding Icon}"
+                        Focusable="False"
+                        FontSize="24"
+                        Foreground="{TemplateBinding Foreground}"
+                        KeyboardNavigation.IsTabStop="False" />
+                    <local:HeaderFillPanel Grid.Column="1">
+                        <ContentPresenter Content="{TemplateBinding Header}" TextElement.Foreground="{TemplateBinding Foreground}" />
+                        <ContentPresenter Content="{TemplateBinding Content}" TextElement.Foreground="{TemplateBinding Foreground}" />
+                    </local:HeaderFillPanel>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="Icon" Value="{x:Null}">
+                    <Setter TargetName="ControlIcon" Property="Margin" Value="0" />
+                    <Setter TargetName="ControlIcon" Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
         <DataTemplate x:Key="TextboxSettingTemplate" DataType="viewmodels:TextboxSetting">
-            <ui:CardControl Style="{StaticResource SettingsCardHeaderStyle}">
+            <ui:CardControl Style="{StaticResource SettingsCardHeaderStyle}" Template="{StaticResource HeaderFillCardTemplate}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition />
@@ -489,7 +525,7 @@
                         Style="{StaticResource RightHorizontalItemsControlStyle}" />
                     <ui:TextBox
                         Grid.Row="1"
-                        Width="250"
+                        HorizontalAlignment="Stretch"
                         IsReadOnly="True"
                         PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_NOT_SET}"
                         Text="{Binding Value}">
@@ -703,6 +739,7 @@
                     ItemContainerStyle="{StaticResource SettingsContainerStyle}"
                     ItemTemplateSelector="{StaticResource GroupedSettingsTemplateSelector}"
                     ItemsSource="{Binding SortedSettings}"
+                    local:HeaderFillPanel.Scope="{x:Static coreHelpers:HeaderFillScopes.Sorted}"
                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ui:ListView.Style>
                         <Style BasedOn="{StaticResource ListViewStyle}" TargetType="ui:ListView">
@@ -793,6 +830,7 @@
                         ItemContainerStyle="{StaticResource SettingsContainerStyle}"
                         ItemTemplateSelector="{StaticResource GroupedSettingsTemplateSelector}"
                         ItemsSource="{Binding GroupContent}"
+                        local:HeaderFillPanel.Scope="{x:Static coreHelpers:HeaderFillScopes.Group}"
                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
                 </ui:DynamicScrollViewer>
             </Grid>

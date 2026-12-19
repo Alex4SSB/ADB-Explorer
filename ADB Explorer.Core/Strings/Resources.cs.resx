@@ -2047,4 +2047,10 @@ Platí při:
 
 Nepovolené znaky se nahradí svými variantami o plné šířce (? se změní na ？), řídicí znaky svými symboly a stejně tak i tečka nebo mezera na konci názvu. U názvů vyhrazených systémem Windows, jako jsou CON nebo NUL, se první písmeno nahradí variantou o plné šířce.</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>Zakázat mDNS</value>
+  </data>
 </root>

@@ -56,6 +56,89 @@
                 Content="{x:Static strings:Resources.S_RESTART_ADB}"
                 IsVisible="{Binding Mdns.State, Converter={x:Static m:DeviceCardConverters.IsMdnsDown}}" />
 
+            <!--  An adb without mDNS: Google's terms, then numbered steps to get its adb; each checked step needs the ones above  -->
+            <StackPanel
+                Margin="0,8,0,2"
+                x:DataType="vm:PlatformToolsSetupViewModel"
+                DataContext="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).PlatformTools}"
+                IsVisible="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Mdns.State, Converter={x:Static m:DeviceCardConverters.IsMdnsUnsupported}}"
+                Spacing="8">
+                <TextBlock Opacity="0.8" Text="{x:Static strings:Resources.S_MDNS_UNSUPPORTED_INFO}" TextWrapping="Wrap" />
+                <StackPanel>
+                    <TextBlock Text="{x:Static strings:Resources.S_PLATFORM_TOOLS_TERMS}" TextWrapping="Wrap" />
+                    <HyperlinkButton Padding="0,2" Command="{Binding OpenTermsCommand}">
+                        <TextBlock Text="{x:Static strings:Resources.S_PLATFORM_TOOLS_TERMS_LINK}" />
+                    </HyperlinkButton>
+                </StackPanel>
+                <!--  Only the agreement, or turning mDNS off, until it's checked; then the steps and their buttons take its place  -->
+                <CheckBox
+                    Content="{x:Static strings:Resources.S_PLATFORM_TOOLS_AGREE}"
+                    IsChecked="{Binding Agreed}"
+                    IsVisible="{Binding !Agreed}" />
+                <Button
+                    HorizontalAlignment="Center"
+                    Command="{Binding DisableMdnsCommand}"
+                    Content="{x:Static strings:Resources.S_DISABLE_MDNS}"
+                    IsVisible="{Binding !Agreed}" />
+
+                <ItemsControl IsVisible="{Binding Agreed}" ItemsSource="{Binding Steps}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PlatformToolsSetupViewModel+Step">
+                            <StackPanel Margin="0,2">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <CheckBox
+                                        IsChecked="{Binding IsChecked}"
+                                        IsEnabled="{Binding $parent[ItemsControl].((vm:PlatformToolsSetupViewModel)DataContext).CanEditSteps}">
+                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                    </CheckBox>
+                                    <c:AppIconView
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                                        Icon="Checkmark"
+                                        IsVisible="{Binding State, Converter={x:Static m:DeviceCardConverters.IsStepDone}}"
+                                        Size="14" />
+                                    <c:AppIconView
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                        Icon="Dismiss"
+                                        IsVisible="{Binding State, Converter={x:Static m:DeviceCardConverters.IsStepFailed}}"
+                                        Size="14" />
+                                </Grid>
+                                <ProgressBar
+                                    Margin="28,4,0,0"
+                                    IsVisible="{Binding State, Converter={x:Static m:DeviceCardConverters.IsStepRunning}}"
+                                    Maximum="100"
+                                    Value="{Binding Progress}" />
+                                <TextBlock
+                                    Margin="28,2,0,0"
+                                    FontSize="12"
+                                    IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                    Opacity="0.7"
+                                    Text="{Binding Detail}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <StackPanel
+                    HorizontalAlignment="Center"
+                    IsVisible="{Binding Agreed}"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        Classes="accent"
+                        Command="{Binding StartCommand}"
+                        Content="{x:Static strings:Resources.S_PLATFORM_TOOLS_START}" />
+                    <Button
+                        Command="{Binding ResetCommand}"
+                        Content="{x:Static strings:Resources.S_PLATFORM_TOOLS_RESET}"
+                        IsVisible="{Binding HasRun}" />
+                </StackPanel>
+            </StackPanel>
+
             <!--  As the Windows app's: the card's whole width at its bottom, one light module round the code  -->
             <Border
                 Margin="-12,12,-12,-12"

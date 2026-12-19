@@ -1359,4 +1359,10 @@ Weblate에서 앱을 해당 언어로 현지화하는 데 도움을 주세요.</
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>설치</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>mDNS 비활성화</value>
+  </data>
 </root>

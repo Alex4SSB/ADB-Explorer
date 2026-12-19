@@ -1796,4 +1796,10 @@ Pemeriksaan ini berupaya mencegah pengguna yang tidak menyadari risiko menjalank
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>Instal</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>Nonaktifkan mDNS</value>
+  </data>
 </root>

@@ -1313,4 +1313,10 @@ Weblate でアプリをあなたの言語にローカライズできるよう、
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>インストール</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNSを有効にする</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>mDNSを無効にする</value>
+  </data>
 </root>

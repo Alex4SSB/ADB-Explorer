@@ -901,4 +901,10 @@
     <value>اختر «تشغيل» إذا كان ADB قد تمت الموافقة عليه مسبقًا في WSA.
 للموافقة على ADB، افتح الإعدادات المتقدمة لـ WSA.⁧⁧‬</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>تعطيل mDNS</value>
+  </data>
 </root>

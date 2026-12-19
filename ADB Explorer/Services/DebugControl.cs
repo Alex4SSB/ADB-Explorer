@@ -107,6 +107,8 @@ public static class DebugControl
                 "settingssearch" => SearchSettings(arg),
                 // Reads a setting by its property name, or sets it: "setting ShowExtensions False"
                 "setting" => DebugSettings.Run(arg),
+                // The new-user help: "help guide [step] [connection]", "help step <step>", "help close", "help tour", "help tip", "help usb"
+                "help" => Help(arg),
                 _ => $"error: unknown command {command}",
             });
 
@@ -182,6 +184,32 @@ public static class DebugControl
             dpi.PixelsPerInchX, dpi.PixelsPerInchY, System.Windows.Media.PixelFormats.Pbgra32);
 
         bitmap.Render(window);
+
+        // The tour's callout is a popup window, so it's drawn over the shot where it sits on screen
+        if (window is MainWindow { OpenTourCallout: { IsVisible: true } callout }
+            && PresentationSource.FromVisual(callout)?.RootVisual is FrameworkElement popupRoot)
+        {
+            // The popup's root, so the card's margin and shadow fit in the image
+            popupRoot.UpdateLayout();
+
+            var offset = popupRoot.PointToScreen(new()) - window.PointToScreen(new());
+            var calloutBitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                (int)(popupRoot.ActualWidth * dpi.DpiScaleX), (int)(popupRoot.ActualHeight * dpi.DpiScaleY),
+                dpi.PixelsPerInchX, dpi.PixelsPerInchY, System.Windows.Media.PixelFormats.Pbgra32);
+
+            calloutBitmap.Render(popupRoot);
+
+            var visual = new System.Windows.Media.DrawingVisual();
+            using (var context = visual.RenderOpen())
+            {
+                context.DrawImage(bitmap, new(0, 0, window.ActualWidth, window.ActualHeight));
+                context.DrawImage(calloutBitmap, new(offset.X / dpi.DpiScaleX, offset.Y / dpi.DpiScaleY, popupRoot.ActualWidth, popupRoot.ActualHeight));
+            }
+
+            bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                bitmap.PixelWidth, bitmap.PixelHeight, dpi.PixelsPerInchX, dpi.PixelsPerInchY, System.Windows.Media.PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+        }
 
         var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
         encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
@@ -510,6 +538,49 @@ public static class DebugControl
         Data.CurrentPage.Value = page;
 
         return "ok";
+    }
+
+    private static string Help(string arg)
+    {
+        var parts = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var panel = OpenDialog()?.Content as SetupGuidePanel;
+
+        switch (parts.FirstOrDefault())
+        {
+            case "guide":
+                SetupStep? step = parts.Length > 1 ? Enum.Parse<SetupStep>(parts[1], true) : null;
+                var connection = parts.Length > 2 ? Enum.Parse<SetupConnection>(parts[2], true) : SetupConnection.Both;
+                NewUserHelp.ShowSetupGuide(step, connection);
+                return "ok";
+
+            case "step" when panel is not null:
+                if (parts.Length > 1)
+                    panel.ShowStep(Enum.Parse<SetupStep>(parts[1], true));
+
+                return panel.CurrentStep.ToString();
+
+            case "close" when OpenDialog() is { } dialog:
+                dialog.Hide();
+                return "ok";
+
+            case "tour":
+                NewUserHelp.StartTour();
+                return ((MainWindow)App.Current.MainWindow).TourStopTitle ?? "none";
+
+            case "tournext":
+                ((MainWindow)App.Current.MainWindow).NextTourStop();
+                return ((MainWindow)App.Current.MainWindow).TourStopTitle ?? "none";
+
+            case "tip":
+                return App.Services.GetService<DevicesViewModel>()?.Help.Tip?.ToString() ?? "none";
+
+            case "usb":
+                var unlisted = UsbPhoneWatcher.Instance.Phone is { } phone ? $"{phone.Maker} {phone.Problem}" : "none";
+                return $"unlisted={unlisted} plugged={UsbPhoneWatcher.Instance.PluggedInMaker?.ToString() ?? "none"}";
+
+            default:
+                return $"error: help {arg}";
+        }
     }
 
     private static string SelectSettingsGroup(string index)

@@ -311,6 +311,23 @@
                 </Grid>
             </local:AdbMenuItem.Header>
         </local:AdbMenuItem>
+        <local:AdbMenuItem Style="{StaticResource AdbMenuItemStyle}" ToolTip="{Binding Source={x:Static Member=strings:Resources.S_HELP}}">
+            <local:AdbMenuItem.Header>
+                <local:FluentIcon
+                    Margin="-2"
+                    FontSize="18"
+                    Icon="Question"
+                    Style="{StaticResource GlyphFont}" />
+            </local:AdbMenuItem.Header>
+            <local:AdbMenuItem
+                Command="{x:Static local:TitleBarMenu.SetupGuideCommand}"
+                Header="{x:Static strings:Resources.S_SETUP_TITLE}"
+                Style="{StaticResource AdbMenuItemStyle}" />
+            <local:AdbMenuItem
+                Command="{x:Static local:TitleBarMenu.TourCommand}"
+                Header="{x:Static strings:Resources.S_TOUR_START}"
+                Style="{StaticResource AdbMenuItemStyle}" />
+        </local:AdbMenuItem>
         <local:AdbMenuItem
             Command="{x:Static local:TitleBarMenu.ReportIssueCommand}"
             Style="{StaticResource AdbMenuItemStyle}"

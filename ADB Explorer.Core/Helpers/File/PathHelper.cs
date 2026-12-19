@@ -280,6 +280,16 @@ public static class PathHelper
     public static string? ResolveExecutableFromPath(string fileName)
     {
         var pathEnv = Environment.GetEnvironmentVariable("PATH");
+
+        // The process keeps the PATH it started with: add the saved one, so a PATH edited since (or by an installer) counts
+        if (OperatingSystem.IsWindows())
+        {
+            pathEnv = string.Join(Path.PathSeparator,
+                pathEnv,
+                Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine),
+                Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User));
+        }
+
         if (string.IsNullOrEmpty(pathEnv))
             return null;
 

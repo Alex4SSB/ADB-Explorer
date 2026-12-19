@@ -51,10 +51,11 @@
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition />
         </Grid.RowDefinitions>
         <StackPanel
-            Grid.Row="1"
+            Grid.Row="2"
             Grid.Column="0"
             Margin="6,4,0,0"
             HorizontalAlignment="Left"
@@ -153,8 +154,12 @@
                 FontWeight="SemiBold"
                 Text="{Binding Source={x:Static Member=strings:Resources.S_BUTTON_DEVICES}}" />
         </Grid>
-        <Grid
+        <local:DevicesHelpCards
             Grid.Row="1"
+            Grid.ColumnSpan="3"
+            DataContext="{Binding Help}" />
+        <Grid
+            Grid.Row="2"
             Grid.ColumnSpan="3"
             Margin="10">
             <Grid.ColumnDefinitions>

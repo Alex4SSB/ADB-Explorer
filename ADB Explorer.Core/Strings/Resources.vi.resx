@@ -473,4 +473,7 @@
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>Cài đặt</value>
   </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>Vô hiệu hóa mDNS</value>
+  </data>
 </root>

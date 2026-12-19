@@ -1338,4 +1338,10 @@ Aiutaci a localizzare l'app nella vostra lingua su Weblate.</value>
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>Installa</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>Disabilita mDNS</value>
+  </data>
 </root>

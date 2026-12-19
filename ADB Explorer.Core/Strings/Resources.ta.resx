@@ -1494,4 +1494,10 @@ Weblate இல் உங்கள் மொழியில் பயன்பா
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>நிறுவு</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>mDNS ஐ முடக்கு</value>
+  </data>
 </root>

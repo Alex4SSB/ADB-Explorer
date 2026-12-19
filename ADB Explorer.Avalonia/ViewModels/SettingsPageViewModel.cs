@@ -130,6 +130,15 @@ public sealed partial class SettingsPageViewModel : ObservableObject
 
     private sealed class AvaloniaSettingsCatalog(Func<string, bool, Task<string?>> pick) : SettingsCatalog
     {
+        // A new adb path kills the old server and starts the new one at once (App.StartAdb)
+        protected override bool AdbPathNeedsRestart => false;
+
+        protected override List<AbstractSetting>? AdbGroup() =>
+        [
+            .. base.AdbGroup()!,
+            new BoolSetting(() => Settings.EnableMdns, Strings.Resources.S_SETTINGS_ENABLE_MDNS, icon: Icon(AppIcon.NetworkAdapter)),
+        ];
+
         protected override SettingsAction? PlatformAction(ActionType type) => type switch
         {
             ActionType.ChangeDefaultPath => new(type, () => true,

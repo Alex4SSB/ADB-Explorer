@@ -1743,4 +1743,10 @@ Bitte helfen Sie uns, die App in Ihre Sprache auf Weblate zu übersetzen.</value
   <data name="S_DRAG_OPEN_IN_EXPLORER" xml:space="preserve">
     <value>In {0} öffnen</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>mDNS deaktivieren</value>
+  </data>
 </root>

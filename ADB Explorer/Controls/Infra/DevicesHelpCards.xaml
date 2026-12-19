@@ -1,0 +1,111 @@
+<UserControl
+    x:Class="ADB_Explorer.Controls.DevicesHelpCards"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:ADB_Explorer.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:pages="clr-namespace:ADB_Explorer.ViewModels.Pages"
+    xmlns:strings="clr-namespace:ADB_Explorer.Strings;assembly=ADB_Explorer.Core"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    d:DataContext="{d:DesignInstance Type=pages:DevicesHelpViewModel}"
+    IsTabStop="False"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <Style x:Key="HelpCardStyle" TargetType="Border">
+            <Setter Property="MaxWidth" Value="620" />
+            <Setter Property="Margin" Value="10,10,10,0" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style
+            x:Key="HelpCardIconStyle"
+            BasedOn="{StaticResource GlyphFont}"
+            TargetType="local:FluentIcon">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="Margin" Value="0,0,14,0" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style x:Key="HelpCardTextStyle" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style
+            x:Key="HelpCardTitleStyle"
+            BasedOn="{StaticResource HelpCardTextStyle}"
+            TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <!--  A phone on USB that adb doesn't list  -->
+        <Border Style="{StaticResource HelpCardStyle}" Visibility="{Binding ShowsUnlistedPhone, Converter={StaticResource BoolToVisibilityConverter}}">
+            <DockPanel>
+                <local:FluentIcon Icon="Warning" Style="{StaticResource HelpCardIconStyle}" />
+                <ui:Button
+                    Margin="14,0,0,0"
+                    VerticalAlignment="Center"
+                    Appearance="Primary"
+                    Command="{Binding OpenSetupGuideCommand}"
+                    Content="{x:Static strings:Resources.S_SETUP_FIX}"
+                    DockPanel.Dock="Right" />
+                <StackPanel>
+                    <TextBlock Style="{StaticResource HelpCardTitleStyle}" Text="{Binding UnlistedTitle}" />
+                    <TextBlock Style="{StaticResource HelpCardTextStyle}" Text="{Binding UnlistedMessage}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!--  No phone yet  -->
+        <Border Style="{StaticResource HelpCardStyle}" Visibility="{Binding ShowsSetupCard, Converter={StaticResource BoolToVisibilityConverter}}">
+            <DockPanel>
+                <local:FluentIcon Icon="PhoneTablet" Style="{StaticResource HelpCardIconStyle}" />
+                <ui:Button
+                    Margin="14,0,0,0"
+                    VerticalAlignment="Center"
+                    Appearance="Primary"
+                    Command="{Binding OpenSetupGuideCommand}"
+                    Content="{x:Static strings:Resources.S_SETUP_OPEN}"
+                    DockPanel.Dock="Right" />
+                <StackPanel>
+                    <TextBlock Style="{StaticResource HelpCardTitleStyle}" Text="{x:Static strings:Resources.S_SETUP_CARD_TITLE}" />
+                    <TextBlock Style="{StaticResource HelpCardTextStyle}" Text="{x:Static strings:Resources.S_SETUP_CARD_TEXT}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!--  A tip, until closed  -->
+        <Border Style="{StaticResource HelpCardStyle}" Visibility="{Binding ShowsTip, Converter={StaticResource BoolToVisibilityConverter}}">
+            <DockPanel>
+                <local:FluentIcon Icon="Lightbulb" Style="{StaticResource HelpCardIconStyle}" />
+                <ui:Button
+                    Margin="8,0,0,0"
+                    Padding="6"
+                    VerticalAlignment="Center"
+                    Appearance="Transparent"
+                    Command="{Binding DismissTipCommand}"
+                    DockPanel.Dock="Right"
+                    ToolTip="{x:Static strings:Resources.S_BUTTON_CLOSE}">
+                    <local:FluentIcon
+                        FontSize="14"
+                        Icon="Dismiss"
+                        Style="{StaticResource GlyphFont}" />
+                </ui:Button>
+                <ui:Button
+                    Margin="14,0,0,0"
+                    VerticalAlignment="Center"
+                    Command="{Binding TipActCommand}"
+                    Content="{Binding TipAction}"
+                    DockPanel.Dock="Right" />
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Style="{StaticResource HelpCardTextStyle}"
+                    Text="{Binding TipMessage}" />
+            </DockPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

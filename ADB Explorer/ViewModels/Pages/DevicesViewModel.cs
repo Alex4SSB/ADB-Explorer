@@ -15,6 +15,8 @@ public partial class DevicesViewModel : ObservableObject, INavigationAware
     [ObservableProperty]
     public partial ICollectionView EmulatorDevicesView { get; set; }
 
+    public DevicesHelpViewModel Help { get; } = new();
+
     public DevicesViewModel()
     {
         Data.DevicesObjectCreated += (_, _) => App.SafeInvoke(TryInitializeViewModel);

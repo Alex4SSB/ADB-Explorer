@@ -11,6 +11,9 @@ public class MdnsService : ObservableObject
         InProgress,
         NotRunning,
         Running,
+
+        /// <summary>adb was built without mDNS, as Debian's is.</summary>
+        Unsupported,
     }
 
     private MdnsState _state = MdnsState.Disabled;
@@ -79,15 +82,19 @@ public class MdnsService : ObservableObject
         Check();
     }
 
-    public void Restart()
+    /// <summary>Stops adb's server off the UI thread (it can take seconds), then checks mDNS again on the new one.</summary>
+    public void Restart() => Task.Run(() =>
     {
         AdbService.KillAdbServer();
         if (AdbState.Current.Status is not AdbStatus.Valid)
             return;
 
-        State = MdnsState.Disabled;
-        Enable();
-    }
+        PlatformServices.Dispatcher.Invoke(() =>
+        {
+            State = MdnsState.Disabled;
+            Enable();
+        });
+    });
 
     private void Check()
     {
@@ -126,7 +133,12 @@ public class MdnsService : ObservableObject
     {
         try
         {
-            return AdbService.CheckMDNS() ? MdnsState.Running : MdnsState.NotRunning;
+            return AdbService.CheckMdnsSupport() switch
+            {
+                true => MdnsState.Running,
+                false => MdnsState.NotRunning,
+                null => MdnsState.Unsupported,
+            };
         }
         catch
         {

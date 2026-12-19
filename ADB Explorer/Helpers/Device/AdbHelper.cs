@@ -8,9 +8,9 @@ public static class AdbHelper
 
     public static Task<bool> CheckAdbVersion() => Task.Run(() =>
     {
-        string adbPath = string.IsNullOrEmpty(Data.Settings.ManualAdbPath)
+        string adbPath = string.IsNullOrEmpty(Data.Settings.ActiveAdbPath)
             ? AdbExplorerConst.ADB_PROCESS
-            : Data.Settings.ManualAdbPath;
+            : Data.Settings.ActiveAdbPath;
 
         AdbService.VerifyAdbVersion(adbPath);
 
@@ -19,9 +19,9 @@ public static class AdbHelper
 
     public static void EnterAdbSetupMode()
     {
-        string adbPath = string.IsNullOrEmpty(Data.Settings.ManualAdbPath)
+        string adbPath = string.IsNullOrEmpty(Data.Settings.ActiveAdbPath)
             ? AdbExplorerConst.ADB_PROCESS
-            : Data.Settings.ManualAdbPath;
+            : Data.Settings.ActiveAdbPath;
 
         AdbService.VerifyAdbVersion(adbPath);
 

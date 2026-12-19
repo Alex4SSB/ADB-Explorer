@@ -1,0 +1,264 @@
+<UserControl
+    x:Class="ADB_Explorer.Controls.SetupGuidePanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:ADB_Explorer.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:strings="clr-namespace:ADB_Explorer.Strings;assembly=ADB_Explorer.Core"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Width="480"
+    d:DataContext="{d:DesignInstance Type=local:SetupGuidePanel}"
+    IsTabStop="False"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <Style x:Key="SetupTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="SetupTextStyle" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style
+            x:Key="SetupNoteStyle"
+            BasedOn="{StaticResource SetupTextStyle}"
+            TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style
+            x:Key="SetupPathStyle"
+            BasedOn="{StaticResource SetupTextStyle}"
+            TargetType="TextBlock">
+            <Setter Property="Margin" Value="16,0,0,12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style
+            x:Key="SetupOptionStyle"
+            BasedOn="{StaticResource AdbCardActionStyle}"
+            TargetType="ui:CardAction">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="IsChevronVisible" Value="True" />
+        </Style>
+        <Style
+            x:Key="SetupStatusStyle"
+            BasedOn="{StaticResource SetupTextStyle}"
+            TargetType="TextBlock">
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition MinHeight="260" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Margin="0,0,0,12" Style="{StaticResource SetupNoteStyle}">
+            <TextBlock.Text>
+                <MultiBinding Converter="{StaticResource StringFormatConverter}" ConverterParameter="{x:Static strings:Resources.S_SETUP_STEP_OF}">
+                    <Binding Path="StepNumber" />
+                    <Binding Path="StepCount" />
+                </MultiBinding>
+            </TextBlock.Text>
+        </TextBlock>
+
+        <!--  1. How the phone will connect  -->
+        <StackPanel Grid.Row="1" Visibility="{Binding IsConnectionStep, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Style="{StaticResource SetupTitleStyle}" Text="{x:Static strings:Resources.S_SETUP_CONNECTION_TITLE}" />
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_SETUP_CONNECTION_TEXT}" />
+            <ui:CardAction
+                Click="Connection_Click"
+                CommandParameter="{x:Static local:SetupConnection.Both}"
+                Style="{StaticResource SetupOptionStyle}">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="{x:Static strings:Resources.S_SETUP_CONNECTION_BOTH}" />
+                    <TextBlock Style="{StaticResource SetupNoteStyle}" Margin="0,2,0,0" Text="{x:Static strings:Resources.S_SETUP_CONNECTION_BOTH_TEXT}" />
+                </StackPanel>
+            </ui:CardAction>
+            <ui:CardAction
+                Click="Connection_Click"
+                CommandParameter="{x:Static local:SetupConnection.Usb}"
+                Style="{StaticResource SetupOptionStyle}">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="{x:Static strings:Resources.S_SETUP_CONNECTION_USB}" />
+                    <TextBlock Style="{StaticResource SetupNoteStyle}" Margin="0,2,0,0" Text="{x:Static strings:Resources.S_SETUP_CONNECTION_USB_TEXT}" />
+                </StackPanel>
+            </ui:CardAction>
+            <ui:CardAction
+                Click="Connection_Click"
+                CommandParameter="{x:Static local:SetupConnection.Wifi}"
+                Style="{StaticResource SetupOptionStyle}">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="{x:Static strings:Resources.S_SETUP_CONNECTION_WIFI}" />
+                    <TextBlock Style="{StaticResource SetupNoteStyle}" Margin="0,2,0,0" Text="{x:Static strings:Resources.S_SETUP_CONNECTION_WIFI_TEXT}" />
+                </StackPanel>
+            </ui:CardAction>
+        </StackPanel>
+
+        <!--  2. Developer options  -->
+        <StackPanel Grid.Row="1" Visibility="{Binding IsDeveloperOptionsStep, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Style="{StaticResource SetupTitleStyle}" Text="{x:Static strings:Resources.S_SETUP_DEV_TITLE}" />
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_SETUP_MAKER}" />
+            <ComboBox
+                Margin="0,0,0,14"
+                HorizontalAlignment="Left"
+                MinWidth="240"
+                DisplayMemberPath="Name"
+                ItemsSource="{Binding Makers}"
+                SelectedItem="{Binding SelectedMaker}" />
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_SETUP_DEV_OPEN}" />
+            <TextBlock Style="{StaticResource SetupPathStyle}" Text="{Binding BuildNumberPath}" />
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_SETUP_DEV_TAP}" />
+            <TextBlock Style="{StaticResource SetupNoteStyle}" Text="{x:Static strings:Resources.S_SETUP_LABELS_NOTE}" />
+        </StackPanel>
+
+        <!--  3. USB / wireless debugging  -->
+        <StackPanel Grid.Row="1" Visibility="{Binding IsDebuggingStep, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Style="{StaticResource SetupTitleStyle}" Text="{x:Static strings:Resources.S_SETUP_DEBUG_TITLE}" />
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_SETUP_DEBUG_OPEN}" />
+            <TextBlock Style="{StaticResource SetupPathStyle}" Text="{Binding DeveloperOptionsPath}" />
+            <TextBlock
+                Style="{StaticResource SetupTextStyle}"
+                Text="{x:Static strings:Resources.S_SETUP_DEBUG_USB}"
+                Visibility="{Binding UsesUsb, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <TextBlock
+                Style="{StaticResource SetupNoteStyle}"
+                Text="{x:Static strings:Resources.S_SETUP_DEBUG_XIAOMI}"
+                Visibility="{Binding IsXiaomi, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <TextBlock
+                Style="{StaticResource SetupTextStyle}"
+                Text="{x:Static strings:Resources.S_SETUP_DEBUG_WIFI}"
+                Visibility="{Binding UsesWifi, Converter={StaticResource BoolToVisibilityConverter}}" />
+        </StackPanel>
+
+        <!--  4. USB  -->
+        <StackPanel Grid.Row="1" Visibility="{Binding IsConnectUsbStep, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Style="{StaticResource SetupTitleStyle}" Text="{x:Static strings:Resources.S_SETUP_USB_TITLE}" />
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_SETUP_USB_PLUG}" />
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_HINT_UNAUTHORIZED}" />
+            <Border
+                Margin="0,6,0,10"
+                Padding="12"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <StackPanel>
+                    <DockPanel>
+                        <ui:ProgressRing
+                            Width="18"
+                            Height="18"
+                            Margin="0,0,10,0"
+                            IsIndeterminate="True">
+                            <ui:ProgressRing.Style>
+                                <Style BasedOn="{StaticResource {x:Type ui:ProgressRing}}" TargetType="ui:ProgressRing">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsUsbConnected}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ui:ProgressRing.Style>
+                        </ui:ProgressRing>
+                        <TextBlock Style="{StaticResource SetupStatusStyle}" Text="{Binding UsbStatus}" />
+                    </DockPanel>
+                    <StackPanel
+                        Margin="0,10,0,0"
+                        Orientation="Horizontal"
+                        Visibility="{Binding ShowsDriverHelp, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Button Click="DriverLink_Click" Content="{x:Static strings:Resources.S_SETUP_GET_DRIVER}" />
+                    </StackPanel>
+                    <StackPanel
+                        Margin="0,10,0,0"
+                        Orientation="Horizontal"
+                        Visibility="{Binding ShowsRestartAdb, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Button Click="RestartAdb_Click" Content="{x:Static strings:Resources.S_RESTART_ADB}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Expander Header="{x:Static strings:Resources.S_SETUP_TROUBLESHOOT}">
+                <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_SETUP_USB_TROUBLE}" />
+            </Expander>
+        </StackPanel>
+
+        <!--  5. Wi-Fi  -->
+        <StackPanel Grid.Row="1" Visibility="{Binding IsConnectWifiStep, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Style="{StaticResource SetupTitleStyle}" Text="{x:Static strings:Resources.S_SETUP_WIFI_TITLE}" />
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_SETUP_WIFI_NETWORK}" />
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_SETUP_WIFI_PAIR}" />
+            <ui:Button
+                Margin="0,4,0,10"
+                Appearance="Primary"
+                Click="PairNow_Click"
+                Content="{x:Static strings:Resources.S_SETUP_WIFI_PAIR_BUTTON}" />
+            <StackPanel Margin="0,0,0,10" Orientation="Horizontal">
+                <ui:ProgressRing
+                    Width="18"
+                    Height="18"
+                    Margin="0,0,10,0"
+                    IsIndeterminate="True" />
+                <TextBlock Style="{StaticResource SetupStatusStyle}" Text="{x:Static strings:Resources.S_SETUP_WIFI_WAITING}" />
+            </StackPanel>
+            <Expander Header="{x:Static strings:Resources.S_SETUP_TROUBLESHOOT}">
+                <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_SETUP_WIFI_TROUBLE}" />
+            </Expander>
+        </StackPanel>
+
+        <!--  6. Connected  -->
+        <StackPanel Grid.Row="1" Visibility="{Binding IsLastStep, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Style="{StaticResource SetupTitleStyle}" Text="{x:Static strings:Resources.S_SETUP_DONE_TITLE}" />
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{Binding DoneText}" />
+            <TextBlock Text="{Binding OtherConnectionTip}">
+                <TextBlock.Style>
+                    <Style BasedOn="{StaticResource SetupNoteStyle}" TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding OtherConnectionTip}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <TextBlock Style="{StaticResource SetupTextStyle}" Text="{x:Static strings:Resources.S_TIP_TOUR}" />
+            <ui:Button
+                HorizontalAlignment="Left"
+                Click="Tour_Click"
+                Content="{x:Static strings:Resources.S_TOUR_START}" />
+        </StackPanel>
+
+        <!--  Back / Next  -->
+        <DockPanel Grid.Row="2" Margin="0,16,0,0">
+            <ui:Button
+                Click="Back_Click"
+                Content="{x:Static strings:Resources.S_BUTTON_BACK}"
+                DockPanel.Dock="Left"
+                Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <ui:Button
+                HorizontalAlignment="Right"
+                Appearance="Primary"
+                Click="Next_Click"
+                Visibility="{Binding ShowsNext, Converter={StaticResource BoolToVisibilityConverter}}">
+                <ui:Button.Style>
+                    <Style BasedOn="{StaticResource {x:Type ui:Button}}" TargetType="ui:Button">
+                        <Setter Property="Content" Value="{x:Static strings:Resources.S_SETUP_NEXT}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLastStep}" Value="True">
+                                <Setter Property="Content" Value="{x:Static strings:Resources.S_SETUP_FINISH}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ui:Button.Style>
+            </ui:Button>
+        </DockPanel>
+    </Grid>
+</UserControl>

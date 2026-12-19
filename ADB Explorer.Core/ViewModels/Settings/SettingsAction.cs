@@ -11,6 +11,9 @@ public class SettingsAction : BaseAction
         ClearDefaultPath,
         ClearAdbPath,
         ResetApp,
+        OpenSetupGuide,
+        StartTour,
+        ResetTips,
     }
 
     public ActionType Name { get; }

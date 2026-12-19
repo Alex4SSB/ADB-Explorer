@@ -5217,5 +5217,896 @@ namespace ADB_Explorer.Strings {
                 return ResourceManager.GetString("S_FILE_EXPLORER", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Help.
+        /// </summary>
+        public static string S_HELP {
+            get {
+                return ResourceManager.GetString("S_HELP", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to On the phone, tap Allow on “Allow USB debugging?”, and tick Always allow from this computer.
+        /// </summary>
+        public static string S_HINT_UNAUTHORIZED {
+            get {
+                return ResourceManager.GetString("S_HINT_UNAUTHORIZED", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unplug the phone and plug it in again.
+        /// </summary>
+        public static string S_HINT_OFFLINE {
+            get {
+                return ResourceManager.GetString("S_HINT_OFFLINE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unlock the phone once, so its storage can be reached..
+        /// </summary>
+        public static string S_HINT_LOCKED {
+            get {
+                return ResourceManager.GetString("S_HINT_LOCKED", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Show tips.
+        /// </summary>
+        public static string S_SETTINGS_SHOW_TIPS {
+            get {
+                return ResourceManager.GetString("S_SETTINGS_SHOW_TIPS", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Show closed tips again.
+        /// </summary>
+        public static string S_SETTINGS_RESET_TIPS {
+            get {
+                return ResourceManager.GetString("S_SETTINGS_RESET_TIPS", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Phone setup guide.
+        /// </summary>
+        public static string S_SETUP_TITLE {
+            get {
+                return ResourceManager.GetString("S_SETUP_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Step {0} of {1}.
+        /// </summary>
+        public static string S_SETUP_STEP_OF {
+            get {
+                return ResourceManager.GetString("S_SETUP_STEP_OF", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Next.
+        /// </summary>
+        public static string S_SETUP_NEXT {
+            get {
+                return ResourceManager.GetString("S_SETUP_NEXT", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Finish.
+        /// </summary>
+        public static string S_SETUP_FINISH {
+            get {
+                return ResourceManager.GetString("S_SETUP_FINISH", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set up a phone.
+        /// </summary>
+        public static string S_SETUP_OPEN {
+            get {
+                return ResourceManager.GetString("S_SETUP_OPEN", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Show me how.
+        /// </summary>
+        public static string S_SETUP_FIX {
+            get {
+                return ResourceManager.GetString("S_SETUP_FIX", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No phone connected yet.
+        /// </summary>
+        public static string S_SETUP_CARD_TITLE {
+            get {
+                return ResourceManager.GetString("S_SETUP_CARD_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to ADB needs a few settings turned on in the phone first.
+        /// </summary>
+        public static string S_SETUP_CARD_TEXT {
+            get {
+                return ResourceManager.GetString("S_SETUP_CARD_TEXT", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to How will the phone connect?.
+        /// </summary>
+        public static string S_SETUP_CONNECTION_TITLE {
+            get {
+                return ResourceManager.GetString("S_SETUP_CONNECTION_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to You can add the other connection later..
+        /// </summary>
+        public static string S_SETUP_CONNECTION_TEXT {
+            get {
+                return ResourceManager.GetString("S_SETUP_CONNECTION_TEXT", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to USB and Wi-Fi (recommended).
+        /// </summary>
+        public static string S_SETUP_CONNECTION_BOTH {
+            get {
+                return ResourceManager.GetString("S_SETUP_CONNECTION_BOTH", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Large transfers run over both connections at once, and the phone stays reachable when you unplug it..
+        /// </summary>
+        public static string S_SETUP_CONNECTION_BOTH_TEXT {
+            get {
+                return ResourceManager.GetString("S_SETUP_CONNECTION_BOTH_TEXT", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to USB cable.
+        /// </summary>
+        public static string S_SETUP_CONNECTION_USB {
+            get {
+                return ResourceManager.GetString("S_SETUP_CONNECTION_USB", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The simplest way to start.
+        /// </summary>
+        public static string S_SETUP_CONNECTION_USB_TEXT {
+            get {
+                return ResourceManager.GetString("S_SETUP_CONNECTION_USB_TEXT", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Wi-Fi.
+        /// </summary>
+        public static string S_SETUP_CONNECTION_WIFI {
+            get {
+                return ResourceManager.GetString("S_SETUP_CONNECTION_WIFI", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No cable needed.
+        /// </summary>
+        public static string S_SETUP_CONNECTION_WIFI_TEXT {
+            get {
+                return ResourceManager.GetString("S_SETUP_CONNECTION_WIFI_TEXT", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Turn on Developer options.
+        /// </summary>
+        public static string S_SETUP_DEV_TITLE {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEV_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Who made the phone?.
+        /// </summary>
+        public static string S_SETUP_MAKER {
+            get {
+                return ResourceManager.GetString("S_SETUP_MAKER", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Other / stock Android.
+        /// </summary>
+        public static string S_SETUP_MAKER_OTHER {
+            get {
+                return ResourceManager.GetString("S_SETUP_MAKER_OTHER", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to On the phone, open:.
+        /// </summary>
+        public static string S_SETUP_DEV_OPEN {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEV_OPEN", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Tap it 7 times, and enter the PIN if asked.
+        /// </summary>
+        public static string S_SETUP_DEV_TAP {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEV_TAP", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Names can differ slightly between phones.
+        /// </summary>
+        public static string S_SETUP_LABELS_NOTE {
+            get {
+                return ResourceManager.GetString("S_SETUP_LABELS_NOTE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › About phone › Build number.
+        /// </summary>
+        public static string S_SETUP_BUILD_PATH {
+            get {
+                return ResourceManager.GetString("S_SETUP_BUILD_PATH", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › About phone › Software information › Build number.
+        /// </summary>
+        public static string S_SETUP_BUILD_PATH_SAMSUNG {
+            get {
+                return ResourceManager.GetString("S_SETUP_BUILD_PATH_SAMSUNG", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › About phone › OS version (MIUI version on older phones).
+        /// </summary>
+        public static string S_SETUP_BUILD_PATH_XIAOMI {
+            get {
+                return ResourceManager.GetString("S_SETUP_BUILD_PATH_XIAOMI", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › About device › Version › Build number.
+        /// </summary>
+        public static string S_SETUP_BUILD_PATH_ONEPLUS {
+            get {
+                return ResourceManager.GetString("S_SETUP_BUILD_PATH_ONEPLUS", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › About phone › Software version.
+        /// </summary>
+        public static string S_SETUP_BUILD_PATH_VIVO {
+            get {
+                return ResourceManager.GetString("S_SETUP_BUILD_PATH_VIVO", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Turn on debugging.
+        /// </summary>
+        public static string S_SETUP_DEBUG_TITLE {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEBUG_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Developer options is now at:.
+        /// </summary>
+        public static string S_SETUP_DEBUG_OPEN {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEBUG_OPEN", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › System › Developer options.
+        /// </summary>
+        public static string S_SETUP_DEV_PATH {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEV_PATH", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › Developer options (at the bottom).
+        /// </summary>
+        public static string S_SETUP_DEV_PATH_SAMSUNG {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEV_PATH_SAMSUNG", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › Additional settings › Developer options.
+        /// </summary>
+        public static string S_SETUP_DEV_PATH_XIAOMI {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEV_PATH_XIAOMI", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › System settings › Developer options.
+        /// </summary>
+        public static string S_SETUP_DEV_PATH_ONEPLUS {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEV_PATH_ONEPLUS", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › System &amp; updates › Developer options.
+        /// </summary>
+        public static string S_SETUP_DEV_PATH_HUAWEI {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEV_PATH_HUAWEI", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Settings › System management › Developer options.
+        /// </summary>
+        public static string S_SETUP_DEV_PATH_VIVO {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEV_PATH_VIVO", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Turn on USB debugging..
+        /// </summary>
+        public static string S_SETUP_DEBUG_USB {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEBUG_USB", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Xiaomi phones also need USB debugging (Security settings) and Install via USB turned on, which may ask for a SIM card and a Mi account..
+        /// </summary>
+        public static string S_SETUP_DEBUG_XIAOMI {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEBUG_XIAOMI", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Turn on Wireless debugging, and allow it on this network..
+        /// </summary>
+        public static string S_SETUP_DEBUG_WIFI {
+            get {
+                return ResourceManager.GetString("S_SETUP_DEBUG_WIFI", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Connect over USB.
+        /// </summary>
+        public static string S_SETUP_USB_TITLE {
+            get {
+                return ResourceManager.GetString("S_SETUP_USB_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Plug the phone into this PC with a USB cable, and unlock it..
+        /// </summary>
+        public static string S_SETUP_USB_PLUG {
+            get {
+                return ResourceManager.GetString("S_SETUP_USB_PLUG", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Waiting for the phone….
+        /// </summary>
+        public static string S_SETUP_USB_WAITING {
+            get {
+                return ResourceManager.GetString("S_SETUP_USB_WAITING", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Connected..
+        /// </summary>
+        public static string S_SETUP_USB_CONNECTED {
+            get {
+                return ResourceManager.GetString("S_SETUP_USB_CONNECTED", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The phone is plugged in, but USB debugging is off.
+        /// </summary>
+        public static string S_SETUP_USB_DEBUGGING_OFF {
+            get {
+                return ResourceManager.GetString("S_SETUP_USB_DEBUGGING_OFF", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Windows has no driver for the phone's ADB interface.
+        /// </summary>
+        public static string S_SETUP_USB_DRIVER_MISSING {
+            get {
+                return ResourceManager.GetString("S_SETUP_USB_DRIVER_MISSING", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to USB debugging is on, but ADB hasn't listed the phone.
+        /// </summary>
+        public static string S_SETUP_USB_NOT_LISTED {
+            get {
+                return ResourceManager.GetString("S_SETUP_USB_NOT_LISTED", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Get the USB driver.
+        /// </summary>
+        public static string S_SETUP_GET_DRIVER {
+            get {
+                return ResourceManager.GetString("S_SETUP_GET_DRIVER", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Still not working?.
+        /// </summary>
+        public static string S_SETUP_TROUBLESHOOT {
+            get {
+                return ResourceManager.GetString("S_SETUP_TROUBLESHOOT", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to • Try another cable.
+        /// </summary>
+        public static string S_SETUP_USB_TROUBLE {
+            get {
+                return ResourceManager.GetString("S_SETUP_USB_TROUBLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Connect over Wi-Fi.
+        /// </summary>
+        public static string S_SETUP_WIFI_TITLE {
+            get {
+                return ResourceManager.GetString("S_SETUP_WIFI_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The phone and this PC must be on the same network..
+        /// </summary>
+        public static string S_SETUP_WIFI_NETWORK {
+            get {
+                return ResourceManager.GetString("S_SETUP_WIFI_NETWORK", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to On the phone, open Wireless debugging › Pair device with QR code, and scan the QR code on the Devices page.
+        /// </summary>
+        public static string S_SETUP_WIFI_PAIR {
+            get {
+                return ResourceManager.GetString("S_SETUP_WIFI_PAIR", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Go to pairing.
+        /// </summary>
+        public static string S_SETUP_WIFI_PAIR_BUTTON {
+            get {
+                return ResourceManager.GetString("S_SETUP_WIFI_PAIR_BUTTON", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Waiting for the phone to connect….
+        /// </summary>
+        public static string S_SETUP_WIFI_WAITING {
+            get {
+                return ResourceManager.GetString("S_SETUP_WIFI_WAITING", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to • Some routers and guest networks keep devices apart.
+        /// </summary>
+        public static string S_SETUP_WIFI_TROUBLE {
+            get {
+                return ResourceManager.GetString("S_SETUP_WIFI_TROUBLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to All set.
+        /// </summary>
+        public static string S_SETUP_DONE_TITLE {
+            get {
+                return ResourceManager.GetString("S_SETUP_DONE_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is connected and ready to browse..
+        /// </summary>
+        public static string S_SETUP_DONE_TEXT {
+            get {
+                return ResourceManager.GetString("S_SETUP_DONE_TEXT", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Once the phone shows up on the Devices page, it's ready to browse..
+        /// </summary>
+        public static string S_SETUP_DONE_PENDING {
+            get {
+                return ResourceManager.GetString("S_SETUP_DONE_PENDING", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A phone.
+        /// </summary>
+        public static string S_SETUP_UNNAMED_PHONE {
+            get {
+                return ResourceManager.GetString("S_SETUP_UNNAMED_PHONE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is plugged in, but ADB can't see it.
+        /// </summary>
+        public static string S_UNLISTED_TITLE {
+            get {
+                return ResourceManager.GetString("S_UNLISTED_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is connected over USB only.
+        /// </summary>
+        public static string S_TIP_ADD_WIFI {
+            get {
+                return ResourceManager.GetString("S_TIP_ADD_WIFI", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is connected over Wi-Fi only.
+        /// </summary>
+        public static string S_TIP_ADD_USB {
+            get {
+                return ResourceManager.GetString("S_TIP_ADD_USB", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to New here? Take a quick tour of ADB Explorer..
+        /// </summary>
+        public static string S_TIP_TOUR {
+            get {
+                return ResourceManager.GetString("S_TIP_TOUR", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Take the tour.
+        /// </summary>
+        public static string S_TOUR_START {
+            get {
+                return ResourceManager.GetString("S_TOUR_START", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Tabs.
+        /// </summary>
+        public static string S_TOUR_TABS_TITLE {
+            get {
+                return ResourceManager.GetString("S_TOUR_TABS_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Open several places at once.
+        /// </summary>
+        public static string S_TOUR_TABS {
+            get {
+                return ResourceManager.GetString("S_TOUR_TABS", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Address and actions.
+        /// </summary>
+        public static string S_TOUR_NAVBAR_TITLE {
+            get {
+                return ResourceManager.GetString("S_TOUR_NAVBAR_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Type a path or click a part of it, go back and forward, search, and act on the selected files..
+        /// </summary>
+        public static string S_TOUR_NAVBAR {
+            get {
+                return ResourceManager.GetString("S_TOUR_NAVBAR", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Devices and places.
+        /// </summary>
+        public static string S_TOUR_PANE_TITLE {
+            get {
+                return ResourceManager.GetString("S_TOUR_PANE_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Your phones, their drives, and the places you saved..
+        /// </summary>
+        public static string S_TOUR_PANE {
+            get {
+                return ResourceManager.GetString("S_TOUR_PANE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Files.
+        /// </summary>
+        public static string S_TOUR_FILES_TITLE {
+            get {
+                return ResourceManager.GetString("S_TOUR_FILES_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Drag files between here and File Explorer to copy them.
+        /// </summary>
+        public static string S_TOUR_FILES {
+            get {
+                return ResourceManager.GetString("S_TOUR_FILES", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Transfers and help.
+        /// </summary>
+        public static string S_TOUR_MENU_TITLE {
+            get {
+                return ResourceManager.GetString("S_TOUR_MENU_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to See what ADB is transferring, read notifications, and open this tour or the phone setup guide again..
+        /// </summary>
+        public static string S_TOUR_MENU {
+            get {
+                return ResourceManager.GetString("S_TOUR_MENU", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to That's it.
+        /// </summary>
+        public static string S_TOUR_DONE_TITLE {
+            get {
+                return ResourceManager.GetString("S_TOUR_DONE_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to You can find more options in the settings, at the bottom of the side pane..
+        /// </summary>
+        public static string S_TOUR_DONE {
+            get {
+                return ResourceManager.GetString("S_TOUR_DONE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This adb has no mDNS.
+        /// </summary>
+        public static string S_MDNS_UNSUPPORTED {
+            get {
+                return ResourceManager.GetString("S_MDNS_UNSUPPORTED", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to It was built without mDNS, so phones can't be found or paired over Wi-Fi. Google's SDK Platform-Tools have an adb that can..
+        /// </summary>
+        public static string S_MDNS_UNSUPPORTED_INFO {
+            get {
+                return ResourceManager.GetString("S_MDNS_UNSUPPORTED_INFO", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Platform-Tools are provided by Google under the Android SDK license terms..
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_TERMS {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_TERMS", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Read the terms.
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_TERMS_LINK {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_TERMS_LINK", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to I agree to the terms.
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_AGREE {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_AGREE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Download.
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_DOWNLOAD {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_DOWNLOAD", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Install in {0}.
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_INSTALL {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_INSTALL", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use as the app's adb.
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_SET_DEFAULT {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_SET_DEFAULT", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Start.
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_START {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_START", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Start over.
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_RESET {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_RESET", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Save Platform-Tools to.
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_SAVE_TO {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_SAVE_TO", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Saved to {0}.
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_SAVED {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_SAVED", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Failed: {0}.
+        /// </summary>
+        public static string S_PLATFORM_TOOLS_FAILED {
+            get {
+                return ResourceManager.GetString("S_PLATFORM_TOOLS_FAILED", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to mDNS.
+        /// </summary>
+        public static string S_SETTINGS_ENABLE_MDNS {
+            get {
+                return ResourceManager.GetString("S_SETTINGS_ENABLE_MDNS", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Disable mDNS.
+        /// </summary>
+        public static string S_DISABLE_MDNS {
+            get {
+                return ResourceManager.GetString("S_DISABLE_MDNS", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to ADB is used from:.
+        /// </summary>
+        public static string S_SETTINGS_ADB_SOURCE {
+            get {
+                return ResourceManager.GetString("S_SETTINGS_ADB_SOURCE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Environment PATH.
+        /// </summary>
+        public static string S_ADB_SOURCE_PATH {
+            get {
+                return ResourceManager.GetString("S_ADB_SOURCE_PATH", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Custom path.
+        /// </summary>
+        public static string S_ADB_SOURCE_CUSTOM {
+            get {
+                return ResourceManager.GetString("S_ADB_SOURCE_CUSTOM", resourceCulture);
+            }
+        }
     }
 }

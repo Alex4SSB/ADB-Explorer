@@ -118,6 +118,10 @@ public partial class MainWindow : INavigationWindow
         InitializeNavigationPane();
         ShowPlaceholderNavBar();
 
+        UsbPhoneWatcher.Instance.Start();
+        NewUserHelp.Start();
+        InitializeTour();
+
         UpdatePageAreaBorder();
         Data.RuntimeSettings.PropertyChanged += (_, e) =>
         {
@@ -214,7 +218,34 @@ public partial class MainWindow : INavigationWindow
                 TryCompleteAdbDependentInitialization();
             }
         };
+
+        // A new adb path is checked at once (a first valid one starts the app above); later, its server replaces the old adb's
+        Data.Settings.PropertyChanged += async (_, e) =>
+        {
+            if (e.PropertyName != nameof(AppSettings.ActiveAdbPath))
+                return;
+
+            // One switch at a time, so a later one can't be overtaken by an earlier, slower one
+            await _adbSwitch.WaitAsync();
+            try
+            {
+                if (!await AdbHelper.CheckAdbVersion() || Data.DevicesObject is null)
+                    return;
+
+                await Task.Run(AdbService.StopForNewAdb);
+                if (AdbService.IsMdnsDisabledByUser)
+                    await Task.Run(() => AdbService.KillAdbServer(restart: true));
+                else
+                    Data.MdnsService.Restart();
+            }
+            finally
+            {
+                _adbSwitch.Release();
+            }
+        };
     }
+
+    private readonly SemaphoreSlim _adbSwitch = new(1, 1);
 
     internal void TryCompleteAdbDependentInitialization() =>
         App.SafeInvoke(CompleteAdbDependentInitializationCore);

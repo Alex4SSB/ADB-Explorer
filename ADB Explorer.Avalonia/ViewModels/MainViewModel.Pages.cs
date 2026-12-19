@@ -78,11 +78,26 @@ public sealed partial class MainViewModel
             // Set after the constructor's first sync, and with device polling off nothing syncs again
             field = value;
             SyncSecondaryCards();
+            CoreData.Settings.PropertyChanged += OnMdnsSettingChanged;
         }
     }
 
     /// <summary>Phones offering to pair by code, found by mDNS.</summary>
     public ObservableCollection<ServiceDeviceViewModel> ServiceDevices { get; } = [];
+
+    /// <summary>The mDNS card's way to Google's adb, when the one in use has no mDNS.</summary>
+    public PlatformToolsSetupViewModel PlatformTools => field ??= new(WebClient, PickPathAsync);
+
+    /// <summary>The mDNS setting shows or hides the card at once; turned on, discovery is checked again.</summary>
+    private void OnMdnsSettingChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(AppSettingsBase.EnableMdns))
+            return;
+
+        SyncSecondaryCards();
+        if (Settings.EnableMdns && !AdbService.IsMdnsDisabledByUser && IsAdbValid)
+            Mdns?.Restart();
+    }
 
     /// <summary>Restarts adb so discovery is checked again; as the Windows app, it runs on the UI thread.</summary>
     [RelayCommand]
@@ -144,7 +159,7 @@ public sealed partial class MainViewModel
     private void SyncSecondaryCards()
     {
         List<object> wanted = [];
-        if (Mdns is not null)
+        if (Mdns is not null && Settings.EnableMdns)
             wanted.Add(this);
 
         wanted.AddRange(ServiceDevices);

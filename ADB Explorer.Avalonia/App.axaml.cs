@@ -97,7 +97,7 @@ public partial class App : Application
             // A path picked in Settings is checked at once, and starts adb if it passes
             CoreData.Settings.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(AppSettingsBase.ManualAdbPath))
+                if (e.PropertyName == nameof(AppSettingsBase.ActiveAdbPath))
                     _ = Task.Run(() => StartAdb(viewModel, polling, mdns, shutdown.Token));
             };
 
@@ -110,11 +110,23 @@ public partial class App : Application
 
     private static int _adbStarted;
 
+    // One adb check and switch at a time, so a later one can't be overtaken by an earlier, slower one
+    private static readonly Lock _adbSwitch = new();
+
+    /// <summary>Discovery is checked unless the user turned it off, for adb (ADB_MDNS=0) or in the settings.</summary>
+    private static bool UsesMdns => !AdbService.IsMdnsDisabledByUser && CoreData.Settings.EnableMdns;
+
     /// <summary>Checks adb and starts its server off the UI thread, then begins polling devices.</summary>
     private static void StartAdb(MainViewModel viewModel, DevicePolling polling, MdnsService mdns, CancellationToken cancellationToken)
     {
+        lock (_adbSwitch)
+            CheckAndStartAdb(viewModel, polling, mdns, cancellationToken);
+    }
+
+    private static void CheckAndStartAdb(MainViewModel viewModel, DevicePolling polling, MdnsService mdns, CancellationToken cancellationToken)
+    {
         // As the Windows app: the user's own adb path wins over the one found
-        var manualPath = CoreData.Settings.ManualAdbPath;
+        var manualPath = CoreData.Settings.ActiveAdbPath;
         AdbService.VerifyAdbVersion(string.IsNullOrEmpty(manualPath) ? AdbLocator.Find() ?? "" : manualPath);
         Dispatcher.UIThread.Post(viewModel.ApplyAdbStatus);
 
@@ -124,14 +136,22 @@ public partial class App : Application
             return;
         }
 
-        // Started once; a later path change only re-checks adb
+        // Started once; after a path change the old adb's server gives way to the new one's, and mDNS is checked again
         if (Interlocked.Exchange(ref _adbStarted, 1) == 1)
+        {
+            AdbService.StopForNewAdb();
+            if (!UsesMdns)
+                AdbService.KillAdbServer(restart: true);
+            else
+                Dispatcher.UIThread.Post(mdns.Restart);
+
             return;
+        }
 
         AdbService.ExecuteAdbCommand("start-server", out _, out _, cancellationToken);
 
         // As the Windows app: discovery is checked once adb runs, unless the user turned it off for adb
-        if (!AdbService.IsMdnsDisabledByUser)
+        if (UsesMdns)
             Dispatcher.UIThread.Post(mdns.Enable);
 
         polling.Start(cancellationToken);

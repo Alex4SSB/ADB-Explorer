@@ -1860,4 +1860,10 @@ ADB 包含在 Android SDK Platform Tools 中。
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>安裝</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>停用 mDNS</value>
+  </data>
 </root>

@@ -780,4 +780,7 @@
   <data name="S_RENAME_ICON_LETTER" xml:space="preserve">
     <value>م</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
 </root>

@@ -2353,4 +2353,406 @@ The checks attempt to prevent an unsuspecting user from launching a possibly mal
     <value>File Explorer</value>
     <comment>Fallback for the OS file manager's name, used only when the OS doesn't provide its own localized name</comment>
   </data>
+  <data name="S_HELP" xml:space="preserve">
+    <value>Help</value>
+    <comment>Tooltip of the title bar's Help menu</comment>
+  </data>
+  <data name="S_HINT_UNAUTHORIZED" xml:space="preserve">
+    <value>On the phone, tap Allow on “Allow USB debugging?”, and tick Always allow from this computer. No prompt? Unlock the phone, or unplug it and plug it in again.</value>
+    <comment>Shown on a device card, and in the setup guide, while the phone hasn't authorized this PC. Use the labels of Android's prompt in your language</comment>
+  </data>
+  <data name="S_HINT_OFFLINE" xml:space="preserve">
+    <value>Unplug the phone and plug it in again. If that doesn't help, turn USB debugging off and on again in Developer options.</value>
+    <comment>Shown on a device card when adb reports the phone offline</comment>
+  </data>
+  <data name="S_HINT_LOCKED" xml:space="preserve">
+    <value>Unlock the phone once, so its storage can be reached.</value>
+    <comment>Shown on a device card when the phone hasn't been unlocked since it started</comment>
+  </data>
+  <data name="S_SETTINGS_SHOW_TIPS" xml:space="preserve">
+    <value>Show tips</value>
+    <comment>Setting: tips on the Devices page, such as connecting over USB and Wi-Fi</comment>
+  </data>
+  <data name="S_SETTINGS_RESET_TIPS" xml:space="preserve">
+    <value>Show closed tips again</value>
+    <comment>Button on the Show tips setting</comment>
+  </data>
+  <data name="S_SETUP_TITLE" xml:space="preserve">
+    <value>Phone setup guide</value>
+    <comment>Title of the guide that helps set up a phone for ADB; also its menu entry</comment>
+  </data>
+  <data name="S_SETUP_STEP_OF" xml:space="preserve">
+    <value>Step {0} of {1}</value>
+    <comment>Progress in the setup guide and the tour. {0} is the current step, {1} the number of steps</comment>
+  </data>
+  <data name="S_SETUP_NEXT" xml:space="preserve">
+    <value>Next</value>
+    <comment>Setup guide and tour button: next step</comment>
+  </data>
+  <data name="S_SETUP_FINISH" xml:space="preserve">
+    <value>Finish</value>
+    <comment>Setup guide and tour button on the last step</comment>
+  </data>
+  <data name="S_SETUP_OPEN" xml:space="preserve">
+    <value>Set up a phone</value>
+    <comment>Button on the Devices page that opens the setup guide</comment>
+  </data>
+  <data name="S_SETUP_FIX" xml:space="preserve">
+    <value>Show me how</value>
+    <comment>Button on the Devices page's card about a phone that ADB can't see, and on its tip about adding a connection</comment>
+  </data>
+  <data name="S_SETUP_CARD_TITLE" xml:space="preserve">
+    <value>No phone connected yet</value>
+    <comment>Card on the Devices page when there are no devices</comment>
+  </data>
+  <data name="S_SETUP_CARD_TEXT" xml:space="preserve">
+    <value>ADB needs a few settings turned on in the phone first. The setup guide shows where they are.</value>
+    <comment>Card on the Devices page when there are no devices</comment>
+  </data>
+  <data name="S_SETUP_CONNECTION_TITLE" xml:space="preserve">
+    <value>How will the phone connect?</value>
+    <comment>Setup guide, first step</comment>
+  </data>
+  <data name="S_SETUP_CONNECTION_TEXT" xml:space="preserve">
+    <value>You can add the other connection later.</value>
+    <comment>Setup guide, first step</comment>
+  </data>
+  <data name="S_SETUP_CONNECTION_BOTH" xml:space="preserve">
+    <value>USB and Wi-Fi (recommended)</value>
+    <comment>Setup guide, connection option</comment>
+  </data>
+  <data name="S_SETUP_CONNECTION_BOTH_TEXT" xml:space="preserve">
+    <value>Large transfers run over both connections at once, and the phone stays reachable when you unplug it.</value>
+    <comment>Setup guide, connection option</comment>
+  </data>
+  <data name="S_SETUP_CONNECTION_USB" xml:space="preserve">
+    <value>USB cable</value>
+    <comment>Setup guide, connection option</comment>
+  </data>
+  <data name="S_SETUP_CONNECTION_USB_TEXT" xml:space="preserve">
+    <value>The simplest way to start. Use a cable that carries data, not only charging.</value>
+    <comment>Setup guide, connection option</comment>
+  </data>
+  <data name="S_SETUP_CONNECTION_WIFI" xml:space="preserve">
+    <value>Wi-Fi</value>
+    <comment>Setup guide, connection option</comment>
+  </data>
+  <data name="S_SETUP_CONNECTION_WIFI_TEXT" xml:space="preserve">
+    <value>No cable needed. Android 11 or later, on the same network as this PC.</value>
+    <comment>Setup guide, connection option</comment>
+  </data>
+  <data name="S_SETUP_DEV_TITLE" xml:space="preserve">
+    <value>Turn on Developer options</value>
+    <comment>Setup guide step title</comment>
+  </data>
+  <data name="S_SETUP_MAKER" xml:space="preserve">
+    <value>Who made the phone?</value>
+    <comment>Setup guide: label of the phone maker list, which changes where the settings are</comment>
+  </data>
+  <data name="S_SETUP_MAKER_OTHER" xml:space="preserve">
+    <value>Other / stock Android</value>
+    <comment>Setup guide: phone maker list entry for all other makers</comment>
+  </data>
+  <data name="S_SETUP_DEV_OPEN" xml:space="preserve">
+    <value>On the phone, open:</value>
+    <comment>Setup guide, followed by a settings path</comment>
+  </data>
+  <data name="S_SETUP_DEV_TAP" xml:space="preserve">
+    <value>Tap it 7 times, and enter the PIN if asked. The phone then says you are a developer.</value>
+    <comment>Setup guide: tapping the build number unlocks Developer options</comment>
+  </data>
+  <data name="S_SETUP_LABELS_NOTE" xml:space="preserve">
+    <value>Names can differ slightly between phones. If you can't find it, search the phone's settings for “Build number”.</value>
+    <comment>Setup guide note. Use the label Android shows in your language for Build number</comment>
+  </data>
+  <data name="S_SETUP_BUILD_PATH" xml:space="preserve">
+    <value>Settings › About phone › Build number</value>
+    <comment>Settings path on stock Android. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_SAMSUNG" xml:space="preserve">
+    <value>Settings › About phone › Software information › Build number</value>
+    <comment>Settings path on Samsung phones. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_XIAOMI" xml:space="preserve">
+    <value>Settings › About phone › OS version (MIUI version on older phones)</value>
+    <comment>Settings path on Xiaomi phones. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_ONEPLUS" xml:space="preserve">
+    <value>Settings › About device › Version › Build number</value>
+    <comment>Settings path on OnePlus, OPPO and realme phones. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_VIVO" xml:space="preserve">
+    <value>Settings › About phone › Software version</value>
+    <comment>Settings path on vivo phones. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_DEBUG_TITLE" xml:space="preserve">
+    <value>Turn on debugging</value>
+    <comment>Setup guide step title</comment>
+  </data>
+  <data name="S_SETUP_DEBUG_OPEN" xml:space="preserve">
+    <value>Developer options is now at:</value>
+    <comment>Setup guide, followed by a settings path</comment>
+  </data>
+  <data name="S_SETUP_DEV_PATH" xml:space="preserve">
+    <value>Settings › System › Developer options</value>
+    <comment>Settings path on stock Android. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_DEV_PATH_SAMSUNG" xml:space="preserve">
+    <value>Settings › Developer options (at the bottom)</value>
+    <comment>Settings path on Samsung phones. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_DEV_PATH_XIAOMI" xml:space="preserve">
+    <value>Settings › Additional settings › Developer options</value>
+    <comment>Settings path on Xiaomi phones. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_DEV_PATH_ONEPLUS" xml:space="preserve">
+    <value>Settings › System settings › Developer options</value>
+    <comment>Settings path on OnePlus, OPPO and realme phones. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_DEV_PATH_HUAWEI" xml:space="preserve">
+    <value>Settings › System &amp; updates › Developer options</value>
+    <comment>Settings path on Huawei and Honor phones. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_DEV_PATH_VIVO" xml:space="preserve">
+    <value>Settings › System management › Developer options</value>
+    <comment>Settings path on vivo phones. Use the labels Android shows in your language; if unsure, keep the English ones. Keep the › separators.</comment>
+  </data>
+  <data name="S_SETUP_DEBUG_USB" xml:space="preserve">
+    <value>Turn on USB debugging.</value>
+    <comment>Setup guide. USB debugging is the Android setting's name; use its label in your language</comment>
+  </data>
+  <data name="S_SETUP_DEBUG_XIAOMI" xml:space="preserve">
+    <value>Xiaomi phones also need USB debugging (Security settings) and Install via USB turned on, which may ask for a SIM card and a Mi account.</value>
+    <comment>Setup guide note for Xiaomi phones. Use the Android labels in your language</comment>
+  </data>
+  <data name="S_SETUP_DEBUG_WIFI" xml:space="preserve">
+    <value>Turn on Wireless debugging, and allow it on this network.</value>
+    <comment>Setup guide. Wireless debugging is the Android setting's name; use its label in your language</comment>
+  </data>
+  <data name="S_SETUP_USB_TITLE" xml:space="preserve">
+    <value>Connect over USB</value>
+    <comment>Setup guide step title</comment>
+  </data>
+  <data name="S_SETUP_USB_PLUG" xml:space="preserve">
+    <value>Plug the phone into this PC with a USB cable, and unlock it.</value>
+    <comment>Setup guide</comment>
+  </data>
+  <data name="S_SETUP_USB_WAITING" xml:space="preserve">
+    <value>Waiting for the phone…</value>
+    <comment>Setup guide status while no phone is found</comment>
+  </data>
+  <data name="S_SETUP_USB_CONNECTED" xml:space="preserve">
+    <value>Connected.</value>
+    <comment>Setup guide status once the phone is connected</comment>
+  </data>
+  <data name="S_SETUP_USB_DEBUGGING_OFF" xml:space="preserve">
+    <value>The phone is plugged in, but USB debugging is off. Turn on Developer options and USB debugging on the phone.</value>
+    <comment>Setup guide and Devices page: Windows sees the phone, but not ADB's interface</comment>
+  </data>
+  <data name="S_SETUP_USB_DRIVER_MISSING" xml:space="preserve">
+    <value>Windows has no driver for the phone's ADB interface. Install the USB driver from the phone's maker, then plug the phone in again.</value>
+    <comment>Setup guide and Devices page</comment>
+  </data>
+  <data name="S_SETUP_USB_NOT_LISTED" xml:space="preserve">
+    <value>USB debugging is on, but ADB hasn't listed the phone. Restart ADB, or turn on device polling in the settings.</value>
+    <comment>Setup guide and Devices page</comment>
+  </data>
+  <data name="S_SETUP_GET_DRIVER" xml:space="preserve">
+    <value>Get the USB driver</value>
+    <comment>Setup guide button that opens the driver download page</comment>
+  </data>
+  <data name="S_SETUP_TROUBLESHOOT" xml:space="preserve">
+    <value>Still not working?</value>
+    <comment>Setup guide: expander with troubleshooting tips</comment>
+  </data>
+  <data name="S_SETUP_USB_TROUBLE" xml:space="preserve">
+    <value>• Try another cable. Many cables only charge.
+• Plug into the PC directly, not a hub or a monitor.
+• In the phone's USB notification, choose File transfer.
+• In Developer options, tap Revoke USB debugging authorizations, then plug the phone in again.</value>
+    <comment>Setup guide troubleshooting. Keep the line breaks and bullets</comment>
+  </data>
+  <data name="S_SETUP_WIFI_TITLE" xml:space="preserve">
+    <value>Connect over Wi-Fi</value>
+    <comment>Setup guide step title</comment>
+  </data>
+  <data name="S_SETUP_WIFI_NETWORK" xml:space="preserve">
+    <value>The phone and this PC must be on the same network.</value>
+    <comment>Setup guide</comment>
+  </data>
+  <data name="S_SETUP_WIFI_PAIR" xml:space="preserve">
+    <value>On the phone, open Wireless debugging › Pair device with QR code, and scan the QR code on the Devices page. Or tap Pair device with pairing code, and enter the code in the New device card.</value>
+    <comment>Setup guide. Use the Android labels in your language</comment>
+  </data>
+  <data name="S_SETUP_WIFI_PAIR_BUTTON" xml:space="preserve">
+    <value>Go to pairing</value>
+    <comment>Setup guide button: closes the guide and shows the Devices page with the pairing cards</comment>
+  </data>
+  <data name="S_SETUP_WIFI_WAITING" xml:space="preserve">
+    <value>Waiting for the phone to connect…</value>
+    <comment>Setup guide status</comment>
+  </data>
+  <data name="S_SETUP_WIFI_TROUBLE" xml:space="preserve">
+    <value>• Some routers and guest networks keep devices apart. Try another network or the phone's hotspot.
+• The pairing code and port change every time Wireless debugging opens.
+• Wireless debugging turns itself off when the phone changes networks.
+• If the QR code card doesn't show, allow ADB Explorer through the firewall.</value>
+    <comment>Setup guide troubleshooting. Keep the line breaks and bullets</comment>
+  </data>
+  <data name="S_SETUP_DONE_TITLE" xml:space="preserve">
+    <value>All set</value>
+    <comment>Setup guide, last step</comment>
+  </data>
+  <data name="S_SETUP_DONE_TEXT" xml:space="preserve">
+    <value>{0} is connected and ready to browse.</value>
+    <comment>Setup guide, last step. {0} is the phone's name</comment>
+  </data>
+  <data name="S_SETUP_DONE_PENDING" xml:space="preserve">
+    <value>Once the phone shows up on the Devices page, it's ready to browse.</value>
+    <comment>Setup guide, last step, when no phone has connected yet</comment>
+  </data>
+  <data name="S_SETUP_UNNAMED_PHONE" xml:space="preserve">
+    <value>A phone</value>
+    <comment>Name of a plugged-in phone whose model isn't known, e.g. 'A phone is plugged in, but ADB can't see it'</comment>
+  </data>
+  <data name="S_UNLISTED_TITLE" xml:space="preserve">
+    <value>{0} is plugged in, but ADB can't see it</value>
+    <comment>Card on the Devices page. {0} is the phone's model or maker</comment>
+  </data>
+  <data name="S_TIP_ADD_WIFI" xml:space="preserve">
+    <value>{0} is connected over USB only. Connect it over Wi-Fi as well: large transfers are split across both connections, which is faster.</value>
+    <comment>Tip on the Devices page, and the setup guide's last step. {0} is the phone's name</comment>
+  </data>
+  <data name="S_TIP_ADD_USB" xml:space="preserve">
+    <value>{0} is connected over Wi-Fi only. Plug it in with a USB cable as well: large transfers are split across both connections, which is faster.</value>
+    <comment>Tip on the Devices page, and the setup guide's last step. {0} is the phone's name</comment>
+  </data>
+  <data name="S_TIP_TOUR" xml:space="preserve">
+    <value>New here? Take a quick tour of ADB Explorer.</value>
+    <comment>Tip on the Devices page, and the setup guide's last step</comment>
+  </data>
+  <data name="S_TOUR_START" xml:space="preserve">
+    <value>Take the tour</value>
+    <comment>Starts the tour of the app's main parts</comment>
+  </data>
+  <data name="S_TOUR_TABS_TITLE" xml:space="preserve">
+    <value>Tabs</value>
+    <comment>Tour</comment>
+  </data>
+  <data name="S_TOUR_TABS" xml:space="preserve">
+    <value>Open several places at once. Drag a tab to the side of the window to see two places side by side.</value>
+    <comment>Tour</comment>
+  </data>
+  <data name="S_TOUR_NAVBAR_TITLE" xml:space="preserve">
+    <value>Address and actions</value>
+    <comment>Tour</comment>
+  </data>
+  <data name="S_TOUR_NAVBAR" xml:space="preserve">
+    <value>Type a path or click a part of it, go back and forward, search, and act on the selected files.</value>
+    <comment>Tour</comment>
+  </data>
+  <data name="S_TOUR_PANE_TITLE" xml:space="preserve">
+    <value>Devices and places</value>
+    <comment>Tour</comment>
+  </data>
+  <data name="S_TOUR_PANE" xml:space="preserve">
+    <value>Your phones, their drives, and the places you saved.</value>
+    <comment>Tour</comment>
+  </data>
+  <data name="S_TOUR_FILES_TITLE" xml:space="preserve">
+    <value>Files</value>
+    <comment>Tour</comment>
+  </data>
+  <data name="S_TOUR_FILES" xml:space="preserve">
+    <value>Drag files between here and File Explorer to copy them. Right-click for more, such as installing an APK or opening a terminal.</value>
+    <comment>Tour</comment>
+  </data>
+  <data name="S_TOUR_MENU_TITLE" xml:space="preserve">
+    <value>Transfers and help</value>
+    <comment>Tour</comment>
+  </data>
+  <data name="S_TOUR_MENU" xml:space="preserve">
+    <value>See what ADB is transferring, read notifications, and open this tour or the phone setup guide again.</value>
+    <comment>Tour</comment>
+  </data>
+  <data name="S_TOUR_DONE_TITLE" xml:space="preserve">
+    <value>That's it</value>
+    <comment>Tour, last stop</comment>
+  </data>
+  <data name="S_TOUR_DONE" xml:space="preserve">
+    <value>You can find more options in the settings, at the bottom of the side pane.</value>
+    <comment>Tour, last stop</comment>
+  </data>
+  <data name="S_MDNS_UNSUPPORTED" xml:space="preserve">
+    <value>This adb has no mDNS</value>
+    <comment>mDNS card state: the adb in use was built without mDNS</comment>
+  </data>
+  <data name="S_MDNS_UNSUPPORTED_INFO" xml:space="preserve">
+    <value>It was built without mDNS, so phones can't be found or paired over Wi-Fi. Google's SDK Platform-Tools have an adb that can.</value>
+    <comment>mDNS card, under S_MDNS_UNSUPPORTED</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_TERMS" xml:space="preserve">
+    <value>Platform-Tools are provided by Google under the Android SDK license terms.</value>
+    <comment>mDNS card, above the link to Google's terms</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_TERMS_LINK" xml:space="preserve">
+    <value>Read the terms</value>
+    <comment>mDNS card, a link to Google's Android SDK license terms</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_AGREE" xml:space="preserve">
+    <value>I agree to the terms</value>
+    <comment>mDNS card, a checkbox that enables downloading Platform-Tools</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_DOWNLOAD" xml:space="preserve">
+    <value>Download</value>
+    <comment>mDNS card, step 1: download the Platform-Tools ZIP</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_INSTALL" xml:space="preserve">
+    <value>Install in {0}</value>
+    <comment>mDNS card, step 2: unpack the ZIP. {0} is a folder, e.g. ~/Android/Sdk</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SET_DEFAULT" xml:space="preserve">
+    <value>Use as the app's adb</value>
+    <comment>mDNS card, step 3: make the app use the installed adb</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_START" xml:space="preserve">
+    <value>Start</value>
+    <comment>mDNS card, a button that runs the chosen steps</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_RESET" xml:space="preserve">
+    <value>Start over</value>
+    <comment>mDNS card, a button that returns the steps to their start</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SAVE_TO" xml:space="preserve">
+    <value>Save Platform-Tools to</value>
+    <comment>Title of the folder picker for the downloaded ZIP</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SAVED" xml:space="preserve">
+    <value>Saved to {0}</value>
+    <comment>mDNS card, after the download. {0} is the ZIP's path</comment>
+  </data>
+  <data name="S_PLATFORM_TOOLS_FAILED" xml:space="preserve">
+    <value>Failed: {0}</value>
+    <comment>mDNS card, a step that failed. {0} is the error</comment>
+  </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+    <comment>The setting that turns adb's mDNS discovery and its card on or off</comment>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>Disable mDNS</value>
+    <comment>mDNS card, a button that turns mDNS off in the settings and hides the card</comment>
+  </data>
+  <data name="S_SETTINGS_ADB_SOURCE" xml:space="preserve">
+    <value>ADB is used from:</value>
+    <comment>The setting that picks where adb comes from: PATH or a path the user chose</comment>
+  </data>
+  <data name="S_ADB_SOURCE_PATH" xml:space="preserve">
+    <value>Environment PATH</value>
+    <comment>Option of the ADB is used from setting: adb is looked up on the PATH environment variable</comment>
+  </data>
+  <data name="S_ADB_SOURCE_CUSTOM" xml:space="preserve">
+    <value>Custom path</value>
+    <comment>Option of the ADB is used from setting: the adb the user picked</comment>
+  </data>
 </root>

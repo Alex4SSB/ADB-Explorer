@@ -39,6 +39,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid Margin="0,4">
                     <Grid.ColumnDefinitions>
@@ -292,6 +293,34 @@
                             Text="{Binding AndroidVersion}" />
                     </StackPanel>
                 </controls:SimpleStackPanel>
+                <!--  What to do on the phone when adb can't use it yet  -->
+                <TextBlock
+                    Grid.Row="3"
+                    MaxWidth="320"
+                    Margin="0,8,0,0"
+                    HorizontalAlignment="Left"
+                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="Unauthorized">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Setter Property="Text" Value="{Binding Source={x:Static Member=strings:Resources.S_HINT_UNAUTHORIZED}}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Offline">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Setter Property="Text" Value="{Binding Source={x:Static Member=strings:Resources.S_HINT_OFFLINE}}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Locked">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Setter Property="Text" Value="{Binding Source={x:Static Member=strings:Resources.S_HINT_LOCKED}}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </Grid>
         </ui:CardControl.Header>
         <Grid Style="{StaticResource DeviceContentGridStyle}">

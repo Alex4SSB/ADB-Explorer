@@ -1853,4 +1853,10 @@ Znaki niedozwolone są zamieniane na ich formy o pełnej szerokości (? staje si
   <data name="S_SETTINGS_ANIMATION" xml:space="preserve">
     <value>Wyłącz animacje</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>Wyłącz mDNS</value>
+  </data>
 </root>

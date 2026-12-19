@@ -530,4 +530,10 @@ Görünen içerik eksik olabilir.</value>
     <value>Sağa Kaydır</value>
     <comment>ScrollBar ContextMenu</comment>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS'yi etkinleştir</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>mDNS'yi devre dışı bırak</value>
+  </data>
 </root>

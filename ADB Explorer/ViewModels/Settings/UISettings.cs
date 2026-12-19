@@ -41,6 +41,9 @@ public class WpfSettingsCatalog : SettingsCatalog
         ActionType.ChangeDefaultPath => new(type, () => true, SettingsHelper.ChangeDefaultPathAction, AppIcon.Edit, Strings.Resources.S_BUTTON_CHANGE),
         ActionType.ChangeAdbPath => new(type, () => true, SettingsHelper.ChangeAdbPathAction, AppIcon.Edit, Strings.Resources.S_BUTTON_CHANGE),
         ActionType.ResetApp => new(type, () => true, SettingsHelper.ResetAppAction, AppIcon.Refresh, Strings.Resources.S_RESTART_APP),
+        ActionType.OpenSetupGuide => new(type, () => true, () => NewUserHelp.ShowSetupGuide(), AppIcon.PhoneTablet, Strings.Resources.S_SETUP_TITLE),
+        ActionType.StartTour => new(type, () => true, NewUserHelp.StartTour, AppIcon.Question, Strings.Resources.S_TOUR_START),
+        ActionType.ResetTips => new(type, () => Data.Settings.DismissedTips.Count > 0, () => Data.Settings.DismissedTips = [], AppIcon.Refresh, Strings.Resources.S_SETTINGS_RESET_TIPS),
         _ => null,
     };
 
@@ -135,10 +138,25 @@ public class WpfSettingsCatalog : SettingsCatalog
         return settings;
     }
 
+    protected override List<AbstractSetting>? DeviceGroup()
+    {
+        var settings = base.DeviceGroup()!;
+        settings.Insert(0, new BoolSetting(() => Data.Settings.ShowTips,
+                               Strings.Resources.S_SETTINGS_SHOW_TIPS,
+                               icon: Icon(AppIcon.Lightbulb),
+                               commands: Actions(ActionType.OpenSetupGuide, ActionType.StartTour, ActionType.ResetTips)));
+
+        return settings;
+    }
+
+    // A new adb path switches adb's server at once (MainWindow)
+    protected override bool AdbPathNeedsRestart => false;
+
     protected override List<AbstractSetting>? WorkDirsGroup()
     {
         var settings = base.WorkDirsGroup()!;
-        settings.Insert(1, new BoolSetting(() => Data.Settings.DisableAdbRestrictions,
+        // Below the adb choice and its path, above the default folder
+        settings.Insert(2, new BoolSetting(() => Data.Settings.DisableAdbRestrictions,
                             Strings.Resources.S_SETTINGS_DISABLE_ADB_LIMITATIONS,
                             icon: Icon(AppIcon.ShieldError),
                             commands: Actions(ActionType.ResetApp))

@@ -1827,4 +1827,10 @@ Ajude-nos a traduzir a aplicação para o seu idioma na plataforma Weblate.</val
   <data name="S_DRAG_INSTALL" xml:space="preserve">
     <value>Instalar</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>Desativar mDNS</value>
+  </data>
 </root>

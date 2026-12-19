@@ -136,6 +136,11 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
             AdbLocation.StringFromLocation(Navigation.SpecialLocation.SearchMode),
             ThumbnailSize.Disabled);
 
+        if (_adbSource is { } adbSource)
+            AdbSource = adbSource;
+        else if (!string.IsNullOrEmpty(ManualAdbPath))
+            AdbSource = AdbSourceMode.CustomPath;
+
         OnDeserialized();
     }
 
@@ -145,6 +150,8 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
         _locationThumbSize = LocationThumbSize.Where(kv =>
             kv.Value is not ThumbnailSize.Disabled
             and not ThumbnailSize.Tiles).ToDictionary();
+
+        _adbSource = AdbSource;
 
         // Name ascending is the default, so it isn't worth saving
         _locationSorting = LocationSorting.Where(kv => kv.Value.Property != SortingProperty.Name || kv.Value.Direction != System.ComponentModel.ListSortDirection.Ascending).ToDictionary();
@@ -268,8 +275,46 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
     [JsonIgnore]
     public bool IsPullOnDoubleClickEnabled => !string.IsNullOrEmpty(DefaultFolder);
 
+    public enum AdbSourceMode
+    {
+        EnvironmentPath,
+        CustomPath,
+    }
+
     [ObservableProperty]
     public partial string ManualAdbPath { get; set; } = "";
+
+    /// <summary>Whether adb is looked up on PATH or taken from <see cref="ManualAdbPath"/>, which is kept either way.</summary>
+    [JsonIgnore]
+    [ObservableProperty]
+    public partial AdbSourceMode AdbSource { get; set; }
+
+    /// <summary>The saved <see cref="AdbSource"/>; settings from before it existed have none, and a set path means custom.</summary>
+    public AdbSourceMode? _adbSource { get; set; }
+
+    /// <summary>The adb path to use, or empty to look adb up on PATH.</summary>
+    [JsonIgnore]
+    public string ActiveAdbPath => AdbSource is AdbSourceMode.CustomPath ? ManualAdbPath : "";
+
+    private string _notifiedActiveAdbPath = "";
+
+    partial void OnManualAdbPathChanged(string value) => NotifyActiveAdbPath();
+
+    partial void OnAdbSourceChanged(AdbSourceMode value) => NotifyActiveAdbPath();
+
+    // Only a real change switches adb: a hidden path or a source change that keeps the same adb doesn't
+    private void NotifyActiveAdbPath()
+    {
+        if (ActiveAdbPath == _notifiedActiveAdbPath)
+            return;
+
+        _notifiedActiveAdbPath = ActiveAdbPath;
+        OnPropertyChanged(nameof(ActiveAdbPath));
+    }
+
+    /// <summary>Whether adb's mDNS discovery is checked and its card shown; only the Linux app offers it.</summary>
+    [ObservableProperty]
+    public partial bool EnableMdns { get; set; } = true;
 
     /// <summary>Whether the checks on the adb executable's path and signature are off for this session.</summary>
     [JsonIgnore]

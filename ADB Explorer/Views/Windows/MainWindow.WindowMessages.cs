@@ -28,6 +28,20 @@ public partial class MainWindow
         if ((WindowMessage)msg is WindowMessage.WM_NCLBUTTONDOWN && wParam == (nint)HitTestValues.HTCAPTION)
             UnfocusNavigationRow();
 
+        // Sent to every top-level window when a device is plugged in or removed
+        if ((WindowMessage)msg is WindowMessage.WM_DEVICECHANGE)
+            UsbPhoneWatcher.Instance.RequestScan();
+
+        // A PATH edit is announced as an "Environment" change: look for adb again if it wasn't found
+        if ((WindowMessage)msg is WindowMessage.WM_SETTINGCHANGE
+            && lParam != IntPtr.Zero
+            && Marshal.PtrToStringUni(lParam) == "Environment"
+            && AdbHelper.CurrentAdbState.Status is not AdbStatus.Valid
+            && string.IsNullOrEmpty(Data.Settings.ActiveAdbPath))
+        {
+            _ = AdbHelper.CheckAdbVersion();
+        }
+
         return IntPtr.Zero;
     }
 }

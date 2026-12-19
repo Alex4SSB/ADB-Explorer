@@ -1855,4 +1855,10 @@ Se aplica cuando:
 
 Los caracteres no permitidos se convierten en su forma completa (? se convierte en ？), los caracteres de control se convierten en sus símbolos, al igual que el punto o el espacio final. Los nombres reservados por Windows, como CON o NUL, conservan la primera letra completa.</value>
   </data>
+  <data name="S_SETTINGS_ENABLE_MDNS" xml:space="preserve">
+    <value>mDNS</value>
+  </data>
+  <data name="S_DISABLE_MDNS" xml:space="preserve">
+    <value>Deshabilitar mDNS</value>
+  </data>
 </root>

@@ -389,11 +389,20 @@ public partial class AdbService
 
     public static string EscapeAdbString(string str) => $"\"{str}\"";
 
-    public static bool CheckMDNS()
-    {
-        var exitCode = ExecuteAdbCommand("mdns", out string stdout, out _, CancellationToken.None, "check");
+    public static bool CheckMDNS() => CheckMdnsSupport() is true;
 
-        return exitCode == 0 && stdout.Contains("mdns daemon version");
+    /// <summary>True when discovery runs, false when it's down, and null for an adb built without mDNS.</summary>
+    public static bool? CheckMdnsSupport()
+    {
+        var exitCode = ExecuteAdbCommand("mdns", out string stdout, out string stderr, CancellationToken.None, "check");
+        if (exitCode == 0 && stdout.Contains("mdns daemon version"))
+            return true;
+
+        // Debian's adb (Ubuntu, Mint) leaves mDNS out, and answers the check with nothing at all
+        if (exitCode == 0 && string.IsNullOrWhiteSpace(stdout) && string.IsNullOrWhiteSpace(stderr))
+            return null;
+
+        return false;
     }
 
     public static void KillAdbServer(bool restart = false)
@@ -402,6 +411,14 @@ public partial class AdbService
 
         if (restart)
             ExecuteAdbCommand("start-server", out _, out _, CancellationToken.None);
+    }
+
+    /// <summary>Ends adb's commands, then its server, so a new adb's server takes over: an old command still running would start the old server again.</summary>
+    public static void StopForNewAdb()
+    {
+        CancelAllCommands();
+        WaitForCommands(TimeSpan.FromSeconds(1));
+        KillAdbServer();
     }
 
     public static void WaitForCommands(TimeSpan timeout)

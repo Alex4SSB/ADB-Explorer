@@ -22,6 +22,7 @@ public class SettingsService
                     if (adbPath.Length > 0)
                     {
                         Data.Settings.ManualAdbPath = adbPath;
+                        Data.Settings.AdbSource = AppSettingsBase.AdbSourceMode.CustomPath;
                     }
                 }
 

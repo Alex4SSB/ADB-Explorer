@@ -81,14 +81,14 @@ public static class SettingsHelper
             catch (Exception) { }
         }
 
-        if (dialog.ShowDialog() == true)
-        {
-            AdbService.VerifyAdbVersion(dialog.FileName);
-            Data.Settings.ManualAdbPath = dialog.FileName;
+        if (dialog.ShowDialog() != true)
+            return;
 
-            if (Application.Current.MainWindow is MainWindow mainWindow)
-                mainWindow.TryCompleteAdbDependentInitialization();
-        }
+        // MainWindow checks a new path and switches adb's server to it; the same path raises no change, so it's checked here
+        if (string.Equals(dialog.FileName, Data.Settings.ManualAdbPath, StringComparison.OrdinalIgnoreCase))
+            _ = AdbHelper.CheckAdbVersion();
+        else
+            Data.Settings.ManualAdbPath = dialog.FileName;
     }
 
     public static IEnumerable<CultureInfo> GetAvailableLanguages() => Languages.GetAvailable();
