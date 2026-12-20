@@ -1520,7 +1520,7 @@ ADB מסופק כחלק מ Android SDK Platform Tools.
     <value>לא ניתן לאתר את ADB ע"י ה-PATH של המערכת. אנא השתמשו ב "{0}" כדי לאתרו.</value>
   </data>
   <data name="S_ADB_PATH_INVALID" xml:space="preserve">
-    <value>נתיב {0} שסופק הוא קיצור דרך של וינדוס או נתיב UNC (מרוחק), מה שאסור.</value>
+    <value>נתיב {0} שסופק הוא קיצור דרך, קישור או נתיב UNC (מרוחק), מה שאסור.</value>
   </data>
   <data name="S_ADB_COMPROMISED" xml:space="preserve">
     <value>לא ניתן לאמת את הקובץ שסופק כ-ADB. הקפידו להוריד רק כלי אנדרואיד רשמיים מ-Google.</value>
@@ -1833,5 +1833,71 @@ ADB מסופק כחלק מ Android SDK Platform Tools.
   </data>
   <data name="S_DISABLE_MDNS" xml:space="preserve">
     <value>כבה שרת mDNS</value>
+  </data>
+  <data name="S_DEVICE_UNREACHABLE" xml:space="preserve">
+    <value>אין תגובה מ {0}. בדקו שהמכשיר נמצא באותה רשת ושהכתובת נכונה.</value>
+  </data>
+  <data name="S_PUSH_TO" xml:space="preserve">
+    <value>העלה ל {0}</value>
+  </data>
+  <data name="S_PULL_ITEMS" xml:space="preserve">
+    <value>הורד {0}</value>
+  </data>
+  <data name="S_SETTINGS_ANIMATION" xml:space="preserve">
+    <value>בטל אנימציות</value>
+  </data>
+  <data name="S_THIRD_PARTY_NOTICES" xml:space="preserve">
+    <value>הודעות לגבי צד ג'</value>
+  </data>
+  <data name="S_LICENSE_TEXT" xml:space="preserve">
+    <value>תנאי הרישיון</value>
+  </data>
+  <data name="S_CREDITS_OTHERS" xml:space="preserve">
+    <value>אחרים</value>
+  </data>
+  <data name="S_PREVIEW_THUMBS_OFF" xml:space="preserve">
+    <value>תצוגה מקדימה של תמונות וסרטונים דורשת איפשור בהגדרות.</value>
+  </data>
+  <data name="S_PREVIEW_THUMBS_SETTINGS" xml:space="preserve">
+    <value>הגדרות תצוגה ממוזערת</value>
+  </data>
+  <data name="S_HELP" xml:space="preserve">
+    <value>עזרה</value>
+  </data>
+  <data name="S_HINT_UNAUTHORIZED" xml:space="preserve">
+    <value>בטלפון, הקש איפשור ב "אפשר ניפוי באגים ב USB", וסימון תמיד אפשר מהמחשב הזה. הנודעה לא מוצגת? פתח את נעילת הטלפון, או נתק אותו וחבר שוב.</value>
+  </data>
+  <data name="S_HINT_OFFLINE" xml:space="preserve">
+    <value>נתק את הטלפון וחבר חזרה. אם זה לא עוזר, כבה ניפוי באגים ב USB והדלק חזרה בהגדרות מפתחים.</value>
+  </data>
+  <data name="S_HINT_LOCKED" xml:space="preserve">
+    <value>פתח את נעילת הטלפון פעם אחת, כדי לאפשר גישה לזיכרון.</value>
+  </data>
+  <data name="S_SETTINGS_SHOW_TIPS" xml:space="preserve">
+    <value>הצג טיפים</value>
+  </data>
+  <data name="S_SETTINGS_RESET_TIPS" xml:space="preserve">
+    <value>הצג שוב טיפים סגורים</value>
+  </data>
+  <data name="S_SETUP_TITLE" xml:space="preserve">
+    <value>מדריך התקנת טלפון</value>
+  </data>
+  <data name="S_SETUP_STEP_OF" xml:space="preserve">
+    <value>שלב {0} מתוך {1}</value>
+  </data>
+  <data name="S_SETUP_NEXT" xml:space="preserve">
+    <value>הבא</value>
+  </data>
+  <data name="S_SETUP_FINISH" xml:space="preserve">
+    <value>סיום</value>
+  </data>
+  <data name="S_SETUP_OPEN" xml:space="preserve">
+    <value>הגדר טלפון</value>
+  </data>
+  <data name="S_SETUP_FIX" xml:space="preserve">
+    <value>הראה לי איך</value>
+  </data>
+  <data name="S_SETUP_CARD_TITLE" xml:space="preserve">
+    <value>בינתיים אין טלפון מחובר</value>
   </data>
 </root>
