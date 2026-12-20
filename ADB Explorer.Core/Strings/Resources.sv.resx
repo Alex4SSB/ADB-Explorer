@@ -1860,4 +1860,310 @@ Otillåtna tecken ersätts med motsvarande fullbreddstecken (? blir ？), styrte
   <data name="S_DISABLE_MDNS" xml:space="preserve">
     <value>Inaktivera mDNS</value>
   </data>
+  <data name="S_HELP" xml:space="preserve">
+    <value>Hjälp</value>
+  </data>
+  <data name="S_HINT_UNAUTHORIZED" xml:space="preserve">
+    <value>Tryck på Tillåt på telefonen när frågan ”Tillåta USB-felsökning?” visas och markera Tillåt alltid från den här datorn. Ingen fråga? Lås upp telefonen eller koppla ur den och anslut den igen.</value>
+  </data>
+  <data name="S_HINT_OFFLINE" xml:space="preserve">
+    <value>Koppla ur telefonen och anslut den igen. Om det inte hjälper, stäng av och slå på USB-felsökning igen under Utvecklaralternativ.</value>
+  </data>
+  <data name="S_HINT_LOCKED" xml:space="preserve">
+    <value>Lås upp telefonen en gång så att dess lagringsutrymme går att nå.</value>
+  </data>
+  <data name="S_SETTINGS_SHOW_TIPS" xml:space="preserve">
+    <value>Visa tips</value>
+  </data>
+  <data name="S_SETTINGS_RESET_TIPS" xml:space="preserve">
+    <value>Visa stängda tips igen</value>
+  </data>
+  <data name="S_SETUP_TITLE" xml:space="preserve">
+    <value>Guide för telefoninställning</value>
+  </data>
+  <data name="S_SETUP_STEP_OF" xml:space="preserve">
+    <value>Steg {0} av {1}</value>
+  </data>
+  <data name="S_SETUP_NEXT" xml:space="preserve">
+    <value>Nästa</value>
+  </data>
+  <data name="S_SETUP_FINISH" xml:space="preserve">
+    <value>Slutför</value>
+  </data>
+  <data name="S_SETUP_OPEN" xml:space="preserve">
+    <value>Konfigurera en telefon</value>
+  </data>
+  <data name="S_SETUP_FIX" xml:space="preserve">
+    <value>Visa hur</value>
+  </data>
+  <data name="S_SETUP_CARD_TITLE" xml:space="preserve">
+    <value>Ingen telefon ansluten ännu</value>
+  </data>
+  <data name="S_SETUP_CARD_TEXT" xml:space="preserve">
+    <value>ADB kräver först att några inställningar aktiveras på telefonen. Installationsguiden visar var de finns.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_TITLE" xml:space="preserve">
+    <value>Hur ska telefonen anslutas?</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_TEXT" xml:space="preserve">
+    <value>Du kan lägga till den andra anslutningen senare.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_BOTH" xml:space="preserve">
+    <value>USB och Wi-Fi (rekommenderas)</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_BOTH_TEXT" xml:space="preserve">
+    <value>Stora överföringar använder båda anslutningarna samtidigt och telefonen är fortfarande nåbar när du kopplar ur kabeln.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_USB" xml:space="preserve">
+    <value>USB-kabel</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_USB_TEXT" xml:space="preserve">
+    <value>Det enklaste sättet att komma igång. Använd en kabel som kan överföra data.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_WIFI" xml:space="preserve">
+    <value>Wi-Fi</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_WIFI_TEXT" xml:space="preserve">
+    <value>Ingen kabel behövs. Android 11 eller senare på samma nätverk som datorn.</value>
+  </data>
+  <data name="S_SETUP_DEV_TITLE" xml:space="preserve">
+    <value>Aktivera utvecklaralternativ</value>
+  </data>
+  <data name="S_SETUP_MAKER" xml:space="preserve">
+    <value>Vem tillverkade telefonen?</value>
+  </data>
+  <data name="S_SETUP_MAKER_OTHER" xml:space="preserve">
+    <value>Annan / ren Android</value>
+  </data>
+  <data name="S_SETUP_DEV_OPEN" xml:space="preserve">
+    <value>Öppna följande på telefonen:</value>
+  </data>
+  <data name="S_SETUP_DEV_TAP" xml:space="preserve">
+    <value>Tryck på det 7 gånger och ange PIN-koden om du blir ombedd. Telefonen meddelar sedan att du är utvecklare.</value>
+  </data>
+  <data name="S_SETUP_LABELS_NOTE" xml:space="preserve">
+    <value>Namnen kan skilja sig något mellan telefoner. Om du inte hittar det, sök efter ”Versionsnummer” i telefonens inställningar.</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH" xml:space="preserve">
+    <value>Inställningar › Om telefonen › Versionsnummer</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_SAMSUNG" xml:space="preserve">
+    <value>Inställningar › Om telefonen › Programvaruinformation › Versionsnummer</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_XIAOMI" xml:space="preserve">
+    <value>Inställningar › Om telefonen › OS-version (MIUI-version på äldre telefoner)</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_ONEPLUS" xml:space="preserve">
+    <value>Inställningar › Om enheten › Version › Versionsnummer</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_VIVO" xml:space="preserve">
+    <value>Inställningar › Om telefonen › Programvaruversion</value>
+  </data>
+  <data name="S_SETUP_DEBUG_TITLE" xml:space="preserve">
+    <value>Aktivera felsökning</value>
+  </data>
+  <data name="S_SETUP_DEBUG_OPEN" xml:space="preserve">
+    <value>Utvecklaralternativ finns nu här:</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH" xml:space="preserve">
+    <value>Inställningar › System › Utvecklaralternativ</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_SAMSUNG" xml:space="preserve">
+    <value>Inställningar › Utvecklaralternativ (längst ned)</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_XIAOMI" xml:space="preserve">
+    <value>Inställningar › Ytterligare inställningar › Utvecklaralternativ</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_ONEPLUS" xml:space="preserve">
+    <value>Inställningar › Systeminställningar › Utvecklaralternativ</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_HUAWEI" xml:space="preserve">
+    <value>Inställningar › System och uppdateringar › Utvecklaralternativ</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_VIVO" xml:space="preserve">
+    <value>Inställningar › Systemhantering › Utvecklaralternativ</value>
+  </data>
+  <data name="S_SETUP_DEBUG_USB" xml:space="preserve">
+    <value>Aktivera USB-felsökning.</value>
+  </data>
+  <data name="S_SETUP_DEBUG_XIAOMI" xml:space="preserve">
+    <value>På Xiaomi-telefoner måste även USB-felsökning (säkerhetsinställningar) och Installera via USB aktiveras. Det kan kräva ett SIM-kort och ett Mi-konto.</value>
+  </data>
+  <data name="S_SETUP_DEBUG_WIFI" xml:space="preserve">
+    <value>Aktivera Trådlös felsökning och tillåt den på det här nätverket.</value>
+  </data>
+  <data name="S_SETUP_USB_TITLE" xml:space="preserve">
+    <value>Anslut via USB</value>
+  </data>
+  <data name="S_SETUP_USB_PLUG" xml:space="preserve">
+    <value>Anslut telefonen till datorn med en USB-kabel och lås upp den.</value>
+  </data>
+  <data name="S_SETUP_USB_WAITING" xml:space="preserve">
+    <value>Väntar på telefonen…</value>
+  </data>
+  <data name="S_SETUP_USB_CONNECTED" xml:space="preserve">
+    <value>Ansluten.</value>
+  </data>
+  <data name="S_SETUP_USB_DEBUGGING_OFF" xml:space="preserve">
+    <value>Telefonen är ansluten, men USB-felsökning är avstängd. Aktivera Utvecklaralternativ och USB-felsökning på telefonen.</value>
+  </data>
+  <data name="S_SETUP_USB_DRIVER_MISSING" xml:space="preserve">
+    <value>Windows saknar en drivrutin för telefonens ADB-gränssnitt. Installera USB-drivrutinen från telefontillverkaren och anslut sedan telefonen igen.</value>
+  </data>
+  <data name="S_SETUP_USB_NOT_LISTED" xml:space="preserve">
+    <value>USB-felsökning är aktiverad, men ADB har inte hittat telefonen. Starta om ADB eller aktivera regelbunden sökning efter enheter i inställningarna.</value>
+  </data>
+  <data name="S_SETUP_GET_DRIVER" xml:space="preserve">
+    <value>Hämta USB-drivrutinen</value>
+  </data>
+  <data name="S_SETUP_TROUBLESHOOT" xml:space="preserve">
+    <value>Fungerar det fortfarande inte?</value>
+  </data>
+  <data name="S_SETUP_USB_TROUBLE" xml:space="preserve">
+    <value>• Prova en annan kabel. Många kablar kan bara ladda.
+• Anslut direkt till datorn, inte till en hubb eller bildskärm.
+• Välj Filöverföring i telefonens USB-avisering.
+• Tryck på Återkalla behörigheter för USB-felsökning under Utvecklaralternativ och anslut sedan telefonen igen.</value>
+  </data>
+  <data name="S_SETUP_WIFI_TITLE" xml:space="preserve">
+    <value>Anslut via Wi-Fi</value>
+  </data>
+  <data name="S_SETUP_WIFI_NETWORK" xml:space="preserve">
+    <value>Telefonen och datorn måste vara på samma nätverk.</value>
+  </data>
+  <data name="S_SETUP_WIFI_PAIR" xml:space="preserve">
+    <value>Öppna Trådlös felsökning › Parkoppla enhet med QR-kod på telefonen och skanna QR-koden på sidan Enheter. Du kan också trycka på Parkoppla enhet med parkopplingskod och ange koden på kortet Ny enhet.</value>
+  </data>
+  <data name="S_SETUP_WIFI_PAIR_BUTTON" xml:space="preserve">
+    <value>Gå till parkoppling</value>
+  </data>
+  <data name="S_SETUP_WIFI_WAITING" xml:space="preserve">
+    <value>Väntar på att telefonen ska ansluta…</value>
+  </data>
+  <data name="S_SETUP_WIFI_TROUBLE" xml:space="preserve">
+    <value>• Vissa routrar och gästnätverk skiljer enheter åt. Prova ett annat nätverk eller telefonens surfzon.
+• Parkopplingskoden och porten ändras varje gång Trådlös felsökning öppnas.
+• Trådlös felsökning stängs av när telefonen byter nätverk.
+• Om kortet med QR-koden inte visas, tillåt ADB Explorer genom brandväggen.</value>
+  </data>
+  <data name="S_SETUP_DONE_TITLE" xml:space="preserve">
+    <value>Allt klart</value>
+  </data>
+  <data name="S_SETUP_DONE_TEXT" xml:space="preserve">
+    <value>{0} är ansluten och redo att öppnas.</value>
+  </data>
+  <data name="S_SETUP_DONE_PENDING" xml:space="preserve">
+    <value>När telefonen visas på sidan Enheter är den redo att öppnas.</value>
+  </data>
+  <data name="S_SETUP_UNNAMED_PHONE" xml:space="preserve">
+    <value>En telefon</value>
+  </data>
+  <data name="S_UNLISTED_TITLE" xml:space="preserve">
+    <value>{0} är ansluten men ADB kan inte se den</value>
+  </data>
+  <data name="S_TIP_ADD_WIFI" xml:space="preserve">
+    <value>{0} är bara ansluten via USB. Anslut den även via Wi-Fi så delas stora överföringar mellan anslutningarna och går snabbare.</value>
+  </data>
+  <data name="S_TIP_ADD_USB" xml:space="preserve">
+    <value>{0} är bara ansluten via Wi-Fi. Anslut den även med en USB-kabel så delas stora överföringar mellan anslutningarna och går snabbare.</value>
+  </data>
+  <data name="S_TIP_TOUR" xml:space="preserve">
+    <value>Ny här? Ta en snabb rundtur i ADB Explorer.</value>
+  </data>
+  <data name="S_TOUR_START" xml:space="preserve">
+    <value>Starta rundturen</value>
+  </data>
+  <data name="S_TOUR_TABS_TITLE" xml:space="preserve">
+    <value>Flikar</value>
+  </data>
+  <data name="S_TOUR_TABS" xml:space="preserve">
+    <value>Öppna flera platser samtidigt. Dra en flik till fönstrets sida för att visa två platser sida vid sida.</value>
+  </data>
+  <data name="S_TOUR_NAVBAR_TITLE" xml:space="preserve">
+    <value>Adress och åtgärder</value>
+  </data>
+  <data name="S_TOUR_NAVBAR" xml:space="preserve">
+    <value>Skriv en sökväg eller klicka på en del av den, gå bakåt och framåt, sök och utför åtgärder på valda filer.</value>
+  </data>
+  <data name="S_TOUR_PANE_TITLE" xml:space="preserve">
+    <value>Enheter och platser</value>
+  </data>
+  <data name="S_TOUR_PANE" xml:space="preserve">
+    <value>Dina telefoner, deras enheter och platserna du har sparat.</value>
+  </data>
+  <data name="S_TOUR_FILES_TITLE" xml:space="preserve">
+    <value>Filer</value>
+  </data>
+  <data name="S_TOUR_FILES" xml:space="preserve">
+    <value>Dra filer mellan det här fönstret och Utforskaren för att kopiera dem. Högerklicka för fler alternativ, som att installera en APK eller öppna en terminal.</value>
+  </data>
+  <data name="S_TOUR_MENU_TITLE" xml:space="preserve">
+    <value>Överföringar och hjälp</value>
+  </data>
+  <data name="S_TOUR_MENU" xml:space="preserve">
+    <value>Se vad ADB överför, läs aviseringar och öppna rundturen eller guiden för telefoninställning igen.</value>
+  </data>
+  <data name="S_TOUR_DONE_TITLE" xml:space="preserve">
+    <value>Det var allt</value>
+  </data>
+  <data name="S_TOUR_DONE" xml:space="preserve">
+    <value>Fler alternativ finns i inställningarna längst ned i sidopanelen.</value>
+  </data>
+  <data name="S_MDNS_UNSUPPORTED" xml:space="preserve">
+    <value>Den här versionen av adb saknar mDNS</value>
+  </data>
+  <data name="S_MDNS_UNSUPPORTED_INFO" xml:space="preserve">
+    <value>Den byggdes utan mDNS, så telefoner kan inte hittas eller parkopplas via Wi-Fi. Googles SDK Platform-Tools innehåller en adb som stöder det.</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_TERMS" xml:space="preserve">
+    <value>Google tillhandahåller Platform-Tools enligt licensvillkoren för Android SDK.</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_TERMS_LINK" xml:space="preserve">
+    <value>Läs villkoren</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_AGREE" xml:space="preserve">
+    <value>Jag godkänner villkoren</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_DOWNLOAD" xml:space="preserve">
+    <value>Hämta</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_INSTALL" xml:space="preserve">
+    <value>Installera i {0}</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SET_DEFAULT" xml:space="preserve">
+    <value>Använd som appens adb</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_START" xml:space="preserve">
+    <value>Starta</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_RESET" xml:space="preserve">
+    <value>Börja om</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SAVE_TO" xml:space="preserve">
+    <value>Spara Platform-Tools i</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SAVED" xml:space="preserve">
+    <value>Sparat i {0}</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_FAILED" xml:space="preserve">
+    <value>Misslyckades: {0}</value>
+  </data>
+  <data name="S_SETTINGS_ADB_SOURCE" xml:space="preserve">
+    <value>ADB används från:</value>
+  </data>
+  <data name="S_ADB_SOURCE_PATH" xml:space="preserve">
+    <value>Miljövariabeln PATH</value>
+  </data>
+  <data name="S_ADB_SOURCE_CUSTOM" xml:space="preserve">
+    <value>Anpassad sökväg</value>
+  </data>
+  <data name="S_PUSH_TO" xml:space="preserve">
+    <value>Skicka till {0}</value>
+  </data>
+  <data name="S_PULL_ITEMS" xml:space="preserve">
+    <value>Hämta {0}</value>
+  </data>
+  <data name="S_SWITCHING_ADB" xml:space="preserve">
+    <value>Byter ADB…</value>
+  </data>
 </root>
