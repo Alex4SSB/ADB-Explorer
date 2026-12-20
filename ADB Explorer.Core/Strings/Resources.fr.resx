@@ -1856,4 +1856,310 @@ Les caractères non autorisés deviennent leur forme pleine chasse (? devient �
   <data name="S_DISABLE_MDNS" xml:space="preserve">
     <value>Désactiver mDNS</value>
   </data>
+  <data name="S_PUSH_TO" xml:space="preserve">
+    <value>Envoyer vers {0}</value>
+  </data>
+  <data name="S_PULL_ITEMS" xml:space="preserve">
+    <value>Récupérer {0}</value>
+  </data>
+  <data name="S_HELP" xml:space="preserve">
+    <value>Aide</value>
+  </data>
+  <data name="S_HINT_UNAUTHORIZED" xml:space="preserve">
+    <value>Sur le téléphone, appuyez sur Autoriser sur “Autoriser le débogage USB ?”, et cochez Autoriser depuis cet ordinateur. Pas d'invite ? Déverrouillez le téléphone, ou déconnectez et rebranchez le.</value>
+  </data>
+  <data name="S_HINT_OFFLINE" xml:space="preserve">
+    <value>Débranchez le téléphone et branchez-le à nouveau. Si cela n'aide pas, désactivez le débogage USB et réactivez le dans les options développeur.</value>
+  </data>
+  <data name="S_HINT_LOCKED" xml:space="preserve">
+    <value>Déverrouillez le téléphone une fois, afin que son stockage puisse être atteint.</value>
+  </data>
+  <data name="S_SETTINGS_SHOW_TIPS" xml:space="preserve">
+    <value>Afficher les conseils</value>
+  </data>
+  <data name="S_SETTINGS_RESET_TIPS" xml:space="preserve">
+    <value>Afficher à nouveau les conseils fermés</value>
+  </data>
+  <data name="S_SETUP_TITLE" xml:space="preserve">
+    <value>Guide de configuration du téléphone</value>
+  </data>
+  <data name="S_SETUP_STEP_OF" xml:space="preserve">
+    <value>Étape {0} de {1}</value>
+  </data>
+  <data name="S_SETUP_NEXT" xml:space="preserve">
+    <value>Suivant</value>
+  </data>
+  <data name="S_SETUP_FINISH" xml:space="preserve">
+    <value>Conclure</value>
+  </data>
+  <data name="S_SETUP_OPEN" xml:space="preserve">
+    <value>Configurer un téléphone</value>
+  </data>
+  <data name="S_SETUP_FIX" xml:space="preserve">
+    <value>Me montrer comment</value>
+  </data>
+  <data name="S_SETUP_CARD_TITLE" xml:space="preserve">
+    <value>Aucun téléphone connecté</value>
+  </data>
+  <data name="S_SETUP_CARD_TEXT" xml:space="preserve">
+    <value>ADB a besoin de quelques réglages activés dans le téléphone pour débuter. Le guide de configuration montre où ils sont.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_TITLE" xml:space="preserve">
+    <value>Comment le téléphone va-t-il se connecter ?</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_TEXT" xml:space="preserve">
+    <value>Vous pouvez ajouter l'autre connexion plus tard.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_BOTH" xml:space="preserve">
+    <value>USB et Wi-Fi (recommandé)</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_BOTH_TEXT" xml:space="preserve">
+    <value>Les transferts de grandes quantités de données sont réalisés sur les deux connexions à la fois, et le téléphone reste accessible lorsque vous le débranchez.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_USB" xml:space="preserve">
+    <value>Câble USB</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_USB_TEXT" xml:space="preserve">
+    <value>La façon la plus simple de commencer. Utilisez un câble qui transfert des données, et pas uniquement pour la recharge.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_WIFI" xml:space="preserve">
+    <value>Wi-Fi</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_WIFI_TEXT" xml:space="preserve">
+    <value>Pas besoin de câble. Android 11 ou plus, sur le même réseau que ce PC.</value>
+  </data>
+  <data name="S_SETUP_DEV_TITLE" xml:space="preserve">
+    <value>Activez les options développeur</value>
+  </data>
+  <data name="S_SETUP_MAKER" xml:space="preserve">
+    <value>Qui a construit le téléphone ?</value>
+  </data>
+  <data name="S_SETUP_MAKER_OTHER" xml:space="preserve">
+    <value>Autre / Android pur</value>
+  </data>
+  <data name="S_SETUP_DEV_OPEN" xml:space="preserve">
+    <value>Sur le téléphone, ouvrez :</value>
+  </data>
+  <data name="S_SETUP_DEV_TAP" xml:space="preserve">
+    <value>Tapez-le 7 fois, et entrez le PIN si demandé. Le téléphone dit alors que vous êtes un développeur.</value>
+  </data>
+  <data name="S_SETUP_LABELS_NOTE" xml:space="preserve">
+    <value>Les noms peuvent différer légèrement entre les téléphones. Si vous ne pouvez pas le trouver, recherchez dans les paramètres du téléphone “Numéro de version”.</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH" xml:space="preserve">
+    <value>Paramètres › À propos du téléphone › Numéro de version</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_SAMSUNG" xml:space="preserve">
+    <value>Paramètres › À propos du téléphone › Informations logicielles › Numéro de version</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_XIAOMI" xml:space="preserve">
+    <value>Paramètres › À propos du téléphone › Version de l'OS (version MIUI sur les téléphones plus anciens)</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_ONEPLUS" xml:space="preserve">
+    <value>Paramètres › À propos de l'appareil › Version › Numéro de version</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_VIVO" xml:space="preserve">
+    <value>Paramètres › À propos du téléphone › Version logicielle</value>
+  </data>
+  <data name="S_SETUP_DEBUG_TITLE" xml:space="preserve">
+    <value>Activer le débogage</value>
+  </data>
+  <data name="S_SETUP_DEBUG_OPEN" xml:space="preserve">
+    <value>Les options développeur sont maintenant à :</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH" xml:space="preserve">
+    <value>Paramètres › Système › Options développeur</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_SAMSUNG" xml:space="preserve">
+    <value>Paramètres › Options développeur (en bas)</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_XIAOMI" xml:space="preserve">
+    <value>Paramètres › Paramètres supplémentaires › Options développeur</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_ONEPLUS" xml:space="preserve">
+    <value>Paramètres › Paramètres du système › Options développeur</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_HUAWEI" xml:space="preserve">
+    <value>Paramètres › Mises à jour du système › Options développeur</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_VIVO" xml:space="preserve">
+    <value>Paramètres › Gestion du système › Options développeur</value>
+  </data>
+  <data name="S_SETUP_DEBUG_USB" xml:space="preserve">
+    <value>Activer le débogage USB.</value>
+  </data>
+  <data name="S_SETUP_DEBUG_XIAOMI" xml:space="preserve">
+    <value>Les téléphones Xiaomi ont également besoin du débogage USB ( Paramètres de sécurité) et l'activation de l'Installation via USB , qui peut demander une carte SIM et un compte Mi.</value>
+  </data>
+  <data name="S_SETUP_DEBUG_WIFI" xml:space="preserve">
+    <value>Activer le débogage sans fil et autoriser-le sur ce réseau.</value>
+  </data>
+  <data name="S_SETUP_USB_TITLE" xml:space="preserve">
+    <value>Connexion par USB</value>
+  </data>
+  <data name="S_SETUP_USB_PLUG" xml:space="preserve">
+    <value>Branchez le téléphone sur ce PC avec un câble USB, et déverrouillez le.</value>
+  </data>
+  <data name="S_SETUP_USB_WAITING" xml:space="preserve">
+    <value>En attente du téléphone…</value>
+  </data>
+  <data name="S_SETUP_USB_CONNECTED" xml:space="preserve">
+    <value>Connecté.</value>
+  </data>
+  <data name="S_SETUP_USB_DEBUGGING_OFF" xml:space="preserve">
+    <value>Le téléphone est connecté, mais le débogage USB est désactivé. Activez les options développeur et le débogage USB sur le téléphone.</value>
+  </data>
+  <data name="S_SETUP_USB_DRIVER_MISSING" xml:space="preserve">
+    <value>Windows n'a pas de pilote pour l'interface ADB du téléphone. Installez le pilote USB du fabricant du téléphone, puis branchez à nouveau le téléphone.</value>
+  </data>
+  <data name="S_SETUP_USB_NOT_LISTED" xml:space="preserve">
+    <value>Le débogage USB est activé, mais ADB n'a pas listé le téléphone. Redémarrez ADB, ou activez la recherche d'appareil dans les paramètres.</value>
+  </data>
+  <data name="S_SETUP_GET_DRIVER" xml:space="preserve">
+    <value>Obtenez le pilote USB</value>
+  </data>
+  <data name="S_SETUP_TROUBLESHOOT" xml:space="preserve">
+    <value>Ça ne marche toujours pas ?</value>
+  </data>
+  <data name="S_SETUP_USB_TROUBLE" xml:space="preserve">
+    <value>• Essayez un autre câble. Beaucoup de câbles ne font que charger.
+• Branchez directement sur le PC, pas sur un hub ou un moniteur.
+• Sur la notification USB du téléphone, choisissez Transfert de fichier.
+• Dans les options de développeur, appuyez sur Révoquer les autorisations de débogage USB , puis branchez le téléphone à nouveau.</value>
+  </data>
+  <data name="S_SETUP_WIFI_TITLE" xml:space="preserve">
+    <value>Connexion par Wi-Fi</value>
+  </data>
+  <data name="S_SETUP_WIFI_NETWORK" xml:space="preserve">
+    <value>Le téléphone et ce PC doivent être sur le même réseau.</value>
+  </data>
+  <data name="S_SETUP_WIFI_PAIR" xml:space="preserve">
+    <value>Sur le téléphone, ouvrez le débogage sans fil › Appairer un appareil avec code QR, et scannez le code QR sur la page Appareils. Ou appuyez sur Appairage de Dispositif avec code de jumelage, et entrez le code dans la carte nouveau périphérique.</value>
+  </data>
+  <data name="S_SETUP_WIFI_PAIR_BUTTON" xml:space="preserve">
+    <value>Aller à l'appairage</value>
+  </data>
+  <data name="S_SETUP_WIFI_WAITING" xml:space="preserve">
+    <value>En attente du téléphone à connecter…</value>
+  </data>
+  <data name="S_SETUP_DONE_TITLE" xml:space="preserve">
+    <value>Tout est paré</value>
+  </data>
+  <data name="S_SETUP_DONE_TEXT" xml:space="preserve">
+    <value>{0} est connecté et prêt à naviguer.</value>
+  </data>
+  <data name="S_SETUP_DONE_PENDING" xml:space="preserve">
+    <value>Une fois le téléphone affiché sur la page Appareils, il est prêt à être navigué.</value>
+  </data>
+  <data name="S_SETUP_UNNAMED_PHONE" xml:space="preserve">
+    <value>Un téléphone</value>
+  </data>
+  <data name="S_UNLISTED_TITLE" xml:space="preserve">
+    <value>{0} est branché, mais ADB ne peut pas le voir</value>
+  </data>
+  <data name="S_TIP_ADD_WIFI" xml:space="preserve">
+    <value>{0} est seulement connecté par USB. Connectez-le également par Wi-Fi : les transferts lourds sont répartis entre les deux connexions, ce qui est plus rapide.</value>
+  </data>
+  <data name="S_TIP_ADD_USB" xml:space="preserve">
+    <value>{0} est seulement connecté par Wi-Fi. Branchez-le également avec un câble USB : les transferts importants sont répartis entre les deux connexions, ce qui est plus rapide.</value>
+  </data>
+  <data name="S_TIP_TOUR" xml:space="preserve">
+    <value>Nouveau ici ? Faites une visite rapide de ADB Explorer.</value>
+  </data>
+  <data name="S_TOUR_START" xml:space="preserve">
+    <value>Faites la visite</value>
+  </data>
+  <data name="S_TOUR_TABS_TITLE" xml:space="preserve">
+    <value>Onglets</value>
+  </data>
+  <data name="S_TOUR_TABS" xml:space="preserve">
+    <value>Ouvrez plusieurs répertoire à la fois. Faites glisser un onglet sur le côté de la fenêtre pour voir deux répertoires côte à côte.</value>
+  </data>
+  <data name="S_TOUR_NAVBAR_TITLE" xml:space="preserve">
+    <value>Addresses et actions</value>
+  </data>
+  <data name="S_TOUR_NAVBAR" xml:space="preserve">
+    <value>Tapez un chemin ou cliquez sur une partie de celui-ci, reculez et avancez, recherchez et agissez sur les fichiers sélectionnés.</value>
+  </data>
+  <data name="S_TOUR_PANE_TITLE" xml:space="preserve">
+    <value>Appareils et lieux</value>
+  </data>
+  <data name="S_TOUR_PANE" xml:space="preserve">
+    <value>Vos téléphones, leurs disques et les répertoires que vous avez enregistré.</value>
+  </data>
+  <data name="S_TOUR_FILES_TITLE" xml:space="preserve">
+    <value>Fichiers</value>
+  </data>
+  <data name="S_TOUR_FILES" xml:space="preserve">
+    <value>Faites glisser des fichiers entre ici et l'explorateur de fichier pour les copier. Faites un clic droit pour plus, comme l'installation d'une APK ou l'ouverture d'un terminal.</value>
+  </data>
+  <data name="S_TOUR_MENU_TITLE" xml:space="preserve">
+    <value>Transferts et aide</value>
+  </data>
+  <data name="S_TOUR_MENU" xml:space="preserve">
+    <value>Voyez ce qu'ADB transfère, lisez les notifications et ouvrez cette visite ou le guide de configuration du téléphone à nouveau.</value>
+  </data>
+  <data name="S_TOUR_DONE_TITLE" xml:space="preserve">
+    <value>C'est tout</value>
+  </data>
+  <data name="S_TOUR_DONE" xml:space="preserve">
+    <value>Vous pouvez trouver plus d'options dans les paramètres, en bas de la fenêtre latérale.</value>
+  </data>
+  <data name="S_MDNS_UNSUPPORTED" xml:space="preserve">
+    <value>Cet ADB n'a pas de mDNS</value>
+  </data>
+  <data name="S_MDNS_UNSUPPORTED_INFO" xml:space="preserve">
+    <value>Il a été créé sans mDNS, de sorte que les téléphones ne peuvent pas être trouvés ou appariés par Wi-Fi. Les outils SDK de Google ont un ADB qui peut le faire.</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_TERMS" xml:space="preserve">
+    <value>Les outils de plateforme sont fournis par Google sous les termes de licence du SDK d'Android .</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_TERMS_LINK" xml:space="preserve">
+    <value>Lire les termes</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_AGREE" xml:space="preserve">
+    <value>J'accepte les termes</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_DOWNLOAD" xml:space="preserve">
+    <value>Télécharger</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_INSTALL" xml:space="preserve">
+    <value>Installer sous {0}</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SET_DEFAULT" xml:space="preserve">
+    <value>Utiliser comme l'ADB de l'application</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_START" xml:space="preserve">
+    <value>Commencer</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_RESET" xml:space="preserve">
+    <value>Recommencer</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SAVE_TO" xml:space="preserve">
+    <value>Ouvrez les outils de plateforme sous</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SAVED" xml:space="preserve">
+    <value>Enregistrer sous {0}</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_FAILED" xml:space="preserve">
+    <value>Échec : {0}</value>
+  </data>
+  <data name="S_SETTINGS_ADB_SOURCE" xml:space="preserve">
+    <value>ADB est enregistré sous :</value>
+  </data>
+  <data name="S_SWITCHING_ADB" xml:space="preserve">
+    <value>Changement d'ADB…</value>
+  </data>
+  <data name="S_ADB_SOURCE_PATH" xml:space="preserve">
+    <value>Environnement PATH</value>
+  </data>
+  <data name="S_ADB_SOURCE_CUSTOM" xml:space="preserve">
+    <value>PATH personnalisé</value>
+  </data>
+  <data name="S_SETUP_WIFI_TROUBLE" xml:space="preserve">
+    <value>• Certains routeurs et réseaux d’invités gardent les appareils séparés. Essayez un autre réseau ou le hotspot du téléphone.
+• Le code de jumelage et le port changent chaque fois que le débogage sans fil est activé.
+• Le débogage sans fil s'éteint lorsque le téléphone change de réseaux.
+• Si la carte de code QR ne s'affiche pas, autorisez ADB Explorer à accéder au pare-feu.</value>
+  </data>
 </root>
