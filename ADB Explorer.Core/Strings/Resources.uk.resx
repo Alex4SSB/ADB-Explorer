@@ -1855,4 +1855,154 @@ ADB доступний як частина Android SDK Platform Tools.
   <data name="S_DISABLE_MDNS" xml:space="preserve">
     <value>Вимкнути mDNS</value>
   </data>
+  <data name="S_PUSH_TO" xml:space="preserve">
+    <value>Натисніть, щоб {0}</value>
+  </data>
+  <data name="S_HELP" xml:space="preserve">
+    <value>Допомога</value>
+  </data>
+  <data name="S_HINT_UNAUTHORIZED" xml:space="preserve">
+    <value>На телефоні натисніть Дозволити “Дозволити налагодження через USB?”, і поставте галочку навпроти опції Завжди дозволяти з цього комп’ютера. Немає підказки? Розблокуйте телефон або від’єднайте його та знову підключіть.</value>
+  </data>
+  <data name="S_HINT_OFFLINE" xml:space="preserve">
+    <value>Від’єднайте телефон і знову під’єднайте його. Якщо це не допоможе, вимкніть і знову ввімкніть налагодження по USB у параметрах розробника.</value>
+  </data>
+  <data name="S_HINT_LOCKED" xml:space="preserve">
+    <value>Розблокуйте телефон один раз, щоб отримати доступ до його пам'яті.</value>
+  </data>
+  <data name="S_SETTINGS_SHOW_TIPS" xml:space="preserve">
+    <value>Показати поради</value>
+  </data>
+  <data name="S_SETTINGS_RESET_TIPS" xml:space="preserve">
+    <value>Знову показати закриті поради</value>
+  </data>
+  <data name="S_SETUP_TITLE" xml:space="preserve">
+    <value>Посібник з налаштування телефону</value>
+  </data>
+  <data name="S_SETUP_STEP_OF" xml:space="preserve">
+    <value>Крок {0} з {1}</value>
+  </data>
+  <data name="S_SETUP_NEXT" xml:space="preserve">
+    <value>Далі</value>
+  </data>
+  <data name="S_SETUP_FINISH" xml:space="preserve">
+    <value>Фініш</value>
+  </data>
+  <data name="S_SETUP_OPEN" xml:space="preserve">
+    <value>Налаштувати телефон</value>
+  </data>
+  <data name="S_SETUP_FIX" xml:space="preserve">
+    <value>Показати мені, як</value>
+  </data>
+  <data name="S_SETUP_CARD_TITLE" xml:space="preserve">
+    <value>Телефон ще не підключено</value>
+  </data>
+  <data name="S_SETUP_CARD_TEXT" xml:space="preserve">
+    <value>Спочатку потрібно ввімкнути кілька налаштувань ADB у телефоні. У посібнику з налаштування показано, де вони знаходяться.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_TITLE" xml:space="preserve">
+    <value>Як підключатиметься телефон?</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_TEXT" xml:space="preserve">
+    <value>Ви можете додати інше підключення пізніше.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_BOTH" xml:space="preserve">
+    <value>USB та Wi-Fi (рекомендовано)</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_BOTH_TEXT" xml:space="preserve">
+    <value>Великі передачі даних виконуються одночасно через обидва з’єднання, і телефон залишається доступним навіть після відключення.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_USB" xml:space="preserve">
+    <value>USB кабель</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_USB_TEXT" xml:space="preserve">
+    <value>Найпростіший спосіб почати. Використовуйте кабель, який передає дані, а не лише заряджає.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_WIFI" xml:space="preserve">
+    <value>Wi-Fi</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_WIFI_TEXT" xml:space="preserve">
+    <value>Кабель не потрібен. Android 11 або пізнішої версії, у тій самій мережі, що й цей ПК.</value>
+  </data>
+  <data name="S_SETUP_DEV_TITLE" xml:space="preserve">
+    <value>Увімкнути Параметри Розробника</value>
+  </data>
+  <data name="S_SETUP_MAKER" xml:space="preserve">
+    <value>Хто зробив цей телефон?</value>
+  </data>
+  <data name="S_SETUP_MAKER_OTHER" xml:space="preserve">
+    <value>Інший / стандартний Android</value>
+  </data>
+  <data name="S_SETUP_DEV_OPEN" xml:space="preserve">
+    <value>На телефоні відкрийте:</value>
+  </data>
+  <data name="S_SETUP_DEV_TAP" xml:space="preserve">
+    <value>Торкніться його 7 разів і введіть PIN-код, якщо буде запропоновано. Потім телефон повідомляє, що ви розробник.</value>
+  </data>
+  <data name="S_SETUP_LABELS_NOTE" xml:space="preserve">
+    <value>Назви можуть дещо відрізнятися залежно від телефону. Якщо ви не можете його знайти, знайдіть у налаштуваннях телефону пункт "Номер збірки".</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH" xml:space="preserve">
+    <value>Налаштування › Про телефон › Номер збірки</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_SAMSUNG" xml:space="preserve">
+    <value>Налаштування › Про телефон › Інформація про програмне забезпечення › Номер збірки</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_XIAOMI" xml:space="preserve">
+    <value>Налаштування › Про телефон › Версія ОС (Версія MIUI на старіших телефонах)</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_ONEPLUS" xml:space="preserve">
+    <value>Налаштування › Про пристрій › Версія › Номер збірки</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_VIVO" xml:space="preserve">
+    <value>Налаштування › Про телефон › Версія програмного забезпечення</value>
+  </data>
+  <data name="S_SETUP_DEBUG_TITLE" xml:space="preserve">
+    <value>Увімкнути налагодження</value>
+  </data>
+  <data name="S_SETUP_DEBUG_OPEN" xml:space="preserve">
+    <value>Параметри розробника тепер знаходяться в:</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH" xml:space="preserve">
+    <value>Налаштування › Система › Параметри розробника</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_SAMSUNG" xml:space="preserve">
+    <value>Налаштування › Параметри розробника (внизу)</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_XIAOMI" xml:space="preserve">
+    <value>Налаштування › Додаткові налаштування › Параметри розробника</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_ONEPLUS" xml:space="preserve">
+    <value>Налаштування › Системні налаштування › Параметри розробника</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_HUAWEI" xml:space="preserve">
+    <value>Налаштування › Система &amp; оновлення › Параметри розробника</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_VIVO" xml:space="preserve">
+    <value>Налаштування › Керування системою › Параметри розробника</value>
+  </data>
+  <data name="S_SETUP_DEBUG_USB" xml:space="preserve">
+    <value>Увімкніть налагодження USB.</value>
+  </data>
+  <data name="S_SETUP_DEBUG_XIAOMI" xml:space="preserve">
+    <value>Телефони Xiaomi також потребують налагодження по USB (Налаштування безпеки) та увімкнено "Встановлення через USB", що може запитувати SIM картку та обліковий запис Mi.</value>
+  </data>
+  <data name="S_SETUP_DEBUG_WIFI" xml:space="preserve">
+    <value>Увімкніть Бездротове налагодження, та дозвольте його в цій мережі.</value>
+  </data>
+  <data name="S_SETUP_USB_TITLE" xml:space="preserve">
+    <value>Підключення через USB</value>
+  </data>
+  <data name="S_SETUP_USB_PLUG" xml:space="preserve">
+    <value>Підключіть телефон до цього ПК за допомогою USB-кабелю та розблокуйте його.</value>
+  </data>
+  <data name="S_SETUP_USB_WAITING" xml:space="preserve">
+    <value>Чекаю на телефон…</value>
+  </data>
+  <data name="S_SETUP_USB_CONNECTED" xml:space="preserve">
+    <value>Підключено.</value>
+  </data>
+  <data name="S_SETUP_USB_DEBUGGING_OFF" xml:space="preserve">
+    <value>Телефон підключено, але налагодження через USB вимкнено. Увімкніть на телефоні параметри розробника та налагодження через USB.</value>
+  </data>
 </root>
