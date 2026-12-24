@@ -89,7 +89,7 @@
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <PackageReference Include="Microsoft-WindowsAPICodePack-Shell" Version="1.1.5" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="QRCoder.Xaml" Version="1.9.0" />
+    <PackageReference Include="QRCoder.Xaml" Version="1.10.0" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <!-- Runtime dependency of Emoji.Wpf (Libs\Emoji.Wpf); a raw <Reference> doesn't
          pull in its transitive package deps the way PackageReference would. -->
