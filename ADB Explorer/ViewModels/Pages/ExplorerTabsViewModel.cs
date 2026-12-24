@@ -142,8 +142,6 @@ public partial class ExplorerTabsViewModel : ExplorerTabsBase<ExplorerInstance>
     /// </summary>
     public void OpenPageInNewTab(Type pageType, int? index = null)
     {
-        var activate = index is not null;
-
         // An explorer tab browses through the active tab's signals, so it can't open in the background
         if (pageType == typeof(Views.Pages.ExplorerPage))
         {
@@ -151,20 +149,7 @@ public partial class ExplorerTabsViewModel : ExplorerTabsBase<ExplorerInstance>
             return;
         }
 
-        if (AdbLocation.ForPage(pageType) is not { } location)
-            return;
-
-        var instance = new ExplorerInstance
-        {
-            Device = ActiveTab?.Device ?? Data.DevicesObject?.Current,
-            TracksAppWideCurrentDevice = ActiveTab?.TracksAppWideCurrentDevice ?? true,
-        };
-
-        Tabs.Insert(NewTabIndex(index), instance);
-        if (activate)
-            ActiveTab = instance;
-
-        instance.History.Navigate(location);
-        instance.NotifyTabChanged();
+        if (AdbLocation.ForPage(pageType) is { } location)
+            AddPageTab(location, index);
     }
 }

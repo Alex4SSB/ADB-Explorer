@@ -63,6 +63,41 @@ public static class FolderTrees
             .Select(line => line!.Value)];
     }
 
+    /// <summary>
+    /// Whether a moved item can be deleted at its source: every file now in it is among the <paramref name="transferred"/> paths.
+    /// Links, skipped files and those a listing missed keep the folder.
+    /// </summary>
+    public static bool IsAllTransferred(string deviceId, FilePath item, IReadOnlySet<string> transferred)
+    {
+        if (!item.IsDirectory)
+            return true;
+
+        IEnumerable<string> present;
+        if (ShellCommands.FindExists(deviceId))
+        {
+            // Not a listing over sync: older adbds leave out links they may not stat, such as under /data/local/tmp
+            var exitCode = AdbService.ExecuteDeviceAdbShellCommand(deviceId, "find", out var stdout, out _, default,
+                AdbService.EscapeAdbShellString(item.FullPath), "! -type d");
+
+            if (exitCode != 0)
+                return false;
+
+            present = stdout.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries);
+        }
+        else
+        {
+            present = Get(deviceId, [item.FullPath], out var others).Where(entry => !entry.IsFolder).Select(entry => entry.Name);
+            if (others > 0)
+                return false;
+        }
+
+        return present.All(path => transferred.Contains(path.Replace("//", "/")));
+    }
+
+    /// <summary>The paths of a tree's files, as <see cref="IsAllTransferred"/> takes them.</summary>
+    public static IEnumerable<string> FilePaths(SyncFile tree)
+        => tree.AllChildren().Where(file => !file.IsDirectory).Select(file => file.FullPath.Replace("//", "/"));
+
     /// <summary>Entries find listed but couldn't stat (e.g. denied by SELinux) - reported only as errors, which may arrive on either stream.</summary>
     private static int CountUnstatableEntries(string output, IEnumerable<string> roots)
         => output.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries)

@@ -18,13 +18,14 @@ public partial class ConflictPerFileView : UserControl
     public ConflictPerFileView(IEnumerable<ConflictComparisonInfo> conflicts, string sourcePath, string destinationPath)
     {
         Items = ConflictItemDecision.ListOf(conflicts);
-        SourcePath = sourcePath;
+        SourcePath = ConflictItemDecision.HeaderSource(Items, sourcePath);
         DestinationPath = destinationPath;
         DataContext = this;
         InitializeComponent();
     }
 
-    public IReadOnlySet<string> NamesToReplace() => Items.Where(i => i.Replace).Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+    /// <summary>The <see cref="ConflictItemDecision.Key"/>s of the rows to replace.</summary>
+    public IReadOnlySet<string> KeysToReplace() => Items.Where(i => i.Replace).Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
 
     private void OnSourceCard(object? sender, RoutedEventArgs e)
     {

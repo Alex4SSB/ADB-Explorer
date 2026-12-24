@@ -42,14 +42,18 @@ public class FileTransferOperation : AbstractSyncFileOperation
     private long _lastUiUpdateTicks;
     private int _activeFiles;
     private bool _isCanceled;
+    private CancellationToken _token;
     private int _autoRetries;
 
     public override SyncFile AndroidPath => FilePath;
 
     public DateTime TransferStart { get; private set; }
 
-    /// <summary>Whether a move deleted the source, i.e. every file made it to the target.</summary>
-    public bool SourceRemoved { get; private set; }
+    /// <summary>The files the target has once the op is done, by full path at the source; a move leaves a folder holding any other.</summary>
+    public IReadOnlySet<string> SourceFiles { get; set; } = new HashSet<string>();
+
+    /// <summary>The items a move deleted at the source, once every file made it to the target.</summary>
+    public IReadOnlyList<SyncFile> RemovedSources { get; private set; } = [];
 
     /// <summary>Whether every file made it to the target.</summary>
     public bool IsFullyTransferred { get; private set; }
@@ -94,8 +98,13 @@ public class FileTransferOperation : AbstractSyncFileOperation
     public void RemoveSource()
     {
         // A batch's root is the parent folder, which holds more than what was transferred.
-        ShellFileOperation.SilentDelete(Device, [.. TransferredItems.Select(item => item.Source.FullPath)]);
-        SourceRemoved = true;
+        List<SyncFile> gone = [.. TransferredItems.Select(item => item.Source)
+            .Where(item => FolderTrees.IsAllTransferred(Device.ID, item, SourceFiles))];
+
+        if (gone.Count > 0)
+            ShellFileOperation.SilentDelete(Device, [.. gone.Select(item => item.FullPath)]);
+
+        RemovedSources = gone;
     }
 
     public override void Start()
@@ -113,6 +122,7 @@ public class FileTransferOperation : AbstractSyncFileOperation
         Interlocked.Exchange(ref _lastUiUpdateTicks, 0);
 
         var token = CancelTokenSource!.Token;
+        _token = token;
         token.Register(() => _isCanceled = true);
 
         Task.Run(() => RunTransfer(token));
@@ -131,8 +141,20 @@ public class FileTransferOperation : AbstractSyncFileOperation
             // Names the target refuses get lookalikes there, when names are substituted
             _restrictedTarget = DriveHelper.GetRestrictions(TargetPath.FullPath, TargetDevice).RestrictedNaming;
 
-            var folders = FolderHelper.GetBottomMostFolders(Files)
-                .Select(f => FileHelper.ConcatPaths(TargetPath.FullPath, TargetRelativePath(FileHelper.ExtractRelativePath(f.FullPath, FilePath.FullPath, false))));
+            string TargetFolder(FilePath folder)
+                => FileHelper.ConcatPaths(TargetPath.FullPath, TargetRelativePath(FileHelper.ExtractRelativePath(folder.FullPath, FilePath.FullPath, false)));
+
+            if (Displaced.Count > 0)
+            {
+                HashSet<string> targetFolders = [.. Files.Where(f => f.IsDirectory).Select(TargetFolder)];
+                if (FilePath.IsDirectory)
+                    targetFolders.Add(TargetPath.FullPath);
+
+                if (!DeviceFileCommands.ClearOtherKinds(TargetDevice!.ID, Displaced, targetFolders.Contains, out var error))
+                    throw new IOException(error.Trim());
+            }
+
+            var folders = FolderHelper.GetBottomMostFolders(Files).Select(TargetFolder);
 
             if (folders.Any())
                 ShellFileOperation.MakeDirs(TargetDevice!, folders).GetAwaiter().GetResult();
@@ -199,65 +221,14 @@ public class FileTransferOperation : AbstractSyncFileOperation
         Interlocked.Increment(ref _activeFiles);
         Log($"pull {item.FullPath} ({Device.Name}) -> push {targetPath} ({TargetDevice!.Name})");
 
-        var pipe = new SyncPipe(item.Size);
-        Exception? pullError = null;
-        Exception? pushError = null;
+        var error = DevicePipe.CopyFile(Device, item.FullPath, TargetDevice, targetPath, item.Size, item.DateModified,
+            (isPull, args) => ReportProgress(item, progress, isPull, args), _token);
 
-        // Its own thread, as the push below holds this pool thread for as long as the pull runs
-        var pull = Task.Factory.StartNew(() =>
-        {
-            try
-            {
-                using SyncService source = new(Device.DeviceData);
-                source.Pull(item.FullPath, pipe.Writer, args => ReportProgress(item, progress, true, args), Device.SupportsSyncV2, in _isCanceled);
-
-                // A canceled pull just stops, and ending the pipe normally would commit a truncated file
-                if (_isCanceled)
-                    throw new OperationCanceledException();
-            }
-            catch (Exception e)
-            {
-                pullError = e;
-            }
-            finally
-            {
-                pipe.Complete(pullError);
-            }
-        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-
-        try
-        {
-            using SyncService target = new(TargetDevice.DeviceData);
-            var fileMode = UnixFileStatus.AllPermissions | UnixFileStatus.Regular;
-            target.Push(pipe.Reader, targetPath, fileMode, item.DateModified ?? DateTime.Now, args => ReportProgress(item, progress, false, args), TargetDevice.SupportsSyncV2, in _isCanceled);
-        }
-        catch (Exception e)
-        {
-            pushError = e;
-        }
-        finally
-        {
-            // A pull stuck on a full pipe fails instead of waiting for a push that's gone
-            pipe.CloseReader();
-        }
-
-        pull.Wait();
         Interlocked.Decrement(ref _activeFiles);
-
-        if (pullError is null && pushError is null)
-        {
+        if (error is null)
             item.AddUpdates(new AdbSyncProgressInfo(item.FullPath, null, 100, item.Size));
 
-            return null;
-        }
-
-        // A source lost mid-file leaves the bytes pushed so far on some devices (sync v2)
-        if (pullError is not null && pipe.BytesRead > 0)
-            ShellFileOperation.SilentDelete(TargetDevice, targetPath);
-
-        // A failed push fails the pull too (its pipe closes), so the push's error is the one that explains it.
-        // A failed pull reaches the push as an error carrying the pull's message.
-        return pushError ?? pullError;
+        return error;
     }
 
     private void ReportProgress(SyncFile item, FileProgress progress, bool isPull, SyncProgressChangedEventArgs args)

@@ -70,6 +70,10 @@ public static class ArchiveFormats
         && IsNavigableArchive(fileName, deviceId)
         && ArchivePath.IsBrowsableArchiveFile(fileFullPath, deviceId);
 
+    /// <summary>Where a typed path leads: an archive file's own root when it can be browsed, else the path as it is.</summary>
+    public static string ResolveTypedPath(string path, string deviceId)
+        => CanNavigateIntoArchive(path, PathHelper.GetFullName(path), deviceId, isInsideArchive: false) ? ArchivePath.Join(path, "") : path;
+
     /// <summary>Glob patterns (for <c>grep -S</c>/<c>--exclude</c>) covering every extension <see cref="GetFamily"/> recognizes.</summary>
     public static IEnumerable<string> ArchiveExcludeGlobs =>
         AdbExplorerConst.APK_NAMES.Select(ext => $"*{ext.ToLowerInvariant()}")

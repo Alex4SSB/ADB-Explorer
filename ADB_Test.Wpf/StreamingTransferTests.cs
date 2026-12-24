@@ -219,6 +219,33 @@ public class StreamingTransferTests
         }
     }
 
+    /// <summary>The shared transfer the Avalonia app copies between devices with: a whole folder, piped file by file.</summary>
+    [TestMethod]
+    public async Task StreamingTransfer_CopiesFolderBetweenDevices()
+    {
+        var (source, target) = RequireTwoDevices();
+        var folder = $"{RemoteDir}/{N("folder")}";
+        Shell(source, $"rm -rf {RemoteDir}; mkdir -p {folder}/sub/empty && head -c 5000011 /dev/urandom > {folder}/a.bin && echo b > {folder}/sub/b.txt && : > {folder}/zero"
+            + $" && touch -d '2020-01-02 03:04:05' {folder}/a.bin");
+        Shell(target, $"rm -rf {RemoteDir}; mkdir -p {RemoteDir}");
+
+        try
+        {
+            FileClassBase item = new(N("folder"), folder, AbstractFile.FileType.Folder);
+            var tree = SyncTransfer.DeviceTree(source.Serial, item, CancellationToken.None);
+            var result = await new SyncTransfer(SyncDirection.Push, ViewModel(source), tree, folder) { TargetDevice = ViewModel(target) }.RunAsync();
+
+            Assert.IsNull(result.FirstError);
+            const string list = "find . | sort; find . -type f -exec sha256sum {} + | sort; stat -c %Y a.bin";
+            Assert.AreEqual(Shell(source, $"cd {folder} && {list}"), Shell(target, $"cd {folder} && {list}"));
+        }
+        finally
+        {
+            Shell(source, $"rm -rf {RemoteDir}");
+            Shell(target, $"rm -rf {RemoteDir}");
+        }
+    }
+
     [TestMethod]
     public void StreamingTransfer_MissingSourceFailsWithoutTarget()
     {

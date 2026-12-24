@@ -120,7 +120,7 @@
                 MinHeight="2"
                 VerticalAlignment="Bottom"
                 IsIndeterminate="True"
-                IsVisible="{Binding Pane.IsBusy}" />
+                IsVisible="{Binding Pane.IsListingUnfinished}" />
         </Panel>
     </Border>
 </UserControl>

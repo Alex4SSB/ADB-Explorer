@@ -100,6 +100,10 @@ public partial class DirectoryLister<T>(LogicalDeviceViewModel device, Func<File
     /// <summary>Tells the user a folder couldn't be listed; called on a background thread.</summary>
     protected virtual void ShowListingError(Exception e) { }
 
+    /// <summary>What that message says: the device's error, then the general one.</summary>
+    protected static string ListingErrorText(Exception e)
+        => string.IsNullOrEmpty(e.Message) ? Strings.Resources.S_LS_ERROR : $"{e.Message}\n\n{Strings.Resources.S_LS_ERROR}";
+
     #endregion
 
     /// <summary>Lists <paramref name="path"/> - the caller clears <see cref="ArchivePath"/>'s cache, having just used it to classify the path.</summary>
@@ -471,11 +475,43 @@ public partial class DirectoryLister<T>(LogicalDeviceViewModel device, Func<File
             OnListChangedAfterComplete(location);
     }
 
+    /// <summary>Fills in the items adbd listed without a mode, among them links it may not read.</summary>
+    private void ReadUnstatedItems(CancellationToken cancellationToken)
+    {
+        var path = _currentPath;
+        var unstated = new Dictionary<string, T>();
+        foreach (var item in FileList.Where(f => f is { Type: FileType.Unknown, IsLink: false, Permissions: null }))
+        {
+            unstated.TryAdd(item.FullName, item);
+        }
+
+        if (unstated.Count < 1)
+            return;
+
+        foreach (var stat in AdbService.GetShellStats(Device.ID, path, unstated.Keys, cancellationToken))
+        {
+            if (!unstated.TryGetValue(stat.FullName, out var file))
+                continue;
+
+            Dispatcher.Invoke(() =>
+            {
+                file.Size = stat.Size;
+                file.ModifiedTime = stat.ModifiedTime;
+                file.Permissions = stat.Permissions;
+                file.IsLink = stat.IsLink;
+                file.Type = stat.Type;
+                file.UpdateType();
+            });
+        }
+    }
+
     private async Task ListLinksAsync(CancellationToken cancellationToken)
     {
         try
         {
             await AsyncHelper.WaitUntil(() => FileList.Count > 0, DIR_LIST_UPDATE_INTERVAL, TimeSpan.FromMilliseconds(20), cancellationToken);
+
+            ReadUnstatedItems(cancellationToken);
 
             var items = FileList.Where(f => f.IsLink && f.Type is FileType.Unknown).ToList();
             if (items.Count < 1)

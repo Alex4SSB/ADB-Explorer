@@ -38,6 +38,32 @@ public static class ArchiveEditing
         return ArchiveFormats.GetFamily(archivePath) is ArchiveFamily.Tar && CanModify(PathHelper.GetFullName(archivePath), deviceId);
     }
 
+    /// <summary>Whether <paramref name="path"/> is an archive file, not an item inside one, that can take a paste or push at its root.</summary>
+    public static bool CanEditFile(string path, string deviceId)
+        => !string.IsNullOrEmpty(path)
+        && !ArchivePath.IsArchivePath(path, deviceId)
+        && ArchivePath.IsBrowsableArchiveFile(path, deviceId)
+        && CanEditInside(ArchivePath.Join(path, ""), deviceId);
+
+    /// <summary>Whether the item takes a paste, drop or push: a folder, or an archive that can be changed.</summary>
+    public static bool IsPasteTarget(FileClassBase item, string deviceId)
+        => item.IsDirectory || CanEditFile(item.IsLink ? item.LinkTarget : item.FullPath, deviceId);
+
+    /// <summary>The archive's root for the path of an archive that can be changed, else the path as it is.</summary>
+    public static string ResolvePasteTarget(string path, string deviceId)
+        => CanEditFile(path, deviceId) ? ArchivePath.Join(path, "") : path;
+
+    /// <summary>Whether the path is outside an archive, or inside one that can be changed.</summary>
+    public static bool IsModificationAllowedAt(string path, string deviceId)
+        => !ArchivePath.IsArchivePath(path, deviceId)
+        || CanModify(PathHelper.GetFullName(ArchivePath.GetArchivePath(path, deviceId)), deviceId);
+
+    /// <summary>
+    /// An empty archive holds only the folder it's made in, without its contents: toybox refuses one with no members,
+    /// and can't read one made elsewhere.
+    /// </summary>
+    private const string EMPTY_TAR_MEMBERS = " --no-recursion .";
+
     /// <summary>
     /// The <c>sh -c</c> script that creates a tar archive from <paramref name="sourceFullPaths"/>, which share one folder,
     /// or an empty archive when there are none. Compression follows the archive's extension.
@@ -50,7 +76,7 @@ public static class ArchiveEditing
         var compression = TarCreateCompressionOption(archivePath);
 
         if (sourceFullPaths.Count == 0)
-            return $"{tar} -cf {archiveEsc}{compression}{verboseFlag} -T /dev/null";
+            return $"cd {AdbService.EscapeAdbShellString(PathHelper.GetParentPath(archivePath))} && {tar} -cf {archiveEsc}{compression}{EMPTY_TAR_MEMBERS}";
 
         var parent = PathHelper.GetParentPath(sourceFullPaths[0]);
         if (sourceFullPaths.Any(p => !string.Equals(PathHelper.GetParentPath(p), parent, StringComparison.Ordinal)))
@@ -69,8 +95,10 @@ public static class ArchiveEditing
         var tar = ShellCommands.TranslateCommand("tar");
         var verboseFlag = verbose ? " -v" : "";
 
+        var create = $"{tar} -cf {AdbService.EscapeAdbShellString(tempArchive)}{TarCreateCompressionOption(archivePath)}";
+
         // Top-level names via -T (not ".") store "path", not "./path", which toybox can't extract by name
-        return $"cd {AdbService.EscapeAdbShellString(contentRoot)} && ls -A1 | {tar} -cf {AdbService.EscapeAdbShellString(tempArchive)}{TarCreateCompressionOption(archivePath)}{verboseFlag} -T -";
+        return $"cd {AdbService.EscapeAdbShellString(contentRoot)} && if [ -n \"$(ls -A)\" ]; then ls -A1 | {create}{verboseFlag} -T -; else {create}{EMPTY_TAR_MEMBERS}; fi";
     }
 
     /// <summary>Creates a tar archive; a failed one is removed.</summary>

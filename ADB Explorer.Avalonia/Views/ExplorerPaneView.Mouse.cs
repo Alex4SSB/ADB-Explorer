@@ -256,12 +256,13 @@ public partial class ExplorerPaneView
         FileList.Selection.EndBatchUpdate();
     }
 
-    /// <summary>The Name column alone: a click there renames, as the Windows app's MouseUpOnName.</summary>
+    /// <summary>
+    /// In Details the whole Name column, elsewhere the name's text: a click there renames, as the Windows app's MouseUpOnName.
+    /// </summary>
     private bool IsNameHit(PointerEventArgs e, ListBoxItem container)
     {
-        // Only Details has a Name column; renaming elsewhere is by F2 or the menu
         if (Pane is { IsDetailsView: false })
-            return false;
+            return IsIconOrNameHit(e, container, nameOnly: true);
 
         var x = e.GetPosition(container).X - container.Padding.Left;
 
@@ -272,7 +273,7 @@ public partial class ExplorerPaneView
     /// As the Windows app's IsExplorerNameOrIconHit, in every view: the press is on the item's picture or on its name's
     /// text itself. Elsewhere on an unselected item a rubber band starts instead of a drag.
     /// </summary>
-    private bool IsIconOrNameHit(PointerEventArgs e, ListBoxItem container)
+    private bool IsIconOrNameHit(PointerEventArgs e, ListBoxItem container, bool nameOnly = false)
     {
         // In Details, only the icon and Name columns count, not the other columns' text
         double? maxX = null;
@@ -281,7 +282,7 @@ public partial class ExplorerPaneView
 
         foreach (var visual in container.GetVisualDescendants().OfType<Control>())
         {
-            if (!visual.IsEffectivelyVisible || visual.FindAncestorOfType<TextBox>() is not null)
+            if (!visual.IsEffectivelyVisible || visual.FindAncestorOfType<TextBox>() is not null || (nameOnly && visual is not HighlightTextBlock))
                 continue;
 
             var width = visual.Bounds.Width;

@@ -25,16 +25,7 @@ internal class DriveHelper
         => DrivePaths.GetRestrictions(path, deviceId);
 
     public static bool IsModificationAllowedAt(string path, string deviceId)
-    {
-        LogicalDeviceViewModel? device = null;
-        if (!string.IsNullOrEmpty(deviceId))
-            device = Data.DevicesObject?.LogicalDeviceViewModels?.FirstOrDefault(d => d.ID == deviceId);
-
-        if (GetRestrictions(path, device).ReadOnly)
-            return false;
-
-        return ArchiveHelper.IsModificationAllowedAt(path, deviceId);
-    }
+        => DrivePaths.IsModificationAllowedAt(path, deviceId);
 
     /// <summary>
     /// Whether <paramref name="path"/> is on a filesystem that can persist unix mode/owner/group.

@@ -464,7 +464,10 @@ internal static class DeviceContextMenu
                     && device.Status is DeviceStatus.Ok
                     && device.Type is not DeviceType.Recovery,
                 () => FileActionLogic.PushPackages(device),
-                Strings.Resources.S_PUSH_PKG),
+                Strings.Resources.S_PUSH_PKG)
+            {
+                OpensDialog = () => true,
+            },
             AppActions.Icon(FileAction.FileActionType.Install, 16));
 
     private static SubMenu RootItem(LogicalDeviceViewModel device)

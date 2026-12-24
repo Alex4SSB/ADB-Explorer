@@ -327,8 +327,9 @@
             </ui:CardExpander>
         </DataTemplate>
         <DataTemplate x:Key="BoolSettingTemplate" DataType="viewmodels:BoolSetting">
+            <!--  Each control's margin of 6 joins the card's own 14, for 20 px after the text  -->
             <ui:CardControl Style="{StaticResource SettingsCardHeaderStyle}">
-                <Grid>
+                <Grid Margin="6,0,0,0">
                     <Grid>
                         <Grid.Style>
                             <Style TargetType="Grid">
@@ -376,7 +377,7 @@
         </DataTemplate>
         <DataTemplate x:Key="CultureInfoSettingTemplate" DataType="viewmodels:ComboSetting">
             <ui:CardControl Style="{StaticResource SettingsCardHeaderStyle}">
-                <Grid>
+                <Grid Margin="6,0,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition />
                         <RowDefinition />
@@ -463,6 +464,7 @@
         <DataTemplate x:Key="GroupedEnumSettingTemplate" DataType="viewmodels:SimpleComboSetting`1">
             <ui:CardControl Style="{StaticResource SettingsCardHeaderStyle}">
                 <ComboBox
+                    Margin="6,0,0,0"
                     ContextMenu="{x:Null}"
                     DisplayMemberPath="Name"
                     ItemsSource="{Binding Options}"
@@ -546,6 +548,7 @@
         <DataTemplate x:Key="NumericSettingTemplate" DataType="viewmodels:NumericSetting">
             <ui:CardControl Style="{StaticResource SettingsCardHeaderStyle}">
                 <local:SimpleStackPanel
+                    Margin="6,0,0,0"
                     FlowDirection="LeftToRight"
                     Orientation="Horizontal"
                     Spacing="6">
@@ -573,7 +576,7 @@
 
         <DataTemplate x:Key="ColorSettingTemplate" DataType="viewmodels:ColorSetting">
             <ui:CardControl Style="{StaticResource SettingsCardHeaderStyle}">
-                <ui:Button HorizontalAlignment="Right" Command="{Binding PickColorCommand}">
+                <ui:Button Margin="6,0,0,0" HorizontalAlignment="Right" Command="{Binding PickColorCommand}">
                     <local:SimpleStackPanel Orientation="Horizontal" Spacing="10">
                         <TextBlock Text="{Binding Source={x:Static Member=strings:Resources.S_MENU_EDIT}}" />
                         <Border Width="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ui:Button}, Path=ActualHeight}" CornerRadius="4">

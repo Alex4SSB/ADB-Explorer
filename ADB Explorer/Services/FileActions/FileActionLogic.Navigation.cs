@@ -104,23 +104,6 @@ internal static partial class FileActionLogic
         Data.RequestNavigation(new(path));
     }
 
-    /// <summary>
-    /// Folder, archive or drive location that opens in a new tab, or null when the item can't. In search mode
-    /// any other item opens its containing folder, as its results come from all over.
-    /// </summary>
-    internal static string? GetNewTabPath(object? item, LogicalDeviceViewModel device, bool isAppDrive, bool isArchive, bool isSearchMode = false)
-    {
-        return item switch
-        {
-            DriveViewModel drive => drive.Path,
-            FileClass { Type: FileType.Folder } folder => string.IsNullOrEmpty(folder.LinkTarget) ? folder.FullPath : folder.LinkTarget,
-            FileClass archive when !isAppDrive
-                && ArchiveHelper.CanNavigateIntoArchive(archive.FullPath, archive.FullName, device.ID, isArchive) => ArchivePath.Join(archive.FullPath, ""),
-            FileClass file when isSearchMode && !isAppDrive => FileHelper.GetParentPath(file.FullPath),
-            _ => null,
-        };
-    }
-
     private static object? GetNewTabItem(FileList list)
     {
         if (ReferenceEquals(list, Data.Files) && list.Actions.IsDriveViewVisible)
@@ -143,7 +126,7 @@ internal static partial class FileActionLogic
         if (ActionDevice is not { } device)
             return;
 
-        var path = GetNewTabPath(GetNewTabItem(ActionList), device, ActionFlags.IsAppDrive, ActionFlags.IsArchive, ActionFlags.IsSearchMode);
+        var path = FileActionRules.NewTabPath(GetNewTabItem(ActionList), device, ActionFlags.IsAppDrive, ActionFlags.IsArchive, ActionFlags.IsSearchMode);
         if (!string.IsNullOrEmpty(path))
             DeviceHelper.OpenDeviceInNewTab(device, new AdbLocation(path));
     }

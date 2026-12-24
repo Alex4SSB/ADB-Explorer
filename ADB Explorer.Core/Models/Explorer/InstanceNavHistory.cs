@@ -58,6 +58,23 @@ public class InstanceNavHistory(ExplorerTabState owner)
         return path;
     }
 
+    /// <summary>
+    /// The listed item to select after going back from <paramref name="path"/>: the item itself, or the archive the
+    /// path was in when its folder is listed.
+    /// </summary>
+    public static T? FindBackItem<T>(IEnumerable<T> items, Func<T, string> pathOf, string path, string listedPath, string? deviceId) where T : class
+    {
+        if (items.FirstOrDefault(item => pathOf(item) == path) is { } exact)
+            return exact;
+
+        if (deviceId is null || ArchivePath.IsArchivePath(listedPath, deviceId) || !ArchivePath.IsArchivePath(path, deviceId))
+            return null;
+
+        var archive = ArchivePath.GetArchivePath(path, deviceId);
+
+        return items.FirstOrDefault(item => pathOf(item) == archive);
+    }
+
     /// <summary>Nearest entry in the given direction whose device is still connected, or -1.</summary>
     private int FindReachable(int step)
     {

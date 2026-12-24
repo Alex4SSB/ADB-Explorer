@@ -33,7 +33,7 @@ public static partial class ApkIconService
                 return resolved;
 
             // Last resort: Latin-only majority from ResourceMap (ignore non-Latin pollution).
-            var arsc = new ArscFile(resourcesBytes);
+            var arsc = ParseResources(resourcesBytes);
             if (!arsc.ResourceMap.TryGetValue(resourceId, out var rows) || rows is null || rows.Count == 0)
                 return null;
 

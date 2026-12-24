@@ -42,25 +42,7 @@ public sealed class WpfNavigationTreeActions : NavigationTreeActions
 
     public override void RenameNode(NavigationTreeNode node, string text) => FileActionLogic.RenameTreeNode(node, text);
 
-    public override NodeCutState GetCutState(NavigationTreeNode node)
-    {
-        if (Data.CopyPaste.PasteSource is CopyPasteService.DataSource.None
-            || Data.CopyPaste.Files.Length == 0)
-            return NodeCutState.None;
-
-        if (!Data.CopyPaste.IsFromDevice(node.OwnerDevice))
-            return NodeCutState.None;
-
-        if (!Data.CopyPaste.ContainsPath(node.Path))
-            return NodeCutState.None;
-
-        return Data.CopyPaste.PasteState switch
-        {
-            DragDropEffects.Move => NodeCutState.Move,
-            DragDropEffects.Copy => NodeCutState.Copy,
-            _ => NodeCutState.None,
-        };
-    }
+    public override NodeCutState GetCutState(NavigationTreeNode node) => Data.CopyPaste.CutStateOf(node.OwnerDevice, node.Path);
 
     public override FileClassBase CreateFile(string name, string path, AbstractFile.FileType type, bool isLink = false, bool isTemp = false)
         => new FileClass(name, path, type, isLink, isTemp: isTemp);

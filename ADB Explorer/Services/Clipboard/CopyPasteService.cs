@@ -209,7 +209,11 @@ public partial class CopyPasteService : CopyPasteServiceBase
     public bool IsWindows => !CurrentSource.HasFlag(DataSource.None) && !CurrentSource.HasFlag(DataSource.Android);
     public bool IsVirtual => CurrentSource.HasFlag(DataSource.Virtual);
 
+    /// <summary>The deepest folder that holds all the dragged items, which search results aren't directly in.</summary>
     public string DragParent { get; set; } = "";
+
+    /// <summary>Whether every dragged item is a device's and already in <paramref name="folder"/>.</summary>
+    public bool IsDraggedFrom(string folder) => IsAndroid && PathHelper.AreAllIn(CurrentFiles.Select(f => f.FullPath), folder);
 
     /// <summary>
     /// True when the clipboard holds an image and no files, as last seen by <see cref="GetClipboardPasteItems"/>.

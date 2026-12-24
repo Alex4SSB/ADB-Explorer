@@ -17,14 +17,14 @@ public class FileMergeHelperTests
     public void AreIdenticalForMerge_MatchingSizeAndMtime_ReturnsTrue()
     {
         var t = new DateTime(2024, 6, 1, 12, 0, 0, DateTimeKind.Utc);
-        Assert.IsTrue(FileMergeHelper.AreIdenticalForMerge(100, t, 100, t));
+        Assert.IsTrue(MergeConflicts.AreIdenticalForMerge(100, t, 100, t));
     }
 
     [TestMethod]
     public void AreIdenticalForMerge_SizeMismatch_ReturnsFalse()
     {
         var t = DateTime.UtcNow;
-        Assert.IsFalse(FileMergeHelper.AreIdenticalForMerge(100, t, 101, t));
+        Assert.IsFalse(MergeConflicts.AreIdenticalForMerge(100, t, 101, t));
     }
 
     [TestMethod]
@@ -32,7 +32,7 @@ public class FileMergeHelperTests
     {
         var a = new DateTime(2024, 6, 1, 12, 0, 0, DateTimeKind.Utc);
         var b = a.AddSeconds(1.5);
-        Assert.IsTrue(FileMergeHelper.AreIdenticalForMerge(50, a, 50, b));
+        Assert.IsTrue(MergeConflicts.AreIdenticalForMerge(50, a, 50, b));
     }
 
     [TestMethod]
@@ -40,15 +40,15 @@ public class FileMergeHelperTests
     {
         var a = new DateTime(2024, 6, 1, 12, 0, 0, DateTimeKind.Utc);
         var b = a.AddSeconds(2.5);
-        Assert.IsFalse(FileMergeHelper.AreIdenticalForMerge(50, a, 50, b));
+        Assert.IsFalse(MergeConflicts.AreIdenticalForMerge(50, a, 50, b));
     }
 
     [TestMethod]
     public void AreIdenticalForMerge_MissingDate_ReturnsFalse()
     {
         var t = DateTime.UtcNow;
-        Assert.IsFalse(FileMergeHelper.AreIdenticalForMerge(10, (DateTime?)null, 10, t));
-        Assert.IsFalse(FileMergeHelper.AreIdenticalForMerge(10, t, 10, null));
+        Assert.IsFalse(MergeConflicts.AreIdenticalForMerge(10, (DateTime?)null, 10, t));
+        Assert.IsFalse(MergeConflicts.AreIdenticalForMerge(10, t, 10, null));
     }
 
     [TestMethod]
@@ -78,20 +78,20 @@ public class FileMergeHelperTests
                 Path.Combine(destFolder, sub, N("nested.bin")),
                 File.GetLastWriteTimeUtc(Path.Combine(sourceFolder, sub, N("nested.bin"))));
 
-            var candidates = new FileMergeHelper.ConflictCandidate[]
+            var candidates = new MergeConflicts.ConflictCandidate[]
             {
                 new(sourceFolder, photos, true, null, null),
             };
 
-            FileMergeHelper.DestEntry GetDest(string name) => name == photos
+            MergeConflicts.DestEntry GetDest(string name) => name == photos
                 ? new(true, true, null, null)
                 : new(false, false, null, null);
 
-            var rows = FileMergeHelper.ExpandConflicts(
+            var rows = MergeConflicts.ExpandConflicts(
                 candidates,
                 destRoot,
                 GetDest,
-                targetIsWindows: true,
+                targetIsLocal: true,
                 deviceId: null,
                 StringComparer.OrdinalIgnoreCase);
 
@@ -131,7 +131,7 @@ public class FileMergeHelperTests
             @"Photos\diff.bin",
         };
 
-        Assert.IsTrue(FileMergeHelper.FilterSyncTreeByConflictResolution(
+        Assert.IsTrue(MergeConflicts.FilterSyncTreeByConflictResolution(
             root, "Photos", replaceSet, conflicts, '\\'));
 
         CollectionAssert.AreEquivalent(

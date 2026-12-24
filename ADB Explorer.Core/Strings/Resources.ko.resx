@@ -909,9 +909,6 @@ ADB는 Android SDK 플랫폼 도구에 포함되어 있습니다.
   <data name="S_POPUP_SELECTED_UNIQUE" xml:space="preserve">
     <value>일부 선택한 파일이 FUSE / Windows에서 충돌하는 이름을 가지고 있습니다</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>일부 복사된 파일이 FUSE에서 충돌하는 이름을 가지고 있습니다</value>
-  </data>
   <data name="S_POPUP_NON_FILE" xml:space="preserve">
     <value>선택한 항목이 파일/폴더가 아닙니다</value>
   </data>

@@ -43,15 +43,30 @@ public static partial class ShellFileOperation
         LogicalDeviceViewModel device,
         ShellItem windowsItem,
         string androidDestPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        MergeConflicts.MergeAnswers? answers = null)
     {
         if (windowsItem.IsFileSystem && !File.Exists(windowsItem.ParsingName) && !Directory.Exists(windowsItem.ParsingName))
             throw new FileNotFoundException(Strings.Resources.S_SYNC_FILE_NOT_FOUND, windowsItem.ParsingName);
         
         var source = SyncFile.FromShell(windowsItem, includeContent: true);
+        if (answers?.Filter(source.FullPath, source, '/') is false)
+            return;
+
         try
         {
             IEnumerable<SyncFile> files = [source, .. source.AllChildren()];
+
+            var folders = files.Where(f => f.IsDirectory && f != source)
+                .Select(f => FileHelper.ConcatPaths(androidDestPath, FileHelper.ExtractRelativePath(f.FullPath, source.FullPath)))
+                .ToHashSet();
+
+            if (source.IsDirectory)
+                folders.Add(androidDestPath);
+
+            IEnumerable<string> displaced = [androidDestPath, .. answers?.DisplacedBy(source.FullPath, FileHelper.GetParentPath(androidDestPath)) ?? []];
+            if (!DeviceFileCommands.ClearOtherKinds(device.ID, displaced, folders.Contains, out var error))
+                throw new IOException(error.Trim());
 
             if (source.IsDirectory)
             {

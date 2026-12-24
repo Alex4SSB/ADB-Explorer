@@ -20,29 +20,41 @@ public sealed partial class MainViewModel
     /// <summary>Files of this computer copied in another app, newer than the app's own copy; Paste pushes them.</summary>
     public IReadOnlyList<string> SystemClipboardFiles { get; private set; } = [];
 
+    /// <summary>The system clipboard holds a picture, newer than the app's own copy; Paste makes a file of it.</summary>
+    public bool HasSystemClipboardImage { get; private set; }
+
     /// <summary>The system clipboard's files when last read, so the app's own later copy isn't overridden by them again.</summary>
     private string _lastSystemFiles = "";
 
-    /// <summary>Takes the system clipboard's files, read as the window is activated, when another app put new ones there.</summary>
-    internal void OnSystemClipboardRead(IReadOnlyList<string> paths)
+    /// <summary>Takes the system clipboard's files or picture when another app put new ones there; files win, as in the Windows app.</summary>
+    /// <param name="isNew">Something was just copied, so even the same content is newer than the app's own copy.</param>
+    internal void OnSystemClipboardRead(IReadOnlyList<string> paths, bool hasImage, bool isNew)
     {
-        var key = string.Join('\n', paths);
-        if (key == _lastSystemFiles)
+        hasImage &= paths.Count == 0;
+        var key = hasImage ? "image" : string.Join('\n', paths);
+        if (key == _lastSystemFiles && !isNew)
             return;
 
         _lastSystemFiles = key;
-        if (paths.Count == 0)
+        if (paths.Count == 0 && !hasImage && SystemClipboardFiles.Count == 0 && !HasSystemClipboardImage)
             return;
 
-        CopyPaste.ClearItems();
-        ClipboardItems = [];
+        // Other content, such as text, leaves the app's own copy
+        if (paths.Count > 0 || hasImage)
+        {
+            CopyPaste.ClearItems();
+            ClipboardItems = [];
+        }
+
         SystemClipboardFiles = paths;
+        HasSystemClipboardImage = hasImage;
         NotifyClipboardChanged();
     }
 
     internal void SetClipboard(LogicalDeviceViewModel? device, IReadOnlyList<FileItem> items, ClipboardEffect effect)
     {
         SystemClipboardFiles = [];
+        HasSystemClipboardImage = false;
 
         if (effect is ClipboardEffect.None || device is null)
         {
@@ -64,5 +76,7 @@ public sealed partial class MainViewModel
         {
             pane.OnClipboardChanged();
         }
+
+        Tree.UpdateCutStates();
     }
 }

@@ -18,6 +18,9 @@ public partial class MainWindow
     /// <summary>Room around the frame for its shadow, which also takes resize drags, as in GTK.</summary>
     private const double ShadowExtent = 24;
 
+    /// <summary>No shadow, nor rounded corners, where the window manager would count them as part of the window.</summary>
+    private static readonly double FrameExtent = X11FrameExtents.IsHonored ? ShadowExtent : 0;
+
     private static readonly BoxShadows FrameShadow = BoxShadows.Parse("0 3 12 1 #59000000, 0 0 0 1 #1A000000");
 
     private Border? _windowFrame;
@@ -84,7 +87,6 @@ public partial class MainWindow
 
         strip.Children.Remove(TabStrip);
         HeaderTabsHost.Children.Add(TabStrip);
-        TabStrip.Background = Brushes.Transparent;
         TabStrip.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom;
         ((Control)TabStrip.Child!).Margin = default;
         HeaderBar.BorderThickness = default;
@@ -93,7 +95,7 @@ public partial class MainWindow
 
     private void UpdateWindowFrame()
     {
-        var normal = WindowState is WindowState.Normal;
+        var normal = WindowState is WindowState.Normal && X11FrameExtents.IsHonored;
         var radius = normal ? WindowCornerRadius : 0;
         var extent = normal ? ShadowExtent : 0;
 

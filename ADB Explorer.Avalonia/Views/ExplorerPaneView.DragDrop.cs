@@ -80,7 +80,7 @@ public partial class ExplorerPaneView
             var external = XdsDragSource.TryStart(dragged.FirstOrDefault()?.Name ?? "", folder =>
                 Dispatcher.UIThread.Post(() => _ = pane.PullDropped(dragged, folder)));
 
-            var result = await InAppDrag.RunAsync(FileList, press, data, DragDropEffects.Copy | DragDropEffects.Move, external);
+            var result = await InAppDrag.RunAsync(FileList, press, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link, external);
             DragTrace += $" result={result}";
         }
         finally
@@ -91,6 +91,15 @@ public partial class ExplorerPaneView
             SetDropHighlight(null);
             EndGesture();
         }
+    }
+
+    /// <summary>The files of this computer a drag brings; null for the app's own items.</summary>
+    internal static IReadOnlyList<string>? LocalPathsOf(DragEventArgs e)
+    {
+        if (e.DataTransfer.Contains(ItemsFormat))
+            return null;
+
+        return e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList() ?? [];
     }
 
     private ClipboardEffect EffectOf(DragEventArgs e, out DropTarget? target, out ListBoxItem? row)
@@ -106,8 +115,9 @@ public partial class ExplorerPaneView
         if (target is not null && item is not null && target.Folder == item.FullPath)
             row = container;
 
-        var fromApp = e.DataTransfer.Contains(ItemsFormat);
-        if (!fromApp && !e.DataTransfer.Contains(DataFormat.File))
+        var localPaths = LocalPathsOf(e);
+        var fromApp = localPaths is null;
+        if (localPaths is { Count: 0 })
             target = null;
 
         // The dragged items belong to the pane they came from, this one or the other side of the split
@@ -116,7 +126,7 @@ public partial class ExplorerPaneView
         // The items' own folder, with no key held: no drop, but the plain arrow rather than the no-entry sign
         InAppDrag.PlainCursor = fromApp && target is not null && e.KeyModifiers is KeyModifiers.None && source.IsDraggedItemsFolder(target);
 
-        return source.DropEffect(target, fromApp, e.KeyModifiers);
+        return source.DropEffect(target, localPaths, e.KeyModifiers);
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)
@@ -125,13 +135,8 @@ public partial class ExplorerPaneView
             return;
 
         var effect = EffectOf(e, out var target, out var row);
-        e.DragEffects = effect switch
-        {
-            ClipboardEffect.Copy => DragDropEffects.Copy,
-            ClipboardEffect.Move => DragDropEffects.Move,
-            _ => DragDropEffects.None,
-        };
-        AppDrag.Ghost?.SetEffect(e.DragEffects, target is null ? null : PathHelper.GetFullName(target.Folder));
+        e.DragEffects = (DragDropEffects)effect;
+        AppDrag.Ghost?.SetTarget(e.DragEffects, target);
 
         SetDropHighlight(effect is ClipboardEffect.None ? null : row);
         e.Handled = true;
@@ -156,8 +161,7 @@ public partial class ExplorerPaneView
             return;
         }
 
-        var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList() ?? [];
-        await pane.DropLocalPaths(target, paths);
+        await pane.DropLocalPaths(target, LocalPathsOf(e) ?? []);
     }
 
     /// <summary>A tab dropped on a pane splits that pane's tab with it, on the edge of the pane it lands nearest.</summary>

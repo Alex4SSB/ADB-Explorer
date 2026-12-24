@@ -14,7 +14,7 @@ public static partial class ApkIconService
         List<string> BackgroundXmls,
         SKColor? BackgroundColor);
 
-    private static AdaptiveLayers ResolveAdaptiveLayers(byte[] xmlBytes, ArscFile arsc, byte[] resourcesBytes)
+    private static AdaptiveLayers ResolveAdaptiveLayers(byte[] xmlBytes, byte[] resourcesBytes)
     {
         using var stream = new MemoryStream(xmlBytes, writable: false);
         using var axml = new AxmlFile(new StreamLoader(stream));
@@ -34,13 +34,13 @@ public static partial class ApkIconService
             SKColor? color = null;
             foreach (var id in ids)
             {
-                color ??= TryGetResourceColor(arsc, resourcesBytes, id);
+                color ??= TryGetResourceColor(resourcesBytes, id);
                 var imagesForId = new List<string>();
 
                 // Prefer native arsc paths. AlphaOmega ResourceMap often returns the wrong
                 // string for sparse packages (wrong sibling drawable;
                 // color resources mapped to Material state-list XMLs).
-                foreach (var path in ResolveDrawableFilePaths(arsc, resourcesBytes, id))
+                foreach (var path in ResolveDrawableFilePaths(resourcesBytes, id))
                 {
                     if (IsImagePath(path) || IsExtensionlessRasterCandidate(path))
                     {
@@ -180,7 +180,7 @@ public static partial class ApkIconService
         return new AdaptiveLayers(fgImages, fgLayers, fgXmls, bgImages, bgXmls, bgColor);
     }
 
-    private static SKColor? TryGetResourceColor(ArscFile arsc, byte[] resourcesBytes, int resourceId)
+    private static SKColor? TryGetResourceColor(byte[] resourcesBytes, int resourceId)
     {
         var framework = ApkVectorIconRenderer.TryResolveAndroidFrameworkColor(resourceId);
         if (framework is not null)
@@ -190,7 +190,11 @@ public static partial class ApkIconService
         if (native is not null)
             return new SKColor(native.Value);
 
-        if (!arsc.ResourceMap.TryGetValue(resourceId, out var rows) || rows is null)
+        // Most ids asked about are drawables, which need no second, far heavier parse to be ruled out
+        if (ArscResourceResolver.IsKnownNonColor(resourcesBytes, resourceId))
+            return null;
+
+        if (!ParseResources(resourcesBytes).ResourceMap.TryGetValue(resourceId, out var rows) || rows is null)
             return null;
 
         foreach (var row in rows)
@@ -221,7 +225,6 @@ public static partial class ApkIconService
         LogicalDeviceViewModel device,
         IReadOnlyList<string> apkFiles,
         byte[] adaptiveXmlBytes,
-        ArscFile arsc,
         byte[] resourcesBytes,
         CancellationToken cancellationToken,
         Func<int, byte[]?>? resolveXmlResource = null,
@@ -230,7 +233,7 @@ public static partial class ApkIconService
         try
         {
             return await TryComposeAdaptiveIconCoreAsync(
-                device, apkFiles, adaptiveXmlBytes, arsc, resourcesBytes, cancellationToken,
+                device, apkFiles, adaptiveXmlBytes, resourcesBytes, cancellationToken,
                 resolveXmlResource, packageName).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -250,13 +253,12 @@ public static partial class ApkIconService
         LogicalDeviceViewModel device,
         IReadOnlyList<string> apkFiles,
         byte[] adaptiveXmlBytes,
-        ArscFile arsc,
         byte[] resourcesBytes,
         CancellationToken cancellationToken,
         Func<int, byte[]?>? resolveXmlResource,
         string? packageName)
     {
-        var layers = ResolveAdaptiveLayers(adaptiveXmlBytes, arsc, resourcesBytes);
+        var layers = ResolveAdaptiveLayers(adaptiveXmlBytes, resourcesBytes);
         layers = await EnrichAdaptiveLayersFromSplitsAsync(
             device, apkFiles, adaptiveXmlBytes, layers, resourcesBytes, cancellationToken)
             .ConfigureAwait(false);
@@ -268,7 +270,7 @@ public static partial class ApkIconService
         // crop downsamples once instead of downscale-to-192 then upscale×1.5 (blur).
         const int size = 192;
         var layerSize = AdaptiveIconLayerRasterSize(size);
-        SKColor? ResolveColor(int id) => TryGetResourceColor(arsc, resourcesBytes, id);
+        SKColor? ResolveColor(int id) => TryGetResourceColor(resourcesBytes, id);
 
         // Batch-extract adaptive layers once. Prefer highest-density rasters only — pulling every
         // mdpi…xxxhdpi variant wastes sync round-trips.
@@ -300,7 +302,7 @@ public static partial class ApkIconService
             {
                 if (xmlCache.ContainsKey(id))
                     continue;
-                if (TryGetResourceColor(arsc, resourcesBytes, id) is not null)
+                if (TryGetResourceColor(resourcesBytes, id) is not null)
                     continue;
 
                 foreach (var path in ArscResourceResolver.ResolvePaths(resourcesBytes, id))
@@ -317,7 +319,7 @@ public static partial class ApkIconService
             {
                 if (xmlCache.ContainsKey(id))
                     continue;
-                if (TryGetResourceColor(arsc, resourcesBytes, id) is not null)
+                if (TryGetResourceColor(resourcesBytes, id) is not null)
                     continue;
 
                 foreach (var path in ArscResourceResolver.ResolvePaths(resourcesBytes, id))

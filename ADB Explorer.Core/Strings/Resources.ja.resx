@@ -900,9 +900,6 @@ ADBはAndroid SDK Platform Toolsの一部として提供されています。
   <data name="S_POPUP_SELECTED_UNIQUE" xml:space="preserve">
     <value>選択されたファイルの一部は、FUSE / Windows 上で名前が競合しています</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>コピーされたファイルの一部にFUSE上で競合する名前があります</value>
-  </data>
   <data name="S_POPUP_NON_FILE" xml:space="preserve">
     <value>選択された項目はファイル/フォルダではありません</value>
   </data>

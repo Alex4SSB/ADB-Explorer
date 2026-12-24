@@ -921,9 +921,6 @@ Alle laufenden Vorgänge abbrechen</value>
   <data name="S_POPUP_SELECTED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Eine ausgewählte Datei verstößt gegen die Namenskonventionen im Benutzerbereich</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>Manche kopierten Dateien haben auf FUSE miteinander in Konflikt stehende Namen</value>
-  </data>
   <data name="S_POPUP_COPIED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Eine kopierte Datei verstößt gegen die Namenskonventionen im Benutzerbereich</value>
   </data>

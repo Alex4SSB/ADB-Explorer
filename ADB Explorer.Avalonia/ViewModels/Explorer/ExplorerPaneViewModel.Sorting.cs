@@ -7,6 +7,23 @@ namespace ADB_Explorer.AvaloniaUI.ViewModels;
 /// <summary>Sorting per location: each folder's sort is kept in the shared settings, as in the Windows app.</summary>
 public sealed partial class ExplorerPaneViewModel
 {
+    /// <summary>What the Sort menus offer, in the Windows app's order: the Apps drive has its own columns.</summary>
+    public IReadOnlyList<(string Name, SortColumn Column)> SortChoices => IsAppDrive
+        ?
+        [
+            (Strings.Resources.S_COLUMN_NAME, SortColumn.Name),
+            (DateColumnHeader, SortColumn.Modified),
+            (TypeColumnHeader, SortColumn.Type),
+            (SizeColumnHeader, SortColumn.Size),
+        ]
+        :
+        [
+            (Strings.Resources.S_COLUMN_NAME, SortColumn.Name),
+            (DateColumnHeader, SortColumn.Modified),
+            (SizeColumnHeader, SortColumn.Size),
+            (TypeColumnHeader, SortColumn.Type),
+        ];
+
     /// <summary>Keeps the current sort for the folder shown, when sorting per location is on.</summary>
     private void RememberSort()
     {

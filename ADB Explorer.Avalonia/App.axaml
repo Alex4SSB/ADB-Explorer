@@ -27,6 +27,15 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="VerticalAlignment" Value="Bottom" />
         </Style>
+        <!--  The theme sets a combo box's text a few pixels high; WPF UI's is centered  -->
+        <Style Selector="ComboBox">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="12,0,0,0" />
+        </Style>
+        <!--  Links take the hand, as in every desktop's conventions; buttons, menus and list rows keep the arrow  -->
+        <Style Selector="HyperlinkButton">
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
         <!--  Links whose text is a TextBlock underline on hover only, as WPF UI's  -->
         <Style Selector="HyperlinkButton:pointerover > TextBlock">
             <Setter Property="TextDecorations" Value="Underline" />

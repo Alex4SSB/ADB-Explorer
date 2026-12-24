@@ -44,7 +44,10 @@ public static class ArchiveExtraction
         string internalPath,
         bool isDirectory,
         string destinationPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool replace = true,
+        IReadOnlyCollection<string>? skipped = null,
+        bool isShared = false)
     {
         internalPath = ArchivePath.NormalizeInternal(internalPath);
         if (string.IsNullOrEmpty(internalPath))
@@ -78,12 +81,8 @@ public static class ArchiveExtraction
             }
 
             var extractedPath = PathHelper.ConcatPaths(contentRoot, internalPath);
-            ArchiveStaging.RemoveDeviceTree(deviceId, destinationPath);
-
-            var moveResult = AdbService.ExecuteDeviceAdbShellCommand(deviceId, "mv", out stdout, out stderr, cancellationToken,
-                AdbService.EscapeAdbShellString(extractedPath), AdbService.EscapeAdbShellString(destinationPath));
-
-            AdbService.ThrowIfFailed(moveResult, stdout, stderr);
+            if (!DeviceFileCommands.Place(deviceId, extractedPath, destinationPath, isMove: true, out stderr, replace, skipped, isShared))
+                throw new IOException(stderr.Trim());
         }
         finally
         {

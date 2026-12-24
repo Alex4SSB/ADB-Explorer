@@ -55,7 +55,11 @@ public sealed class AvaloniaApp : IDisposable
         var dataFolder = Directory.CreateTempSubdirectory("adbx-ui-test-").FullName;
         var config = Path.Combine(dataFolder, "config", "adb-explorer");
         Directory.CreateDirectory(config);
-        File.WriteAllText(Path.Combine(config, "settings.json"), JsonSerializer.Serialize(settings ?? new Dictionary<string, object>()));
+
+        // The adb server is shared with whatever else uses the phone
+        var allSettings = new Dictionary<string, object>(settings ?? new Dictionary<string, object>());
+        allSettings.TryAdd("KillAdbOnExit", false);
+        File.WriteAllText(Path.Combine(config, "settings.json"), JsonSerializer.Serialize(allSettings));
 
         var display = FreeDisplay();
         var xvfb = Process.Start(new ProcessStartInfo("Xvfb", [display, "-screen", "0", "1400x900x24", "-nolisten", "tcp"])
@@ -303,11 +307,18 @@ public sealed class AvaloniaApp : IDisposable
     /// <summary>Where the app's window is on the screen.</summary>
     public (int X, int Y) ScreenOrigin()
     {
-        var origin = Run("xdotool", "getwindowgeometry", "--shell", WindowId()).Split('\n');
-        var left = int.Parse(origin.First(l => l.StartsWith("X=", StringComparison.Ordinal))[2..], CultureInfo.InvariantCulture);
-        var top = int.Parse(origin.First(l => l.StartsWith("Y=", StringComparison.Ordinal))[2..], CultureInfo.InvariantCulture);
+        var (x, y, _) = ScreenBounds();
 
-        return (left, top);
+        return (x, y);
+    }
+
+    /// <summary>Where the app's window is on the screen, and how wide.</summary>
+    public (int X, int Y, int Width) ScreenBounds()
+    {
+        var geometry = Run("xdotool", "getwindowgeometry", "--shell", WindowId()).Split('\n');
+        int value(string name) => int.Parse(geometry.First(l => l.StartsWith(name, StringComparison.Ordinal))[name.Length..], CultureInfo.InvariantCulture);
+
+        return (value("X="), value("Y="), value("WIDTH="));
     }
 
     /// <summary>Focuses a window by id and sends it keys.</summary>

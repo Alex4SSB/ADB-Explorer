@@ -20,33 +20,17 @@ public static class FolderHelper
     {
         device ??= Data.ActiveDevice;
 
-        if (path == AdbLocation.StringFromLocation(Navigation.SpecialLocation.PackageDrive))
-            return path;
-
-        if (path == AdbLocation.StringFromLocation(Navigation.SpecialLocation.RecycleBin))
-            return AdbExplorerConst.RECYCLE_PATH;
-
-        if (ArchivePath.IsArchivePath(path, device?.ID))
-            return path;
-
-        if (device is null)
-            return null;
-
-        try
+        var resolved = FolderPaths.Resolve(path, device, out var error);
+        if (resolved is null && device is not null && path != AdbExplorerConst.RECYCLE_PATH)
         {
-            return AdbService.TranslateDevicePath(device.ID, path);
+            DialogService.ShowMessage(error,
+                                      Strings.Resources.S_NAV_ERR_TITLE,
+                                      DialogService.DialogIcon.Critical,
+                                      copyToClipboard: true,
+                                      error: DialogError.NavigationFailed);
         }
-        catch (Exception e)
-        {
-            if (path != AdbExplorerConst.RECYCLE_PATH)
-                DialogService.ShowMessage(e.Message,
-                                          Strings.Resources.S_NAV_ERR_TITLE,
-                                          DialogService.DialogIcon.Critical,
-                                          copyToClipboard: true,
-                                          error: DialogError.NavigationFailed);
 
-            return null;
-        }
+        return resolved!;
     }
 
     public static IEnumerable<ShellItem> GetEmptySubfoldersRecursively(ShellFolder rootFolder)

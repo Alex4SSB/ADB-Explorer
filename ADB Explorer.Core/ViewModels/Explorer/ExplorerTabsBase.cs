@@ -374,6 +374,25 @@ public abstract partial class ExplorerTabsBase<TPane> : ObservableObject
         return instance;
     }
 
+    /// <summary>
+    /// Opens an app page (Settings, Devices...) in a tab of its own. As a folder does, it opens in the background
+    /// right after the active tab, unless it's dropped at <paramref name="index"/>.
+    /// </summary>
+    public TPane AddPageTab(AdbLocation page, int? index = null)
+    {
+        var device = ActiveTab?.Device ?? CoreData.Devices?.Current;
+        var instance = CreatePaneOn(device, ActiveTab?.TracksAppWideCurrentDevice ?? true);
+
+        Tabs.Insert(NewTabIndex(index), instance);
+        if (index is not null)
+            ActiveTab = instance;
+
+        instance.History.Navigate(page);
+        instance.NotifyTabChanged();
+
+        return instance;
+    }
+
     /// <summary>Adds and activates an explorer tab, last in the strip unless <paramref name="index"/> places it.</summary>
     public TPane AddTab(int? index = null)
     {

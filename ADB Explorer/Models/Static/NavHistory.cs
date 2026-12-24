@@ -126,20 +126,7 @@ public class NavHistory : Navigation
     public static string? TakePendingSelectionPath() => Instance.TakePendingSelectionPath();
 
     public static FileClass? FindBackNavigationItem(string path)
-    {
-        if (Data.DirList!.FileList.FirstOrDefault(item => item.FullPath == path) is { } exact)
-            return exact;
-
-        var deviceId = Data.ActiveDevice?.ID;
-        if (deviceId is null || ArchivePath.IsArchivePath(Data.CurrentPath, deviceId))
-            return null;
-
-        if (!ArchivePath.IsArchivePath(path, deviceId))
-            return null;
-
-        var archivePath = ArchivePath.GetArchivePath(path, deviceId);
-        return Data.DirList!.FileList.FirstOrDefault(item => item.FullPath == archivePath);
-    }
+        => InstanceNavHistory.FindBackItem(Data.DirList!.FileList, item => item.FullPath, path, Data.CurrentPath, Data.ActiveDevice?.ID);
 
     public static bool BackAvailable => Instance.BackAvailable;
     public static bool ForwardAvailable => Instance.ForwardAvailable;

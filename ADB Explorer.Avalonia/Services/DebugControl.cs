@@ -28,6 +28,36 @@ public static class DebugControl
     private static string _lastKey = "none";
     private static string _lastPress = "none";
 
+    private static readonly System.Diagnostics.Stopwatch UiBeat = new();
+    private static long _longestUiGap;
+
+    private static string TakeLongestUiGap()
+    {
+        if (!UiBeat.IsRunning)
+        {
+            UiBeat.Start();
+            DispatcherTimer.Run(() =>
+            {
+                _longestUiGap = Math.Max(_longestUiGap, UiBeat.ElapsedMilliseconds);
+                UiBeat.Restart();
+
+                return true;
+            }, TimeSpan.FromMilliseconds(10), DispatcherPriority.Input);
+        }
+
+        var longest = _longestUiGap;
+        _longestUiGap = 0;
+
+        return $"{longest}";
+    }
+
+    private static string DescribeHeap(bool collect)
+    {
+        var used = GC.GetTotalMemory(collect);
+
+        return $"{used >> 20} {GC.GetGCMemoryInfo().TotalCommittedBytes >> 20} alloc={GC.GetTotalAllocatedBytes() >> 20} gen2={GC.CollectionCount(2)} pause={GC.GetTotalPauseDuration().TotalMilliseconds:0}ms pool={ThreadPool.ThreadCount}/{ThreadPool.PendingWorkItemCount}";
+    }
+
     private static string DescribeAppIcons()
     {
         var packages = _viewModel.Pane.ListedPackages;
@@ -134,10 +164,14 @@ public static class DebugControl
                 "search" => Task.FromResult(Search(arg)),
                 // Pulls the selection into a local folder, as Pull after picking that folder
                 "pull" => PullAsync(arg),
+                // Every picker answers with this local file or folder; without one, they open again
+                "picked" => Task.FromResult(AnswerPickers(arg)),
                 // Pushes one local file into the open folder, as Push files with it picked
                 "push" => PushAsync(arg),
                 // The Operations queue, newest last, as type:status:title separated by |
                 "operations" => Task.FromResult(string.Join('|', _viewModel.Queue.Operations.OfType<TransferOperation>().Select(o => $"{o.OperationName}:{o.Status}:{o.Title}:{o.DeviceName}:{o.FilesSkipped}"))),
+                // The status bar's thumbnail loading message, empty when nothing is loading
+                "thumbprogress" => Task.FromResult(ThumbnailProgress.Current.Text),
                 // Presses the newest operation's source or target link on the Operations page
                 "opsopen" => Task.FromResult(OpenOperationFolder(arg)),
                 // Each device as name=its connection types
@@ -184,8 +218,14 @@ public static class DebugControl
                 "appicon" => ReloadAppIcon(arg),
                 // Sets the thumbnail mode (Off, OnPhotoDir, Always, OnConnect) and answers the previous one
                 "thumbsmode" => Task.FromResult(SetThumbsMode(arg)),
+                // Scrolls the file list by <pixels>, or to its "top"; answers its offset, content height and height
+                "scrolllist" => Task.FromResult(ScrollList(arg)),
+                // The longest the UI thread was busy, in ms, since the last call: unlike this pipe, it needs no pool thread
+                "uigap" => Task.FromResult(TakeLongestUiGap()),
+                // The managed heap in MB: in use, and committed by the collector; "collect" frees what it can first
+                "heap" => Task.FromResult(DescribeHeap(collect: arg == "collect")),
                 // How many listed items have their thumbnail decoded
-                "thumbs" => Task.FromResult($"{_viewModel.Pane.Items.Count(i => i.Thumb.Image is not null)}"),
+                "thumbs" => Task.FromResult($"{_viewModel.Pane.Items.Count(i => i.Thumb.Image is not null)} {ImageBudget.Thumbnails.TotalBytes >> 20}MB"),
                 // The tabs as count, active index, then each tab's label and location; or: new, close, next, prev, dup, select <n>
                 "tabs" => Task.FromResult(Tabs(arg)),
                 "xds" => ADB_Explorer.Platform.Linux.DirectSaveSupport.Current.ContinueWith(t => $"{t.Result.Verdict} id={t.Result.DesktopId} program={t.Result.Program} marker={t.Result.MarkerFile}"),
@@ -201,7 +241,7 @@ public static class DebugControl
                 // The middle of the shown button whose tooltip is the given resource string, as "x y" in window pixels
                 "buttonpoint" => Task.FromResult(ButtonPoint(arg)),
                 // A drag's marks: its image and tooltip, a tab's split hint and the strip's pill
-                "draghints" => Task.FromResult($"ghost={AppDrag.Ghost is not null} label={AppDrag.Ghost?.LabelText ?? "none"} {TabDropHints.State}"),
+                "draghints" => Task.FromResult($"ghost={AppDrag.Ghost is not null} label={AppDrag.Ghost?.LabelText ?? "none"} {TabDropHints.State} at={AppDrag.Ghost?.ScreenPosition}"),
                 // Whether the icon of the button with this tooltip (a resource name) is moving
                 "iconmoving" => Task.FromResult(IconMoving(arg)),
                 // Opens a page by its location name (Devices, Settings...), or the explorer for "None"
@@ -214,6 +254,12 @@ public static class DebugControl
                 "settingssearch" => Task.FromResult(SearchSettings(arg)),
                 // Reads a setting by its property name, or sets it: "setting ShowExtensions False"
                 "setting" => Task.FromResult(DebugSettings.Run(arg)),
+                // The rules the name being typed meets, and the status bar's warnings
+                "hints" => Task.FromResult($"{_viewModel.Pane.NameCheck} checking={_viewModel.Pane.IsCheckingName} notes={string.Join(';', _viewModel.Pane.ActionNotes.Select(n => n.Text))}"),
+                // The menus and toolbar as shown, or runs an entry: "contextmenu New>Folder", "nodemenu /sdcard/DCIM :: Copy", "toolbar"
+                "contextmenu" => Task.FromResult(DebugMenus.ContextMenu(_viewModel, arg)),
+                "nodemenu" => Task.FromResult(DebugMenus.NodeMenu(_viewModel, arg)),
+                "toolbar" => Task.FromResult(_window.GetVisualDescendants().OfType<Views.FileActionsBar>().FirstOrDefault() is { } bar ? DebugMenus.Toolbar(bar, arg) : "error: no toolbar"),
                 // The GTK theme, default file manager, and the side pane's resolved colors (pane, selected row, selected text, pill)
                 "sidebarlook" => Task.FromResult(SidebarLook()),
                 // Each shown tree row as "x y selected name", |-separated, in window pixels; "top" scrolls the tree to its top
@@ -225,7 +271,7 @@ public static class DebugControl
                 // Turns Show hidden items on or off, as the View menu's toggle
                 "showhidden" => Task.FromResult(SetShowHidden(arg)),
                 // How far the last drag from a list got
-                "sysclip" => Task.FromResult(string.Join('|', _viewModel.SystemClipboardFiles.Select(Path.GetFileName))),
+                "sysclip" => Task.FromResult(string.Join('|', _viewModel.SystemClipboardFiles.Select(Path.GetFileName)) + (_viewModel.HasSystemClipboardImage ? "image" : "")),
                 "xdstrace" => Task.FromResult(XdsDragSource.LastTrace),
                 "dragtrace" => Task.FromResult(ExplorerPaneView.DragTrace + " | " + InAppDrag.LastTrace),
                 // Whether any context menu or flyout in the window is open
@@ -562,7 +608,11 @@ public static class DebugControl
 
     private static string Navigate(string path)
     {
-        _viewModel.Pane.NavigateToPath(path);
+        // "[RecycleBin]" and the like are the tree's locations, not paths
+        if (path.StartsWith('['))
+            _ = _viewModel.Pane.NavigateTo(new(path));
+        else
+            _viewModel.Pane.NavigateToPath(path);
 
         return "ok";
     }
@@ -585,7 +635,7 @@ public static class DebugControl
         var vm = _viewModel;
 
         return $"page={vm.ActivePage} device={vm.SelectedDevice?.Name} location=:{vm.Pane.CurrentPath} drivesView={vm.Pane.IsDrivesView} "
-            + $"search={vm.Pane.IsSearchMode} viewSize={vm.Pane.ThumbsSize} listing={vm.Pane.IsBusy} selected={vm.Pane.SelectedItems.Count} items={vm.Pane.Items.Count} "
+            + $"search={vm.Pane.IsSearchMode} viewSize={vm.Pane.ThumbsSize} listing={vm.Pane.IsBusy || vm.Pane.IsOpeningFolder} selected={vm.Pane.SelectedItems.Count} items={vm.Pane.Items.Count} "
             + $"renaming={vm.Pane.Items.Any(i => i.Rename.IsActive)} status={FullStatus(vm.Pane).Replace(' ', '_')} "
             + $"first={vm.Pane.Items.FirstOrDefault()?.FullPath}";
     }
@@ -625,6 +675,13 @@ public static class DebugControl
 
     private static string CommitName(string name)
     {
+        if (_viewModel.Tree.EditingNode is not null)
+        {
+            _viewModel.Tree.CommitEdit(name, restorePreviousSelection: true);
+
+            return "ok";
+        }
+
         if (_viewModel.Pane.Items.FirstOrDefault(i => i.Rename.IsActive) is not { } item)
             return "error: nothing is being named";
 
@@ -742,6 +799,19 @@ public static class DebugControl
         var page = _viewModel.OperationsPage;
         var command = side == "target" ? page.OpenTargetCommand : page.OpenSourceCommand;
         command.Execute(operation);
+
+        return "ok";
+    }
+
+    private static IUserPrompts? _windowPrompts;
+
+    private static string AnswerPickers(string path)
+    {
+        _windowPrompts ??= _viewModel.Prompts;
+        if (_windowPrompts is null)
+            return "error: no prompts";
+
+        _viewModel.Prompts = path.Length > 0 ? new FixedFolderPrompts(_windowPrompts, path) : _windowPrompts;
 
         return "ok";
     }
@@ -940,6 +1010,17 @@ public static class DebugControl
         return $"variant={variant} pane={Color("AppSidebarBackground")} selected={Color("TreeViewItemBackgroundSelected")} selectedtext={Color("TreeViewItemForegroundSelected")} pill={pill} contrast={LinuxLook.Appearance.HighContrast} scheme={LinuxLook.Appearance.ColorScheme} gtk={LinuxLook.Appearance.GtkTheme}";
     }
 
+    private static string ScrollList(string by)
+    {
+        if (FileList().FindDescendantOfType<ScrollViewer>() is not { } scroller)
+            return "error: no list";
+
+        scroller.Offset = scroller.Offset.WithY(double.TryParse(by, out var pixels) ? scroller.Offset.Y + pixels : 0);
+        _window.UpdateLayout();
+
+        return FormattableString.Invariant($"{scroller.Offset.Y:0} {scroller.Extent.Height:0} {scroller.Viewport.Height:0}");
+    }
+
     private static string TreeToTop()
     {
         if (_window.NavigationTree.FindDescendantOfType<ScrollViewer>() is { } scroller)
@@ -1029,13 +1110,15 @@ public static class DebugControl
         public Task<IReadOnlySet<string>?> ResolveConflictsAsync(string sourcePath, string destinationPath, IReadOnlyList<ConflictComparisonInfo> conflicts)
             => inner.ResolveConflictsAsync(sourcePath, destinationPath, conflicts);
 
-        public Task<string?> PickPathAsync(string title, bool file) => Task.FromResult<string?>(folder);
+        public Task<string?> PickPathAsync(string title, bool file, (string Name, string Pattern)? type = null) => Task.FromResult<string?>(folder);
 
         public Task<IReadOnlyList<string>> PickPathsAsync(string title, bool files) => Task.FromResult<IReadOnlyList<string>>([folder]);
 
         public Task CopyTextAsync(string text) => inner.CopyTextAsync(text);
 
         public Task<bool> CopyImageAsync(Stream image) => inner.CopyImageAsync(image);
+
+        public Task<bool> SaveClipboardImageAsync(string path) => inner.SaveClipboardImageAsync(path);
 
         public void ChangeSelection(SelectionChange change) => inner.ChangeSelection(change);
 

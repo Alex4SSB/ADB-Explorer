@@ -956,9 +956,6 @@ ADB доступний як частина Android SDK Platform Tools.
   <data name="S_POPUP_SELECTED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Вибраний файл порушує правила назви простору користувача</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>Деякі скопійовані файли мають конфлікт імен без урахування регістру</value>
-  </data>
   <data name="S_POPUP_COPIED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Скопійований файл порушує правила іменування простору користувача</value>
   </data>

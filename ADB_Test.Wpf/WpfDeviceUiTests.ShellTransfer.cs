@@ -173,7 +173,7 @@ public partial class WpfDeviceUiTests
             // A hidden desktop has no foreground to hand to the paste's window, and the app refuses its content
             // to the shell while it's active; minimized, it's inactive as when the user switches to File Explorer
             Assert.AreEqual("ok", App.Send("window min"));
-            App.SendUntil("state", r => r.Contains("windowActive=False"), ActionTimeout);
+            StringAssert.Contains(App.SendUntil("state", r => r.Contains("windowActive=False"), ActionTimeout), "windowActive=False");
             using var process = App.StartOnDesktop(powershell, $"-NoProfile -STA -ExecutionPolicy Bypass -File \"{script}\" -Folder \"{folder}\" -Expected \"{expectedFile}\" -Log \"{log}\"");
 
             Assert.IsTrue(process.WaitForExit(ShellTimeout + TimeSpan.FromSeconds(5)), "The shell paste didn't finish");

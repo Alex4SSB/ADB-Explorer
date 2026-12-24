@@ -3,7 +3,7 @@ namespace ADB_Explorer.Helpers;
 /// <summary>Both apps' header-and-content row: the content widens into space the header doesn't need.</summary>
 public static class HeaderFillLayout
 {
-    public const double Gap = 30;
+    public const double Gap = 20;
 
     public const double MinContent = 250;
 

@@ -21,6 +21,7 @@ public static partial class NativeMethods
     /// This app's own drag/clipboard payload: a magic number, then length-prefixed UTF-8 strings and an item count.
     /// Every field is checked on read, so a partial, zero-filled or foreign buffer is rejected instead of throwing.
     /// </summary>
+    /// <param name="Items">Paths relative to the parent: names, unless they come from several folders.</param>
     public sealed record AdbDragList(string DeviceId, string ParentFolder, string[] Items) : IByteStruct
     {
         private const int MAGIC = 0x31584241; // "ABX1"
@@ -28,11 +29,27 @@ public static partial class NativeMethods
         public static AdbDragList Create(LogicalDeviceViewModel device, IEnumerable<FileClass> files)
         {
             var parentFolder = files.First().ParentPath;
-            string[] items = [.. parentFolder == AdbExplorerConst.RECYCLE_PATH
-                ? files.Select(f => f.TrashIndex!.RecycleName)
-                : files.Select(f => f.FullName)];
+            if (parentFolder == AdbExplorerConst.RECYCLE_PATH)
+                return new(device.ID, parentFolder, [.. files.Select(f => f.TrashIndex!.RecycleName)]);
 
-            return new(device.ID, parentFolder, items);
+            if (files.All(f => f.ParentPath == parentFolder))
+                return new(device.ID, parentFolder, [.. files.Select(f => f.FullName)]);
+
+            return FromPaths(device.ID, [.. files.Select(f => f.FullPath)]);
+        }
+
+        /// <summary>Items of several folders, by their paths under the deepest one that holds them all.</summary>
+        internal static AdbDragList FromPaths(string deviceId, string[] paths)
+        {
+            var common = PathHelper.GetLowestCommonParent(paths, deviceId);
+
+            // One of them may be the folder that holds the others
+            if (paths.Contains(common))
+                common = PathHelper.GetParentPath(common, deviceId);
+
+            var prefix = common.TrimEnd('/').Length + 1;
+
+            return new(deviceId, common, [.. paths.Select(path => path[prefix..])]);
         }
 
         public byte[] Bytes

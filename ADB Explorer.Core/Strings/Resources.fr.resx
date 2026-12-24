@@ -936,9 +936,6 @@ Annuler tout en cours</value>
   <data name="S_POPUP_SELECTED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Un fichier sélectionné ne respecte pas les règles de nommage utilisateur</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>Certains fichiers copiés ont des noms conflictuels ne respectant pas la case</value>
-  </data>
   <data name="S_POPUP_COPIED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Un fichier copié viole les règles de nommage utilisateur</value>
   </data>

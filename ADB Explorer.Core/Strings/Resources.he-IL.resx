@@ -1001,9 +1001,6 @@ ADB מסופק כחלק מ Android SDK Platform Tools.
   <data name="S_POPUP_SELECTED_RESTRICTED_NAMING" xml:space="preserve">
     <value>קובץ שנבחר אינו עומד בתנאי שם קובץ ב user space</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>הועתקו קבצים בעלי שמות זהים להוציא אותיות גדולות/קטנות</value>
-  </data>
   <data name="S_POPUP_COPIED_RESTRICTED_NAMING" xml:space="preserve">
     <value>קובץ שהועתק אינו עומד בתנאי שם קובץ ב user space</value>
   </data>

@@ -11,6 +11,7 @@ using ADB_Explorer.Platform.Linux;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 
@@ -29,6 +30,14 @@ public partial class App : Application
         {
             PlatformServices.Shell = new LinuxPlatformShell();
             LinuxLook.Apply(this);
+
+            // A menu is a window of its own, so its shadow needs the same room as the main window's
+            if (!X11FrameExtents.IsHonored)
+            {
+                Resources["AppMenuShadowMargin"] = default(Thickness);
+                Resources["AppMenuShadow"] = default(BoxShadows);
+                Resources["AppMenuCornerRadius"] = default(CornerRadius);
+            }
 
             // Whether drags out of the app can let the file manager save them (XDS), found on a pool thread
             _ = DirectSaveSupport.Current;

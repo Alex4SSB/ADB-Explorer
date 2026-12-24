@@ -19,6 +19,7 @@
             BasedOn="{StaticResource AdbCardActionStyle}"
             TargetType="ui:CardAction">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="IsChevronVisible" Value="False" />
             <Setter Property="Padding" Value="12,10" />
@@ -64,9 +65,24 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,2,0,0" />
         </Style>
+        <Style
+            x:Key="ConflictCardFolderStyle"
+            BasedOn="{StaticResource TooltipTextBlockStyle}"
+            TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Style.Triggers>
+                <!--  Either card's: one without a folder keeps the line, to be as tall as the other  -->
+                <DataTrigger Binding="{Binding SourceFolder}" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <local:SimpleStackPanel
+        Width="600"
         Margin="0,-6,0,0"
         DataContext="{Binding ElementName=Root}"
         Spacing="12">
@@ -146,9 +162,15 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
-                                            <RowDefinition />
-                                            <RowDefinition />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
+                                        <TextBlock
+                                            Grid.Row="2"
+                                            Grid.ColumnSpan="3"
+                                            Style="{StaticResource ConflictCardFolderStyle}"
+                                            Text="{Binding SourceFolder}" />
                                         <TextBlock Style="{StaticResource ConflictCardDetailStyle}" Text="{Binding SourceSizeText}" />
                                         <TextBlock
                                             Grid.Row="1"
@@ -179,9 +201,15 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
-                                            <RowDefinition />
-                                            <RowDefinition />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
+                                        <TextBlock
+                                            Grid.Row="2"
+                                            Grid.ColumnSpan="3"
+                                            Style="{StaticResource ConflictCardFolderStyle}"
+                                            Text="{Binding DestFolder}" />
                                         <TextBlock Style="{StaticResource ConflictCardDetailStyle}" Text="{Binding DestSizeText}" />
                                         <TextBlock
                                             Grid.Row="1"

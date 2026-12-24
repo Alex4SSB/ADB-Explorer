@@ -955,9 +955,6 @@ Select Custom to use a location that will not be removed on uninstall. The custo
   <data name="S_POPUP_SELECTED_RESTRICTED_NAMING" xml:space="preserve">
     <value>தேர்ந்தெடுக்கப்பட்ட கோப்பு பயனர் இடத்தை பெயரிடும் விதிகளை மீறுகிறது</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>சில நகலெடுக்கப்பட்ட கோப்புகள் முரண்பட்ட கேச்-சென்சிட்டிவ் பெயர்களைக் கொண்டுள்ளன</value>
-  </data>
   <data name="S_POPUP_COPIED_RESTRICTED_NAMING" xml:space="preserve">
     <value>நகலெடுக்கப்பட்ட கோப்பு பயனர் இடத்தை பெயரிடும் விதிகளை மீறுகிறது</value>
   </data>

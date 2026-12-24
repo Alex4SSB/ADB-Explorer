@@ -15,6 +15,9 @@ public class FileArchiveModifyOperation : AbstractShellFileOperation
     public IReadOnlyList<ShellItem> WindowsSources { get; }
     public bool IsMove { get; }
 
+    /// <summary>What the user chose for items whose names are taken in the archive.</summary>
+    public MergeConflicts.MergeAnswers? Answers { get; private init; }
+
     private FileArchiveModifyOperation(
         FileClass displaySource,
         SyncFile targetPath,
@@ -43,7 +46,8 @@ public class FileArchiveModifyOperation : AbstractShellFileOperation
         string archiveTargetComposite,
         LogicalDeviceViewModel device,
         Dispatcher dispatcher,
-        DragDropEffects cutType)
+        DragDropEffects cutType,
+        MergeConflicts.MergeAnswers? answers = null)
     {
         if (sources.Count == 0)
             throw new ArgumentException("No sources.", nameof(sources));
@@ -68,14 +72,18 @@ public class FileArchiveModifyOperation : AbstractShellFileOperation
             sources,
             [],
             cutType is DragDropEffects.Move ? OperationType.Move : OperationType.Copy,
-            isMove: cutType is DragDropEffects.Move);
+            isMove: cutType is DragDropEffects.Move)
+        {
+            Answers = answers,
+        };
     }
 
     public static FileArchiveModifyOperation FromWindowsPush(
         IReadOnlyList<ShellItem> sources,
         string archiveTargetComposite,
         LogicalDeviceViewModel device,
-        Dispatcher dispatcher)
+        Dispatcher dispatcher,
+        MergeConflicts.MergeAnswers? answers = null)
     {
         if (sources.Count == 0)
             throw new ArgumentException("No sources.", nameof(sources));
@@ -101,7 +109,10 @@ public class FileArchiveModifyOperation : AbstractShellFileOperation
             [],
             sources,
             OperationType.Push,
-            isMove: false);
+            isMove: false)
+        {
+            Answers = answers,
+        };
     }
 
     public override void Start()
@@ -128,8 +139,10 @@ public class FileArchiveModifyOperation : AbstractShellFileOperation
 
             session.Finish();
 
-            if (IsMove && DeviceSources.Count > 0)
-                ShellFileOperation.SilentDelete(Device, DeviceSources);
+            // A folder with skipped files stays, as they aren't in the archive
+            var moved = DeviceSources.Where(f => Answers?.SkippedInside(f.FullPath, f.FullName) is not { Length: > 0 }).ToList();
+            if (IsMove && moved.Count > 0)
+                ShellFileOperation.SilentDelete(Device, moved);
         }, CancelTokenSource!.Token);
 
         TrackTask(operationTask, "Archive modify failed");
@@ -142,19 +155,7 @@ public class FileArchiveModifyOperation : AbstractShellFileOperation
             foreach (var item in WindowsSources)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var dest = FileHelper.ConcatPaths(overlayDest, item.Name);
-
-                // Clear any conflicting extracted member (file vs directory) before push.
-                AdbService.ExecuteDeviceAdbShellCommand(
-                    Device.ID,
-                    "rm",
-                    out _,
-                    out _,
-                    cancellationToken,
-                    "-rf",
-                    AdbService.EscapeAdbShellString(dest));
-
-                ShellFileOperation.SilentPush(Device, item, dest, cancellationToken);
+                ShellFileOperation.SilentPush(Device, item, FileHelper.ConcatPaths(overlayDest, item.Name), cancellationToken, Answers);
             }
 
             return;
@@ -165,27 +166,14 @@ public class FileArchiveModifyOperation : AbstractShellFileOperation
             cancellationToken.ThrowIfCancellationRequested();
             var dest = FileHelper.ConcatPaths(overlayDest, item.FullName);
 
-            AdbService.ExecuteDeviceAdbShellCommand(
-                Device.ID,
-                "rm",
-                out _,
-                out _,
-                cancellationToken,
-                "-rf",
-                AdbService.EscapeAdbShellString(dest));
-
             // Always copy into the staging tree; move deletes sources only after a successful repack.
-            var exit = AdbService.ExecuteDeviceAdbShellCommand(
-                Device.ID,
-                "cp",
-                out var stdout,
-                out var stderr,
-                cancellationToken,
-                "-a",
-                AdbService.EscapeAdbShellString(item.FullPath),
-                AdbService.EscapeAdbShellString(dest));
-
-            AdbService.ThrowIfFailed(exit, stdout, stderr, cancellationToken);
+            // Without answers, what's here was already chosen (it comes from another device).
+            var replaces = Answers?.IsReplaced(item.FullPath, item.FullName) is not false;
+            if (!DeviceFileCommands.Place(Device.ID, item.FullPath, dest, isMove: false, out var error, replaces, Answers?.SkippedInside(item.FullPath, item.FullName)))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                throw new IOException(error.Trim());
+            }
         }
     }
 }

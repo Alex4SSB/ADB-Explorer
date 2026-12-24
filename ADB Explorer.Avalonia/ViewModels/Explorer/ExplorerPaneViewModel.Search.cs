@@ -2,6 +2,7 @@ using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
+using ADB_Explorer.ViewModels;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -212,8 +213,7 @@ public sealed partial class ExplorerPaneViewModel
         SelectedItems.Clear();
         UpdateCrumbs();
         NotifyHighlight();
-        GoBackCommand.NotifyCanExecuteChanged();
-        GoForwardCommand.NotifyCanExecuteChanged();
+        NotifyNavigationChanged();
 
         _lister!.Search(SearchOrigin!, query, _searchCts.Token);
         StartLiveResults();
@@ -236,7 +236,7 @@ public sealed partial class ExplorerPaneViewModel
             return;
 
         _selectAfterListing = path;
-        Navigate(parent);
+        NavigateToPath(parent);
     }
 
     /// <summary>Opens the folder a symbolic link points into, with its target selected, as the Windows app's Follow link.</summary>
@@ -255,11 +255,10 @@ public sealed partial class ExplorerPaneViewModel
             return;
 
         _selectAfterListing = null;
-        if (Items.FirstOrDefault(i => i.FullPath == path) is not { } item)
+        if (InstanceNavHistory.FindBackItem(Items, i => i.FullPath, path, CurrentPath, SelectedDevice?.ID) is not { } item)
             return;
 
-        SelectedItems.Clear();
-        SelectedItems.Add(item);
+        SetSelection([item], scrollTo: true);
     }
 
     /// <summary>Back or forward landed on a search: its query goes back in the box and it runs again from its folder.</summary>
@@ -269,6 +268,7 @@ public sealed partial class ExplorerPaneViewModel
             || SelectedDevice is null || _lister is null)
             return;
 
+        ForgetOpening();
         _searchCts?.Cancel();
         SetSearchTextSilently(query);
 
@@ -330,6 +330,39 @@ public sealed partial class ExplorerPaneViewModel
 
         _liveCount = lister.FileList.Count;
         _listing = [.. lister.FileList.Select(FileItem.From).Select(WithSearchPath)];
+        ApplySort();
+        UpdateStatus();
+    }
+
+    /// <summary>Drops the results that are gone, and those that were in them.</summary>
+    internal void RemoveResults(IReadOnlySet<string> gone)
+    {
+        if (_lister is not { } lister || lister.CurrentPath != SearchLocation)
+            return;
+
+        var deviceId = SelectedDevice?.ID;
+        if (lister.FileList.RemoveAll(file => gone.Any(path => file.FullPath == path || NavigationTreeNode.PathBelow(file.FullPath, path, deviceId) is not null)))
+            ShowResults();
+    }
+
+    /// <summary>Applies a change of one result, such as its new name; one that no longer matches the search goes, as in the Windows app.</summary>
+    internal void UpdateResult(string path, Action<FileClassBase> change)
+    {
+        if (_lister is not { } lister || lister.CurrentPath != SearchLocation || lister.FileList.FirstOrDefault(f => f.FullPath == path) is not { } file)
+            return;
+
+        change(file);
+        var mayMatchContents = SearchContents && file.Type is AbstractFile.FileType.File;
+        if (!mayMatchContents && !SearchQuery.Matches(file.FullName, SearchQueryText, SearchCaseSensitive))
+            lister.FileList.Remove(file);
+
+        ShowResults();
+    }
+
+    /// <summary>Shows the lister's results as they are now.</summary>
+    private void ShowResults()
+    {
+        _listing = [.. _lister!.FileList.Where(f => f.FullName is not ("." or "..")).Select(FileItem.From).Select(WithSearchPath)];
         ApplySort();
         UpdateStatus();
     }

@@ -31,7 +31,7 @@ public static partial class ThumbnailStore
             thumbId = NewCustomThumbId(file, useOriginalExtension: true);
             RegisterCustomThumbCacheEntry(deviceInfo.ThumbnailPathCache, file, thumbId);
             UpdateCache(deviceInfo);
-            WriteThumbsCacheToCsvFile(deviceInfo.DeviceId, deviceInfo.ThumbnailPathCache);
+            QueueCsvWrite(deviceInfo.DeviceId);
         }
 
         var localFile = Path.Combine(targetDir, thumbId);
@@ -187,7 +187,7 @@ public static partial class ThumbnailStore
 
             RegisterCustomThumbCacheEntry(deviceInfo.ThumbnailPathCache, file, newId);
             UpdateCache(deviceInfo);
-            WriteThumbsCacheToCsvFile(deviceInfo.DeviceId, deviceInfo.ThumbnailPathCache);
+            QueueCsvWrite(deviceInfo.DeviceId);
         }
 
         QueueSyncPullToLocal(pullKey, file, Path.Combine(targetDir, newId), device, newId, knownResolution: null);
@@ -240,7 +240,7 @@ public static partial class ThumbnailStore
                 thumbId = NewCustomThumbId(file, useOriginalExtension: true);
                 RegisterCustomThumbCacheEntry(deviceInfo.ThumbnailPathCache, file, thumbId);
                 UpdateCache(deviceInfo);
-                WriteThumbsCacheToCsvFile(deviceInfo.DeviceId, deviceInfo.ThumbnailPathCache);
+                QueueCsvWrite(deviceInfo.DeviceId);
             }
         }
 
@@ -292,7 +292,7 @@ public static partial class ThumbnailStore
         return $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{prefix}{ext}";
     }
 
-    private static void RegisterCustomThumbCacheEntry(Dictionary<string, ThumbnailInfo> cache, FileClassBase file, string thumbId)
+    private static void RegisterCustomThumbCacheEntry(ConcurrentDictionary<string, ThumbnailInfo> cache, FileClassBase file, string thumbId)
     {
         var entry = new ThumbnailInfo(thumbId, MediaType.images, null, null, DateTime.MinValue, CUSTOM_PHOTOS_SUBFOLDER);
 
@@ -352,8 +352,7 @@ public static partial class ThumbnailStore
             upsert(file.ParsedFullPath);
 
         UpdateCache(deviceInfo);
-        lock (GetDeviceCsvLock(deviceInfo.DeviceId))
-            WriteThumbsCacheToCsvFile(deviceInfo.DeviceId, deviceInfo.ThumbnailPathCache);
+        QueueCsvWrite(deviceInfo.DeviceId);
 
         ThumbnailUpdated?.Invoke(serialNumber, file.FullPath);
         if (!string.Equals(file.ParsedFullPath, file.FullPath, StringComparison.Ordinal))

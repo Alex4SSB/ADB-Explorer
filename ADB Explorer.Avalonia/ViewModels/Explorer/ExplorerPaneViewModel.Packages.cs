@@ -13,9 +13,6 @@ public sealed partial class ExplorerPaneViewModel
     /// <summary>Selected APKs on the device.</summary>
     private List<FileClassBase> SelectedApks() => [.. ActionItems.Select(i => i.File).OfType<FileClassBase>().Where(f => f.IsInstallApk)];
 
-    /// <summary>Selected app backups on the device.</summary>
-    private List<FileClassBase> SelectedBackups() => [.. ActionItems.Select(i => i.File).OfType<FileClassBase>().Where(f => AppBackupHelper.IsApkBackup(f.FullName))];
-
     private bool CanInstallPackages() => Actions.PackageActionsEnabled && Actions.InstallPackageEnabled
         && ActionItems.Count > 0 && ActionItems.All(i => i.File is { } f && (f.IsInstallApk || AppBackupHelper.IsApkBackup(f.FullName)));
 
@@ -26,8 +23,7 @@ public sealed partial class ExplorerPaneViewModel
     private bool CanPushPackages() => Actions.PushPackageEnabled;
 
     /// <summary>Apps selected in the Apps drive, on a device with tar, as the Windows app's backup.</summary>
-    private bool CanBackupPackages() => Actions.UninstallPackageEnabled
-        && ActionDevice is { } device && ShellCommands.TarExists(device.ID);
+    private bool CanBackupPackages() => Actions.BackupPackageEnabled;
 
     /// <summary>
     /// Installs the selected APKs, replacing the apps and allowing downgrades, as the Windows app does.
@@ -36,12 +32,24 @@ public sealed partial class ExplorerPaneViewModel
     [RelayCommand(CanExecute = nameof(CanInstallPackages))]
     private async Task InstallPackages()
     {
-        if (ActionDevice is not { } device)
-            return;
+        if (ActionDevice is { } device)
+            await InstallItems(device, [.. ActionItems]);
+    }
 
-        var apks = SelectedApks();
-        var backups = SelectedBackups();
-        await RunDeviceOperation(device, FileOperationBase.OperationType.Install, Strings.Resources.S_MENU_INSTALL, [.. ActionItems], ActionFolder, token =>
+    /// <summary>Installs APKs, or restores app backups, that are on the device.</summary>
+    /// <param name="source">The device they're on, when it isn't the one they're installed on.</param>
+    private async Task InstallItems(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, LogicalDeviceViewModel? source = null)
+    {
+        if (source is not null && source.ID != device.ID)
+        {
+            await InstallFromDevice(source, device, items);
+            return;
+        }
+
+        List<FileClassBase> files = [.. items.Select(i => i.File).OfType<FileClassBase>()];
+        List<FileClassBase> apks = [.. files.Where(f => f.IsInstallApk)];
+        List<FileClassBase> backups = [.. files.Where(f => AppBackupHelper.IsApkBackup(f.FullName))];
+        await RunDeviceOperation(device, FileOperationBase.OperationType.Install, Strings.Resources.S_MENU_INSTALL, items, ActionFolder, token =>
         {
             List<string> errors = [];
             foreach (var apk in apks)
@@ -66,6 +74,32 @@ public sealed partial class ExplorerPaneViewModel
             if (errors.Count > 0)
                 throw new Exception(string.Join("; ", errors));
         });
+    }
+
+    /// <summary>Copies APKs to a staging folder on another device and installs them from there.</summary>
+    private async Task InstallFromDevice(LogicalDeviceViewModel source, LogicalDeviceViewModel target, IReadOnlyList<FileItem> items)
+    {
+        // All go in one folder, where those of one name need another
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        items = [.. items.Select(item => item with { Name = PathHelper.PlacedName(item.Name, keepsBoth: true, names) })];
+
+        var stagingRoot = ArchiveStaging.CreateStagingRoot(target.ID);
+        try
+        {
+            if (!await TransferOnDevice(target, items, stagingRoot, isCut: false, [], source: source))
+                return;
+
+            List<FileItem> staged = [.. items.Select(i => new FileItem(i.Name, $"{stagingRoot}/{i.Name}", FileKind.File, AbstractFile.FileType.File, i.Size, i.Modified)
+            {
+                File = new(i.Name, $"{stagingRoot}/{i.Name}", AbstractFile.FileType.File),
+            })];
+
+            await InstallItems(target, staged);
+        }
+        finally
+        {
+            ArchiveStaging.CleanupStaging(target.ID, stagingRoot);
+        }
     }
 
     /// <summary>Restores a backup on the device from a temporary copy, which the restore may extract from.</summary>
@@ -134,10 +168,19 @@ public sealed partial class ExplorerPaneViewModel
     [RelayCommand(CanExecute = nameof(CanPushPackages))]
     private async Task PushPackages()
     {
-        if (Prompts is null || ActionDevice is not { } device)
-            return;
+        if (ActionDevice is { } device)
+            await PushPackagesTo(device);
+    }
 
-        var paths = await Prompts.PickPathsAsync(Strings.Resources.S_INSTALL_APK, files: true);
+    /// <summary>The same for a device that needn't be the open one, from its menu.</summary>
+    internal async Task PushPackagesTo(LogicalDeviceViewModel device)
+    {
+        if (Prompts is not null)
+            await InstallLocal(device, await Prompts.PickPathsAsync(Strings.Resources.S_INSTALL_APK, files: true));
+    }
+
+    private async Task InstallLocal(LogicalDeviceViewModel device, IReadOnlyList<string> paths)
+    {
         var apks = paths.Where(path => AdbExplorerConst.INSTALL_APK.Contains(Path.GetExtension(path).ToUpperInvariant())).ToList();
         var backups = paths.Where(AppBackupHelper.IsApkBackup).ToList();
 

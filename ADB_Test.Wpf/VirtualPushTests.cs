@@ -107,15 +107,16 @@ public class VirtualPushTests
             IReadOnlyList<ConflictComparisonInfo> conflicts = [];
             RunSta(() =>
             {
-                var candidate = new FileMergeHelper.ConflictCandidate(Path.Combine(zip, N("folder")), N("folder"), true, null, null);
-                var listing = FileMergeHelper.TryListAndroidDirByName(device.Serial, RemoteDir, StringComparer.InvariantCulture);
-                conflicts = FileMergeHelper.ExpandConflicts(
+                var candidate = new MergeConflicts.ConflictCandidate(Path.Combine(zip, N("folder")), N("folder"), true, null, null);
+                var listing = MergeConflicts.TryListDeviceFolder(device.Serial, RemoteDir, StringComparer.InvariantCulture);
+                conflicts = MergeConflicts.ExpandConflicts(
                     [candidate],
                     RemoteDir,
                     name => FileMergeHelper.GetAndroidDestEntry(RemoteDir, name, listing),
-                    targetIsWindows: false,
+                    targetIsLocal: false,
                     device.Serial,
-                    StringComparer.InvariantCulture);
+                    StringComparer.InvariantCulture,
+                    virtualFolder: FileMergeHelper.OpenVirtualFolder);
             });
 
             CollectionAssert.AreEqual(new[] { TestNames.PseudoPath("folder/sub/a.bin") }, conflicts.Select(c => c.Name).ToArray());

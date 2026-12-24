@@ -64,4 +64,17 @@ public class TrashIndexerTests
         var other = parsed.First(i => i.RecycleName == "{1787591191269}");
         Assert.AreEqual("/data/local/tmp/android", other.OriginalPath);
     }
+
+    [TestMethod]
+    public void ParseLines_ReadsLinksOfTheItemBefore()
+    {
+        var parsed = TrashIndexer.ParseLines("{1}|/data/link|?\n\u001f\u001fa|b|c\n{2}|/data/folder|?\n\u001fsub/link\u001f/target\n{3}|/data/file|?\n");
+
+        Assert.HasCount(3, parsed);
+        Assert.AreEqual("a|b|c", parsed[0].LinkTarget);
+        Assert.IsFalse(parsed[0].HasInnerLinks);
+        Assert.IsTrue(parsed[1].HasInnerLinks);
+        Assert.IsFalse(parsed[1].IsLink);
+        Assert.IsFalse(parsed[2].IsLink || parsed[2].HasInnerLinks);
+    }
 }

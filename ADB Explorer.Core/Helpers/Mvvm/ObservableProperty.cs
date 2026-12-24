@@ -6,9 +6,18 @@ public class PropertyChangedEventArgs<T> : EventArgs
     public T NewValue { get; set; } = default!;
 }
 
-public class ObservableProperty<T>
+/// <summary>A value that reports its changes, both with the old and new value and to bindings on <see cref="Value"/>.</summary>
+public class ObservableProperty<T> : INotifyPropertyChanged
 {
     public event EventHandler<PropertyChangedEventArgs<T>>? PropertyChanged;
+
+    private PropertyChangedEventHandler? _bindingChanged;
+
+    event PropertyChangedEventHandler? INotifyPropertyChanged.PropertyChanged
+    {
+        add => _bindingChanged += value;
+        remove => _bindingChanged -= value;
+    }
 
     private T _value = default!;
     public T Value
@@ -27,6 +36,7 @@ public class ObservableProperty<T>
 
             _value = value;
             PropertyChanged?.Invoke(this, args);
+            _bindingChanged?.Invoke(this, new(nameof(Value)));
         }
     }
 

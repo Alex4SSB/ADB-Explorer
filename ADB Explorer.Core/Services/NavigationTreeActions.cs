@@ -1,6 +1,6 @@
 namespace ADB_Explorer.Services;
 
-/// <summary>How a tree node shows a pending cut or copy of it.</summary>
+/// <summary>How a tree node or listed item shows a pending cut or copy of it.</summary>
 public enum NodeCutState
 {
     None = 0,

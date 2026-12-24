@@ -10,6 +10,7 @@
     xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
     xmlns:views="using:ADB_Explorer.AvaloniaUI.Views"
     xmlns:icons="using:ADB_Explorer.Models.Icons"
+    xmlns:services="using:ADB_Explorer.Services"
     x:DataType="vm:MainViewModel"
     Icon="avares://adb-explorer/Assets/app_icon.ico"
     Title="ADB Explorer"
@@ -109,7 +110,7 @@
             <!--  Explorer tabs, as the Windows app's tab strip; selecting one focuses it (ExplorerTabsBase)  -->
             <Border
                 x:Name="TabStrip"
-                Background="{DynamicResource AppWindowBackground}"
+                Background="Transparent"
                 DockPanel.Dock="Top">
                 <!--  Left aligned, so the tabs get the width the new tab button leaves and the button follows them  -->
                 <DockPanel Margin="6,4,6,0" HorizontalAlignment="Left">
@@ -300,8 +301,8 @@
                         Classes="navButton"
                         c:ActionAnimation.Kind="RotateCW"
                         Command="{Binding Pane.RefreshCommand}"
-                        ToolTip.Tip="{x:Static strings:Resources.S_MENU_REFRESH}">
-                        <c:AppIconView Icon="Refresh" Size="16" />
+                        ToolTip.Tip="{Binding Pane.RefreshDescription}">
+                        <c:AppIconView Icon="{Binding Pane.RefreshIcon}" Size="16" />
                     </Button>
                     <views:NavigationBox x:Name="NavBox" Grid.Column="5" Margin="4,0" />
                     <!--  Search, as the Windows app's: the icon opens a 200-wide box to its left; its options are on the toolbar  -->
@@ -376,6 +377,24 @@
                                 <Style Selector="TreeView.pageActive TreeViewItem:selected /template/ Border#PART_LayoutRoot">
                                     <Setter Property="Background" Value="Transparent" />
                                 </Style>
+                                <!--  Rows open what they name, like links; a locked device can't be, and an expanding folder lists first  -->
+                                <Style Selector="Border.treeRow StackPanel.treeLabel">
+                                    <Setter Property="Cursor" Value="Hand" />
+                                </Style>
+                                <Style Selector="Border.treeRow.locked StackPanel.treeLabel">
+                                    <Setter Property="Cursor" Value="Arrow" />
+                                    <Setter Property="Opacity" Value="0.5" />
+                                </Style>
+                                <Style Selector="Border.treeRow.loading, Border.treeRow.loading StackPanel.treeLabel">
+                                    <Setter Property="Cursor" Value="Wait" />
+                                </Style>
+                                <!--  A folder waiting for a paste, as in the list  -->
+                                <Style Selector="Border.treeRow.cut StackPanel.treeLabel">
+                                    <Setter Property="Opacity" Value="0.5" />
+                                </Style>
+                                <Style Selector="Border.treeRow.copied StackPanel.treeLabel TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                </Style>
                                 <Style Selector="Border.treeRow">
                                     <Setter Property="BorderThickness" Value="1" />
                                     <Setter Property="BorderBrush" Value="Transparent" />
@@ -393,7 +412,12 @@
                             <TreeView.ItemTemplate>
                                 <TreeDataTemplate x:DataType="core:NavigationTreeNode" ItemsSource="{Binding Children}">
                                     <!--  Marked while its context menu is open, as in the Windows app  -->
-                                    <Border Classes.contextTarget="{Binding IsContextTarget}" Classes.dragSource="{Binding IsDragSource}" Classes.dragOver="{Binding IsDragOver}" Classes="treeRow">
+                                    <Border
+                                        Classes.copied="{Binding CutState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static services:NodeCutState.Copy}}"
+                                        Classes.cut="{Binding CutState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static services:NodeCutState.Move}}"
+                                        Classes.loading="{Binding ChildrenLoading}"
+                                        Classes.locked="{Binding Device.Status, Converter={x:Static m:TreeIcons.IsLocked}, FallbackValue=False}"
+                                        Classes.contextTarget="{Binding IsContextTarget}" Classes.dragSource="{Binding IsDragSource}" Classes.dragOver="{Binding IsDragOver}" Classes="treeRow">
                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                         <Button
                                             Width="20"
@@ -426,11 +450,24 @@
                                                 </MultiBinding>
                                             </Border.IsVisible>
                                         </Border>
-                                        <ContentControl VerticalAlignment="Center" Content="{Binding ., Converter={x:Static m:TreeIcons.Converter}}" />
-                                        <TextBlock
-                                            VerticalAlignment="Center"
-                                            Text="{Binding DisplayName}"
-                                            TextTrimming="CharacterEllipsis" />
+                                        <StackPanel
+                                            Background="Transparent"
+                                            Classes="treeLabel"
+                                            Orientation="Horizontal"
+                                            Spacing="4">
+                                            <ContentControl VerticalAlignment="Center" Content="{Binding ., Converter={x:Static m:TreeIcons.Converter}}" />
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                IsVisible="{Binding !IsInEditMode}"
+                                                Text="{Binding DisplayName}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <!--  Named in place (MainWindow.TreeRename)  -->
+                                            <TextBox
+                                                MinWidth="80"
+                                                VerticalAlignment="Center"
+                                                Classes="treeRename"
+                                                IsVisible="{Binding IsInEditMode}" />
+                                        </StackPanel>
                                     </StackPanel>
                                     </Border>
                                 </TreeDataTemplate>
@@ -461,6 +498,7 @@
                                     <Setter Property="CornerRadius" Value="{DynamicResource AppRowCornerRadius}" />
                                 </Style>
                                 <Style Selector="Button.sidebarItem">
+                                    <Setter Property="Cursor" Value="Hand" />
                                     <Setter Property="Foreground" Value="{DynamicResource AppSidebarForeground}" />
                                 </Style>
                                 <Style Selector="Button.sidebarItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -634,7 +672,7 @@
                     <Grid
                         Height="30"
                         Margin="8,0"
-                        ColumnDefinitions="*,Auto"
+                        ColumnDefinitions="*,Auto,Auto"
                         DockPanel.Dock="Bottom">
                         <Grid.Styles>
                             <Style Selector="Border.statusSeparator">
@@ -650,9 +688,46 @@
                                 TextTrimming="CharacterEllipsis" />
                             <Border Classes="statusSeparator" IsVisible="{Binding Pane.SelectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock VerticalAlignment="Center" Text="{Binding Pane.SelectionStatus}" />
+                            <c:WarningIcon
+                                x:Name="ActionNotesIcon"
+                                Margin="10,-2,10,0"
+                                IsVisible="{Binding Pane.ActionNotes.Count}"
+                                Size="24"
+                                ToolTip.Placement="Top"
+                                ToolTip.ShowDelay="0"
+                                ToolTip.VerticalOffset="0">
+                                <ToolTip.Tip>
+                                    <ItemsControl ItemsSource="{Binding Pane.ActionNotes}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="services:FileActionNote">
+                                                <Grid Margin="0,2" ColumnDefinitions="24,*">
+                                                    <c:WarningIcon HorizontalAlignment="Left" IsVisible="{Binding !IsError}" />
+                                                    <c:AppIconView
+                                                        HorizontalAlignment="Left"
+                                                        Foreground="{DynamicResource TrashDriveAltBorder}"
+                                                        Icon="StatusDismiss"
+                                                        IsBold="True"
+                                                        IsVisible="{Binding IsError}"
+                                                        Size="20" />
+                                                    <TextBlock
+                                                        Grid.Column="1"
+                                                        VerticalAlignment="Center"
+                                                        FontSize="14"
+                                                        Text="{Binding Text}"
+                                                        TextWrapping="Wrap" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ToolTip.Tip>
+                            </c:WarningIcon>
                         </StackPanel>
-                        <StackPanel
+                        <views:ThumbnailProgressView
                             Grid.Column="1"
+                            Margin="0,0,6,0"
+                            VerticalAlignment="Center" />
+                        <StackPanel
+                            Grid.Column="2"
                             DataContext="{Binding Pane.SelectedDevice}"
                             IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
                             Orientation="Horizontal">

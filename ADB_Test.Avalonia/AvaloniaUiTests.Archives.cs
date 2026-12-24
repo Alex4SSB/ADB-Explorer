@@ -35,8 +35,14 @@ public partial class AvaloniaUiTests
             var copied = WaitFor(() => Shell($"cat '{folder}/out/a.txt' '{folder}/out/sub/b.txt' 2>/dev/null"), r => r.Contains('a') && r.Contains('b'));
             StringAssert.Matches(copied, new System.Text.RegularExpressions.Regex("a\\s+b"));
 
+            // Not offered while the clipboard holds the archive's contents, as in the Windows app
             GoTo(folder, 2);
             Select("pack.tar");
+            Assert.DoesNotContain("IsExtractHereEnabled", App.Send("actions"));
+            Select("out");
+            Assert.AreEqual("ok", App.Send("command Copy"));
+            Select("pack.tar");
+            App.SendUntil("actions", r => r.Contains("IsExtractHereEnabled"), ActionTimeout);
             Assert.AreEqual("ok", App.Send("command ExtractArchiveHere"));
             var extracted = WaitFor(() => Shell($"cat '{folder}/a.txt' '{folder}/sub/b.txt' 2>/dev/null"), r => r.Contains('a') && r.Contains('b'));
             StringAssert.Matches(extracted, new System.Text.RegularExpressions.Regex("a\\s+b"));

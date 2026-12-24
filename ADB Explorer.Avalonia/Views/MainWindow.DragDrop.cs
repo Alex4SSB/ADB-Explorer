@@ -1,3 +1,4 @@
+using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
@@ -30,25 +31,21 @@ public partial class MainWindow
         if (DropPane is not { } pane || NodeUnder(e.Source) is not { } treeNode || pane.DropTargetOf(treeNode) is not { } nodeTarget)
             return ClipboardEffect.None;
 
-        var fromApp = e.DataTransfer.Contains(ExplorerPaneView.ItemsFormat);
-        if (!fromApp && !e.DataTransfer.Contains(DataFormat.File))
+        var localPaths = ExplorerPaneView.LocalPathsOf(e);
+        if (localPaths is { Count: 0 })
             return ClipboardEffect.None;
 
         node = treeNode;
         target = nodeTarget;
 
-        return pane.DropEffect(target, fromApp, e.KeyModifiers);
+        return pane.DropEffect(target, localPaths, e.KeyModifiers);
     }
 
     private void OnTreeDragOver(object? sender, DragEventArgs e)
     {
-        var effect = EffectOf(e, out _, out var node);
-        e.DragEffects = effect switch
-        {
-            ClipboardEffect.Copy => DragDropEffects.Copy,
-            ClipboardEffect.Move => DragDropEffects.Move,
-            _ => DragDropEffects.None,
-        };
+        var effect = EffectOf(e, out var target, out var node);
+        e.DragEffects = (DragDropEffects)effect;
+        AppDrag.Ghost?.SetTarget(e.DragEffects, target);
 
         SetDropHighlight(effect is ClipboardEffect.None ? null : node);
         e.Handled = true;
@@ -69,8 +66,7 @@ public partial class MainWindow
             return;
         }
 
-        var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList() ?? [];
-        await pane.DropLocalPaths(target, paths);
+        await pane.DropLocalPaths(target, ExplorerPaneView.LocalPathsOf(e) ?? []);
     }
 
     private void SetDropHighlight(NavigationTreeNode? node)

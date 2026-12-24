@@ -16,10 +16,6 @@ public static class AppActions
         return $"{action.DisplayName} ({action.GestureTooltip})";
     }
 
-    /// <summary>Only a delete that skips the recycle bin asks for confirmation.</summary>
-    private static bool DeleteOpensDialog(string description)
-        => description != Strings.Resources.S_DELETE_ACTION || !Data.Settings.EnableRecycle;
-
     /// <summary>Delete opens a dialog depending on the recycle bin setting, so its text follows it.</summary>
     public static void RefreshDeleteDisplayNames()
     {
@@ -182,7 +178,7 @@ public static class AppActions
             OpensDialog = () => true,
         },
         new(FileActionType.ContextPushFolders,
-            () => Actions.PushFilesFoldersEnabled,
+            () => Actions.ContextPushEnabled,
             () => FileActionLogic.PushItems(true, false),
             Strings.Resources.S_MENU_FOLDERS,
             clearClipboard: true)
@@ -200,7 +196,7 @@ public static class AppActions
             OpensDialog = () => true,
         },
         new(FileActionType.ContextPushFiles,
-            () => Actions.PushFilesFoldersEnabled,
+            () => Actions.ContextPushEnabled,
             () => FileActionLogic.PushItems(false, false),
             Strings.Resources.S_MENU_FILES,
             clearClipboard: true)
@@ -263,7 +259,7 @@ public static class AppActions
             () => { },
             Strings.Resources.S_MENU_ARCHIVE),
         new(FileActionType.MoreCompress,
-            () => Actions.IsCompressToContextEnabled,
+            () => Actions.IsArchiveMenuEnabled,
             () => { },
             Strings.Resources.S_MENU_ARCHIVE),
         new(FileActionType.CompressTo,
@@ -421,7 +417,7 @@ public static class AppActions
             true,
             clearClipboard: true)
         {
-            OpensDialog = () => DeleteOpensDialog(Data.FileActions.DeleteDescription.Value),
+            OpensDialog = () => FileActionRules.DeleteOpensDialog(Data.FileActions.DeleteDescription.Value),
         },
         new(FileActionType.ContextDelete,
             () => Actions.DeleteEnabled,
@@ -430,7 +426,7 @@ public static class AppActions
             Gestures[FileActionType.Delete],
             clearClipboard: true)
         {
-            OpensDialog = () => DeleteOpensDialog(Data.FileActions.ContextDeleteDescription.Value),
+            OpensDialog = () => FileActionRules.DeleteOpensDialog(Data.FileActions.ContextDeleteDescription.Value),
         },
         new(FileActionType.Delete,
             () => Explorer.DeleteEnabled,
@@ -439,7 +435,7 @@ public static class AppActions
             Gestures[FileActionType.Delete],
             clearClipboard: true)
         {
-            OpensDialog = () => DeleteOpensDialog(Data.FileActions.DeleteDescription.Value),
+            OpensDialog = () => FileActionRules.DeleteOpensDialog(Data.FileActions.DeleteDescription.Value),
         },
         new(FileActionType.CopyItemPath,
             () => Gesture.IsCopyItemPathEnabled,

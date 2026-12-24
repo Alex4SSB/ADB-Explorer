@@ -12,7 +12,6 @@ public static class FileHelper
         if (Data.CopyPaste.Files.Length > 0
             && Data.CopyPaste.IsClipboard
             && Data.DirList is not null
-            && NavigationTreeNode.PathsEqual(Data.CopyPaste.ParentFolder, Data.DirList.CurrentPath)
             && Data.CopyPaste.ContainsPath(item.FullPath))
         {
             var listingDevice = Data.Files.Device ?? Data.ActiveDevice;
@@ -58,7 +57,7 @@ public static class FileHelper
             return fileList[0].ParentPath;
 
         var deviceId = Data.ActiveDevice?.ID;
-        var parent = GetLowestCommonParent(fileList.Select(f => f.FullPath), deviceId);
+        var parent = PathHelper.GetLowestCommonParent(fileList.Select(f => f.FullPath), deviceId);
 
         return RelationFrom(Data.SearchOriginPath, parent) is RelationType.Self or RelationType.Descendant
             ? parent
@@ -76,58 +75,6 @@ public static class FileHelper
         return ExtractRelativePath(file.FullPath, parent);
     }
 
-    /// <summary>
-    /// Deepest directory path that contains every supplied path.
-    /// </summary>
-    public static string GetLowestCommonParent(IEnumerable<string> paths, string? deviceId = null)
-    {
-        var list = paths.Where(p => !string.IsNullOrEmpty(p)).ToList();
-        if (list.Count < 1)
-            return "";
-
-        if (list.Count == 1)
-            return GetParentPath(list[0], deviceId);
-
-        return list.Skip(1).Aggregate(list[0], GetCommonPathPrefix);
-    }
-
-    private static string GetCommonPathPrefix(string path1, string path2)
-    {
-        var sep = GetSeparator(path1.Length > 0 ? path1 : path2);
-        var common = PathSegments(path1, sep)
-            .Zip(PathSegments(path2, sep))
-            .TakeWhile(pair => pair.First == pair.Second)
-            .Select(pair => pair.First)
-            .ToList();
-
-        if (common.Count == 0)
-        {
-            if (path1.Length >= 2 && path1[1] == ':')
-                return path1[..Math.Min(3, path1.Length)].TrimEnd('\\');
-
-            return "/";
-        }
-
-        if (common[0].Length >= 2 && common[0][1] == ':')
-            return string.Join(sep, common);
-
-        return sep + string.Join(sep, common);
-    }
-
-    private static IEnumerable<string> PathSegments(string path, char sep)
-    {
-        if (string.IsNullOrEmpty(path))
-            yield break;
-
-        if (sep == '\0')
-        {
-            yield return path;
-            yield break;
-        }
-
-        foreach (var segment in path.Split(sep, StringSplitOptions.RemoveEmptyEntries))
-            yield return segment;
-    }
 
     public static Predicate<object> PkgFilter() => pkg =>
     {
@@ -174,36 +121,8 @@ public static class FileHelper
     public static string ConcatPaths(string path1, string path2, char separator = '/') => PathHelper.ConcatPaths(path1, path2, separator);
 
     public static string ExtractRelativePath(string fullPath, string parent, bool includeSelf = true, bool isSearchMode = false)
-    {
-        if (isSearchMode)
-            includeSelf = false;
+        => PathHelper.ExtractRelativePath(fullPath, parent, includeSelf, isSearchMode);
 
-        if (fullPath == parent)
-        {
-            if (includeSelf)
-            {
-                return GetFullName(fullPath);
-            }
-            else
-            {
-                return isSearchMode 
-                    ? ""
-                    : $"{GetSeparator(fullPath)}";
-            }
-        }
-
-        var index = fullPath.IndexOf(parent);
-        
-        var result = index < 0
-            ? fullPath
-            : fullPath[parent.Length..];
-
-        result = result.TrimStart('/', '\\');
-
-        return isSearchMode
-            ? $"./{result.TrimEnd('/')}"
-            : result;
-    }
     public static string GetParentPath(string fullPath, string? deviceId = null) => PathHelper.GetParentPath(fullPath, deviceId);
 
     public static string GetShortFileName(string fullName, int length = -1)
@@ -301,11 +220,7 @@ public static class FileHelper
     public static bool FileNameLegal(IEnumerable<string> names, RenameTarget target)
         => PathHelper.FileNameLegal(names, target);
 
-    public static string[] ApkExtensions => [.. APK_NAMES.Select(n => n[1..])];
-
-    public static bool AllFilesAreApks(string[] items) =>
-        items.AnyAll(i => AppBackupHelper.IsApkBackup(i)
-            || (i.Contains('.') && ApkExtensions.Any(n => n == i.Split('.').Last().ToUpper())));
+    public static bool AllFilesAreApks(string[] items) => PathHelper.AllFilesAreApks(items);
 
     /// <summary>
     /// Returns the relation of <paramref name="other"/> to <paramref name="self"/>.<br />
@@ -317,7 +232,7 @@ public static class FileHelper
 
     /// <summary>The path is the recycle bin or one of its subfolders.</summary>
     public static bool IsInTrash(string path)
-        => RelationFrom(path, AdbExplorerConst.RECYCLE_PATH) is RelationType.Self or RelationType.Ancestor;
+        => Services.RecycleBin.IsInTrash(path);
 
     public static IEnumerable<FileClass> GetFilesFromTree(FolderTree[] tree) => tree.Select(t => new FileClass(t));
 

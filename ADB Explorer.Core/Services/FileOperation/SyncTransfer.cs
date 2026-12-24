@@ -37,6 +37,15 @@ public sealed class SyncTransfer
 
     public bool UseSyncV2 { get; init; }
 
+    /// <summary>For a push whose source is on <see cref="Device"/> itself: the other device it lands on, with each file piped between them.</summary>
+    public LogicalDeviceViewModel? TargetDevice { get; init; }
+
+    /// <summary>Each file's and folder's path under the target, for a source whose items aren't in one folder; see <see cref="BatchTargets"/>.</summary>
+    public IReadOnlyDictionary<SyncFile, string>? RelativeTargets { get; init; }
+
+    /// <summary>What's in the target where something of another kind lands, by full path: it's deleted before the transfer.</summary>
+    public IReadOnlyList<string> Displaced { get; init; } = [];
+
     #region Hooks
 
     /// <summary>The phone's MTP connection when it can transfer now, read only for a transfer in shared storage; none by default.</summary>
@@ -107,9 +116,23 @@ public sealed class SyncTransfer
         using var registration = cancellationToken.Register(() => _isCanceled = true);
         string? firstError = null;
 
+        ClearDisplaced(all);
         await CreateFolders(all);
 
         var threads = Math.Max(1, MaxThreads);
+        if (TargetDevice is { } targetDevice)
+        {
+            await Task.Run(() => Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = threads }, item =>
+            {
+                if (!_isCanceled && TransferBetweenDevices(item, targetDevice, cancellationToken) is { } error)
+                    Interlocked.CompareExchange(ref firstError, error, null);
+            }), CancellationToken.None);
+
+            RaiseProgress(force: true);
+
+            return new(_completed, _failed, BytesTransferred, DateTime.UtcNow - started, _isCanceled, firstError);
+        }
+
         var devicePath = Direction is SyncDirection.Push ? TargetPath : Source.FullPath;
         var sizes = files.Select(f => f.Size ?? 0).ToList();
         var lanes = SyncLane.ForDevice(Device, Direction, sizes, devicePath, threads, Mtp, out var mtpPlan);
@@ -146,6 +169,29 @@ public sealed class SyncTransfer
         return new(_completed, _failed, BytesTransferred, DateTime.UtcNow - started, _isCanceled, firstError);
     }
 
+    private void ClearDisplaced(List<SyncFile> all)
+    {
+        if (Displaced.Count == 0 || _isCanceled)
+            return;
+
+        var folders = all.Where(f => f.IsDirectory).Select(TargetOf).ToHashSet(StringComparer.Ordinal);
+        if (Direction is SyncDirection.Push)
+        {
+            if (!DeviceFileCommands.ClearOtherKinds((TargetDevice ?? Device).ID, Displaced, folders.Contains, out var error))
+                throw new IOException(error.Trim());
+
+            return;
+        }
+
+        foreach (var path in Displaced)
+        {
+            if (folders.Contains(path))
+                File.Delete(path);
+            else if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+    }
+
     /// <summary>The folders first, so each file has somewhere to land; only the deepest need creating.</summary>
     private async Task CreateFolders(List<SyncFile> all)
     {
@@ -155,7 +201,7 @@ public sealed class SyncTransfer
 
         if (Direction is SyncDirection.Push)
         {
-            await (MakeDeviceFolders?.Invoke(deepest) ?? DeviceFileCommands.MakeDirs(Device.ID, deepest));
+            await (MakeDeviceFolders?.Invoke(deepest) ?? DeviceFileCommands.MakeDirs((TargetDevice ?? Device).ID, deepest));
             return;
         }
 
@@ -167,12 +213,43 @@ public sealed class SyncTransfer
         }
     }
 
+    /// <summary>
+    /// The path under the target of everything in <paramref name="batch"/>: each of its direct children lands under the
+    /// name <paramref name="nameOf"/> gives, wherever it is, with what's in it below that.
+    /// </summary>
+    public static IReadOnlyDictionary<SyncFile, string> BatchTargets(SyncFile batch, Func<SyncFile, string> nameOf)
+    {
+        Dictionary<SyncFile, string> targets = new(ReferenceEqualityComparer.Instance);
+        foreach (var top in batch.Children)
+        {
+            var name = nameOf(top);
+            targets[top] = name;
+            foreach (var item in top.AllChildren())
+            {
+                targets[item] = $"{name}/{RelativeTo(top, item).Replace('\\', '/')}";
+            }
+        }
+
+        return targets;
+    }
+
+    /// <summary>An item's path under <paramref name="folder"/>; it throws for an item that's elsewhere, which would get a wrong name.</summary>
+    private static string RelativeTo(SyncFile folder, SyncFile item)
+    {
+        var root = folder.FullPath.TrimEnd('/', '\\');
+        var path = item.FullPath;
+        if (path.Length <= root.Length || path[root.Length] is not ('/' or '\\') || !path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"{path} is not in {folder.FullPath}");
+
+        return path[root.Length..].TrimStart('/', '\\');
+    }
+
     private string TargetOf(SyncFile item)
     {
         if (ReferenceEquals(item, Source) || !Source.IsDirectory)
             return TargetPath;
 
-        var relative = item.FullPath[Source.FullPath.TrimEnd('/', '\\').Length..].TrimStart('/', '\\');
+        var relative = RelativeTargets is null ? RelativeTo(Source, item) : RelativeTargets[item];
         if (Direction is SyncDirection.Pull && MapPulledRelativePath is not null)
             relative = MapPulledRelativePath(relative);
 
@@ -185,6 +262,52 @@ public sealed class SyncTransfer
             relative = relative.Replace('/', separator);
 
         return PathHelper.ConcatPaths(TargetPath, relative, separator);
+    }
+
+    /// <returns>The error the file ended with, or null once it's on the other device.</returns>
+    private string? TransferBetweenDevices(SyncFile item, LogicalDeviceViewModel targetDevice, CancellationToken cancellationToken)
+    {
+        var targetPath = TargetOf(item);
+        for (var retriesLeft = AutoRetries; ; retriesLeft--)
+        {
+            long lastBytes = 0;
+            ulong lastRaw = 0;
+            long carry = 0;
+
+            // The push follows the pull closely, so it alone is the file's progress
+            void Progress(bool isPull, SyncProgressChangedEventArgs args)
+            {
+                if (isPull)
+                    return;
+
+                OwnProgress(item, args, ref lastBytes, ref lastRaw, ref carry);
+                CurrentFile = item.FullPath;
+                RaiseProgress(force: false);
+            }
+
+            Log($"@AdvancedSharpAdbClient: pull {item.FullPath} ({Device.Name}) -> push {targetPath} ({targetDevice.Name})");
+            if (DevicePipe.CopyFile(Device, item.FullPath, targetDevice, targetPath, item.Size, item.DateModified, Progress, cancellationToken) is not { } error)
+            {
+                item.AddUpdates(new AdbSyncProgressInfo(item.FullPath, null, 100, item.Size));
+                Interlocked.Increment(ref _completed);
+
+                return null;
+            }
+
+            Interlocked.Add(ref _bytesTransferred, -lastBytes);
+            if (_isCanceled)
+                return error.Message;
+
+            // A device that dropped won't take the file on a retry either
+            var failedAt = Stopwatch.GetTimestamp();
+            if (retriesLeft > 0 && AdbService.IsTransportOnline(Device.DeviceData, failedAt) && AdbService.IsTransportOnline(targetDevice.DeviceData, failedAt))
+                continue;
+
+            item.AddUpdates(new SyncErrorInfo(item.FullPath, error.Message));
+            Interlocked.Increment(ref _failed);
+
+            return error.Message;
+        }
     }
 
     /// <summary>

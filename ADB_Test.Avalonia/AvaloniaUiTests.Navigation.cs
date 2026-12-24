@@ -66,15 +66,21 @@ public partial class AvaloniaUiTests
 
         // Leaving the page may have recorded the folder it showed before as a step of its own
         for (var step = 0; step < 2 && !App.Send("state").Contains("page=Devices"); step++)
-            Assert.AreEqual("ok", App.Send("nav back"));
+            Assert.AreEqual("ok", App.SendUntil("nav back", r => r == "ok", ActionTimeout));
 
         Assert.Contains("page=Devices", App.SendUntil("state", r => r.Contains("page=Devices"), ActionTimeout));
         history = App.Send("history").Split('|');
         Assert.DoesNotContain(devices, history, string.Join('|', history));
         Assert.Contains($"{_root}/{FolderName}", history, string.Join('|', history));
 
-        for (var step = 0; step < 2 && !App.Send("state").Contains($"location=:{_root}/{FolderName} "); step++)
-            Assert.AreEqual("ok", App.Send("nav forward"));
+        bool isBack()
+        {
+            var state = App.SendUntil("state", r => r.Contains("listing=False"), ActionTimeout);
+            return state.Contains("page=None") && state.Contains($"location=:{_root}/{FolderName} ");
+        }
+
+        for (var step = 0; step < 2 && !isBack(); step++)
+            Assert.AreEqual("ok", App.SendUntil("nav forward", r => r == "ok", ActionTimeout));
 
         WaitAt($"{_root}/{FolderName}", 1);
     }

@@ -21,10 +21,19 @@ public class ThumbnailPlatform
     /// </summary>
     public virtual bool CanDecodeImage(string extension) => false;
 
+    private const int MaxSinglePulls = 4;
+
+    /// <summary>Scrolling asks for hundreds of single files at once, and each pull blocks a pool thread.</summary>
+    private static readonly TaskScheduler SinglePulls
+        = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default, MaxSinglePulls).ConcurrentScheduler;
+
     /// <summary>Pulls one file; <paramref name="finished"/> gets whether it arrived.</summary>
     public virtual void PullFile(LogicalDeviceViewModel device, string androidPath, string localPath, Action<bool> finished)
     {
-        Task.Run(() => finished(PullOne(device, androidPath, localPath, CancellationToken.None)));
+        Task.Factory.StartNew(() => finished(PullOne(device, androidPath, localPath, CancellationToken.None)),
+                              CancellationToken.None,
+                              TaskCreationOptions.DenyChildAttach,
+                              SinglePulls);
     }
 
     /// <summary>

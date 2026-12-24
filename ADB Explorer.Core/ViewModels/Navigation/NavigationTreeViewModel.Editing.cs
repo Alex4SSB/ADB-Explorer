@@ -208,6 +208,26 @@ public partial class NavigationTreeViewModel
         });
     }
 
+    /// <summary>Lists a folder's subfolders again after they changed, if the tree shows them; else lets it expand to do so.</summary>
+    public void ReloadFolder(string deviceId, string path)
+    {
+        PlatformServices.Dispatcher.Invoke(() =>
+        {
+            var node = FindNode(TreeSource, candidate =>
+                candidate.OwnerDevice?.ID == deviceId
+                && candidate.Device is null
+                && NavigationTreeNode.PathsEqual(candidate.Path, path));
+
+            if (node is null)
+                return;
+
+            if (node.ChildrenLoaded || node.IsExpanded)
+                _ = LoadTreeChildrenAsync(node);
+            else
+                node.CanExpand = true;
+        });
+    }
+
     private static void UpdateSubtreePaths(NavigationTreeNode node, string oldPath, string newPath)
     {
         node.UpdatePath(RewritePath(node.Path, oldPath, newPath, node.OwnerDevice?.ID));

@@ -8,7 +8,7 @@ namespace ADB_Explorer.Services;
 /// The rules that decide which file actions are enabled, shared by every UI. Each method fills one group;
 /// apps call them in order and add what only they have (recycle bin, paste, name checks, tar support).
 /// </summary>
-public static class FileActionRules
+public static partial class FileActionRules
 {
     /// <summary>Every shared group, for an app that has nothing to add between them.</summary>
     public static void ApplyAll(FileActionContext c, FileActionsEnableBase actions)
@@ -59,6 +59,23 @@ public static class FileActionRules
 
         actions.SubmenuUninstallEnabled = c.Selection.AnyAll(file => file.IsInstallApk) && c.IsNotRecovery;
         actions.InstallPackageEnabled = c.IsNotRecovery;
+    }
+
+    /// <summary>
+    /// Folder, archive or drive location that opens in a new tab, or null when the item can't. In search mode
+    /// any other item opens its containing folder, as its results come from all over.
+    /// </summary>
+    public static string? NewTabPath(object? item, LogicalDeviceViewModel device, bool isAppDrive, bool isArchive, bool isSearchMode)
+    {
+        return item switch
+        {
+            DriveViewModel drive => drive.Path,
+            FileClassBase { Type: FileType.Folder } folder => string.IsNullOrEmpty(folder.LinkTarget) ? folder.FullPath : folder.LinkTarget,
+            FileClassBase archive when !isAppDrive
+                && ArchiveFormats.CanNavigateIntoArchive(archive.FullPath, archive.FullName, device.ID, isArchive) => ArchivePath.Join(archive.FullPath, ""),
+            FileClassBase file when isSearchMode && !isAppDrive => PathHelper.GetParentPath(file.FullPath),
+            _ => null,
+        };
     }
 
     public static void ApplyNavigation(FileActionContext c, FileActionsEnableBase actions)
@@ -131,11 +148,57 @@ public static class FileActionRules
         actions.DeleteEnabled = c.IsWritable
             && !c.FuseProtectedRoot
             && c.HasFileSelection
-            && c.IsRegularItem
-            && c.FollowLinkAllowsAction
+            && (c.HasRoot || c.Selection.All(CanDeleteWithoutRoot))
             && c.ArchiveAllowsModify;
 
         actions.RestoreEnabled = false;
+    }
+
+    /// <summary>Files, folders, and links of any kind, as deleting a link leaves its target alone; not devices and sockets.</summary>
+    public static bool CanDeleteWithoutRoot(FileClassBase item) => item.IsLink || item.Type is FileType.File or FileType.Folder;
+
+    /// <summary>
+    /// What Delete and Restore are called: Delete empties the recycle bin with nothing selected in it, or with its
+    /// drive selected; the context menu's also tells when it skips the bin.
+    /// </summary>
+    /// <param name="isPermanent">Shift is held, which deletes without recycling.</param>
+    public static void ApplyDeleteDescriptions(FileActionContext c, FileActionsEnableBase actions, bool isTrashDriveSelected, bool isPermanent)
+    {
+        var description = Strings.Resources.S_DELETE_ACTION;
+        if (c.IsRecycleBin && c.HasFileSelection)
+            description = Strings.Resources.S_PERM_DEL;
+        else if (c.IsRecycleBin || isTrashDriveSelected)
+            description = Strings.Resources.S_EMPTY_TRASH;
+
+        actions.DeleteDescription.Value = description;
+
+        if (description == Strings.Resources.S_DELETE_ACTION && (c.IsArchive || isPermanent))
+            description = Strings.Resources.S_PERM_DEL;
+
+        actions.ContextDeleteDescription.Value = description;
+
+        actions.RestoreDescription.Value = c.IsRecycleBin && !c.HasFileSelection
+            ? Strings.Resources.S_RESTORE_ALL
+            : Strings.Resources.S_RESTORE_ACTION;
+    }
+
+    /// <summary>Only a delete that skips the recycle bin asks for confirmation.</summary>
+    public static bool DeleteOpensDialog(string description)
+        => description != Strings.Resources.S_DELETE_ACTION || !CoreData.Settings.EnableRecycle;
+
+    /// <summary>The items as a confirmation names them: a single one's name, or how many files, folders or items.</summary>
+    public static string DescribeItems(IReadOnlyCollection<FileClassBase> items, Func<FileClassBase, string> nameOf)
+    {
+        if (items.Count == 1)
+            return nameOf(items.First());
+
+        if (items.All(item => item.IsDirectory))
+            return Strings.Plurals.Folders(items.Count);
+
+        if (items.All(item => !item.IsDirectory))
+            return Strings.Plurals.Files(items.Count);
+
+        return Strings.Plurals.Items(items.Count);
     }
 
     /// <summary>"Push to {folder}": the single selected folder, else the listed one.</summary>
@@ -188,12 +251,13 @@ public static class FileActionRules
                     ArchivePath.TryParse(f.FullPath, out _, out var inner, c.DeviceId)
                     && !string.IsNullOrEmpty(inner));
 
+            // The root folder has no name to be pulled by
             actions.PullEnabled = !c.IsRecycleBin
+                && c.SelectedItem?.FullPath is not "/"
                 && c.NoBrokenLinks
                 && c.IsRegularItem
                 && !actions.IsSelectionIllegalOnWindows
                 && !actions.IsSelectionIllegalNaming
-                && !actions.IsSelectionConflictingNames
                 && canPullArchiveMembers;
         }
 

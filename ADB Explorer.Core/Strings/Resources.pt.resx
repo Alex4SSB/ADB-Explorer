@@ -1486,9 +1486,6 @@ Items suportados: miniaturas de imagem, PDF; outros ficheiros cujo tamanho estej
   <data name="S_POPUP_SELECTED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Um ficheiro selecionado viola as regras de nomenclatura do espaço do utilizador</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>Alguns dos ficheiros copiados têm conflitos entre nomes insensíveis às diferenças entre maiúsculas e minúsculas</value>
-  </data>
   <data name="S_POPUP_COPIED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Um ficheiro copiado viola as regras de nomenclatura do espaço do utilizador</value>
   </data>

@@ -98,7 +98,9 @@ public partial class LogicalDriveViewModel : DriveViewModel
         if (Drive.FileSystem != snapshot.FileSystem)
             Drive.FileSystem = snapshot.FileSystem;
 
-        if (Drive.Manufacturer != snapshot.Manufacturer || Drive.VolumeLabel != snapshot.VolumeLabel)
+        // An unclassified snapshot doesn't know the labels, so it keeps those already read
+        if (snapshot.Type is not AbstractDrive.DriveType.Unknown
+            && (Drive.Manufacturer != snapshot.Manufacturer || Drive.VolumeLabel != snapshot.VolumeLabel))
         {
             Drive.Manufacturer = snapshot.Manufacturer;
             Drive.VolumeLabel = snapshot.VolumeLabel;

@@ -112,6 +112,7 @@ public partial class FileActionsEnableBase : ObservableObject
             {
                 UpdateNewMenuVisible();
                 IsCutPasteDeleteVisible.Value = !value;
+                IsUninstallVisible.Value = value;
                 IsPasteVisible.Value = !value && !IsRecycleBin;
                 OnIsAppDriveChanged();
             }
@@ -172,37 +173,7 @@ public partial class FileActionsEnableBase : ObservableObject
     public bool ListingInProgress
     {
         get => _listingInProgress;
-        set
-        {
-            if (SetProperty(ref _listingInProgress, value))
-                _ = UpdateEmptyFolderNoticeAsync(value);
-        }
-    }
-
-    private bool _isEmptyFolderNoticeAllowed = true;
-    /// <summary>Lags behind the end of a listing, so the empty folder notice doesn't flicker while the last items are still being added.</summary>
-    public bool IsEmptyFolderNoticeAllowed
-    {
-        get => _isEmptyFolderNoticeAllowed;
-        private set => SetProperty(ref _isEmptyFolderNoticeAllowed, value);
-    }
-
-    private int _emptyFolderNoticeVersion;
-
-    private async Task UpdateEmptyFolderNoticeAsync(bool listingInProgress)
-    {
-        var version = Interlocked.Increment(ref _emptyFolderNoticeVersion);
-        if (listingInProgress)
-        {
-            IsEmptyFolderNoticeAllowed = false;
-            return;
-        }
-
-        await Task.Delay(AdbExplorerConst.EMPTY_FOLDER_NOTICE_DELAY);
-
-        // A newer listing started meanwhile
-        if (version == Volatile.Read(ref _emptyFolderNoticeVersion))
-            IsEmptyFolderNoticeAllowed = true;
+        set => SetProperty(ref _listingInProgress, value);
     }
 
     public bool UpdateModifiedEnabled { get; set; }
@@ -268,6 +239,9 @@ public partial class FileActionsEnableBase : ObservableObject
 
     public bool IsCompressToContextEnabled { get; set; }
 
+    /// <summary>Whether anything under the toolbar's Archive menu applies.</summary>
+    public bool IsArchiveMenuEnabled => IsCompressToContextEnabled || IsCopyContentsEnabled || IsExtractHereEnabled;
+
     public bool IsApkWebSearchEnabled { get; set; } = false;
 
     public bool IsOpenApkLocationEnabled { get; set; } = false;
@@ -330,13 +304,6 @@ public partial class FileActionsEnableBase : ObservableObject
         set => SetProperty(ref _isSelectionConflictingNames, value);
     }
 
-    private bool _isPastingConflictingNames = false;
-    public bool IsPastingConflictingNames
-    {
-        get => _isPastingConflictingNames;
-        set => SetProperty(ref _isPastingConflictingNames, value);
-    }
-
     public bool IsPastingInDescendant { get; set; } = false;
 
     #region Observable properties
@@ -345,35 +312,35 @@ public partial class FileActionsEnableBase : ObservableObject
 
     public ObservableProperty<bool> IsCopyState = new();
 
-    public ObservableProperty<bool> IsNewMenuVisible = new() { Value = true };
+    public ObservableProperty<bool> IsNewMenuVisible { get; } = new() { Value = true };
 
-    public ObservableProperty<bool> IsRestoreMenuVisible = new() { Value = false };
+    public ObservableProperty<bool> IsRestoreMenuVisible { get; } = new() { Value = false };
 
-    public ObservableProperty<bool> IsUninstallVisible = new() { Value = false };
+    public ObservableProperty<bool> IsUninstallVisible { get; } = new() { Value = false };
 
-    public ObservableProperty<bool> IsCutPasteDeleteVisible = new() { Value = true };
+    public ObservableProperty<bool> IsCutPasteDeleteVisible { get; } = new() { Value = true };
 
-    public ObservableProperty<bool> IsPullCopyVisible = new() { Value = true };
+    public ObservableProperty<bool> IsPullCopyVisible { get; } = new() { Value = true };
 
-    public ObservableProperty<bool> IsPasteVisible = new() { Value = true };
+    public ObservableProperty<bool> IsPasteVisible { get; } = new() { Value = true };
 
-    public ObservableProperty<bool> IsApkActionsVisible = new();
+    public ObservableProperty<bool> IsApkActionsVisible { get; } = new();
 
-    public ObservableProperty<bool> IsPushMenuVisible = new() { Value = true };
+    public ObservableProperty<bool> IsPushMenuVisible { get; } = new() { Value = true };
 
-    public ObservableProperty<string> CopyPathDescription = new();
+    public ObservableProperty<string> CopyPathDescription { get; } = new();
 
-    public ObservableProperty<string> DeleteDescription = new();
+    public ObservableProperty<string> DeleteDescription { get; } = new();
 
-    public ObservableProperty<string> ContextDeleteDescription = new();
+    public ObservableProperty<string> ContextDeleteDescription { get; } = new();
 
-    public ObservableProperty<string> RestoreDescription = new();
+    public ObservableProperty<string> RestoreDescription { get; } = new();
 
-    public ObservableProperty<string> PasteDescription = new();
+    public ObservableProperty<string> PasteDescription { get; } = new();
 
-    public ObservableProperty<string> CutItemsCount = new();
+    public ObservableProperty<string> CutItemsCount { get; } = new();
 
-    public ObservableProperty<string> PullDescription = new();
+    public ObservableProperty<string> PullDescription { get; } = new();
 
     public ObservableProperty<string> PushDescription = new() { Value = Strings.Resources.S_BUTTON_PUSH };
 

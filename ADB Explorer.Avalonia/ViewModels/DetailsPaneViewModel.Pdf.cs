@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
@@ -8,7 +9,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PDFtoImage;
 using PDFtoImage.Exceptions;
-using SkiaSharp;
 
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
 
@@ -77,7 +77,7 @@ public partial class DetailsPaneViewModel
                         if (cts.IsCancellationRequested)
                             return;
 
-                        var image = ToBitmap(page);
+                        var image = page.ToAvaloniaBitmap();
                         Dispatcher.UIThread.Post(() => AddPdfPage(image, cts));
                     }
                 }
@@ -118,14 +118,6 @@ public partial class DetailsPaneViewModel
         PdfPages.Add(new PdfPageItem(image, PdfPages.Count + 1));
         Preview = PreviewKind.Pdf;
         PdfPassword = "";
-    }
-
-    private static Bitmap ToBitmap(SKBitmap page)
-    {
-        using var data = page.Encode(SKEncodedImageFormat.Png, 100);
-        using var stream = data.AsStream();
-
-        return new Bitmap(stream);
     }
 
     private void ResetPdf()

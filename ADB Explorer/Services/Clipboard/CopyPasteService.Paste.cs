@@ -5,42 +5,8 @@ namespace ADB_Explorer.Services;
 
 public partial class CopyPasteService
 {
-    public static async void VerifyAndPush(string targetPath, IEnumerable<ShellItem> pasteItems, LogicalDeviceViewModel? device = null)
-    {
-        device ??= Data.ActiveDevice;
-        if (device is null)
-            return;
-
-        var deviceId = device.ID;
-        var skipMergeForForeignArchive = ArchiveHelper.CanPasteIntoArchive(targetPath, deviceId)
-            && !IsExplorerListing(targetPath, device);
-
-        IEnumerable<string> files;
-        IReadOnlySet<string> replacePaths = EmptyPathSet;
-        IReadOnlySet<string> conflictPaths = EmptyPathSet;
-        if (skipMergeForForeignArchive)
-            files = pasteItems.Select(f => f.ParsingName);
-        else
-        {
-            var outcome = await MergeFiles(pasteItems.Select(f => f.ParsingName), targetPath, device);
-            files = outcome.Items;
-            replacePaths = outcome.ReplaceRelativePaths;
-            conflictPaths = outcome.ConflictRelativePaths;
-            if (!files.Any())
-                return;
-        }
-
-        if (files.Count() < pasteItems.Count())
-            pasteItems = pasteItems.Where(f => files.Contains(f.ParsingName));
-
-        if (ArchiveHelper.CanPasteIntoArchive(targetPath, deviceId))
-        {
-            ShellFileOperation.PushItemsToTar(device, pasteItems, targetPath, App.AppDispatcher);
-            return;
-        }
-
-        FileActionLogic.PushShellObjects(pasteItems, targetPath, replacePaths: replacePaths, conflictPaths: conflictPaths, device: device);
-    }
+    public static void VerifyAndPush(string targetPath, IEnumerable<ShellItem> pasteItems, LogicalDeviceViewModel? device = null)
+        => VerifyAndPush(targetPath, pasteItems.Select(item => new FileClass(item)), DragDropEffects.Copy, device);
 
     public static async void VerifyAndPush(string targetPath, IEnumerable<FileClass> pasteItems, DragDropEffects dropEffects = DragDropEffects.Copy, LogicalDeviceViewModel? device = null)
         => await VerifyAndPushAsync(targetPath, pasteItems, dropEffects, device);
@@ -52,84 +18,15 @@ public partial class CopyPasteService
         if (device is null)
             return;
 
-        var deviceId = device.ID;
-        var skipMergeForForeignArchive = ArchiveHelper.CanPasteIntoArchive(targetPath, deviceId)
-            && !IsExplorerListing(targetPath, device);
-
-        IReadOnlySet<string> replacePaths = EmptyPathSet;
-        IReadOnlySet<string> conflictPaths = EmptyPathSet;
-        if (!skipMergeForForeignArchive)
-        {
-            var outcome = await MergeFiles(targetPath, pasteItems, device);
-            pasteItems = outcome.Items;
-            replacePaths = outcome.ReplaceRelativePaths;
-            conflictPaths = outcome.ConflictRelativePaths;
-            if (outcome.Items.Count == 0)
-                return;
-        }
-
-        if (ArchiveHelper.CanPasteIntoArchive(targetPath, deviceId))
-        {
-            ShellFileOperation.PushItemsToTar(
-                device,
-                pasteItems.Select(f => f.ShellItem).OfType<ShellItem>(),
-                targetPath,
-                App.AppDispatcher);
+        var (files, answers) = await MergeFiles(targetPath, pasteItems, device);
+        List<ShellItem> items = [.. files.Select(f => f.ShellItem).OfType<ShellItem>()];
+        if (items.Count == 0)
             return;
-        }
 
-        FileActionLogic.PushShellObjects(
-            pasteItems.Select(f => f.ShellItem).OfType<ShellItem>(),
-            targetPath,
-            dropEffects,
-            replacePaths,
-            conflictPaths,
-            device);
-    }
-
-    public static FileSyncOperation? VerifyAndPush(string targetPath, FileClass pasteItem, DragDropEffects dropEffects = DragDropEffects.Copy, ShellItem? originalShellItem = null, LogicalDeviceViewModel? device = null)
-    {
-        device ??= Data.ActiveDevice;
-        if (device is null)
-            return null;
-
-        var deviceId = device.ID;
-        var skipMergeForForeignArchive = ArchiveHelper.CanPasteIntoArchive(targetPath, deviceId)
-            && !IsExplorerListing(targetPath, device);
-
-        IReadOnlySet<string> replacePaths = EmptyPathSet;
-        IReadOnlySet<string> conflictPaths = EmptyPathSet;
-        if (!skipMergeForForeignArchive)
-        {
-            var outcome = MergeFiles(targetPath, (IEnumerable<FileClass>)[pasteItem], device).Result;
-            var items = outcome.Items;
-            replacePaths = outcome.ReplaceRelativePaths;
-            conflictPaths = outcome.ConflictRelativePaths;
-            if (items.Count == 0)
-                return null;
-
-            pasteItem = items[0];
-        }
-
-        if (ArchiveHelper.CanPasteIntoArchive(targetPath, deviceId))
-        {
-            ShellFileOperation.PushItemsToTar(
-                device,
-                [pasteItem.ShellItem ?? originalShellItem ?? ShellItem.Open(pasteItem.FullPath)],
-                targetPath,
-                App.AppDispatcher);
-
-            return null;
-        }
-
-        return FileActionLogic.PushShellObject(
-            pasteItem.ShellItem ?? originalShellItem ?? ShellItem.Open(pasteItem.FullPath),
-            targetPath,
-            dropEffects,
-            originalShellItem,
-            replacePaths,
-            conflictPaths,
-            device);
+        if (ArchiveHelper.CanPasteIntoArchive(targetPath, device.ID))
+            ShellFileOperation.PushItemsToTar(device, items, targetPath, App.AppDispatcher, answers);
+        else
+            FileActionLogic.PushShellObjects(items, targetPath, dropEffects, answers, device);
     }
 
     /// <summary>
@@ -170,8 +67,7 @@ public partial class CopyPasteService
             FileActionLogic.PushVirtualItems(
                 [.. roots.Where(root => kept.Contains(root.FullPath))],
                 targetPath,
-                outcome.ReplaceRelativePaths,
-                outcome.ConflictRelativePaths,
+                outcome.Answers,
                 device);
         }
         finally
@@ -246,25 +142,13 @@ public partial class CopyPasteService
         LogicalDeviceViewModel sourceDevice,
         LogicalDeviceViewModel targetDevice)
     {
-        // Pasting onto an archive that is not the current listing skips MergeFiles (no DirList TOC).
-        var skipMergeForForeignArchive = ArchiveHelper.CanPasteIntoArchive(targetPath, targetDevice.ID)
-            && !IsExplorerListing(targetPath, targetDevice);
-
-        IReadOnlySet<string> replacePaths = EmptyPathSet;
-        IReadOnlySet<string> conflictPaths = EmptyPathSet;
-        if (!skipMergeForForeignArchive)
-        {
-            var outcome = await MergeFiles(targetPath, transferItems, targetDevice, sourceDevice);
-            transferItems = outcome.Items;
-            replacePaths = outcome.ReplaceRelativePaths;
-            conflictPaths = outcome.ConflictRelativePaths;
-            if (outcome.Items.Count == 0)
-                return;
-        }
+        var (items, answers) = await MergeFiles(targetPath, transferItems, targetDevice, sourceDevice);
+        if (items.Count == 0)
+            return;
 
         try
         {
-            await Task.Run(() => FileActionLogic.TransferItems(transferItems, targetPath, isMove, sourceDevice, targetDevice, replacePaths, conflictPaths));
+            await Task.Run(() => FileActionLogic.TransferItems(items, targetPath, isMove, sourceDevice, targetDevice, answers));
         }
         catch (Exception e)
         {
@@ -284,58 +168,52 @@ public partial class CopyPasteService
                                string currentPath)
     {
         pasteItems = await RemoveAncestor(pasteItems, targetPath, cutType);
-        if (!pasteItems.Any())
+
+        // Cutting into the folder an item came from leaves it in place
+        if (cutType is DragDropEffects.Move)
+            pasteItems = pasteItems.Where(f => f.ParentPath != targetPath);
+
+        List<FileClass> items = [.. pasteItems];
+        if (items.Count == 0)
             return;
 
-        // Same-folder self-copy keeps the " - Copy" rename path (no conflict dialog).
-        // Archive extract and paste from elsewhere prompt via MergeFiles, then replace in place.
-        // Pasting onto an archive that is not the current listing skips MergeFiles (no DirList TOC).
-        var isArchiveSource = ArchiveExtract.IsArchiveSource(pasteItems, device.ID);
-        var isSameFolderSelfCopy = !isArchiveSource
-            && cutType is DragDropEffects.Copy
-            && pasteItems.All(f => f.ParentPath == targetPath);
-
-        var skipMergeForForeignArchive = ArchiveHelper.CanPasteIntoArchive(targetPath, device.ID)
-            && !IsExplorerListing(targetPath, device);
-
-        if (!isSameFolderSelfCopy && !skipMergeForForeignArchive)
-        {
-            var outcome = await MergeFiles(targetPath, pasteItems, device);
-            pasteItems = outcome.Items;
-            if (!pasteItems.Any())
-                return;
-        }
-
-        // Archive sources: extract selected members (copy only — no in-archive cut yet).
-        if (isArchiveSource)
-        {
-            if (ArchivePath.IsArchivePath(targetPath, device.ID))
-                return;
-
-            ShellFileOperation.ExtractItems(device: device,
-                      items: pasteItems,
-                      targetPath: targetPath,
-                      dispatcher: dispatcher);
+        var isLink = cutType is DragDropEffects.Link;
+        var isIntoArchive = ArchivePath.IsArchivePath(targetPath, device.ID);
+        if (isIntoArchive && (isLink || !ArchiveHelper.CanPasteIntoArchive(targetPath, device.ID) || ArchiveExtract.IsArchiveSource(items, device.ID)))
             return;
+
+        // Links, and copies next to the item itself, get a new name when theirs is taken
+        IEnumerable<string> existing = [];
+        if (!isIntoArchive && (isLink || items.Any(f => f.ParentPath == targetPath)))
+            existing = await GetNamesIn(targetPath, device);
+
+        var answers = MergeConflicts.MergeAnswers.None;
+        if (!isLink)
+        {
+            var outcome = await MergeFiles(targetPath, items, device);
+            items = [.. outcome.Items];
+            answers = outcome.Answers;
+            if (items.Count == 0)
+                return;
         }
 
         // Device paste into a modifiable tar archive.
-        if (ArchiveHelper.CanPasteIntoArchive(targetPath, device.ID))
+        if (isIntoArchive)
         {
-            if (cutType is DragDropEffects.Link)
-                return;
-
-            ShellFileOperation.PasteItemsToTar(device, pasteItems, targetPath, dispatcher, cutType);
+            ShellFileOperation.PasteItemsToTar(device, items, targetPath, dispatcher, cutType, answers);
             return;
         }
 
-        ShellFileOperation.MoveItems(device: device,
-                  items: pasteItems,
-                  targetPath: targetPath,
-                  currentPath: currentPath,
-                  existingItems: Data.Files.DirList?.FileList?.Select(f => f.FullName) ?? [],
-                  dispatcher: dispatcher,
-                  cutType: cutType);
+        // Archive sources: extract selected members (copy only — no in-archive cut yet). A search finds them along with files.
+        var members = items.Where(f => ArchiveExtract.IsArchiveSource(f, device.ID)).ToList();
+        if (members.Count > 0)
+        {
+            ShellFileOperation.ExtractItems(device, members, targetPath, dispatcher, answers);
+            items = [.. items.Except(members)];
+        }
+
+        if (items.Count > 0)
+            ShellFileOperation.MoveItems(device, items, targetPath, currentPath, existing, dispatcher, cutType, answers);
     }
 
     /// <summary>
@@ -346,20 +224,19 @@ public partial class CopyPasteService
         if (cutType is DragDropEffects.Link || !IsSelf)
             return pasteItems;
 
-        var ancestor = pasteItems.FirstOrDefault(f => f.Relation(targetPath) is RelationType.Self or RelationType.Descendant);
-
-        if (ancestor is null)
+        var ancestors = pasteItems.Where(f => f.Relation(targetPath) is RelationType.Self or RelationType.Descendant).ToList();
+        if (ancestors.Count == 0)
             return pasteItems;
 
         var result = await DialogService.ShowConfirmation(
-            string.Format(Strings.Resources.S_PASTE_ANCESTOR, ancestor.FullName),
+            string.Format(Strings.Resources.S_PASTE_ANCESTOR, string.Join(", ", ancestors.Select(f => f.FullName))),
             IsDrag ? Strings.Resources.S_DROP_CONFLICT_TITLE : Strings.Resources.S_PASTE_CONFLICT_TITLE,
             Strings.Resources.S_SKIP,
             cancelText: Strings.Resources.S_BUTTON_ABORT,
             icon: DialogService.DialogIcon.Exclamation);
 
         return result.Item1 is Wpf.Ui.Controls.ContentDialogResult.Primary
-            ? pasteItems.Except([ancestor])
+            ? pasteItems.Except(ancestors)
             : [];
     }
 }

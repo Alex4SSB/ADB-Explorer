@@ -39,6 +39,11 @@
             <Setter Property="Opacity" Value="0.7" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
+        <Style Selector="Button.card TextBlock.folder">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
     </UserControl.Styles>
     <StackPanel Width="600" Spacing="12">
         <TextBlock Text="{x:Static strings:Resources.S_PER_FILE_CONFLICT_TABLE_TITLE}" TextWrapping="Wrap" />
@@ -95,7 +100,14 @@
                                     Classes.picked="{Binding Replace}"
                                     Click="OnSourceCard"
                                     ToolTip.Tip="{x:Static strings:Resources.S_TOOLTIP_REPLACED}">
-                                    <Grid ColumnDefinitions="*,8,Auto" RowDefinitions="Auto,Auto">
+                                    <Grid ColumnDefinitions="*,8,Auto" RowDefinitions="Auto,Auto,Auto">
+                                        <TextBlock
+                                            Grid.Row="2"
+                                            Grid.ColumnSpan="3"
+                                            Classes="folder"
+                                            IsVisible="{Binding SourceFolder, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                            Text="{Binding SourceFolder}"
+                                            ToolTip.Tip="{Binding SourceFolder}" />
                                         <TextBlock Text="{Binding SourceSizeText}" />
                                         <TextBlock Grid.Row="1" Text="{Binding SourceModifiedText}" />
                                         <TextBlock
@@ -115,7 +127,14 @@
                                     Classes.picked="{Binding Skip}"
                                     Click="OnDestCard"
                                     ToolTip.Tip="{x:Static strings:Resources.S_TOOLTIP_SKIPPED}">
-                                    <Grid ColumnDefinitions="*,8,Auto" RowDefinitions="Auto,Auto">
+                                    <Grid ColumnDefinitions="*,8,Auto" RowDefinitions="Auto,Auto,Auto">
+                                        <TextBlock
+                                            Grid.Row="2"
+                                            Grid.ColumnSpan="3"
+                                            Classes="folder"
+                                            IsVisible="{Binding SourceFolder, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                            Text="{Binding DestFolder}"
+                                            ToolTip.Tip="{Binding DestFolder}" />
                                         <TextBlock Text="{Binding DestSizeText}" />
                                         <TextBlock Grid.Row="1" Text="{Binding DestModifiedText}" />
                                         <TextBlock

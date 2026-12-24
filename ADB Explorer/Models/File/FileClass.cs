@@ -144,6 +144,11 @@ public partial class FileClass : FileClassBase
             if (value is not null && value.OriginalPath is not null)
             {
                 FullName = FileHelper.GetFullName(value.OriginalPath);
+
+                // The bin holds a file in the link's place
+                if (value.IsLink)
+                    IsLink = true;
+
                 SortName = new(FullName);
                 OnPropertyChanged(nameof(DisplayName));
                 OnPropertyChanged(nameof(NoExtName));
@@ -161,7 +166,8 @@ public partial class FileClass : FileClassBase
 
     public void CancelFolderSizeCalculation() => _folderViewModel?.CancelSizeCalculation();
 
-    public FolderTree[]? GetChildren(string? deviceId = null)
+    /// <param name="cancellationToken">Not the device's for a transfer: every navigation cancels it, which would leave files out.</param>
+    public FolderTree[]? GetChildren(string? deviceId = null, CancellationToken cancellationToken = default)
     {
         if (!IsDirectory)
             return null;
@@ -180,12 +186,15 @@ public partial class FileClass : FileClassBase
                 deviceId,
                 archivePath,
                 internalPath,
-                Data.DeviceCts.Token);
+                cancellationToken);
         }
         else
         {
-            tree = FileHelper.GetFolderTree([FullPath], out otherCount, cancellationToken: Data.DeviceCts.Token, deviceId: deviceId);
+            tree = FileHelper.GetFolderTree([FullPath], out otherCount, cancellationToken: cancellationToken, deviceId: deviceId);
         }
+
+        if (cancellationToken.IsCancellationRequested)
+            return tree;
 
         CachedChildren = tree;
         CachedOtherCount = otherCount;
@@ -443,7 +452,7 @@ public partial class FileClass : FileClassBase
                 archivePath,
                 internalPath,
                 IsDirectory,
-                Data.DeviceCts.Token);
+                CancellationToken.None);
 
             _archivePullStagingRoot = stagingRoot;
             children = tree;
@@ -514,7 +523,8 @@ public partial class FileClass : FileClassBase
         // When a VFDO that does not contain folders is sent to the clipboard, the shell immediately requests the file contents.
         // To prevent this, we refuse to give data when the app is focused.
         // When a legitimate request for data is made, the app can't be focused during the first file, but it can become focused again for the next files.
-        if (Data.CopyPaste.IsClipboard && isActive && operations.Any())
+        // Dragged files aren't refused, even when others are on the clipboard.
+        if (vfdo.IsForClipboard && isActive && operations.Any())
             return 0;
 
 #if !DEPLOY

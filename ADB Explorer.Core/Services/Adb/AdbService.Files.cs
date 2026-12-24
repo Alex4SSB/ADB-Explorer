@@ -328,6 +328,40 @@ public partial class AdbService
         return ExecuteVoidShellCommand(deviceId, cancellationToken, "chgrp", EscapeAdbShellString(group), EscapeAdbShellString(path));
     }
 
+    private const int SHELL_STAT_BATCH = 200;
+
+    /// <summary>
+    /// Entries of <paramref name="folder"/> read through the shell, for those adbd listed but couldn't stat
+    /// (on some devices it may not read links in the shell's own folder). Ones the shell can't read either are left out.
+    /// </summary>
+    public static IEnumerable<FileStat> GetShellStats(string deviceId, string folder, IEnumerable<string> names, CancellationToken cancellationToken)
+    {
+        if (!ShellCommands.StatExists(deviceId))
+            yield break;
+
+        var stat = ShellCommands.TranslateCommand("stat");
+        var format = $"%f{ADB_FIELD_SEP}%s{ADB_FIELD_SEP}%Y{ADB_FIELD_SEP}%n";
+
+        foreach (var batch in names.Chunk(SHELL_STAT_BATCH))
+        {
+            ExecuteDeviceAdbShellCommand(deviceId, stat, out string stdout, out _, cancellationToken,
+                ["-c", EscapeAdbShellString(format), .. batch.Select(name => EscapeAdbShellString(PathHelper.ConcatPaths(folder, name))), "2>/dev/null"]);
+
+            foreach (var line in stdout.Split(LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = line.Split(ADB_FIELD_SEP, 4);
+                if (parts.Length == 4
+                    && uint.TryParse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var mode)
+                    && long.TryParse(parts[1], out var size)
+                    && long.TryParse(parts[2], out var time)
+                    && CreateFile(folder, PathHelper.GetFullName(parts[3]), size, time, (UnixFileMode)mode) is { } entry)
+                {
+                    yield return entry;
+                }
+            }
+        }
+    }
+
     public static IEnumerable<(string, FileType)> GetLinkType(string deviceId, IEnumerable<string> filePaths, CancellationToken cancellationToken)
     {
         var pathList = filePaths as IList<string> ?? [.. filePaths];

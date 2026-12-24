@@ -3174,15 +3174,6 @@ namespace ADB_Explorer.Strings {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Some copied files have conflicting case-insensitive names.
-        /// </summary>
-        public static string S_POPUP_COPIED_UNIQUE {
-            get {
-                return ResourceManager.GetString("S_POPUP_COPIED_UNIQUE", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Adheres to Windows drive root naming rules.
         /// </summary>
         public static string S_POPUP_DRIVE_ROOT_NAMING {

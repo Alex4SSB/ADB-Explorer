@@ -66,6 +66,10 @@ public static class DrivePaths
         return GetRestrictions(path, device);
     }
 
+    /// <summary>Whether items can be added at a path: its drive isn't read-only, and an archive it's in can be changed.</summary>
+    public static bool IsModificationAllowedAt(string path, string deviceId)
+        => !GetRestrictions(path, deviceId).ReadOnly && ArchiveEditing.IsModificationAllowedAt(path, deviceId);
+
     /// <summary>
     /// Whether the mount holding <paramref name="path"/> is noatime. Unlike <see cref="GetRestrictions(string, LogicalDeviceViewModel?)"/>
     /// this reads the full mount table without a root shell too, as a submount like /asdf differs from the drive it sits under.

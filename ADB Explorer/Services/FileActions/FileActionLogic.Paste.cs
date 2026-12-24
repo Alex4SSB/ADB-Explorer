@@ -45,21 +45,7 @@ internal static partial class FileActionLogic
             return;
         }
 
-        if (ActionFlags.IsAppDrive)
-        {
-            ActionFlags.PasteEnabled = FileHelper.AllFilesAreApks(Data.CopyPaste.Files);
-            ActionFlags.IsKeyboardPasteEnabled = false;
-        }
-        else if (Data.CopyPaste.PasteState is DragDropEffects.Link)
-        {
-            ActionFlags.PasteEnabled = false;
-            ActionFlags.IsKeyboardPasteEnabled = false;
-        }
-        else
-        {
-            ActionFlags.PasteEnabled = EnableUiPaste();
-            ActionFlags.IsKeyboardPasteEnabled = EnableKeyboardPaste();
-        }
+        FileActionRules.ApplyPaste(PasteRequest(), Data.CopyPaste, ActionFlags, ActionFlags.IsAppDrive);
     }
 
     // Each FileActionsEnable is its own tab's - a shared/cached BaseIcon here would have its one
@@ -81,150 +67,32 @@ internal static partial class FileActionLogic
     {
         ResetPasteImageLabels(actions);
 
-        var count = Data.CopyPaste.Files.Length;
-        actions.CutItemsCount.Value = count.ToString();
-
-        if (actions.IsAppDrive && count == 1)
-        {
-            actions.PasteDescription.Value = string.Format(
-                Strings.Resources.S_DRAG_INSTALL_SINGLE,
-                Data.CopyPaste.CurrentFiles.FirstOrDefault()?.NoExtName);
-        }
-        else if (actions.IsAppDrive)
-        {
-            actions.PasteDescription.Value = Strings.Plurals.InstallApks(count);
-        }
-        else if (Data.CopyPaste.PasteState is DragDropEffects.Move)
-        {
-            actions.PasteDescription.Value = Strings.Plurals.PasteCutItems(count);
-        }
-        else
-        {
-            actions.PasteDescription.Value = Strings.Plurals.PasteCopiedItems(count);
-        }
+        actions.CutItemsCount.Value = Data.CopyPaste.Files.Length.ToString();
+        actions.PasteDescription.Value = FileActionRules.PasteDescription(Data.CopyPaste, actions.IsAppDrive);
     }
 
-    public static bool EnableUiPaste() => EnablePaste(keyboard: false);
-
-    public static bool EnableKeyboardPaste() => EnablePaste(keyboard: true);
-
-    private static bool EnablePaste(bool keyboard)
+    private static PasteRequest PasteRequest()
     {
-        if (ActionFlags.IsRecycleBin || ActionList.ForbidPaste)
-            return false;
+        // Items of the recycle bin are only moved out of it, on their own device
+        var isForeignTrash = Data.CopyPaste.IsFromTrash && !Data.CopyPaste.IsFromDevice(ActionDevice);
 
-        if (Data.CopyPaste.IsFromTrash && !Data.CopyPaste.IsFromDevice(ActionDevice))
-            return false;
-
-        string[] files = Data.CopyPaste.Files;
-        if (Data.CopyPaste.IsWindows
-            && Data.CopyPaste.IsVirtual
-            && Data.CopyPaste.Descriptors.Length == files.Length)
+        // Virtual files are named by their descriptors
+        IReadOnlyList<string>? names = null;
+        if (Data.CopyPaste is { IsWindows: true, IsVirtual: true } virtualFiles
+            && virtualFiles.Descriptors.Length == virtualFiles.Files.Length)
         {
-            files = [.. Data.CopyPaste.Descriptors.Select(d => d.Name)];
+            names = [.. virtualFiles.Descriptors.Select(d => d.Name)];
         }
 
-        ActionFlags.IsPastingInDescendant = AppliesAndroidSelfPasteRules()
-            && files.Length == 1
-            && FileHelper.RelationFrom(files[0], ActionPath) is RelationType.Descendant or RelationType.Self;
-
-        if (ActionFlags.IsPastingInDescendant)
-            return false;
-
-        var selected = Data.SelectedFiles?.Count();
-        if (keyboard && selected > 1)
-            selected = 0;
-
-        var deviceId = ActionDevice?.ID ?? "";
-
-        string targetPath;
-        if (selected == 1)
+        return new(ActionDevice,
+                   [.. Data.SelectedFiles ?? []],
+                   ActionPath,
+                   IsSearchResults: ActionFlags.IsSearchMode && FileHelper.IsSearchLocation(ActionPath),
+                   IsForbidden: ActionFlags.IsRecycleBin || ActionList.ForbidPaste || isForeignTrash)
         {
-            var targetFile = Data.SelectedFiles.First();
-            var path = targetFile.IsLink ? targetFile.LinkTarget : targetFile.FullPath;
-            targetPath = ArchiveHelper.ResolvePasteTargetPath(path, deviceId);
-        }
-        else
-        {
-            targetPath = ActionPath;
-        }
-
-        if (!IsPasteIntoTargetAllowed(targetPath))
-            return false;
-
-        UpdatePastingRestrictions(targetPath, files);
-
-        if (ActionFlags.IsPastingIllegalNaming || ActionFlags.IsPastingConflictingNames)
-            return false;
-
-        var sameDevice = AppliesAndroidSelfPasteRules();
-        switch (selected)
-        {
-            case 0:
-                ActionFlags.IsPastingInDescendant = sameDevice
-                    && NavigationTreeNode.PathsEqual(Data.CopyPaste.ParentFolder, ActionPath)
-                    && Data.CopyPaste.PasteState is DragDropEffects.Move;
-
-                break;
-            case 1:
-                // When duplicating a file multiple times using the keyboard, the selection is the previous copy
-                if (keyboard
-                    && Data.CopyPaste.PasteState is DragDropEffects.Copy
-                    && Data.DirList?.FileList.Any(f => f.FullPath == files[0]) is true)
-                    return DriveHelper.IsModificationAllowedAt(targetPath, deviceId);
-
-                var item = Data.SelectedFiles.First();
-                if (!ArchiveHelper.IsPasteTargetContainer(item, deviceId))
-                    return false;
-
-                ActionFlags.IsPastingInDescendant = sameDevice
-                    && ((files.Length == 1 && NavigationTreeNode.PathsEqual(files[0], item.FullPath))
-                        || NavigationTreeNode.PathsEqual(Data.CopyPaste.ParentFolder, item.FullPath));
-
-                break;
-            default:
-                return false;
-        }
-
-        return !ActionFlags.IsPastingInDescendant
-            && DriveHelper.IsModificationAllowedAt(targetPath, deviceId);
-    }
-
-    /// <summary>
-    /// Path-only "paste into self/descendant" applies only when the clipboard is from
-    /// the same Android device as the paste target. The same path on another device is a different folder.
-    /// </summary>
-    private static bool AppliesAndroidSelfPasteRules()
-    {
-        if (!Data.CopyPaste.CurrentSource.HasFlag(CopyPasteService.DataSource.Android)
-            && !Data.CopyPaste.IsSelf)
-            return false;
-
-        return Data.CopyPaste.IsFromDevice(ActionDevice);
-    }
-
-    private static bool IsPasteIntoTargetAllowed(string targetPath)
-    {
-        if (ActionFlags.IsSearchMode && FileHelper.IsSearchLocation(targetPath))
-            return false;
-
-        var deviceId = ActionDevice?.ID ?? "";
-        if (!ArchivePath.IsArchivePath(targetPath, deviceId))
-            return true;
-
-        return ArchiveHelper.CanPasteIntoArchive(targetPath, deviceId);
-    }
-
-    private static bool IsSymlinkPasteAllowed(string targetPath)
-    {
-        var deviceId = Data.ActiveDevice?.ID ?? "";
-        var restrictions = DriveHelper.GetRestrictions(targetPath);
-        return HasRootShell
-            && Data.CopyPaste.Files.Length == 1
-            && Data.CopyPaste.IsSelf
-            && restrictions.NoSymbolicLinks is not true
-            && restrictions.ReadOnly is not true
-            && !ArchivePath.IsArchivePath(targetPath, deviceId);
+            Names = names,
+            IsListed = path => Data.DirList?.FileList.Any(f => f.FullPath == path) is true,
+        };
     }
 
     public static DragDropEffects EnableDropPaste(FileClass? target = null)
@@ -281,12 +149,12 @@ internal static partial class FileActionLogic
             && Data.CopyPaste.CurrentFiles.Count() == 1)
             result |= DragDropEffects.Link;
 
-        if (Data.FileActions.IsPastingIllegalNaming || Data.FileActions.IsPastingConflictingNames)
+        if (Data.FileActions.IsPastingIllegalNaming)
             return DragDropEffects.None;
 
         if (target is null)
         {
-            if (Data.CopyPaste.DragParent == Data.CurrentPath)
+            if (Data.CopyPaste.IsDraggedFrom(Data.CurrentPath))
                 return result;
         }
         else
@@ -295,7 +163,7 @@ internal static partial class FileActionLogic
                 return DragDropEffects.None;
 
             pastingInDescendant = (Data.CopyPaste.DragFiles.Length == 1 && Data.CopyPaste.CurrentFiles.First().FullPath == target.FullPath)
-                || (Data.CopyPaste.DragParent == target.FullPath);
+                || Data.CopyPaste.IsDraggedFrom(target.FullPath);
         }
 
         if (pastingInDescendant)
@@ -361,7 +229,7 @@ internal static partial class FileActionLogic
         if (!isUnnamed)
         {
             UpdatePastingRestrictions(targetPath, [.. Data.CopyPaste.CurrentFiles.Select(f => f.FullPath)]);
-            if (Data.FileActions.IsPastingIllegalNaming || Data.FileActions.IsPastingConflictingNames)
+            if (Data.FileActions.IsPastingIllegalNaming)
                 return DragDropEffects.None;
         }
 
@@ -406,8 +274,6 @@ internal static partial class FileActionLogic
 
     private static void UpdatePastingRestrictions(string targetPath, string[] files)
     {
-        var restrictions = DriveHelper.GetRestrictions(targetPath);
-
         if (ActionFlags.IsAppDrive)
         {
             ActionFlags.IsPastingIllegalNaming = Data.CopyPaste.IsSelf
@@ -416,14 +282,7 @@ internal static partial class FileActionLogic
             return;
         }
 
-        // With names substituted, names the target refuses only rename the copies there
-        var illegalNaming = restrictions.RestrictedNaming
-            && !FileHelper.FileNameLegal(files.Select(FileHelper.GetFullName), RenameTarget.RestrictedNaming);
-        ActionFlags.IsPastingIllegalNaming = illegalNaming && !FileHelper.SubstitutesIllegalNames;
-        ActionFlags.IsPastingRenamed = illegalNaming && FileHelper.SubstitutesIllegalNames;
-
-        ActionFlags.IsPastingConflictingNames = restrictions.CaseInsensitiveNames
-            && files.Distinct(StringComparer.InvariantCultureIgnoreCase).Count() != files.Length;
+        FileActionRules.ApplyPastedNames(ActionFlags, targetPath, ActionDevice, files);
     }
 
     public static void PasteFiles(IEnumerable<FileClass> selectedFiles, bool isLink = false)
@@ -492,16 +351,5 @@ internal static partial class FileActionLogic
     }
 
     private static string GetUiPasteTargetPath()
-    {
-        if (Data.SelectedFiles?.Count() == 1
-            && Data.SelectedFiles.First() is { } item
-            && ActionDevice is { } device
-            && ArchiveHelper.IsPasteTargetContainer(item, device.ID))
-        {
-            var path = item.IsLink ? item.LinkTarget : item.FullPath;
-            return ArchiveHelper.ResolvePasteTargetPath(path, device.ID);
-        }
-
-        return ActionPath;
-    }
+        => FileActionRules.PasteTarget([.. Data.SelectedFiles ?? []], ActionPath, ActionDevice?.ID ?? "");
 }

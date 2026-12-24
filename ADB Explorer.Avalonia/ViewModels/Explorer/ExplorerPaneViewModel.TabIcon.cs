@@ -3,6 +3,7 @@ using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.Models;
 using ADB_Explorer.Models.Icons;
 using ADB_Explorer.Services;
+using ADB_Explorer.ViewModels;
 using Avalonia.Controls;
 using DriveType = ADB_Explorer.Models.AbstractDrive.DriveType;
 
@@ -14,7 +15,7 @@ public sealed partial class ExplorerPaneViewModel
     private const double TabIconSize = 16;
 
     /// <summary>A new control on each read, as one can't have two parents.</summary>
-    public Control? TabIcon => IconOf(History.Current);
+    public Control? TabIcon => IconOf(ShownLocation);
 
     /// <summary>A location's icon, as the tab and the history menu show it.</summary>
     public Control? IconOf(AdbLocation? location)
@@ -28,10 +29,15 @@ public sealed partial class ExplorerPaneViewModel
         if (location.Location is Navigation.SpecialLocation.SearchMode)
             return new AppIconView { Icon = AppIcon.Search, Size = TabIconSize };
 
+        if (location.Location is Navigation.SpecialLocation.PackageDrive)
+            return DriveVisuals.CreateIcon(DriveType.Package, trashEmpty: false, TabIconSize);
+
         if (location.Path == AdbExplorerConst.RECYCLE_PATH)
             return DriveVisuals.CreateIcon(DriveType.Trash, Drives.FirstOrDefault(d => d.Type is DriveType.Trash)?.IsTrashEmpty ?? true, TabIconSize);
 
-        if (Drives.FirstOrDefault(d => d.Path == location.Path) is { } drive)
+        // A tab waiting to open has only its device's drives
+        IEnumerable<DriveViewModel> drives = SelectedDevice is null ? EffectiveDevice?.Drives ?? [] : Drives;
+        if (drives.FirstOrDefault(d => d.Path == location.Path) is { } drive)
         {
             var type = drive.Type is DriveType.Unknown ? DriveType.Internal : drive.Type;
 

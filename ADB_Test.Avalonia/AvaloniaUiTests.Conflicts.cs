@@ -10,7 +10,7 @@ public partial class AvaloniaUiTests
     {
         var folder = $"{_root}/conflicts";
         Shell($"mkdir -p '{folder}/src' '{folder}/dst' && echo new > '{folder}/src/a.txt' && echo new > '{folder}/src/b.txt' && echo c > '{folder}/src/c.txt'"
-            + $" && echo old > '{folder}/dst/a.txt' && echo old > '{folder}/dst/b.txt' && touch -d 2020-01-01T00:00:00 '{folder}/dst/a.txt' '{folder}/dst/b.txt'");
+            + $" && echo old > '{folder}/dst/a.txt' && echo old > '{folder}/dst/b.txt' && touch -d 2001-01-01T00:00:00 '{folder}/dst/a.txt' '{folder}/dst/b.txt'");
         string Read(string path) => Shell($"cat '{folder}/{path}' 2>/dev/null").Trim();
 
         string MoveIntoDestination(string names, int destinationCount)

@@ -55,7 +55,31 @@ public partial class ExplorerTabState : ObservableObject
     public LogicalDeviceViewModel? EffectiveDevice => Device ?? CoreData.Devices?.Current;
 
     /// <summary>Call when the app-wide current device changes under a tab that tracks it.</summary>
-    public virtual void NotifyEffectiveDeviceChanged() => OnPropertyChanged(nameof(EffectiveDevice));
+    public virtual void NotifyEffectiveDeviceChanged()
+    {
+        OnPropertyChanged(nameof(EffectiveDevice));
+        RefreshSavedItems();
+    }
+
+    /// <summary>Saved locations of this tab's own device - per tab, not shared, so switching
+    /// tabs can never show another device's list.</summary>
+    [ObservableProperty]
+    public partial ObservableList<SavedLocation> SavedItems { get; set; } = [];
+
+    /// <summary>Call when the saved locations change.</summary>
+    public void RefreshSavedItems()
+    {
+        var deviceId = EffectiveDevice?.SavedLocationsKey;
+        if (CoreData.Settings?.SavedLocations is not { } saved)
+        {
+            SavedItems = [];
+            return;
+        }
+
+        SavedItems = [.. saved
+            .Where(entry => entry.DeviceId == deviceId)
+            .Select(entry => new SavedLocation(entry.Path, deviceId))];
+    }
 
     /// <summary>Call after navigating this tab's <see cref="History"/>, which isn't observable itself.</summary>
     public virtual void NotifyTabChanged() => OnPropertyChanged(nameof(IsShowingPage));

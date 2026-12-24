@@ -76,7 +76,8 @@ public static partial class ThumbnailStore
         /// Key: Original file path on the device, Value: Thumbnail info (including thumbnail ID which corresponds to the local thumbnail file name).
         /// Null until loaded from the CSV or the device - an empty default would skip that load.
         /// </summary>
-        public Dictionary<string, ThumbnailInfo>? ThumbnailPathCache { get; set; }
+        /// <summary>Concurrent: pulls and lookups on several threads change and read it at once.</summary>
+        public ConcurrentDictionary<string, ThumbnailInfo>? ThumbnailPathCache { get; set; }
     }
 
     private static LogicalDeviceViewModel? FindDevice(string serialNumber) =>
@@ -122,6 +123,18 @@ public static partial class ThumbnailStore
             _listMutex.ReleaseMutex();
         }
     }
+
+    private const int MaxTileLoads = 4;
+
+    private static readonly TaskScheduler TileLoads
+        = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default, MaxTileLoads).ConcurrentScheduler;
+
+    /// <summary>
+    /// Runs a tile's thumbnail load, a few at a time. All tiles in view wait for the device's first probe, and
+    /// each blocking a pool thread left none for the rest of the app, such as opening another folder.
+    /// </summary>
+    public static Task RunTileLoad(Action load, CancellationToken token)
+        => Task.Factory.StartNew(load, token, TaskCreationOptions.DenyChildAttach, TileLoads);
 
     /// <summary>Hides the progress of any thumbnail loading.</summary>
     public static void StopLoading()
@@ -316,7 +329,7 @@ public static partial class ThumbnailStore
             }
 
             UpdateCache(deviceInfo);
-            WriteThumbsCacheToCsvFile(deviceInfo.DeviceId, deviceInfo.ThumbnailPathCache);
+            QueueCsvWrite(deviceInfo.DeviceId);
         }
 
         foreach (var (path, _) in pushed)

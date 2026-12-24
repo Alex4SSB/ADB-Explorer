@@ -19,6 +19,18 @@ public partial class DetailsColumns : ObservableObject
     [ObservableProperty]
     public partial double NameWidth { get; set; } = 300;
 
+    /// <summary>Recycle bin only: where an item was deleted from.</summary>
+    [ObservableProperty]
+    public partial double OriginalLocationWidth { get; set; } = 180;
+
+    /// <summary>Recycle bin only: when an item was deleted.</summary>
+    [ObservableProperty]
+    public partial double DateDeletedWidth { get; set; } = 180;
+
+    public void ResizeOriginalLocation(double delta) => OriginalLocationWidth = Math.Max(MinWidth, OriginalLocationWidth + delta);
+
+    public void ResizeDateDeleted(double delta) => DateDeletedWidth = Math.Max(MinWidth, DateDeletedWidth + delta);
+
     [ObservableProperty]
     public partial double ModifiedWidth { get; set; } = 180;
 
@@ -60,6 +72,14 @@ public partial class DetailsColumns : ObservableObject
     }
 
     public static readonly FuncValueConverter<double, GridLength> ToGridLength = new(width => new GridLength(width));
+
+    /// <summary>(width, whether the bin is shown) to a recycle bin column's width, which is nothing elsewhere.</summary>
+    public static readonly IMultiValueConverter BinColumn = new FuncMultiValueConverter<object?, GridLength>(values =>
+    {
+        object?[] parts = [.. values];
+
+        return new(parts is [double width, true] ? width : 0);
+    });
 
     /// <summary>(SortColumn, column name) to whether that column's header shows the sort chevron.</summary>
     public static readonly IValueConverter IsSortedBy = new FuncValueConverter<SortColumn, string, bool>((sorted, name) => sorted.ToString() == name);

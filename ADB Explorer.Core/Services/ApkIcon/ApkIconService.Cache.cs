@@ -726,7 +726,7 @@ public static partial class ApkIconService
         {
             using var manifestStream = new MemoryStream(manifestBytes, writable: false);
             using var axml = new AxmlFile(new StreamLoader(manifestStream));
-            var arsc = new ArscFile(resourcesBytes);
+            var arsc = ParseResources(resourcesBytes);
             var manifest = AndroidManifest.Load(axml, arsc);
             if (!string.IsNullOrWhiteSpace(manifest?.Package))
                 return manifest.Package.Trim();

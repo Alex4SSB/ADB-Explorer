@@ -30,6 +30,23 @@ public sealed class AppDeviceActions : DeviceUiActions
     public override void ApplyMountInfo(LogicalDeviceViewModel device)
         => _ = Task.Run(() => DriveMounts.Apply(device, CancellationToken.None));
 
+    public event Action<DeviceViewModel>? DeviceWentOffline;
+
+    public override void OnDeviceOffline(DeviceViewModel device) => DeviceWentOffline?.Invoke(device);
+
+    public override void SideloadDevice(LogicalDeviceViewModel device) => _ = SideloadAsync(device);
+
+    private async Task SideloadAsync(LogicalDeviceViewModel device)
+    {
+        if (Prompts() is not { } prompts
+            || await prompts.PickPathAsync(Strings.Resources.S_SIDELOAD_ROM_TITLE, file: true, (Strings.Resources.S_ROM_FILE, "*.zip")) is not { } path)
+            return;
+
+        var output = "";
+        await Task.Run(() => AdbService.Sideload(device.ID, path, out output));
+        await prompts.ShowMessageAsync(Strings.Resources.S_REBOOT_SIDELOAD, output);
+    }
+
     public MdnsService? Mdns { get; set; }
 
     public override Task<bool> PairService(ServiceDeviceViewModel service, CancellationToken cancellationToken)

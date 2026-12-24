@@ -2,9 +2,7 @@
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
-using Avalonia;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Threading;
 using SkiaSharp;
 
@@ -39,7 +37,10 @@ public static class ThumbnailLoader
             return;
 
         if (slot.Image is not null && slot.LoadedSize >= size)
+        {
+            ImageBudget.Thumbnails.Touch(slot);
             return;
+        }
 
         if (slot.LoadingSize >= size)
             return;
@@ -61,7 +62,7 @@ public static class ThumbnailLoader
             if (updatedDeviceId != serialNumber || (updatedFilePath != file.ParsedFullPath && updatedFilePath != file.FullPath))
                 return;
 
-            Task.Run(() =>
+            ThumbnailStore.RunTileLoad(() =>
             {
                 if (token.IsCancellationRequested)
                     return;
@@ -87,7 +88,7 @@ public static class ThumbnailLoader
 
         ThumbnailStore.ThumbnailUpdated += slot.UpdatedHandler;
 
-        Task.Run(() =>
+        ThumbnailStore.RunTileLoad(() =>
         {
             if (token.IsCancellationRequested)
                 return;
@@ -128,6 +129,23 @@ public static class ThumbnailLoader
         }, token);
     }
 
+    /// <summary>Shows a local picture as the thumbnail of an item that isn't on the device yet.</summary>
+    public static void ShowPreview(FileItem item, string path)
+    {
+        if (!IsEnabled || Decode(path, ThumbnailStore.GetPixelSize(ThumbnailSize.ExtraLarge) * Supersample) is not { } bitmap)
+            return;
+
+        Apply(item.Thumb, (bitmap, default), ThumbnailSize.ExtraLarge);
+    }
+
+    /// <summary>A local picture's size, from its header; zero when it isn't one.</summary>
+    public static MediaResolution ResolutionOf(string path)
+    {
+        using var codec = SKCodec.Create(path);
+
+        return codec is null ? default : new(codec.Info.Width, codec.Info.Height);
+    }
+
     /// <summary>Stops a load, e.g. when its row leaves the view; the next request starts it again.</summary>
     public static void Cancel(ThumbnailSlot slot)
     {
@@ -150,9 +168,11 @@ public static class ThumbnailLoader
 
         // Set first: the view redraws when the image changes, and reads it then
         slot.IsVideo = thumb.Info.Type is MediaType.video;
+        slot.Info = thumb.Info;
         slot.Image = thumb.Image;
         slot.LoadedSize = size;
         slot.LoadingSize = size;
+        ImageBudget.Thumbnails.Add(slot, 4L * thumb.Image.PixelSize.Width * thumb.Image.PixelSize.Height);
     }
 
     /// <summary>Decodes the cached thumbnail of <paramref name="file"/>, or null when there's none yet.</summary>
@@ -213,8 +233,7 @@ public static class ThumbnailLoader
 
         try
         {
-            return new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Premul, result.GetPixels(),
-                new PixelSize(result.Width, result.Height), new Vector(96, 96), result.RowBytes);
+            return result.ToAvaloniaBitmap();
         }
         finally
         {

@@ -83,6 +83,26 @@ public partial class CopyPasteServiceBase : ObservableObject
         PasteEffect = ClipboardEffect.None;
     }
 
+    /// <summary>What a drop does out of what the target allows: Ctrl copies, Shift moves and Alt links; without them, items move within their device.</summary>
+    public static ClipboardEffect ResolveDropEffect(ClipboardEffect allowed, bool ctrl, bool shift, bool alt, bool sameSource)
+    {
+        if ((!allowed.HasFlag(ClipboardEffect.Copy) && ctrl)
+            || (!allowed.HasFlag(ClipboardEffect.Move) && shift)
+            || (!allowed.HasFlag(ClipboardEffect.Link) && alt))
+        {
+            return ClipboardEffect.None;
+        }
+
+        if (allowed.HasFlag(ClipboardEffect.Move) && ((sameSource && !ctrl && !alt) || shift))
+            return ClipboardEffect.Move;
+
+        if (allowed.HasFlag(ClipboardEffect.Link) && alt)
+            return ClipboardEffect.Link;
+
+        // Copy is the default and does not require Ctrl to be activated
+        return allowed.HasFlag(ClipboardEffect.Copy) ? ClipboardEffect.Copy : allowed;
+    }
+
     public bool IsFromDevice(LogicalDeviceViewModel? device)
         => SourceDevice is not null && device is not null && SourceDevice.ID == device.ID;
 
@@ -98,6 +118,20 @@ public partial class CopyPasteServiceBase : ObservableObject
         }
 
         return false;
+    }
+
+    /// <summary>How an item shows that it waits for a paste: faded while cut, accented while copied.</summary>
+    public NodeCutState CutStateOf(LogicalDeviceViewModel? device, string? path)
+    {
+        if (!HasClipboardFiles || !IsFromDevice(device) || !ContainsPath(path))
+            return NodeCutState.None;
+
+        return PasteEffect switch
+        {
+            ClipboardEffect.Move => NodeCutState.Move,
+            ClipboardEffect.Copy => NodeCutState.Copy,
+            _ => NodeCutState.None,
+        };
     }
 
     /// <summary>All of <paramref name="selection"/>, and nothing else, is on the clipboard from <paramref name="device"/>.</summary>
@@ -119,6 +153,9 @@ public partial class CopyPasteServiceBase : ObservableObject
             && Files.Any(f => PathHelper.RelationFrom(f, targetPath) is RelationType.Descendant or RelationType.Self))
             return true;
 
-        return IsCut && NavigationTreeNode.PathsEqual(ParentFolder, targetPath);
+        return IsCut && AreAllIn(targetPath);
     }
+
+    /// <summary>Whether every item is directly in <paramref name="folder"/>; those of search results come from several.</summary>
+    public bool AreAllIn(string folder) => PathHelper.AreAllIn(Files, folder);
 }

@@ -251,6 +251,8 @@ internal sealed class InAppDrag
             type = StandardCursorType.DragMove;
         else if (_effect.HasFlag(DragDropEffects.Copy))
             type = StandardCursorType.DragCopy;
+        else if (_effect.HasFlag(DragDropEffects.Link))
+            type = StandardCursorType.DragLink;
         else
             type = StandardCursorType.No;
 

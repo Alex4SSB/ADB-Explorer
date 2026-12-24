@@ -26,6 +26,20 @@ public class AdbDragListTests
     }
 
     [TestMethod]
+    [DataRow("/sdcard/a", "/sdcard/a/x.txt", "/sdcard/a/b/x.txt")]
+    [DataRow("/sdcard", "/sdcard/a/very/deep/x.txt", "/sdcard/y.txt")]
+    [DataRow("/", "/sdcard/x.txt", "/data/y.txt")]
+    [DataRow("/sdcard", "/sdcard/a", "/sdcard/a/x.txt")]
+    public void ItemsOfSeveralFolders_KeepTheirPaths(string parent, params string[] paths)
+    {
+        var read = Read(NativeMethods.AdbDragList.FromPaths("dev", paths).Bytes);
+
+        Assert.IsNotNull(read);
+        Assert.AreEqual(parent, read.ParentFolder);
+        CollectionAssert.AreEqual(paths, read.Items.Select(item => ADB_Explorer.Helpers.PathHelper.ConcatPaths(read.ParentFolder, item)).ToArray());
+    }
+
+    [TestMethod]
     public void ClipboardRoundTrip_IsReadBack()
     {
         NativeMethods.AdbDragList list = new("dev", "/sdcard", ["x.txt"]);

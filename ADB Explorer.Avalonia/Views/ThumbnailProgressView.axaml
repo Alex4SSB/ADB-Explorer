@@ -1,0 +1,47 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.ThumbnailProgressView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:ADB_Explorer.Services"
+    x:DataType="services:ThumbnailProgress"
+    DataContext="{x:Static services:ThumbnailProgress.Current}"
+    IsVisible="{Binding IsActive}">
+    <UserControl.Styles>
+        <!--  A dash running around the icon, only while there is something to show  -->
+        <Style Selector="Rectangle.running">
+            <Style.Animations>
+                <Animation
+                    Easing="CircularEaseInOut"
+                    IterationCount="INFINITE"
+                    Duration="0:0:3">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="StrokeDashOffset" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="StrokeDashOffset" Value="-54" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+    <Panel
+        Width="22"
+        Height="22"
+        Background="Transparent"
+        ToolTip.Placement="Top"
+        ToolTip.ShowDelay="0"
+        ToolTip.Tip="{Binding Text}"
+        ToolTip.VerticalOffset="0">
+        <ContentControl
+            x:Name="IconHost"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center" />
+        <Rectangle
+            Classes.running="{Binding IsActive}"
+            RadiusX="4"
+            RadiusY="4"
+            Stroke="{DynamicResource SystemFillColorCautionBrush}"
+            StrokeDashArray="6.67,47.33"
+            StrokeThickness="2" />
+    </Panel>
+</UserControl>

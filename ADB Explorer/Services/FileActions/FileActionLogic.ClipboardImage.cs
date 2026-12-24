@@ -19,32 +19,17 @@ internal static partial class FileActionLogic
     /// True when the Windows clipboard holds an image and the current Explorer location
     /// can accept a new pasted item (same gating as New Folder/New File).
     /// </summary>
-    public static bool CanPasteClipboardImage() =>
-        Data.CopyPaste.HasClipboardImage
-        && Data.FileActions.NewEnabled
-        && !Data.FileActions.IsExplorerEditing
-        && Data.ActiveDevice is not null;
+    public static bool CanPasteClipboardImage()
+        => ClipboardImage.CanPaste(Data.FileActions, Data.CopyPaste.HasClipboardImage, Data.ActiveDevice);
 
     /// <summary>
     /// Selection gating for "Paste as image" - the same single-target-selection rule
-    /// <see cref="EnableUiPaste"/>/<see cref="EnableKeyboardPaste"/> apply to other files,
+    /// <see cref="FileActionRules.ApplyPaste"/> applies to other files,
     /// including keyboard paste treating a multi-selection as none.
     /// </summary>
     public static bool CanPasteClipboardImageAtSelection(bool isKeyboard = false)
     {
-        if (!CanPasteClipboardImage())
-            return false;
-
-        var selected = Data.SelectedFiles;
-        var count = selected.Count();
-
-        if (isKeyboard && count > 1)
-            count = 0;
-
-        if (count == 0)
-            return true;
-
-        return count == 1 && ArchiveHelper.IsPasteTargetContainer(selected.First(), ActionDevice?.ID ?? "");
+        return CanPasteClipboardImage() && ClipboardImage.CanPasteAt([.. Data.SelectedFiles], ActionDevice?.ID, isKeyboard);
     }
 
     public static void BeginPasteClipboardImage()
@@ -56,9 +41,7 @@ internal static partial class FileActionLogic
         if (device is null)
             return;
 
-        var stagingDir = Path.Combine(Path.GetTempPath(), "ADB Explorer", "ClipboardPaste");
-        Directory.CreateDirectory(stagingDir);
-        var stagingPath = Path.Combine(stagingDir, $"{Guid.NewGuid()}.png");
+        var stagingPath = ClipboardImage.NewStagingFile();
 
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(image));
@@ -88,16 +71,7 @@ internal static partial class FileActionLogic
     /// valid container is the target, else the current folder.
     /// </summary>
     private static string ResolveClipboardImagePasteFolder(string deviceId)
-    {
-        var selected = Data.SelectedFiles;
-        if (selected.Count() == 1 && selected.First() is { } item && ArchiveHelper.IsPasteTargetContainer(item, deviceId))
-        {
-            var path = item.IsLink ? item.LinkTarget : item.FullPath;
-            return ArchiveHelper.ResolvePasteTargetPath(path, deviceId);
-        }
-
-        return Data.CurrentPath;
-    }
+        => FileActionRules.PasteTarget([.. Data.SelectedFiles], Data.CurrentPath, deviceId);
 
     private static async void PushClipboardImageToFolder(string stagingPath, string targetFolder, LogicalDeviceViewModel device)
     {
@@ -105,19 +79,13 @@ internal static partial class FileActionLogic
         var comparer = caseSensitive ? StringComparer.InvariantCulture : StringComparer.InvariantCultureIgnoreCase;
 
         var existingNames = await Task.Run(()
-            => (IEnumerable<string>?)FileMergeHelper.TryListAndroidDirByName(device.ID, targetFolder, comparer)?.Keys ?? []);
+            => (IEnumerable<string>?)MergeConflicts.TryListDeviceFolder(device.ID, targetFolder, comparer)?.Keys ?? []);
 
-        var fileName = FileHelper.DuplicateFile(existingNames, GetClipboardImageFileName());
+        var fileName = ClipboardImage.FileName(existingNames);
         var file = new FileClass(fileName, FileHelper.ConcatPaths(targetFolder, fileName), FileType.File);
 
         PushClipboardImageFile(file, stagingPath, device);
     }
-
-    /// <summary>
-    /// Same naming convention as Windows' own screenshot tools, e.g. "Screenshot 2025-11-22 223048.png".
-    /// </summary>
-    public static string GetClipboardImageFileName() =>
-        $"{Strings.Resources.S_SCREENSHOT} {DateTime.Now:yyyy-MM-dd HHmmss}.png";
 
     public static void SetPendingClipboardImageTemp(FileClass file) => PendingClipboardImageTemp = file;
 
@@ -131,7 +99,7 @@ internal static partial class FileActionLogic
             && !ReferenceEquals(file, PendingClipboardImageTemp))
             return;
 
-        DeleteClipboardImageStagingFile(PendingClipboardImageStagingPath);
+        ClipboardImage.DeleteStagingFile(PendingClipboardImageStagingPath);
 
         IsPendingClipboardImage = false;
         PendingClipboardImageStagingPath = null;
@@ -153,19 +121,6 @@ internal static partial class FileActionLogic
         PendingClipboardImageThumbnail = null;
         PendingClipboardImageTemp = null;
         return true;
-    }
-
-    private static void DeleteClipboardImageStagingFile(string? path)
-    {
-        if (string.IsNullOrEmpty(path) || !File.Exists(path))
-            return;
-
-        try
-        {
-            File.Delete(path);
-        }
-        catch
-        { }
     }
 
     /// <summary>
@@ -228,50 +183,26 @@ internal static partial class FileActionLogic
     /// </summary>
     private static void PushClipboardImageFile(FileClass file, string stagingPath, LogicalDeviceViewModel device)
     {
-        // Reserved for the whole push so a concurrent details-pane/icon-view thumbnail request can't
-        // pull the still-in-flight target path and win the cache entry over the correct seeded image.
-        var seedReserved = Data.Settings.MaxCustomThumbWeight > 0
-            && ThumbnailService.TryReserveCustomThumbnailSeed(device.SerialNumber, file);
+        stagingPath = ClipboardImage.NameStagingFile(stagingPath, file.FullName);
 
         var source = SyncFile.FromShell(ShellItem.Open(stagingPath));
         var target = new SyncFile(file.FullPath, FileType.File) { Size = source.Size };
 
         var pushOperation = FileSyncOperation.PushFile(source, target, device, App.AppDispatcher);
-        pushOperation.PropertyChanged += (s, e) =>
-        {
-            if (e.PropertyName != nameof(FileOperation.Status))
-                return;
-
-            var op = (FileSyncOperation)s!;
-            if (op.Status is FileOperation.OperationStatus.Waiting or FileOperation.OperationStatus.InProgress)
-                return;
-
-            if (op.Status is FileOperation.OperationStatus.Completed && Data.Settings.MaxCustomThumbWeight > 0)
-                SeedClipboardImageThumbnail(device, file, stagingPath);
-
-            if (seedReserved)
-                ThumbnailService.ReleaseCustomThumbnailSeed(device.SerialNumber, file);
-
-            DeleteClipboardImageStagingFile(stagingPath);
-        };
+        ClipboardImage.FinishWith(pushOperation, device, file, stagingPath, localFile => ThumbnailService.SaveThumbnail(LoadStagedImage(stagingPath), localFile));
 
         Data.FileOpQ.AddOperation(pushOperation);
     }
 
-    private static void SeedClipboardImageThumbnail(LogicalDeviceViewModel device, FileClass file, string stagingPath)
+    private static BitmapImage LoadStagedImage(string stagingPath)
     {
-        try
-        {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.UriSource = new Uri(stagingPath);
-            bitmap.EndInit();
-            bitmap.Freeze();
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.UriSource = new Uri(stagingPath);
+        bitmap.EndInit();
+        bitmap.Freeze();
 
-            ThumbnailService.SeedCustomThumbnail(device, file, bitmap);
-        }
-        catch
-        { }
+        return bitmap;
     }
 }

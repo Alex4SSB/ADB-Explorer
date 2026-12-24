@@ -9,9 +9,9 @@ namespace ADB_Explorer.AvaloniaUI.Views;
 public partial class MainWindow
 {
     /// <summary>The shadow margin plus a few pixels into the frame.</summary>
-    private const double GripThickness = ShadowExtent + 4;
+    private static readonly double GripThickness = FrameExtent + 4;
 
-    private const double CornerGripSize = ShadowExtent + 12;
+    private static readonly double CornerGripSize = FrameExtent + 12;
 
     /// <summary>Thin edges and corners that resize the window; the system frame that would do it is off.</summary>
     private void InitializeResizeGrips()

@@ -104,6 +104,17 @@ public sealed class DebugApp : IDisposable
         return new(process, desktop, pipe, dataFolder) { _desktopName = desktopName };
     }
 
+    /// <summary>The processor time the app used so far.</summary>
+    public TimeSpan ProcessorTime
+    {
+        get
+        {
+            _process.Refresh();
+
+            return _process.TotalProcessorTime;
+        }
+    }
+
     /// <summary>Sends one command and returns its reply line.</summary>
     public string Send(string command)
     {

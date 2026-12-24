@@ -59,10 +59,11 @@ public sealed partial class MainViewModel
     }
 
     // The folder becomes the step after the page first, so leaving the page needn't list the old folder again
-    private void NavigateTo(AdbLocation location)
+    private async void NavigateTo(AdbLocation location)
     {
-        Pane.NavigateTo(location);
-        ShowExplorer();
+        var pane = Pane;
+        if (await pane.NavigateTo(location) && ReferenceEquals(pane, Pane))
+            ShowExplorer();
     }
 
     private sealed class WindowTreeActions(MainViewModel owner) : NavigationTreeActions
@@ -70,6 +71,10 @@ public sealed partial class MainViewModel
         public override bool IsDriveViewVisible => owner.Pane.IsDrivesView;
 
         public override bool ListingInProgress => owner.Pane.IsBusy;
+
+        public override NodeCutState GetCutState(NavigationTreeNode node) => owner.CopyPaste.CutStateOf(node.OwnerDevice, node.Path);
+
+        public override void RenameNode(NavigationTreeNode node, string text) => _ = owner.Pane.RenameTreeNode(node, text);
 
         public override void Navigate(AdbLocation location) => owner.NavigateTo(location);
 
@@ -80,11 +85,6 @@ public sealed partial class MainViewModel
             owner.SelectedDevice = device;
         }
 
-        public override void OpenDeviceInNewTab(LogicalDeviceViewModel device, AdbLocation? location)
-        {
-            owner.ShowExplorer();
-            var tab = owner.Tabs.AddDeviceTab(device);
-            tab.OpenAt(device, location is null ? DrivesLocation : ExplorerPaneViewModel.PathOf(location));
-        }
+        public override void OpenDeviceInNewTab(LogicalDeviceViewModel device, AdbLocation? location) => owner.OpenInNewTab(device, location);
     }
 }

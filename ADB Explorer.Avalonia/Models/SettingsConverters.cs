@@ -13,6 +13,9 @@ public static class SettingsConverters
     /// <summary>A link card, whose button covers the whole card.</summary>
     public static readonly FuncValueConverter<object?, bool> IsLink = new(value => value is LinkSetting);
 
+    /// <summary>A card that opens, whose header covers the whole card.</summary>
+    public static readonly FuncValueConverter<object?, bool> IsExpander = new(value => value is LongDescriptionSetting or MultiLinkSetting);
+
     public static readonly FuncValueConverter<CultureInfo?, bool> IsInvariant = new(culture => Equals(culture, CultureInfo.InvariantCulture));
 
     public static readonly FuncValueConverter<CultureInfo?, bool> IsNotInvariant = new(culture => !Equals(culture, CultureInfo.InvariantCulture));

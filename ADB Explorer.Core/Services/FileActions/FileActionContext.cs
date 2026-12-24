@@ -29,9 +29,6 @@ public class FileActionContext
     public LogicalDeviceViewModel? Device { get; init; }
     public bool HasRoot { get; init; }
 
-    /// <summary>The selection is FUSE-protected Android storage that even root can't modify.</summary>
-    public bool FuseProtectedRoot { get; init; }
-
     public string? ListingPath { get; init; }
 
     /// <summary>Used when there is no device or listing path to check for an archive.</summary>
@@ -41,13 +38,6 @@ public class FileActionContext
     public bool? CanWriteOverride { get; init; }
     public bool SearchOriginCanWrite { get; init; }
     public bool LocationCanWrite { get; init; }
-    public bool CanPasteIntoTar { get; init; }
-
-    /// <summary>The single selected item is a folder, or an archive that can take a paste.</summary>
-    public bool IsSelectedPasteTarget { get; init; }
-
-    /// <summary>The single selected paste target can be written to.</summary>
-    public bool IsSelectedTargetModifiable { get; init; }
 
     public bool CutIsMove { get; init; }
     public bool CutIsCopy { get; init; }
@@ -67,6 +57,19 @@ public class FileActionContext
     public bool HasFileSelection { get; private set; }
     public bool SingleFileSelected { get; private set; }
     public string? DeviceId { get; private set; }
+
+    /// <summary>The selection is FUSE-protected Android storage that even root can't modify.</summary>
+    public bool FuseProtectedRoot { get; private set; }
+
+    /// <summary>The listing is inside a tar the device can change.</summary>
+    public bool CanPasteIntoTar { get; private set; }
+
+    /// <summary>The single selected item is a folder, or an archive that can take a paste.</summary>
+    public bool IsSelectedPasteTarget { get; private set; }
+
+    /// <summary>The single selected paste target can be written to.</summary>
+    public bool IsSelectedTargetModifiable { get; private set; }
+
     public bool IsNotRecovery { get; private set; }
     public bool IsRegularItem { get; private set; }
     public bool IsFollowLinkEnabled { get; private set; }
@@ -88,6 +91,12 @@ public class FileActionContext
 
         DeviceId = Device?.ID;
         IsNotRecovery = Device?.Type is not DeviceType.Recovery;
+
+        FuseProtectedRoot = Selection.Any(f => ShellAccessHelper.IsFuseProtectedAndroidRoot(f.FullPath));
+        CanPasteIntoTar = DeviceId is not null && ArchiveEditing.CanEditInside(ListingPath ?? "", DeviceId);
+        IsSelectedPasteTarget = DeviceId is not null && SelectedItem is not null && ArchiveEditing.IsPasteTarget(SelectedItem, DeviceId);
+        IsSelectedTargetModifiable = IsSelectedPasteTarget
+            && DrivePaths.IsModificationAllowedAt(FileActionRules.PasteTarget(Selection, "", DeviceId!), DeviceId!);
 
         IsRegularItem = !HasFileSelection || HasRoot
             || Selection.AnyAll(item => item.Type is FileType.File or FileType.Folder);

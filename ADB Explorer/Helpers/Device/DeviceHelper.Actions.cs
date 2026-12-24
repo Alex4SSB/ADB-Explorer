@@ -12,7 +12,7 @@ public static partial class DeviceHelper
             Data.DevicesObject.DeviceToOpen = device;
     }
 
-    public static void SideloadDeviceAction(LogicalDeviceViewModel device)
+    public static async void SideloadDeviceAction(LogicalDeviceViewModel device)
     {
         OpenFileDialog dialog = new()
         {
@@ -24,12 +24,14 @@ public static partial class DeviceHelper
         if (dialog.ShowDialog() is not true)
             return;
 
-        var res = AdbService.ExecuteDeviceAdbCommand(device.ID, "sideload", out string stdout, out string stderr, CancellationToken.None, AdbService.EscapeAdbString(dialog.FileName));
-        DialogService.ShowMessage(string.Join('\n', stdout, stderr),
+        var output = "";
+        var done = await Task.Run(() => AdbService.Sideload(device.ID, dialog.FileName, out output));
+
+        DialogService.ShowMessage(output,
                                   Strings.Resources.S_REBOOT_SIDELOAD,
-                                  res == 0 ? DialogService.DialogIcon.Informational
-                                           : DialogService.DialogIcon.Critical,
-                                  error: res == 0 ? null : DialogError.SideloadFailed);
+                                  done ? DialogService.DialogIcon.Informational
+                                       : DialogService.DialogIcon.Critical,
+                                  error: done ? null : DialogError.SideloadFailed);
     }
 
     private static async void RemoveDeviceAction(DeviceViewModel device)

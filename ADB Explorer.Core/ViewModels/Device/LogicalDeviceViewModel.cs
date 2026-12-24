@@ -972,6 +972,9 @@ public partial class LogicalDeviceViewModel : DeviceViewModel
             else
                 drive.SetType(AbstractDrive.DriveType.External);
         }
+
+        // Their names came before their labels were known
+        DisplayNames.Combine(this);
     }
 
     private async Task<bool> UpdateExtensionDrivesAsync(IEnumerable<DriveSnapshot> snapshots)

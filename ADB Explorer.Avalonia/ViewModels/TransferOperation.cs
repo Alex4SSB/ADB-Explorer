@@ -49,6 +49,9 @@ public sealed partial class TransferOperation : FileOperationBase
     /// <summary>The device folder the items are really pushed to, when it isn't the target shown (an archive's staging folder).</summary>
     public string? TransferTarget { get; init; }
 
+    /// <inheritdoc cref="SyncTransfer.Displaced"/>
+    public IReadOnlyList<string> Displaced { get; init; } = [];
+
     /// <summary>Runs off the UI thread once every item was transferred; throwing fails the operation.</summary>
     public Action<CancellationToken>? AfterTransfer { get; init; }
 
@@ -171,7 +174,12 @@ public sealed partial class TransferOperation : FileOperationBase
             {
                 _source = _createSource!(token);
                 var direction = OperationName is OperationType.Pull ? SyncDirection.Pull : SyncDirection.Push;
-                var transfer = new SyncTransfer(direction, Device, _source, TransferTarget ?? TargetPath.FullPath);
+                var transfer = new SyncTransfer(direction, Device, _source, TransferTarget ?? TargetPath.FullPath)
+                {
+                    TargetDevice = TargetDevice,
+                    RelativeTargets = SyncTransfer.BatchTargets(_source, item => item.FullName),
+                    Displaced = Displaced,
+                };
                 transfer.ProgressChanged += (_, _) => PlatformServices.Dispatcher.Post(() => Update(transfer));
 
                 result = await transfer.RunAsync(token);

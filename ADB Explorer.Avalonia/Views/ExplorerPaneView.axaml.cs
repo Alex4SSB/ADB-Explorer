@@ -39,6 +39,15 @@ public partial class ExplorerPaneView : UserControl
         FileList.AddHandler(PointerReleasedEvent, OnFileListPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerPressedEvent, (_, _) => FocusThisPane(), RoutingStrategies.Tunnel, handledEventsToo: true);
         InitializeMiddleClick();
+        FileList.AddHandler(TextInputEvent, OnFileListTextInput, RoutingStrategies.Bubble);
+        FileListHost.SizeChanged += (_, e) => ApplyContentLayout(e.NewSize.Width);
+
+        // As the Windows app: a press beside the drive cards drops their selection
+        DriveScroll.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (ItemUnder(e.Source) is null)
+                DriveList.SelectedItem = null;
+        }, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, (_, _) => FocusThisPane(), RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
@@ -60,6 +69,7 @@ public partial class ExplorerPaneView : UserControl
         if (_pane is not null)
         {
             _pane.PropertyChanged -= OnPanePropertyChangedForViews;
+            _pane.SelectionSet -= OnSelectionSet;
             _pane.RenameStarted -= OnRenameStarted;
             _pane.RenameRequested -= OnRenameRequested;
         }
@@ -69,41 +79,55 @@ public partial class ExplorerPaneView : UserControl
             return;
 
         _pane.PropertyChanged += OnPanePropertyChangedForViews;
+        _pane.SelectionSet += OnSelectionSet;
         _pane.RenameStarted += OnRenameStarted;
         _pane.RenameRequested += OnRenameRequested;
         ApplyView();
         BindListKeys(_pane);
 
         // The list's items change with the pane; its old selection must not leave the new pane's
-        var pane = _pane;
         _switchingPane = true;
-        Dispatcher.UIThread.Post(() =>
+        Dispatcher.UIThread.Post(() => ShowSelection(scrollTo: false));
+    }
+
+    private void OnSelectionSet(bool scrollTo) => ShowSelection(scrollTo);
+
+    /// <summary>Selects in the list what the pane has selected.</summary>
+    private void ShowSelection(bool scrollTo)
+    {
+        _switchingPane = true;
+
+        try
         {
             FileList.UnselectAll();
-            foreach (var item in pane.SelectedItems)
+            foreach (var item in Pane?.SelectedItems.ToList() ?? [])
             {
                 FileList.SelectedItems?.Add(item);
             }
-
+        }
+        finally
+        {
             _switchingPane = false;
-        });
+        }
+
+        _anchorIndex = FileList.SelectedIndex;
+        if (scrollTo)
+            ScrollToSelection();
     }
 
-    /// <summary>The list's shortcuts act on this pane, and stay out of text boxes and dialogs.</summary>
+    private void ScrollToSelection() => Dispatcher.UIThread.Post(() =>
+    {
+        if (FileList.SelectedItem is { } item)
+            FileList.ScrollIntoView(item);
+    }, DispatcherPriority.Loaded);
+
+    /// <summary>The list's own shortcuts, which act on this pane and stay out of text boxes and dialogs; the rest are the window's.</summary>
     private void BindListKeys(ExplorerPaneViewModel pane)
     {
         (string Gesture, ICommand Command)[] keys =
         [
             ("Delete", pane.DeleteCommand),
-            ("Ctrl+C", pane.CopyCommand),
-            ("Ctrl+X", pane.CutCommand),
-            ("Ctrl+V", pane.PasteCommand),
-            ("Ctrl+Shift+C", pane.CopyItemPathCommand),
-            ("Ctrl+Shift+L", pane.CopyLinkCommand),
-            ("Ctrl+L", pane.PasteLinkCommand),
-            ("Shift+Enter", pane.FollowLinkCommand),
-            ("Shift+F10", pane.InstallPackagesCommand),
-            ("Ctrl+O", pane.SearchApkOnWebCommand),
+            ("Shift+Delete", pane.DeletePermanentlyCommand),
         ];
 
         FileList.KeyBindings.Clear();
@@ -164,6 +188,11 @@ public partial class ExplorerPaneView : UserControl
 
     private void OnColumnThumbDragDelta(object? sender, Avalonia.Input.VectorEventArgs e)
     {
+        if (sender == OriginalLocationColumnThumb)
+            ViewModel?.Columns.ResizeOriginalLocation(e.Vector.X);
+        else if (sender == DateDeletedColumnThumb)
+            ViewModel?.Columns.ResizeDateDeleted(e.Vector.X);
+
         SortColumn? column = null;
         if (sender == NameColumnThumb)
             column = SortColumn.Name;
@@ -198,33 +227,131 @@ public partial class ExplorerPaneView : UserControl
 
     private void OnFileListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || Pane is not { } pane || e.Source is TextBox || e.KeyModifiers != KeyModifiers.None)
+        if (e.Handled || e.Source is TextBox)
             return;
 
         // Backspace goes back from the window's keys, as the Windows app's, with or without a selection
-        if (e.Key == Key.Enter)
+        e.Handled = HandleListKey(e.Key, e.KeyModifiers);
+    }
+
+    /// <summary>As the Windows app's list keys: Enter opens the only selected item, Escape selects none, Ctrl+A all or none.</summary>
+    private bool HandleListKey(Key key, KeyModifiers modifiers)
+    {
+        if (Pane is not { IsDrivesView: false } pane)
+            return false;
+
+        switch (key)
         {
-            pane.Open(FileList.SelectedItem as FileItem);
-            e.Handled = true;
+            case Key.A when modifiers is KeyModifiers.Control:
+                ChangeSelection(FileList.Selection.Count > 0 && FileList.Selection.Count == pane.Items.Count ? SelectionChange.None : SelectionChange.All);
+                return true;
+
+            case Key.Escape when modifiers is KeyModifiers.None && pane.Items.Count > 0:
+                if (!_bandActive)
+                    FileList.UnselectAll();
+
+                return true;
+
+            case Key.Enter when modifiers is KeyModifiers.None && FileList.Selection.Count > 0:
+                if (FileList.Selection.Count == 1)
+                    pane.Open(FileList.SelectedItem as FileItem);
+
+                return true;
+
+            default:
+                return false;
         }
+    }
+
+    /// <summary>
+    /// A key pressed while nothing that uses it has focus, e.g. right after a folder opened or a toolbar button was
+    /// clicked: the Windows app's list takes it anyway.
+    /// </summary>
+    internal bool HandleUnfocusedKey(Key key, KeyModifiers modifiers)
+    {
+        if (Pane is not { } pane)
+            return false;
+
+        if (key is Key.Delete && modifiers is KeyModifiers.None or KeyModifiers.Shift)
+        {
+            var command = modifiers is KeyModifiers.Shift ? pane.DeletePermanentlyCommand : pane.DeleteCommand;
+            if (command.CanExecute(null))
+                command.Execute(null);
+
+            return true;
+        }
+
+        if (HandleListKey(key, modifiers))
+            return true;
+
+        if (key is Key.F2 && modifiers is KeyModifiers.None && pane.RenameCommand.CanExecute(null))
+        {
+            pane.RenameCommand.Execute(null);
+            return true;
+        }
+
+        if (modifiers is not KeyModifiers.None || key is not (Key.Up or Key.Down or Key.Left or Key.Right or Key.Home or Key.End or Key.Enter))
+            return false;
+
+        if (pane.IsDrivesView)
+            return HandleDriveKey(key);
+
+        if (key is Key.Enter || pane.Items.Count == 0)
+            return false;
+
+        if (key is Key.End)
+            SelectOnly(pane.Items.Count - 1);
+        else if (key is Key.Home || FileList.SelectedIndex < 0)
+            SelectOnly(0);
+
+        FileList.ScrollIntoView(FileList.SelectedIndex);
+        FocusList();
+
+        return true;
+    }
+
+    /// <summary>Typing the start of a name selects the next item it fits.</summary>
+    private void OnFileListTextInput(object? sender, TextInputEventArgs e)
+    {
+        if (!e.Handled && e.Source is not TextBox)
+            e.Handled = SelectByText(e.Text);
+    }
+
+    internal bool SelectByText(string? text)
+    {
+        if (Pane is not { IsDrivesView: false } pane)
+            return false;
+
+        var index = Helpers.TypeToSelect.Find([.. pane.Items.Select(item => item.DisplayName)], text, FileList.Selection.Count, FileList.SelectedIndex);
+        if (index < 0)
+            return false;
+
+        SelectOnly(index);
+        FileList.ScrollIntoView(index);
+        Dispatcher.UIThread.Post(FocusList, DispatcherPriority.Loaded);
+
+        return true;
     }
 
     private void OnDriveListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Pane is not { } pane || e.KeyModifiers != KeyModifiers.None)
-            return;
+        if (e.KeyModifiers is KeyModifiers.None)
+            e.Handled = HandleDriveKey(e.Key);
+    }
 
-        if (e.Key == Key.Enter)
+    private bool HandleDriveKey(Key key)
+    {
+        if (key is Key.Enter)
         {
-            if (DriveList.SelectedItem is DriveViewModel drive)
-                pane.OpenDrive(drive);
-
-            e.Handled = true;
-            return;
+            Pane?.OpenDrive(DriveList.SelectedItem as DriveViewModel);
+            return true;
         }
 
-        if (e.Key is Key.Up or Key.Down or Key.Left or Key.Right)
-            e.Handled = MoveDriveSelection(e.Key);
+        // Escape keeps the selection, as in the Windows app
+        if (key is Key.Escape)
+            return true;
+
+        return key is Key.Up or Key.Down or Key.Left or Key.Right && MoveDriveSelection(key);
     }
 
     /// <summary>Arrows move to the nearest card that way, as the icon view's do.</summary>
@@ -236,8 +363,9 @@ public partial class ExplorerPaneView : UserControl
 
         if (DriveList.ContainerFromIndex(DriveList.SelectedIndex) is not ListBoxItem current)
         {
-            DriveList.SelectedIndex = 0;
-            cards[0].Focus();
+            // The first card, or the last going backwards
+            DriveList.SelectedIndex = key is Key.Left or Key.Up ? DriveList.ItemCount - 1 : 0;
+            DriveList.ContainerFromIndex(DriveList.SelectedIndex)?.Focus();
             return true;
         }
 

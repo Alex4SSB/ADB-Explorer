@@ -6,12 +6,13 @@ public static partial class ShellFileOperation
 {
     /// <summary>
     /// Extracts archive selections to <paramref name="targetPath"/> (device paste from archive clipboard).
-    /// Caller must have already resolved name conflicts (merge/replace/skip); existing targets are replaced.
+    /// Caller must have already resolved name conflicts (<paramref name="answers"/>); folders are merged into existing ones.
     /// </summary>
     public static void ExtractItems(LogicalDeviceViewModel device,
                                     IEnumerable<FileClass> items,
                                     string targetPath,
-                                    Dispatcher dispatcher)
+                                    Dispatcher dispatcher,
+                                    MergeConflicts.MergeAnswers answers)
     {
         items = [.. items];
         List<FileExtractOperation> fileops = [];
@@ -22,7 +23,12 @@ public static partial class ShellFileOperation
                 continue;
 
             SyncFile target = new(FileHelper.ConcatPaths(targetPath, item.FullName), item.Type);
-            fileops.Add(new(item, target, device, dispatcher));
+            fileops.Add(new(item, target, device, dispatcher)
+            {
+                ReplacesTarget = answers.IsReplaced(item.FullPath, item.FullName),
+                SkippedInside = answers.SkippedInside(item.FullPath, item.FullName),
+                IsShared = answers.IsShared(item.FullPath),
+            });
         }
 
         if (fileops.Count == 0)
@@ -43,13 +49,14 @@ public static partial class ShellFileOperation
         IEnumerable<FileClass> items,
         string archiveTargetComposite,
         Dispatcher dispatcher,
-        DragDropEffects cutType = DragDropEffects.Copy)
+        DragDropEffects cutType = DragDropEffects.Copy,
+        MergeConflicts.MergeAnswers? answers = null)
     {
         List<FileClass> list = [.. items];
         if (list.Count == 0)
             return null;
 
-        var op = FileArchiveModifyOperation.FromDevicePaste(list, archiveTargetComposite, device, dispatcher, cutType);
+        var op = FileArchiveModifyOperation.FromDevicePaste(list, archiveTargetComposite, device, dispatcher, cutType, answers);
         dispatcher.Invoke(() =>
         {
             op.WhenCompleted(() => OnArchiveModifyCompleted(op));
@@ -66,13 +73,14 @@ public static partial class ShellFileOperation
         LogicalDeviceViewModel device,
         IEnumerable<ShellItem> items,
         string archiveTargetComposite,
-        Dispatcher dispatcher)
+        Dispatcher dispatcher,
+        MergeConflicts.MergeAnswers answers)
     {
         List<ShellItem> list = [.. items];
         if (list.Count == 0)
             return;
 
-        var op = FileArchiveModifyOperation.FromWindowsPush(list, archiveTargetComposite, device, dispatcher);
+        var op = FileArchiveModifyOperation.FromWindowsPush(list, archiveTargetComposite, device, dispatcher, answers);
         dispatcher.Invoke(() =>
         {
             op.WhenCompleted(() => OnArchiveModifyCompleted(op));
@@ -102,6 +110,7 @@ public static partial class ShellFileOperation
         {
             FileClass newFile = new(op.FilePath);
             newFile.UpdatePath(op.TargetPath.FullPath);
+            instance.FileList.DirList!.FileList.RemoveAll(f => f.FullPath == newFile.FullPath);
             instance.FileList.DirList!.FileList.Add(newFile);
 
             if (isFocused && Data.FileOpQ.TotalCount == 1)

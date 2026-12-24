@@ -160,9 +160,7 @@ public partial class FileViewModelBase : ObservableObject
             ? text
             : text + _file.Extension;
 
-        var comparison = restrictions.CaseInsensitiveNames
-            ? StringComparison.InvariantCultureIgnoreCase
-            : StringComparison.InvariantCulture;
+        var comparison = RenameCheck.Comparison(restrictions);
 
         if (Data.FileActions.IsSearchMode)
         {
@@ -232,7 +230,6 @@ public partial class FileViewModelBase : ObservableObject
         }
 
         var deviceId = device.ID;
-        var parentPath = FileHelper.GetParentPath(file.FullPath);
         var originalFullPath = file.FullPath;
 
         _uniqueCheckCts = new CancellationTokenSource();
@@ -243,17 +240,11 @@ public partial class FileViewModelBase : ObservableObject
             bool isUnique;
             try
             {
-                isUnique = !AdbService.ListDirectoryEntries(deviceId, parentPath, token)
-                    .Any(entry => entry.FullPath != originalFullPath && entry.FullName.Equals(candidateFullName, comparison));
+                isUnique = RenameCheck.IsUniqueOnDevice(deviceId, originalFullPath, candidateFullName, comparison, token);
             }
             catch (OperationCanceledException)
             {
                 return;
-            }
-            catch
-            {
-                // Device / listing error: don't block the rename on an inconclusive check.
-                isUnique = true;
             }
 
             App.SafeBeginInvoke(() =>

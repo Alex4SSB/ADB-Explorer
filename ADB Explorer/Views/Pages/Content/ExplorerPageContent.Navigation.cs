@@ -75,7 +75,7 @@ public partial class ExplorerPageContent
 
             case nameof(DirectoryLister.InProgress):
                 {
-                    // The empty folder notice delays itself (IsEmptyFolderNoticeAllowed), nothing else waits
+                    // The last items are added before this turns false, so the empty folder notice can follow it as is
                     Instance.FileList.Actions.ListingInProgress = Instance.FileList.DirList.InProgress;
                     FileActionLogic.UpdateFileActions();
 
@@ -94,6 +94,10 @@ public partial class ExplorerPageContent
                 {
                     ViewModel.NotifyDirectoryLinksResolved();
                     NavigationBox.RefreshCurrentFolderDropDown();
+
+                    // A selected item may have just turned out to be a link
+                    if (ExplorerList.ActiveSelectedItems.Count > 0)
+                        FileActionLogic.UpdateFileActions();
 
                     if (Instance.FileList.DirList.FileList.Count > 0)
                     {

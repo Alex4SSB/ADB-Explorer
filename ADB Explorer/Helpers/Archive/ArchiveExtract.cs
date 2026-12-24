@@ -93,7 +93,10 @@ public static partial class ArchiveExtract
         bool isDirectory,
         string destinationPath,
         CancellationToken cancellationToken = default,
-        Action<string>? onVerbose = null)
+        Action<string>? onVerbose = null,
+        bool replace = true,
+        IReadOnlyCollection<string>? skipped = null,
+        bool isShared = false)
     {
         internalPath = ArchivePath.NormalizeInternal(internalPath);
         if (string.IsNullOrEmpty(internalPath))
@@ -114,26 +117,9 @@ public static partial class ArchiveExtract
 
             var extractedPath = FileHelper.ConcatPaths(contentRoot, internalPath);
 
-            // Replace existing destination if present (caller already ran conflict UI when pasting).
-            AdbService.ExecuteDeviceAdbShellCommand(
-                deviceId,
-                "rm",
-                out _,
-                out _,
-                cancellationToken,
-                "-rf",
-                AdbService.EscapeAdbShellString(destinationPath));
-
-            var moveResult = AdbService.ExecuteDeviceAdbShellCommand(
-                deviceId,
-                "mv",
-                out var stdout,
-                out var stderr,
-                cancellationToken,
-                AdbService.EscapeAdbShellString(extractedPath),
-                AdbService.EscapeAdbShellString(destinationPath));
-
-            AdbService.ThrowIfFailed(moveResult, stdout, stderr);
+            // Folders merge into the ones there (the caller already ran conflict UI when pasting)
+            if (!DeviceFileCommands.Place(deviceId, extractedPath, destinationPath, isMove: true, out var error, replace, skipped, isShared))
+                throw new IOException(error.Trim());
 
             RemoveDeviceTree(deviceId, contentRoot);
         }

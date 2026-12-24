@@ -185,6 +185,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
                 MaxThreads = MaxThreads.Value,
                 AutoRetries = _autoRetries,
                 UseSyncV2 = _useSyncV2,
+                Displaced = Displaced,
                 MapPulledRelativePath = FileHelper.WindowsTargetRelativePath,
                 Mtp = () => MtpConnections.Refresh(Device),
                 MakeDeviceFolders = paths => ShellFileOperation.MakeDirs(Device, paths),

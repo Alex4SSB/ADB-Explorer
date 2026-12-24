@@ -244,6 +244,16 @@
                 </StackPanel>
             </StackPanel>
 
+            <!--  What to do on the phone when adb can't use it yet  -->
+            <TextBlock
+                MaxWidth="320"
+                Margin="0,8,0,0"
+                HorizontalAlignment="Left"
+                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                IsVisible="{Binding Status, Converter={x:Static m:DeviceCardConverters.HasHint}}"
+                Text="{Binding Status, Converter={x:Static m:DeviceCardConverters.Hint}}"
+                TextWrapping="Wrap" />
+
             </StackPanel>
             </Border>
 

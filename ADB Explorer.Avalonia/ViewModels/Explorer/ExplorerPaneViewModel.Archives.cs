@@ -11,54 +11,55 @@ namespace ADB_Explorer.AvaloniaUI.ViewModels;
 public sealed partial class ExplorerPaneViewModel
 {
     /// <summary>The single selected archive that can be browsed, outside an archive and the special drives.</summary>
-    internal FileItem? SelectedArchive
-    {
-        get
-        {
-            if (ActionDevice is not { } device || IsAppDrive || IsRecycleBin || ActionItems.ToList() is not [{ Kind: FileKind.File } item])
-                return null;
+    private FileItem? SelectedArchive
+        => _actionContext is { } context && FileActionRules.SelectedArchive(context) is not null && ActionItems is [var item] ? item : null;
 
-            var insideArchive = ArchivePath.IsArchivePath(ActionFolder, device.ID);
+    private bool CanCopyContents() => Actions.IsCopyContentsEnabled;
 
-            return ArchiveFormats.CanNavigateIntoArchive(item.FullPath, item.Name, device.ID, insideArchive) ? item : null;
-        }
-    }
+    private bool CanExtractHere() => Actions.IsExtractHereEnabled;
 
     /// <summary>Puts the archive's top-level members on the clipboard, to paste as an extraction.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanCopyContents))]
     private async Task CopyArchiveContents()
     {
         if (SelectedArchive is not { } archive || ActionDevice is not { } device)
             return;
 
-        var members = await ListArchiveRoot(device, archive);
+        var members = await ListArchiveRoot(device, archive.FullPath);
         if (members.Count > 0)
             SetClipboard(members, ClipboardEffect.Copy);
     }
 
-    /// <summary>Extracts the archive's top-level members into the folder it's in.</summary>
-    [RelayCommand]
+    /// <summary>Extracts the top-level members of the selected archive into its folder, or of a copied one into the selected or open folder.</summary>
+    [RelayCommand(CanExecute = nameof(CanExtractHere))]
     private async Task ExtractArchiveHere()
     {
-        if (SelectedArchive is not { } archive || ActionDevice is not { } device)
+        if (ActionDevice is not { } device || !CanExtractHere())
             return;
 
         var folder = ActionFolder;
-        if (DrivePaths.GetRestrictions(folder, device).ReadOnly)
+        var listing = ActionListing;
+        var archive = SelectedArchive?.FullPath;
+        if (archive is null)
+        {
+            archive = FileActionRules.CopiedArchive(CopyPaste, device);
+            (folder, listing) = PasteTarget(device);
+        }
+
+        if (archive is null)
             return;
 
-        var listing = ActionListing;
         var members = await ListArchiveRoot(device, archive);
         if (members.Count > 0)
             await TransferOnDevice(device, members, folder, isCut: false, listing);
     }
 
-    private async Task<IReadOnlyList<FileItem>> ListArchiveRoot(LogicalDeviceViewModel device, FileItem archive)
+    private async Task<IReadOnlyList<FileItem>> ListArchiveRoot(LogicalDeviceViewModel device, string archive)
     {
         try
         {
-            return await Task.Run(() => ArchiveListing.ListEntries(device.ID, archive.FullPath, "", CoreData.GetDeviceToken())
-                .Select(FileItem.From)
+            return await Task.Run(() => ArchiveListing.ListEntries(device.ID, archive, "", CoreData.GetDeviceToken())
+                .Select(stat => FileItem.From(new FileClassBase(stat)))
                 .ToList());
         }
         catch (Exception e)
@@ -73,7 +74,7 @@ public sealed partial class ExplorerPaneViewModel
 
     /// <summary>Whether the open folder can take a new tar archive: writable, not an archive, and the device has tar.</summary>
     internal bool CanCompress
-        => _scope is null && Actions.NewEnabled && !Actions.IsArchive && ActionDevice is { } device && ShellCommands.TarExists(device.ID);
+        => Actions.IsCompressToEnabled;
 
     /// <summary>The tar formats an archive can be made in, each with its compression, when the device's tar supports them.</summary>
     private static readonly (string Extension, TarCompression Compression)[] TarFormats =
@@ -102,6 +103,8 @@ public sealed partial class ExplorerPaneViewModel
         if (!CanCompress)
             return;
 
+        DropOwnClipboard();
+
         List<string> sources = withSelection ? [.. ActionItems.Select(i => i.FullPath)] : [];
         var baseName = Strings.Resources.S_NEW_ARCHIVE;
         if (withSelection && ActionItems.FirstOrDefault() is { } first)
@@ -117,11 +120,7 @@ public sealed partial class ExplorerPaneViewModel
 
         var item = new FileItem(name, ChildPath(CurrentPath, name), FileKind.File, AbstractFile.FileType.File, null, null) { IsTemp = true };
         _pendingCompress = (item, sources);
-
-        _listing.Insert(0, item);
-        Items.Insert(0, item);
-        Prompts?.SelectOnly(item);
-        StartRename(item);
+        AddNewRow(item);
     }
 
     /// <summary>The items a new archive row holds, once; null for any other row.</summary>
@@ -137,27 +136,26 @@ public sealed partial class ExplorerPaneViewModel
 
     /// <summary>
     /// Pastes into a folder inside a tar: the tar is extracted once, the items are copied, moved or extracted
-    /// into it, and it's repacked. Copies get a new name when theirs is taken; a move asks before replacing.
+    /// into it, and it's repacked. Folders merge, and taken files are asked about.
     /// </summary>
-    private async Task<bool> TransferIntoArchive(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, string archive, string inside, bool isCut, Dictionary<string, FolderEntry> existing)
+    private async Task<bool> TransferIntoArchive(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, string archive, string inside, bool isCut, Dictionary<string, MergeConflicts.DestEntry> existing)
     {
         var folder = ArchivePath.Join(archive, inside);
-        var taken = existing.Keys.ToHashSet(StringComparer.Ordinal);
-        if (await ResolveMoveConflicts(items, folder, isCut, existing) is not { } resolved)
+        var taken = existing.Keys.ToHashSet(existing.Comparer);
+        if (await ResolveDeviceConflicts(device, items, folder, existing) is not { } merge)
             return false;
 
-        items = resolved.Kept;
-        var replaced = resolved.Replaced;
+        items = merge.Items;
+        var answers = merge.Answers;
 
-        List<(FileItem Item, string Name)> placed = [];
+        List<(FileItem Item, string Name, bool IsInPlace)> placed = [];
         foreach (var item in items)
         {
-            if (isCut && ParentPath(item.FullPath) == folder.TrimEnd('/'))
+            var isInPlace = IsIn(item, folder);
+            if (isCut && isInPlace)
                 continue;
 
-            var name = isCut || !taken.Contains(item.Name) ? item.Name : PathHelper.DuplicateFile(taken, item.Name, asCopy: true);
-            taken.Add(name);
-            placed.Add((item, name));
+            placed.Add((item, PathHelper.PlacedName(item.Name, isInPlace, taken), isInPlace));
         }
 
         if (placed.Count == 0)
@@ -169,14 +167,14 @@ public sealed partial class ExplorerPaneViewModel
         return await RunDeviceOperation(device, type, action, [.. placed.Select(p => p.Item)], folder, token =>
         {
             List<string> errors = [];
+            HashSet<string> failed = [];
             ArchiveEditing.AddTarMembers(device.ID, archive, inside, dest =>
             {
                 var root = inside.Length == 0 ? dest : dest[..^(inside.Length + 1)];
-                foreach (var (item, name) in placed)
+                foreach (var (item, name, isInPlace) in placed)
                 {
                     var target = ChildPath(dest, name);
-                    if (replaced.Contains(name))
-                        ArchiveStaging.RemoveDeviceTree(device.ID, target);
+                    var (replace, skipped) = AnswersFor(answers, item, isInPlace);
 
                     string error;
                     bool done;
@@ -185,33 +183,33 @@ public sealed partial class ExplorerPaneViewModel
                         // A member of this tar is already in the extracted tree
                         if (source == archive)
                         {
-                            var from = ChildPath(root, member);
-                            done = isCut
-                                ? DeviceFileCommands.Move(device.ID, from, target, out error)
-                                : DeviceFileCommands.Copy(device.ID, from, target, item.IsFolderLike, out error);
+                            done = DeviceFileCommands.Place(device.ID, ChildPath(root, member), target, isCut, out error, replace, skipped);
                         }
                         else
                         {
-                            done = TryExtract(device, item, target, out error) is true;
+                            done = TryExtract(device, item, target, replace, skipped, out error) is true;
                         }
-                    }
-                    else if (isCut)
-                    {
-                        done = DeviceFileCommands.Move(device.ID, item.FullPath, target, out error);
                     }
                     else
                     {
-                        done = DeviceFileCommands.Copy(device.ID, item.FullPath, target, item.IsFolderLike, out error);
+                        done = DeviceFileCommands.Place(device.ID, item.FullPath, target, isCut, out error, replace, skipped);
                     }
 
                     if (!done)
+                    {
                         errors.Add($"{item.Name}: {error.Trim()}");
+                        failed.Add(item.FullPath);
+                    }
                 }
             }, token);
 
             // Members moved out of another archive leave it after it's written
             if (isCut)
-                DeleteExtracted(device, [.. placed.Select(p => p.Item).Where(i => !ArchivePath.GetArchivePath(i.FullPath, device.ID).Equals(archive, StringComparison.Ordinal))], errors);
+            {
+                DeleteExtracted(device, [.. placed.Select(p => p.Item).Where(i => !failed.Contains(i.FullPath)
+                    && answers.SkippedInside(i.FullPath, i.Name).Length == 0
+                    && !ArchivePath.GetArchivePath(i.FullPath, device.ID).Equals(archive, StringComparison.Ordinal))], errors);
+            }
 
             if (errors.Count > 0)
                 throw new Exception(string.Join("; ", errors));
@@ -226,21 +224,42 @@ public sealed partial class ExplorerPaneViewModel
     /// The folder shown reloads when it ends, with a failure in the status bar.
     /// </summary>
     /// <returns>Whether it completed.</returns>
-    private Task<bool> RunDeviceOperation(LogicalDeviceViewModel device, FileOperationBase.OperationType type, string action, IReadOnlyList<FileItem> items, string target, Action<CancellationToken> work)
+    private Task<bool> RunDeviceOperation(LogicalDeviceViewModel device, FileOperationBase.OperationType type, string action, IReadOnlyList<FileItem> items, string target, Action<CancellationToken> work, string? select = null)
     {
         var path = CurrentPath;
-        var source = items.Count > 0 ? ParentPath(items[0].FullPath) ?? path : path;
+        var source = items.Count > 0 ? CommonFolder(items.Select(i => i.FullPath), device) : path;
         var title = Title(action, items.Count, items.FirstOrDefault()?.Name ?? "");
         TaskCompletionSource<bool> finished = new();
+
+        // Installing leaves the items, and the paths of apps aren't files
+        var mayRemove = type is FileOperationBase.OperationType.Move or FileOperationBase.OperationType.Extract
+            or FileOperationBase.OperationType.Recycle or FileOperationBase.OperationType.Delete;
 
         TransferOperation operation = new(type, device, title, source, target, work);
         operation.WhenFinished(status =>
         {
+            string? error = null;
             if (status is not FileOperationBase.OperationStatus.Completed)
-                _pendingError = operation.Error ?? operation.StatusName;
+                error = operation.Error ?? operation.StatusName;
 
-            if (CurrentPath == path)
-                ShowLocation(path);
+            ReloadAfterChange(path, error, select);
+            _host.ReloadFolder(device, target, except: this);
+            if (mayRemove)
+            {
+                foreach (var folder in FoldersOf(items.Select(i => i.FullPath), device).Where(folder => folder != target))
+                {
+                    _host.ReloadFolder(device, folder, except: this);
+                }
+
+                _ = RemoveGone(device, items.Where(i => i.Package is null).Select(i => i.FullPath));
+            }
+
+            // What a failed operation did place shows too
+            if (type is FileOperationBase.OperationType.Move or FileOperationBase.OperationType.Copy or FileOperationBase.OperationType.Extract
+                && items.Any(i => i.IsFolderLike))
+            {
+                _host.Tree.ReloadFolder(device.ID, target);
+            }
 
             finished.TrySetResult(status is FileOperationBase.OperationStatus.Completed);
         });
@@ -250,11 +269,55 @@ public sealed partial class ExplorerPaneViewModel
         return finished.Task;
     }
 
-    /// <summary>Removes moved archive members from their archives, except those that failed.</summary>
+    /// <summary>Lists the open folder again after a change in it; search results stay as they are.</summary>
+    /// <param name="path">The folder that was open when the change began.</param>
+    /// <param name="select">An item to select, when nothing failed.</param>
+    private void ReloadAfterChange(string path, string? error, string? select)
+    {
+        if (IsSearchMode)
+        {
+            if (error is not null)
+                Status = error;
+
+            return;
+        }
+
+        if (error is not null)
+            _pendingError = error;
+
+        if (CurrentPath != path)
+            return;
+
+        if (error is null)
+            _selectAfterListing = select;
+
+        ShowLocation(path);
+    }
+
+    private static IEnumerable<string> FoldersOf(IEnumerable<string> paths, LogicalDeviceViewModel device)
+        => paths.Select(path => PathHelper.GetParentPath(path, device.ID)).Distinct(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Takes what a move or delete really removed out of the tree and of open search results: a folder with a skipped file,
+    /// or an item that failed, is still there.
+    /// </summary>
+    private async Task RemoveGone(LogicalDeviceViewModel device, IEnumerable<string> paths)
+    {
+        List<string> checkedPaths = [.. paths];
+        var gone = await Task.Run(() => DeviceFileCommands.FindGone(device.ID, checkedPaths));
+        foreach (var path in gone)
+        {
+            _host.Tree.RemoveDeletedFolder(device.ID, path);
+        }
+
+        if (gone.Count > 0)
+            _host.RemoveFromSearches(device, gone);
+    }
+
+    /// <summary>Removes moved archive members from their archives.</summary>
     private static void DeleteExtracted(LogicalDeviceViewModel device, IReadOnlyList<FileItem> items, List<string> errors)
     {
         var byArchive = items
-            .Where(i => !errors.Any(e => e.StartsWith(i.Name + ":", StringComparison.Ordinal)))
             .Select(i => (Item: i, Ok: ArchivePath.TryParse(i.FullPath, out var a, out var m, device.ID), Archive: a, Member: m))
             .Where(x => x.Ok && x.Member.Length > 0)
             .GroupBy(x => x.Archive);

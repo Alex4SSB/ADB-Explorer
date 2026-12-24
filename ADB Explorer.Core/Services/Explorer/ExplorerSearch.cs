@@ -60,6 +60,14 @@ public static class ExplorerSearch
             && !DrivePaths.GetRestrictions(ArchivePath.GetArchivePath(path, device.ID), device).ReadOnly;
     }
 
+    /// <summary>Refresh's name while a search runs, which it stops: the folder searched, or the query without one.</summary>
+    public static string StopDescription(string? origin, string? query, string? deviceId)
+    {
+        var target = string.IsNullOrEmpty(origin) ? query ?? "" : DisplayNames.Of(origin, deviceId);
+
+        return string.Format(Strings.Resources.S_MENU_STOP_LOADING, target);
+    }
+
     /// <summary>Ends a search; returns the folder it started from, to go back to.</summary>
     public static string? End(FileListBase files)
     {

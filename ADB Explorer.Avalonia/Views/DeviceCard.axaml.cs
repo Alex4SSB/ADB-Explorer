@@ -47,7 +47,7 @@ public partial class DeviceCard : UserControl
             return;
         }
 
-        FileContextMenu.FillDevice(_contextMenu, device, () => viewModel.OpenDevice(device));
+        FileContextMenu.FillDevice(_contextMenu, device, viewModel);
     }
 
     private void OnNameBoxKeyDown(object? sender, KeyEventArgs e)

@@ -20,7 +20,7 @@ public partial class ConflictResolutionPanel
     public string SkipText => Strings.Plurals.SkipFiles(ConflictCount);
     public string DecideText => Strings.Plurals.DecideForEachFile(ConflictCount);
 
-    public FileMergeHelper.ConflictResolution? Choice { get; private set; }
+    public MergeConflicts.ConflictResolution? Choice { get; private set; }
 
     private ContentDialog? _host;
 
@@ -31,21 +31,15 @@ public partial class ConflictResolutionPanel
 
     public void Attach(ContentDialog host) => _host = host;
 
-    private void Replace_Click(object sender, RoutedEventArgs e)
+    internal void Pick(MergeConflicts.ConflictResolution choice)
     {
-        Choice = FileMergeHelper.ConflictResolution.Replace;
+        Choice = choice;
         _host?.Hide(ContentDialogResult.Primary);
     }
 
-    private void Skip_Click(object sender, RoutedEventArgs e)
-    {
-        Choice = FileMergeHelper.ConflictResolution.SkipConflicts;
-        _host?.Hide(ContentDialogResult.Primary);
-    }
+    private void Replace_Click(object sender, RoutedEventArgs e) => Pick(MergeConflicts.ConflictResolution.Replace);
 
-    private void Decide_Click(object sender, RoutedEventArgs e)
-    {
-        Choice = FileMergeHelper.ConflictResolution.PerFile;
-        _host?.Hide(ContentDialogResult.Primary);
-    }
+    private void Skip_Click(object sender, RoutedEventArgs e) => Pick(MergeConflicts.ConflictResolution.SkipConflicts);
+
+    private void Decide_Click(object sender, RoutedEventArgs e) => Pick(MergeConflicts.ConflictResolution.PerFile);
 }

@@ -20,6 +20,15 @@ public sealed class ExplorerTabs(MainViewModel host) : ExplorerTabsBase<Explorer
     }
 
     protected override void StopPane(ExplorerPaneViewModel pane) => pane.Stop();
+
+    // After the window has followed the focus, so the pane opens as the one it shows
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        if (e.PropertyName is nameof(FocusedPane))
+            FocusedPane?.OpenDeferred();
+    }
 }
 
 public sealed partial class MainViewModel
@@ -47,8 +56,17 @@ public sealed partial class MainViewModel
     private void DuplicateTab(ExplorerPaneViewModel? tab)
     {
         tab ??= Tabs.ActiveTab;
-        if (tab is not null)
-            Tabs.DuplicateTab(tab);
+        if (tab is null)
+            return;
+
+        Tabs.DuplicateTab(tab);
+
+        // A page's copy got its page after it was switched to
+        if (Pane.History.Current is { IsPage: true } page)
+        {
+            Pane.OpenDeferred();
+            ShowPageOf(page);
+        }
     }
 
     [RelayCommand]
@@ -116,21 +134,20 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void PreviousTab() => Tabs.CycleTab(-1);
 
-    /// <summary>Opens an app page in a new tab, as a middle click on its sidebar item does in the Windows app.</summary>
-    public void OpenPageInNewTab(Navigation.SpecialLocation page)
-    {
-        Tabs.AddTab();
-        ActivePage = page;
-    }
+    /// <summary>Opens an app page in a background tab, as a middle click on its sidebar item does in the Windows app.</summary>
+    public void OpenPageInNewTab(Navigation.SpecialLocation page) => Tabs.AddPageTab(new(page));
 
-    /// <summary>Opens a folder in a tab of its own, beside the active one, as the Windows app's Open in new tab.</summary>
+    /// <summary>Opens a folder of the pane's device in a background tab, as the Windows app's Open in new tab.</summary>
     public void OpenInNewTab(string path)
     {
-        var device = Pane.SelectedDevice;
-        if (device is null)
-            return;
-
-        var tab = Tabs.AddDeviceTab(device);
-        tab.OpenAt(device, path);
+        if (Pane.ActionDevice is { } device)
+            OpenInNewTab(device, ExplorerPaneViewModel.LocationOf(path));
     }
+
+    /// <summary>
+    /// Opens a device at a location, or its drives, in a tab beside the active one, which stays active: as a browser's,
+    /// the tab opens the device once it's switched to.
+    /// </summary>
+    public void OpenInNewTab(LogicalDeviceViewModel device, AdbLocation? location)
+        => Tabs.AddDeviceTab(device, activate: false).DeferredLocation = location ?? new(Navigation.SpecialLocation.DriveView);
 }

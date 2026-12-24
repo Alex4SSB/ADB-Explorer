@@ -13,6 +13,14 @@ public partial class TrashIndexer : ObservableObject
 
     public string IndexerPath => IndexerPathOf(RecycleName);
 
+    /// <summary>Where the item points when it's a symbolic link, which the bin's filesystem can't hold.</summary>
+    public string? LinkTarget { get; set; }
+
+    public bool IsLink => !string.IsNullOrEmpty(LinkTarget);
+
+    /// <summary>The index file also lists links that were in the folder, to be made again when it's restored.</summary>
+    public bool HasInnerLinks { get; set; }
+
     /// <summary>The hidden index file beside an item recycled as <paramref name="recycleName"/>.</summary>
     public static string IndexerPathOf(string recycleName) => $"{AdbExplorerConst.RECYCLE_PATH}/.{recycleName}{AdbExplorerConst.RECYCLE_INDEX_SUFFIX}";
 
@@ -71,12 +79,28 @@ public partial class TrashIndexer : ObservableObject
         List<TrashIndexer> result = [];
         foreach (var line in text.Split(AdbService.LINE_SEPARATORS, StringSplitOptions.RemoveEmptyEntries))
         {
-            if (TryParse(line, out var indexer))
+            if (line.StartsWith(AdbExplorerConst.ADB_FIELD_SEP))
+                AddLink(result.LastOrDefault(), line);
+            else if (TryParse(line, out var indexer))
                 result.Add(indexer);
         }
 
         ResolveRecycledOriginals(result);
         return result;
+    }
+
+    /// <summary>
+    /// A link's line follows its item's: separator, path inside the folder (empty when the item is the link), separator, target.
+    /// </summary>
+    private static void AddLink(TrashIndexer? indexer, string line)
+    {
+        if (indexer is null || line.Split(AdbExplorerConst.ADB_FIELD_SEP, 3) is not [_, var inner, { Length: > 0 } target])
+            return;
+
+        if (inner.Length == 0)
+            indexer.LinkTarget = target;
+        else
+            indexer.HasInnerLinks = true;
     }
 
     public static bool TryParse(string line, [NotNullWhen(true)] out TrashIndexer? indexer)

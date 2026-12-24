@@ -335,7 +335,7 @@ public partial class DragWindow : INotifyPropertyChanged
         else if (Data.CopyPaste.MouseWithinApp)
         {
             if (Data.CopyPaste.IsFromDevice(Data.CopyPaste.DropTargetDevice)
-                && Data.CopyPaste.DropTarget == Data.CopyPaste.DragParent
+                && Data.CopyPaste.IsDraggedFrom(Data.CopyPaste.DropTarget)
                 && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control)
                 && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
             {

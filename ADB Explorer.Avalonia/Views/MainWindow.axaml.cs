@@ -37,10 +37,10 @@ public partial class MainWindow : Window, IUserPrompts
         InitializeSplit();
         InitializeMotion();
 
-        Activated += (_, _) => _ = ReadSystemClipboardAsync();
+        Activated += (_, _) => _ = ReadSystemClipboardAsync(isNew: false);
 
         // Copies in other apps update Paste right away, not only when the window is activated
-        X11ClipboardWatcher.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = ReadSystemClipboardAsync());
+        X11ClipboardWatcher.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = ReadSystemClipboardAsync(isNew: true));
         X11ClipboardWatcher.Start();
 
         if (OperatingSystem.IsLinux())
@@ -74,8 +74,9 @@ public partial class MainWindow : Window, IUserPrompts
         X11FrameExtents.SetIcon(TryGetPlatformHandle()?.Handle ?? 0, Platform.Linux.IcoFrames.NetWmIcon(frames));
     }
 
-    /// <summary>Files copied in another app while this window was in the background become what Paste pushes.</summary>
-    private async Task ReadSystemClipboardAsync()
+    /// <summary>Files or a picture copied in another app become what Paste pushes.</summary>
+    /// <param name="isNew">The clipboard just changed; otherwise the window was activated.</param>
+    private async Task ReadSystemClipboardAsync(bool isNew)
     {
         if (Clipboard is not { } clipboard || ViewModel is not { } viewModel)
             return;
@@ -84,7 +85,8 @@ public partial class MainWindow : Window, IUserPrompts
         {
             var files = await clipboard.TryGetFilesAsync();
             List<string> paths = [.. (files ?? []).Select(f => f.TryGetLocalPath()).OfType<string>()];
-            viewModel.OnSystemClipboardRead(paths);
+            var hasImage = paths.Count == 0 && (await clipboard.GetDataFormatsAsync()).Contains(DataFormat.Bitmap);
+            viewModel.OnSystemClipboardRead(paths, hasImage, isNew);
         }
         catch
         {
@@ -165,15 +167,41 @@ public partial class MainWindow : Window, IUserPrompts
         return true;
     }
 
+    public async Task<bool> SaveClipboardImageAsync(string path)
+    {
+        if (Clipboard is not { } clipboard)
+            return false;
+
+        try
+        {
+            using var bitmap = await clipboard.TryGetBitmapAsync();
+            if (bitmap is null)
+                return false;
+
+            await Task.Run(() => bitmap.Save(path));
+
+            return true;
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"Reading the clipboard's picture failed: {e.Message}");
+            return false;
+        }
+    }
+
     public void ChangeSelection(SelectionChange change) => FocusedPaneView.ChangeSelection(change);
 
     public void SelectOnly(FileItem item) => FocusedPaneView.SelectOnly(item);
 
-    public async Task<string?> PickPathAsync(string title, bool file)
+    public async Task<string?> PickPathAsync(string title, bool file, (string Name, string Pattern)? type = null)
     {
         if (file)
         {
-            var files = await StorageProvider.OpenFilePickerAsync(new() { Title = title, AllowMultiple = false });
+            Avalonia.Platform.Storage.FilePickerOpenOptions options = new() { Title = title, AllowMultiple = false };
+            if (type is var (name, pattern))
+                options.FileTypeFilter = [new(name) { Patterns = [pattern] }];
+
+            var files = await StorageProvider.OpenFilePickerAsync(options);
 
             return files.Count > 0 ? files[0].TryGetLocalPath() : null;
         }
@@ -245,7 +273,7 @@ public partial class MainWindow : Window, IUserPrompts
             return null;
 
         if (options.Choice is ConflictResolutionView.Resolution.Replace)
-            return conflicts.Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
+            return conflicts.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
 
         if (options.Choice is ConflictResolutionView.Resolution.Skip)
             return new HashSet<string>(StringComparer.Ordinal);
@@ -266,7 +294,7 @@ public partial class MainWindow : Window, IUserPrompts
         if (await perFileDialog.ShowAsync(this) is not FAContentDialogResult.Primary)
             return null;
 
-        return perFile.NamesToReplace();
+        return perFile.KeysToReplace();
     }
 
     public async Task ShowMessageAsync(string title, string message)

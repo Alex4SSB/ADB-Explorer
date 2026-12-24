@@ -382,7 +382,7 @@ public partial class MainWindow
     /// <summary>The folders a drag of the list's items would open, none if any item isn't one.</summary>
     private List<FileItem> DraggedFolders()
     {
-        if (ViewModel?.DragSource is not { DraggedItems: { Count: > 0 } items } || items.Any(i => !i.IsFolderLike))
+        if (ViewModel?.DragSource is not { DraggedItems: { Count: > 0 } items } || items.Any(i => !i.IsDirectory))
             return [];
 
         return [.. items];

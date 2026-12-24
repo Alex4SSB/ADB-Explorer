@@ -5,6 +5,7 @@ using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
@@ -34,6 +35,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>The focused pane, which the explorer area shows and the file actions apply to.</summary>
     public ExplorerPaneViewModel Pane => Tabs.EnsureFocusedPane();
+
+    /// <summary>Shift, and only it, was held at the last mouse press: Delete from a menu or the toolbar then skips the bin.</summary>
+    public bool IsShiftHeld { get; internal set; }
 
     private ExplorerPaneViewModel? _lastPane;
 
@@ -79,11 +83,22 @@ public sealed partial class MainViewModel : ObservableObject
         actions.Prompts = () => Prompts;
         actions.DeviceOpenRequested += device => SelectedDevice = device;
         actions.DeviceBrowseRequested += OpenDevice;
+        actions.DeviceWentOffline += device => Queue.MoveOperationsToPast(true, device);
         actions.DriveBrowseRequested += drive => Pane.NavigateToPath(drive.Path);
 
         Tree = CreateTree();
         SyncDevices();
         CoreData.Settings.PropertyChanged += OnDriveSettingsChanged;
+        CoreData.Settings.SavedLocations.CollectionChanged += (_, _) =>
+        {
+            foreach (var pane in Tabs.AllInstances)
+            {
+                pane.RefreshSavedItems();
+            }
+
+            // Later, as a menu of the tree may have made the change
+            Dispatcher.UIThread.Post(Tree.Sync);
+        };
 
         // The starting page is the property's initial value, so its change handler hasn't run
         Polling.IsDevicesPage = IsDevicesPage;
@@ -143,10 +158,21 @@ public sealed partial class MainViewModel : ObservableObject
             if (DeviceList.FirstOrDefault(d => d.Matches(stale.ID) && d.Status is DeviceStatus.Ok) is { } back)
                 pane.OpenAt(back, pane.IsSearchMode ? ExplorerPaneViewModel.DrivesLocation : pane.CurrentPath);
             else
+            {
+                if (pane == Pane)
+                {
+                    ThumbnailStore.StopLoading();
+                    ApkIconService.CancelPending();
+                }
+
                 pane.SelectedDevice = null;
+            }
         }
 
-        if (SelectedDevice is null)
+        // A tab opened in the background that was switched to before its device was ready
+        Pane.OpenDeferred();
+
+        if (SelectedDevice is null && Pane.DeferredLocation is null)
         {
             List<LogicalDeviceViewModel> available = [.. DeviceList.Where(d => d.Status is DeviceStatus.Ok)];
             SelectedDevice = Devices.PickDeviceToOpen(available) ?? available.FirstOrDefault();
@@ -221,6 +247,33 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         SyncTree();
+    }
+
+    /// <summary>Lists a folder again in every pane it's open in, as an operation from another pane or device changed it.</summary>
+    internal void ReloadFolder(LogicalDeviceViewModel device, string folder, ExplorerPaneViewModel? except = null)
+    {
+        foreach (var pane in Tabs.AllInstances.Where(p => p != except && p.SelectedDevice?.ID == device.ID && p.CurrentPath == folder).ToList())
+        {
+            pane.ReloadListing();
+        }
+    }
+
+    /// <summary>Takes items that are gone out of the search results of every pane, which keep the rest.</summary>
+    internal void RemoveFromSearches(LogicalDeviceViewModel device, IReadOnlySet<string> gone)
+    {
+        foreach (var pane in Tabs.AllInstances.Where(p => p.IsSearchMode && p.SelectedDevice?.ID == device.ID))
+        {
+            pane.RemoveResults(gone);
+        }
+    }
+
+    /// <summary>A search result was renamed or changed: panes that show it follow.</summary>
+    internal void UpdateInSearches(LogicalDeviceViewModel device, string path, Action<FileClassBase> change)
+    {
+        foreach (var pane in Tabs.AllInstances.Where(p => p.IsSearchMode && p.SelectedDevice?.ID == device.ID))
+        {
+            pane.UpdateResult(path, change);
+        }
     }
 
     /// <summary>A pane opened another device; the focused one is the window's.</summary>

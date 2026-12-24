@@ -183,23 +183,6 @@ public partial class ExplorerListHost
         }, DispatcherPriority.Loaded);
     }
 
-    private const double ContentNameComfortableWidth = 350;
-
-    // Type names resolve after their rows are shown, so an auto-sized column would start out empty and narrow.
-    private const double ContentTypeEstimatedWidth = 200;
-
-    private const double ContentDateSizeFullWidth = 250;
-
-    private const double ContentDateSizeCollapsedWidth = 130;
-
-    private const double ContentTypeColumnHideWidth =
-        ContentNameComfortableWidth + ContentDateSizeFullWidth + ContentTypeEstimatedWidth;
-
-    private const double ContentDateLineHideWidth =
-        ContentNameComfortableWidth + ContentDateSizeFullWidth;
-
-    private const double ContentDateSizeColumnHideWidth = 400;
-
     public static readonly DependencyProperty ContentDateLineVisibilityProperty =
         DependencyProperty.Register(
             nameof(ContentDateLineVisibility),
@@ -230,17 +213,12 @@ public partial class ExplorerListHost
 
     private void ApplyContentColumnLayout(double width)
     {
-        ContentTypeColumn.Visibility = width < ContentTypeColumnHideWidth
-            ? Visibility.Collapsed
-            : Visibility.Visible;
+        var layout = ContentRowLayout.For(width);
 
-        ContentDateSizeColumn.Visibility = width < ContentDateSizeColumnHideWidth
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-
-        var showDateLine = width >= ContentDateLineHideWidth;
-        ContentDateSizeColumn.Width = new(showDateLine ? ContentDateSizeFullWidth : ContentDateSizeCollapsedWidth);
-        ContentDateLineVisibility = showDateLine ? Visibility.Visible : Visibility.Hidden;
+        ContentTypeColumn.Visibility = layout.ShowsType ? Visibility.Visible : Visibility.Collapsed;
+        ContentDateSizeColumn.Visibility = layout.ShowsDateSize ? Visibility.Visible : Visibility.Collapsed;
+        ContentDateSizeColumn.Width = new(layout.DateSizeWidth);
+        ContentDateLineVisibility = layout.ShowsDateLine ? Visibility.Visible : Visibility.Hidden;
     }
 
     // Wired at each source (list + item containers), not just this ScrollViewer - see EventSetter usages.

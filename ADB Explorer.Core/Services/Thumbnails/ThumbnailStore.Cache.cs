@@ -52,7 +52,27 @@ public static partial class ThumbnailStore
             WriteThumbsCacheToCsvFile(info.DeviceId, info.ThumbnailPathCache);
     }
 
-    private static void WriteThumbsCacheToCsvFile(string deviceId, Dictionary<string, ThumbnailInfo> thumbnailPathCache)
+    private static readonly TimeSpan CsvWriteDelay = TimeSpan.FromSeconds(2);
+
+    private static readonly ConcurrentDictionary<string, byte> PendingCsvWrites = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Saves a device's index soon, once for all the changes until then. Scrolling a photo folder changes it many
+    /// times a second, and saving thousands of entries each time kept the garbage collector pausing the app.
+    /// </summary>
+    private static void QueueCsvWrite(string deviceId)
+    {
+        if (!PendingCsvWrites.TryAdd(deviceId, 0))
+            return;
+
+        Task.Delay(CsvWriteDelay).ContinueWith(_ =>
+        {
+            PendingCsvWrites.TryRemove(deviceId, out byte _);
+            DeviceThumbsToCsv(GetCachedDeviceInfo(deviceId));
+        }, TaskScheduler.Default);
+    }
+
+    private static void WriteThumbsCacheToCsvFile(string deviceId, ConcurrentDictionary<string, ThumbnailInfo> thumbnailPathCache)
     {
         if (thumbnailPathCache.Count == 0)
             return;
@@ -64,13 +84,13 @@ public static partial class ThumbnailStore
         WriteThumbsCsv(Path.Combine(deviceDir, CSV_CACHE_FILE), thumbnailPathCache);
     }
 
-    internal static void WriteThumbsCsv(string savePath, Dictionary<string, ThumbnailInfo> thumbnailPathCache)
+    internal static void WriteThumbsCsv(string savePath, IEnumerable<KeyValuePair<string, ThumbnailInfo>> thumbnailPathCache)
     {
-        // Written line by line: this runs after every custom pull, and the whole file as one string
+        // Written line by line: this runs often while thumbnails arrive, and the whole file as one string
         // put a large object heap string (and its builder's buffers) in memory each time
         using var writer = new StreamWriter(savePath, false, CsvEncoding);
         var first = true;
-        foreach (var (key, info) in thumbnailPathCache.ToArray())
+        foreach (var (key, info) in thumbnailPathCache)
         {
             if (!first)
                 writer.Write(Environment.NewLine);
@@ -82,14 +102,14 @@ public static partial class ThumbnailStore
         }
     }
 
-    private static Dictionary<string, ThumbnailInfo> ReadThumbsCacheFromCsvFile(string deviceId)
+    private static ConcurrentDictionary<string, ThumbnailInfo> ReadThumbsCacheFromCsvFile(string deviceId)
     {
         return ReadThumbsCsv(Path.Combine(Platform.AppDataPath, deviceId, CSV_CACHE_FILE));
     }
 
-    internal static Dictionary<string, ThumbnailInfo> ReadThumbsCsv(string csvPath)
+    internal static ConcurrentDictionary<string, ThumbnailInfo> ReadThumbsCsv(string csvPath)
     {
-        var cache = new Dictionary<string, ThumbnailInfo>();
+        var cache = new ConcurrentDictionary<string, ThumbnailInfo>();
         if (!File.Exists(csvPath))
             return cache;
 
@@ -246,14 +266,14 @@ public static partial class ThumbnailStore
         _listMutex.ReleaseMutex();
     }
 
-    private static Dictionary<string, ThumbnailInfo> GetThumbsCacheFromCsv(DeviceThumbnailInfo deviceInfo)
+    private static ConcurrentDictionary<string, ThumbnailInfo> GetThumbsCacheFromCsv(DeviceThumbnailInfo deviceInfo)
     {
         lock (GetDeviceCsvLock(deviceInfo.DeviceId))
             return ReadThumbsCacheFromCsvFile(deviceInfo.DeviceId);
     }
 
     /// <param name="since">Reads only media added or modified after this device Unix time, or all of it when <see langword="null"/>.</param>
-    private static Dictionary<string, ThumbnailInfo> GetThumbsCacheFromDevice(DeviceThumbnailInfo deviceInfo, long? since)
+    private static ConcurrentDictionary<string, ThumbnailInfo> GetThumbsCacheFromDevice(DeviceThumbnailInfo deviceInfo, long? since)
     {
         ThumbnailProgressChanged?.Invoke(ThumbnailStep.ReadingDatabase, true);
 
@@ -280,8 +300,7 @@ public static partial class ThumbnailStore
 
         ThumbnailProgressChanged?.Invoke(ThumbnailStep.ReadingDatabase, false);
 
-        IEnumerable<KeyValuePair<string, ThumbnailInfo>> entries = [.. thumbnailMap, .. moviesThumbnailMap];
-        return entries.ToDictionary();
+        return new([.. thumbnailMap, .. moviesThumbnailMap]);
     }
 
     private static void UpdateThumbnailInfo(string serialNumber, string id, MediaResolution? resolution = null, long? fileSize = null)
@@ -317,8 +336,7 @@ public static partial class ThumbnailStore
 
         UpdateCache(deviceInfo);
 
-        lock (GetDeviceCsvLock(deviceInfo.DeviceId))
-            WriteThumbsCacheToCsvFile(deviceInfo.DeviceId, deviceInfo.ThumbnailPathCache);
+        QueueCsvWrite(deviceInfo.DeviceId);
 
         foreach (var key in updatedKeys)
             ThumbnailUpdated?.Invoke(serialNumber, key);
@@ -509,8 +527,8 @@ public static partial class ThumbnailStore
             void started(int total)
             {
                 Volatile.Write(ref totalFiles, total);
-                ThumbnailProgressChanged?.Invoke(ThumbnailStep.CheckingUpdates, false);
                 ThumbnailProgressChanged?.Invoke(ThumbnailStep.Pulling, true);
+                ThumbnailProgressChanged?.Invoke(ThumbnailStep.CheckingUpdates, false);
                 ThumbnailPullingProgressUpdated?.Invoke(0, total);
             }
 

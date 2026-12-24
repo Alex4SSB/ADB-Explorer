@@ -437,7 +437,17 @@ public class AdbVirtualizingWrapPanel : VirtualizingPanel
         if (e.Action is NotifyCollectionChangedAction.Reset)
             _itemsReset = true;
 
-        // Indexes shift on any change, so start over; the pool keeps the containers for reuse
+        // A replaced item leaves the others in place: apps get their names one by one while the view scrolls
+        if (e is { Action: NotifyCollectionChangedAction.Replace, OldItems.Count: var replaced } && replaced == e.NewItems?.Count)
+        {
+            for (var i = 0; i < replaced; i++)
+                Recycle(e.NewStartingIndex + i);
+
+            InvalidateMeasure();
+            return;
+        }
+
+        // Indexes shift on any other change, so start over; the pool keeps the containers for reuse
         _scrollToIndex = -1;
         foreach (var index in _realized.Keys.ToList())
             Recycle(index);

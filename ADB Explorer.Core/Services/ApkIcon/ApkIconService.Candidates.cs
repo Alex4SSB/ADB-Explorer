@@ -17,19 +17,18 @@ public static partial class ApkIconService
     {
         try
         {
-            var arsc = new ArscFile(resourcesBytes);
             using var manifestStream = new MemoryStream(manifestBytes, writable: false);
             using var axml = new AxmlFile(new StreamLoader(manifestStream));
 
             // Prefer walking AXML attributes — ApkApplication.Icon throws on "@7F…" refs.
             var iconRef = AxmlManifestReader.TryGetApplicationAttribute(manifestBytes, AxmlManifestReader.AttrIcon)
                 ?? FindApplicationAttribute(axml.RootNode, "icon")
-                ?? TryGetTypedApplicationIcon(axml, arsc);
+                ?? TryGetTypedApplicationIcon(axml, resourcesBytes);
 
             if (string.IsNullOrEmpty(iconRef))
             {
                 Mark(timing, "ResolveIconCandidates: no icon ref → string-pool");
-                return FindLikelyIconPathsInStringPool(arsc);
+                return FindLikelyIconPathsInStringPool(resourcesBytes);
             }
 
             Mark(timing, $"ResolveIconCandidates: iconRef={iconRef}");
@@ -38,7 +37,7 @@ public static partial class ApkIconService
             // guesses here. Density-split APKs often own the real adaptive wrapper while the
             // base arsc lists the id as INVALID. Broad key-hint fallbacks previously
             // matched chrome glyphs and returned notification dots before splits ran.
-            var paths = ResolveIconRefToPathsStrict(iconRef, arsc, resourcesBytes);
+            var paths = ResolveIconRefToPathsStrict(iconRef, resourcesBytes);
             if (paths.Count == 0)
             {
                 Mark(timing, "ResolveIconCandidates: strict resolve empty");
@@ -117,7 +116,7 @@ public static partial class ApkIconService
                 return RankIconCandidates(images);
 
             // String-pool adaptive wrappers as last resort.
-            var poolAdaptive = FindLikelyIconPathsInStringPool(arsc)
+            var poolAdaptive = FindLikelyIconPathsInStringPool(resourcesBytes)
                 .Where(p => p.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
                 .ToList();
             if (poolAdaptive.Count > 0)
@@ -133,11 +132,11 @@ public static partial class ApkIconService
         return [];
     }
 
-    private static string? TryGetTypedApplicationIcon(AxmlFile axml, ArscFile arsc)
+    private static string? TryGetTypedApplicationIcon(AxmlFile axml, byte[] resourcesBytes)
     {
         try
         {
-            var manifest = AndroidManifest.Load(axml, arsc);
+            var manifest = AndroidManifest.Load(axml, ParseResources(resourcesBytes));
             return manifest?.Application?.Node is { } node
                 ? GetAttributeValue(node, "icon")
                 : null;
@@ -152,7 +151,7 @@ public static partial class ApkIconService
     /// Resolves <paramref name="iconRef"/> to archive members without string-pool fallbacks.
     /// Empty means the id is missing from this <c>resources.arsc</c> (often a density split owns it).
     /// </summary>
-    private static List<string> ResolveIconRefToPathsStrict(string iconRef, ArscFile arsc, byte[] resourcesBytes)
+    private static List<string> ResolveIconRefToPathsStrict(string iconRef, byte[] resourcesBytes)
     {
         iconRef = ArchivePath.NormalizeInternal(iconRef.Trim());
         if (IsImagePath(iconRef) || iconRef.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
@@ -165,14 +164,14 @@ public static partial class ApkIconService
         if (nativePaths.Count > 0)
             return nativePaths;
 
-        return PreferIconPaths(GetResourcePaths(arsc, resourceId));
+        return PreferIconPaths(GetResourcePaths(resourcesBytes, resourceId));
     }
 
     /// <summary>
     /// All file paths for an icon resource id — keeps density PNGs alongside adaptive XML
     /// (<c>mipmap/launcher_icon</c> may have broken adaptive layers but valid density PNGs).
     /// </summary>
-    private static List<string> ResolveIconRefToAllPaths(string iconRef, ArscFile arsc, byte[] resourcesBytes)
+    private static List<string> ResolveIconRefToAllPaths(string iconRef, byte[] resourcesBytes)
     {
         iconRef = ArchivePath.NormalizeInternal(iconRef.Trim());
         if (IsImagePath(iconRef) || iconRef.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
@@ -182,7 +181,7 @@ public static partial class ApkIconService
             return [];
 
         return ArscResourceResolver.ResolvePaths(resourcesBytes, resourceId)
-            .Concat(GetResourcePaths(arsc, resourceId))
+            .Concat(GetResourcePaths(resourcesBytes, resourceId))
             .Select(ArchivePath.NormalizeInternal)
             .Where(static p => !string.IsNullOrWhiteSpace(p))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -273,9 +272,9 @@ public static partial class ApkIconService
             .ToList();
     }
 
-    private static List<string> FindLikelyIconPathsInStringPool(ArscFile arsc)
+    private static List<string> FindLikelyIconPathsInStringPool(byte[] resourcesBytes)
     {
-        var strings = arsc.ValueStringPool?.Strings;
+        var strings = ParseResources(resourcesBytes).ValueStringPool?.Strings;
         if (strings is null || strings.Length == 0)
             return [];
 
@@ -322,9 +321,9 @@ public static partial class ApkIconService
                || name.Equals("ic_launcher_foreground", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static List<string> GetResourcePaths(ArscFile arsc, int resourceId)
+    private static List<string> GetResourcePaths(byte[] resourcesBytes, int resourceId)
     {
-        if (!arsc.ResourceMap.TryGetValue(resourceId, out var rows) || rows is null || rows.Count == 0)
+        if (!ParseResources(resourcesBytes).ResourceMap.TryGetValue(resourceId, out var rows) || rows is null || rows.Count == 0)
             return [];
 
         return rows
@@ -339,7 +338,7 @@ public static partial class ApkIconService
     /// Drawable/mipmap file paths for a resource id. Native arsc first — AlphaOmega's
     /// <see cref="ArscFile.ResourceMap"/> frequently maps the wrong pool string.
     /// </summary>
-    private static List<string> ResolveDrawableFilePaths(ArscFile arsc, byte[] resourcesBytes, int resourceId)
+    private static List<string> ResolveDrawableFilePaths(byte[] resourcesBytes, int resourceId)
     {
         var native = ArscResourceResolver.ResolvePaths(resourcesBytes, resourceId)
             .Select(ArchivePath.NormalizeInternal)
@@ -347,7 +346,10 @@ public static partial class ApkIconService
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        IEnumerable<string> candidates = native.Count > 0 ? native : GetResourcePaths(arsc, resourceId);
+        // A color, or anything else known not to be a drawable, needs no second, far heavier parse
+        IEnumerable<string> candidates = native;
+        if (native.Count == 0 && !ArscResourceResolver.IsKnown(resourcesBytes, resourceId))
+            candidates = GetResourcePaths(resourcesBytes, resourceId);
 
         return candidates
             .Select(ArchivePath.NormalizeInternal)

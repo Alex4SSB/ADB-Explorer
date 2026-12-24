@@ -1,3 +1,4 @@
+using ADB_Explorer.AvaloniaUI.Controls;
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.ViewModels;
 using ADB_Explorer.Helpers;
@@ -16,6 +17,8 @@ namespace ADB_Explorer.AvaloniaUI.Views;
 /// </summary>
 public partial class ExplorerPaneView
 {
+    private readonly NameChecklist _nameChecklist = new();
+
     private void InitializeRename()
     {
         FileList.AddHandler(KeyDownEvent, OnRenameKeyDown, RoutingStrategies.Tunnel);
@@ -42,7 +45,17 @@ public partial class ExplorerPaneView
             box.Text = item.DisplayName;
             box.Focus();
             box.SelectAll();
+
+            Pane?.CheckName(item, item.DisplayName);
+            UpdateNameChecklist();
+            _nameChecklist.Show(box, isCentered: Pane?.IsIconView is true);
         }, DispatcherPriority.Loaded);
+    }
+
+    private void UpdateNameChecklist()
+    {
+        if (Pane is { } pane)
+            _nameChecklist.Update(pane.NameCheck, pane.IsCheckingName);
     }
 
     private void OnRenameRequested(FileItem item, ExplorerPaneViewModel.RenameEnd end)
@@ -121,16 +134,11 @@ public partial class ExplorerPaneView
 
     private void OnRenameTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (RenameItemOf(e.Source, out var box) is not { } item || box!.Text is not { } text || Pane?.ActionDevice is not { } device)
+        if (RenameItemOf(e.Source, out var box) is not { } item || Pane is not { ActionDevice: { } device } pane)
             return;
 
-        var invalid = DrivePaths.GetRestrictions(item.FullPath, device).InvalidNameChars;
-        if (text.IndexOfAny([.. invalid, '/']) < 0)
-            return;
-
-        var caret = box.CaretIndex;
-        var filtered = new string([.. text.Where(c => c != '/' && !invalid.Contains(c))]);
-        box.Text = filtered;
-        box.CaretIndex = Math.Max(0, caret - (text.Length - filtered.Length));
+        MainWindow.FilterName(box!, DrivePaths.GetRestrictions(item.FullPath, device).InvalidNameChars);
+        if (item.Rename.IsActive)
+            pane.CheckName(item, box!.Text ?? "");
     }
 }

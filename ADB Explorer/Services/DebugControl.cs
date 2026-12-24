@@ -63,6 +63,8 @@ public static class DebugControl
                 // The thumbnail cache's entry for a listed file, by name
                 "thumb" => DescribeThumbnail(arg),
                 "thumbs" => (Data.ActiveExplorerInstance.FileList.DirList?.FileList.Count(f => f.IconViewModel.HasThumbnail) ?? 0).ToString(),
+                // Scrolls the file list by <pixels>, or to its "top"; answers its offset, content height and height
+                "scrolllist" => ScrollList(arg),
                 // Renders the main window to a PNG, since WPF doesn't paint an off-screen window for PrintWindow
                 "shot" => Shot(arg),
                 // back, forward or up, as the navigation buttons
@@ -91,6 +93,22 @@ public static class DebugControl
                 "pane" => SetPane(arg),
                 // The open content dialog's title, or none
                 "dialog" => DescribeDialog(),
+                // Answers the open dialog with its primary button, or closes it as Cancel does
+                "dialogaccept" => PressDialogButton(isPrimary: true),
+                "dialogcancel" => PressDialogButton(isPrimary: false),
+                // Answers the taken names dialog: Replace, SkipConflicts or PerFile
+                "conflict" => PickConflictOption(arg),
+                // Ends the inline edit in the list or the tree with this name, as Enter in its box does
+                "commitname" => CommitName(arg),
+                // Pushes a local file or folder into the open folder, as Push with it picked
+                "push" => PushLocal(arg),
+                // Installs a local package, and backs the selected apps up into a local folder, as after their pickers
+                "pushpackages" => PushPackages(arg),
+                "backup" => Backup(arg),
+                // The file operations, as type:status:name separated by |
+                "operations" => string.Join('|', Data.FileOpQ.Operations.Select(o => $"{o.OperationName}:{o.Status}:{o.FilePath?.FullName}")),
+                // The status bar's thumbnail loading message, empty when nothing is loading
+                "thumbprogress" => ThumbnailProgress.Current.Text,
                 // Where keyboard focus is: dialog, rename, preview, search, path, list, or the focused element's type
                 "focused" => DescribeFocus(),
                 // Sets the thumbnail mode by ThumbnailMode name, as the Icons settings do
@@ -107,6 +125,10 @@ public static class DebugControl
                 "settingssearch" => SearchSettings(arg),
                 // Reads a setting by its property name, or sets it: "setting ShowExtensions False"
                 "setting" => DebugSettings.Run(arg),
+                // The menus and toolbar as shown, or runs an entry: "contextmenu New>Folder", "nodemenu /sdcard/DCIM :: Copy", "toolbar"
+                "contextmenu" => DebugMenus.ContextMenu(arg),
+                "nodemenu" => DebugMenus.NodeMenu(arg),
+                "toolbar" => ActivePage() is { MainToolBar.ItemsSource: IEnumerable<IMenuItem> tools } ? DebugMenus.Toolbar(arg, tools) : "error: no toolbar",
                 // The new-user help: "help guide [step] [connection]", "help step <step>", "help close", "help tour", "help tip", "help usb"
                 "help" => Help(arg),
                 // The adb in use as checked, and the version the settings' ADB group shows
@@ -175,6 +197,17 @@ public static class DebugControl
         return "ok";
     }
 
+    private static string ScrollList(string by)
+    {
+        if (Descendants(App.Current.MainWindow).OfType<Controls.ExplorerListHost>().FirstOrDefault(h => h.IsVisible)?.ActiveScrollViewer is not { } scroller)
+            return "error: no list";
+
+        scroller.ScrollToVerticalOffset(double.TryParse(by, out var pixels) ? scroller.VerticalOffset + pixels : 0);
+        scroller.UpdateLayout();
+
+        return FormattableString.Invariant($"{scroller.VerticalOffset:0} {scroller.ExtentHeight:0} {scroller.ViewportHeight:0}");
+    }
+
     private static string Shot(string file)
     {
         var window = App.Current.MainWindow;
@@ -236,6 +269,9 @@ public static class DebugControl
     private static string Select(string names)
     {
         var files = Data.ActiveExplorerInstance.FileList;
+        if (files.Actions.IsAppDrive)
+            return SelectPackages(names);
+
         if (files.DirList?.FileList is not { } list)
             return "error: nothing listed";
 
@@ -273,6 +309,24 @@ public static class DebugControl
         return "ok";
     }
 
+    // In the view, whose selection handler sets the rest
+    private static string SelectPackages(string names)
+    {
+        if (ActivePage()?.ExplorerList.ActiveView is not { } view)
+            return "error: no list";
+
+        var wanted = names.Split('|', StringSplitOptions.RemoveEmptyEntries);
+        var chosen = view.Items.OfType<Package>().Where(p => wanted.Contains(p.Name)).ToList();
+        if (chosen.Count < wanted.Length)
+            return "error: not listed";
+
+        var selected = view is ListBox box ? box.SelectedItems : ((System.Windows.Controls.Primitives.MultiSelector)view).SelectedItems;
+        selected.Clear();
+        chosen.ForEach(p => selected.Add(p));
+
+        return "ok";
+    }
+
     internal static string EnabledActions(FileActionsEnableBase actions)
         => string.Join(' ', typeof(FileActionsEnableBase).GetProperties()
             .Where(p => p.PropertyType == typeof(bool) && p.GetValue(actions) is true)
@@ -293,7 +347,7 @@ public static class DebugControl
         if (!Directory.Exists(folder))
             return $"error: no folder {folder}";
 
-        if (!Data.SelectedFiles.Any())
+        if (!Data.SelectedFiles.Any() && !Data.SelectedPackages.Any())
             return "error: nothing selected";
 
         FileActionLogic.PullFiles(folder);
@@ -356,10 +410,15 @@ public static class DebugControl
         {
             vfdo.SetData(ShellClipboardFormat.CFSTR_INDRAGLOOP, BitConverter.GetBytes(0));
             Data.CopyPaste.DragStatus = CopyPasteService.DragState.None;
+
+            // As the list does on the mouse's next move
+            Data.CopyPaste.ClearDrag();
         }
 
         return $"ok effect={effect}";
     }
+
+    private static System.Windows.Interop.HwndSource? _otherWindow;
 
     private static string SetWindow(string state)
     {
@@ -368,8 +427,14 @@ public static class DebugControl
         {
             case "min":
                 window.WindowState = WindowState.Minimized;
+
+                // A hidden desktop has no other window to activate, and leaves a minimized one active
+                _otherWindow ??= new(new System.Windows.Interop.HwndSourceParameters("Other window", 100, 100));
+                Vanara.PInvoke.User32.SetActiveWindow(_otherWindow.Handle);
                 break;
             case "restore":
+                _otherWindow?.Dispose();
+                _otherWindow = null;
                 window.WindowState = WindowState.Normal;
                 window.Activate();
                 break;
@@ -688,6 +753,69 @@ public static class DebugControl
         return dialog is null ? "none" : $"{dialog.Title}";
     }
 
+    private static string PressDialogButton(bool isPrimary)
+    {
+        if (OpenDialog() is not { } dialog)
+            return "error: no dialog";
+
+        dialog.Hide(isPrimary ? Wpf.Ui.Controls.ContentDialogResult.Primary : Wpf.Ui.Controls.ContentDialogResult.None);
+
+        return "ok";
+    }
+
+    private static string PickConflictOption(string option)
+    {
+        if (OpenDialog() is not { } dialog || Descendants(dialog).OfType<Controls.ConflictResolutionPanel>().FirstOrDefault() is not { } panel)
+            return "error: no conflict dialog";
+
+        if (!Enum.TryParse<MergeConflicts.ConflictResolution>(option, ignoreCase: true, out var choice))
+            return $"error: no option {option}";
+
+        panel.Pick(choice);
+
+        return "ok";
+    }
+
+    private static string CommitName(string name)
+    {
+        var box = Descendants(App.Current.MainWindow).OfType<TextBox>()
+            .FirstOrDefault(b => b.IsVisible && b.DataContext is FileClass or NavigationTreeNode { IsInEditMode: true });
+        if (box is null)
+            return "error: nothing is being named";
+
+        Keyboard.Focus(box);
+        box.Text = name;
+
+        return PressKey("Return");
+    }
+
+    private static string PushLocal(string path)
+    {
+        CopyPasteService.VerifyAndPush(FileActionRules.PasteTarget([.. Data.SelectedFiles], Data.CurrentPath, Data.ActiveExplorerInstance.EffectiveDevice?.ID ?? ""), [Vanara.Windows.Shell.ShellItem.Open(path)]);
+
+        return "ok";
+    }
+
+    private static string PushPackages(string path)
+    {
+        if (Data.ActiveExplorerInstance.EffectiveDevice is not { } device)
+            return "error: no device";
+
+        ShellFileOperation.PushPackages(device, [Vanara.Windows.Shell.ShellItem.Open(path)], App.AppDispatcher);
+
+        return "ok";
+    }
+
+    private static string Backup(string folder)
+    {
+        if (Data.ActiveExplorerInstance.EffectiveDevice is not { } device)
+            return "error: no device";
+
+        ShellFileOperation.BackupPackages(device, Data.SelectedPackages.ToList(), folder, App.AppDispatcher);
+
+        return "ok";
+    }
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetKeyboardState(byte[] state);
@@ -698,11 +826,20 @@ public static class DebugControl
 
     private static string Navigate(string path)
     {
+        var isArchive = false;
+        if (Data.ActiveExplorerInstance.EffectiveDevice is { } device)
+        {
+            path = ArchiveFormats.ResolveTypedPath(path, device.ID);
+            isArchive = ArchivePath.IsArchivePath(path, device.ID);
+        }
+
+        var location = new AdbLocation(path);
+
         // The explorer drops a path that fails this check without a word
-        if (FolderHelper.FolderExists(path, Data.ActiveExplorerInstance.EffectiveDevice) is null)
+        if (!isArchive && location.Location is Navigation.SpecialLocation.None && !path.StartsWith('[') && FolderHelper.FolderExists(path, Data.ActiveExplorerInstance.EffectiveDevice) is null)
             return $"error: {path} isn't a folder on {Data.ActiveExplorerInstance.EffectiveDevice?.ID}";
 
-        Data.RequestNavigation(new AdbLocation(path));
+        Data.RequestNavigation(location);
 
         return "ok";
     }

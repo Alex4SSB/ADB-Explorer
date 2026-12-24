@@ -8,9 +8,7 @@ public static class ArchiveHelper
 
     /// <summary>The folder a file sits in, shown with archive separators as arrows when it's inside an archive.</summary>
     public static string FormatParentLocation(FileClass file)
-        => ArchivePath.IsArchivePath(file.ParentPath, Data.ActiveDevice?.ID)
-            ? ArchivePath.FormatDetailsLocation(file.ParentPath, Data.ActiveDevice?.ID)
-            : file.ParentPath;
+        => ArchiveDetails.ParentLocation(file.ParentPath, Data.ActiveDevice?.ID);
 
     public static bool IsTarFamily(string fileName) => GetFamily(fileName) is ArchiveFamily.Tar;
 
@@ -68,8 +66,7 @@ public static class ArchiveHelper
     }
 
     public static bool IsModificationAllowedAt(string path, string deviceId)
-        => !ArchivePath.IsArchivePath(path, deviceId)
-        || CanModify(FileHelper.GetFullName(ArchivePath.GetArchivePath(path, deviceId)), deviceId);
+        => ArchiveEditing.IsModificationAllowedAt(path, deviceId);
 
     /// <summary>
     /// Whether paste/drop/push into <paramref name="path"/> is supported.
@@ -82,39 +79,19 @@ public static class ArchiveHelper
     /// Whether <paramref name="path"/> is a tar archive <em>file</em> (not a composite member path)
     /// that can receive paste/push at its root via extract+repack.
     /// </summary>
-    public static bool CanPasteIntoArchiveFile(string path, string deviceId)
-    {
-        if (string.IsNullOrEmpty(path) || ArchivePath.IsArchivePath(path, deviceId))
-            return false;
-
-        if (!ArchivePath.IsBrowsableArchiveFile(path, deviceId))
-            return false;
-
-        return CanPasteIntoArchive(ArchivePath.Join(path, ""), deviceId);
-    }
+    public static bool CanPasteIntoArchiveFile(string path, string deviceId) => ArchiveEditing.CanEditFile(path, deviceId);
 
     /// <summary>
     /// Maps an archive file path to its pasteable archive-root composite path; otherwise returns <paramref name="path"/>.
     /// </summary>
     public static string ResolvePasteTargetPath(string path, string deviceId)
-    {
-        if (CanPasteIntoArchiveFile(path, deviceId))
-            return ArchivePath.Join(path, "");
-
-        return path;
-    }
+        => ArchiveEditing.ResolvePasteTarget(path, deviceId);
 
     /// <summary>
     /// Whether <paramref name="file"/> can be a paste/drop container (directory or modifiable tar archive).
     /// </summary>
     public static bool IsPasteTargetContainer(FileClass file, string deviceId)
-    {
-        if (file.IsDirectory)
-            return true;
-
-        var path = file.IsLink ? file.LinkTarget : file.FullPath;
-        return !string.IsNullOrEmpty(path) && CanPasteIntoArchiveFile(path, deviceId);
-    }
+        => ArchiveEditing.IsPasteTarget(file, deviceId);
 
     /// <summary>
     /// Whether delete of archive members at <paramref name="path"/> is supported.
@@ -142,10 +119,7 @@ public static class ArchiveHelper
     public static bool CanNavigateIntoArchive(string fileFullPath, string fileName, string deviceId, bool isInsideArchive)
         => ArchiveFormats.CanNavigateIntoArchive(fileFullPath, fileName, deviceId, isInsideArchive);
 
-    public static string GetArchiveModificationTooltip(string fileName, string deviceId)
-        => CanModify(fileName, deviceId)
-            ? Strings.Resources.S_ARCHIVE_CAN_MODIFY
-            : Strings.Resources.S_ARCHIVE_READ_ONLY;
+    public static string GetArchiveModificationTooltip(string fileName, string deviceId) => ArchiveDetails.ModificationTooltip(fileName, deviceId);
 
     /// <summary>
     /// Whether archive members can be validated with the device's preferred hash mode
@@ -184,78 +158,9 @@ public static class ArchiveHelper
         return GetFamily(archivePath) is ArchiveFamily.Zip && !androidDestination;
     }
 
-    /// <summary>Maps Info-ZIP <c>unzip -lv</c> method codes to readable labels.</summary>
-    public static string GetZipMethodDisplayName(string method)
-    {
-        if (string.IsNullOrWhiteSpace(method))
-            return method ?? "";
+    /// <inheritdoc cref="ArchiveDetails.ZipMethodName"/>
+    public static string GetZipMethodDisplayName(string method) => ArchiveDetails.ZipMethodName(method);
 
-        var raw = method.Trim();
-
-        if (raw.Equals("Stored", StringComparison.OrdinalIgnoreCase)
-            || raw.Equals("Stor", StringComparison.OrdinalIgnoreCase))
-            return "Stored";
-
-        if (raw.StartsWith("Defl:", StringComparison.OrdinalIgnoreCase))
-            return FormatDeflateLevel(raw.AsSpan(5));
-
-        if (raw.Length == 4 && raw.StartsWith("def", StringComparison.OrdinalIgnoreCase))
-            return FormatDeflateLevel(raw.AsSpan(3));
-
-        if (raw.Equals("Shrunk", StringComparison.OrdinalIgnoreCase)
-            || raw.Equals("Shrk", StringComparison.OrdinalIgnoreCase))
-            return "Shrunk";
-
-        if (raw.Length >= 3 && raw.StartsWith("Re:", StringComparison.OrdinalIgnoreCase))
-            return $"Reduced (level {raw[3..]})";
-
-        if (raw.Length >= 4 && raw.StartsWith("i", StringComparison.OrdinalIgnoreCase)
-            && char.IsDigit(raw[1]) && raw[2] == ':')
-            return "Imploded";
-
-        if (raw.Equals("Tokn", StringComparison.OrdinalIgnoreCase))
-            return "Tokenized";
-
-        if (raw.StartsWith("BZip", StringComparison.OrdinalIgnoreCase)
-            || raw.StartsWith("Bz", StringComparison.OrdinalIgnoreCase))
-            return "BZip2";
-
-        if (raw.StartsWith("LZMA", StringComparison.OrdinalIgnoreCase))
-            return "LZMA";
-
-        if (raw.StartsWith("Zstd", StringComparison.OrdinalIgnoreCase)
-            || raw.StartsWith("ZStd", StringComparison.OrdinalIgnoreCase))
-            return "Zstandard";
-
-        return raw;
-    }
-
-    private static string FormatDeflateLevel(ReadOnlySpan<char> level) => level switch
-    {
-        "N" or "n" => "Deflate (normal)",
-        "X" or "x" => "Deflate (maximum)",
-        "F" or "f" => "Deflate (fast)",
-        "S" or "s" => "Deflate (super fast)",
-        _ => level.Length > 0 ? $"Deflate ({level})" : "Deflate",
-    };
-
-    /// <summary>The archive a summary can be shown for: the archive itself, or its root when browsing inside it.</summary>
-    public static string? GetSummaryPath(FileClass file)
-    {
-        var deviceId = Data.ActiveDevice?.ID;
-        if (ArchivePath.TryParse(file.FullPath, out var archivePath, out var internalPath, deviceId)
-            && string.IsNullOrEmpty(internalPath))
-        {
-            return archivePath;
-        }
-
-        if (file.Type is AbstractFile.FileType.File
-            && file.SpecialType.HasFlag(AbstractFile.SpecialFileType.Archive)
-            && !ArchivePath.IsArchivePath(file.FullPath, deviceId))
-        {
-            return file.FullPath;
-        }
-
-        return null;
-    }
+    /// <inheritdoc cref="ArchiveDetails.SummaryPath"/>
+    public static string? GetSummaryPath(FileClass file) => ArchiveDetails.SummaryPath(file, Data.ActiveDevice?.ID);
 }

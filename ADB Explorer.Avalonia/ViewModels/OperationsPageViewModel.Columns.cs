@@ -121,16 +121,16 @@ public sealed partial class OperationsPageViewModel
     private void OpenTarget(TransferOperation? operation)
     {
         if (operation is not null)
-            Open(operation, operation.TargetPath.FullPath, operation.IsTargetOnDevice);
+            Open(operation, operation.TargetPath.FullPath, operation.IsTargetOnDevice, operation.TargetDevice);
     }
 
-    private void Open(TransferOperation operation, string path, bool onDevice)
+    private void Open(TransferOperation operation, string path, bool onDevice, LogicalDeviceViewModel? targetDevice = null)
     {
         if (string.IsNullOrEmpty(path))
             return;
 
         if (onDevice)
-            OpenOnDevice?.Invoke(operation.Device, path);
+            OpenOnDevice?.Invoke(targetDevice ?? operation.Device, path);
         else
             OpenLocal?.Invoke(path);
     }

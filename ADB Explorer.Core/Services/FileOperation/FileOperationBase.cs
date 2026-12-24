@@ -108,7 +108,7 @@ public abstract class FileOperationBase : ObservableObject
     public LogicalDeviceViewModel? TargetDevice
     {
         get;
-        protected set
+        init
         {
             field = value;
             OnTargetDeviceChanged();

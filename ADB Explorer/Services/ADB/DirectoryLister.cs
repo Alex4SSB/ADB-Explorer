@@ -37,11 +37,7 @@ public class DirectoryLister(LogicalDeviceViewModel device, Func<FileClass, File
 
     protected override void ShowListingError(Exception e)
     {
-        var message = e.Message;
-        if (!string.IsNullOrEmpty(message))
-            message += "\n\n";
-
-        App.SafeInvoke(() => DialogService.ShowMessage(message + Strings.Resources.S_LS_ERROR,
+        App.SafeInvoke(() => DialogService.ShowMessage(ListingErrorText(e),
                                                        Strings.Resources.S_LS_ERROR_TITLE,
                                                        DialogService.DialogIcon.Critical,
                                                        true,

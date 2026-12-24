@@ -13,7 +13,7 @@ public sealed partial class ExplorerPaneViewModel
 {
     private bool CanPull() => Actions.PullEnabled;
 
-    private bool CanPush() => Actions.PushEnabled;
+    private bool CanPush() => Actions.PushFilesFoldersEnabled;
 
     /// <summary>Pulls the selected items into a local folder the user picks.</summary>
     [RelayCommand(CanExecute = nameof(CanPull))]
@@ -21,6 +21,8 @@ public sealed partial class ExplorerPaneViewModel
     {
         if (Prompts is null || ActionDevice is not { } device)
             return;
+
+        DropOwnClipboard();
 
         List<FileClassBase> items = [.. ActionItems.Select(i => i.File).OfType<FileClassBase>()];
         if (items.Count == 0 || await Prompts.PickPathAsync(Actions.PullDescription.Value, file: false) is not { } folder)
@@ -32,23 +34,26 @@ public sealed partial class ExplorerPaneViewModel
     /// <summary>A double-clicked row: folders open, files are pulled to the default folder when "pull on double-click" is on.</summary>
     public void DoubleClick(FileItem item)
     {
-        if (item.IsFolderLike || !PullOnDoubleClick())
+        // As the Windows app: nothing opens from the recycle bin, and only files that don't open are pulled
+        if (IsRecycleBin)
+            return;
+
+        if (item.Package is null && item.Type is AbstractFile.FileType.File && OpenedPath(item) is null)
+            PullOnDoubleClick();
+        else
             Open(item);
     }
 
-    /// <returns>Whether the selection was pulled to the default folder, as the Windows app's double-click does.</returns>
-    private bool PullOnDoubleClick()
+    /// <summary>Pulls the selection to the default folder, when the settings say double-click does.</summary>
+    private void PullOnDoubleClick()
     {
         var settings = CoreData.Settings;
         if (!settings.DoubleClickToPull || !settings.IsPullOnDoubleClickEnabled || !Actions.PullEnabled || ActionDevice is not { } device)
-            return false;
+            return;
 
         List<FileClassBase> items = [.. ActionItems.Select(i => i.File).OfType<FileClassBase>()];
-        if (items.Count == 0)
-            return false;
-
-        _ = PullInto(device, items, settings.DefaultFolder);
-        return true;
+        if (items.Count > 0)
+            _ = PullInto(device, items, settings.DefaultFolder);
     }
 
     /// <summary>Pulls dragged items into the folder a file manager named for an XDS drop.</summary>
@@ -66,48 +71,57 @@ public sealed partial class ExplorerPaneViewModel
         if (Prompts is null)
             return;
 
-        var parent = items[0].ParentPath;
-        var asked = items.Count;
-        var conflicts = items.Select(i => LocalConflict(i, folder)).OfType<ConflictComparisonInfo>().ToList();
-        if (conflicts.Count > 0)
-        {
-            if (await Prompts.ResolveConflictsAsync(parent, folder, conflicts) is not { } replace)
-                return;
+        var parent = CommonFolder(items.Select(i => i.FullPath), device);
+        var outcome = await AskConflicts(items, DescribeFile, parent, folder, name => MergeConflicts.GetLocalDestEntry(folder, name),
+            StringComparer.Ordinal, sourceIsLocal: false, targetIsLocal: true, device);
 
-            items = [.. items.Where(i => replace.Contains(i.FullName) || !conflicts.Any(c => c.Name == i.FullName))];
-            if (items.Count == 0)
-                return;
-        }
-
-        var title = Title(Strings.Resources.S_PULL_ACTION, items.Count, items[0].FullName);
-        if (!items.Any(i => ArchivePath.IsArchivePath(i.FullPath, device.ID)))
-        {
-            Enqueue(new(FileOperationBase.OperationType.Pull, device, title, parent, folder,
-                token => BatchRoot(parent, FilePathType.Android, items.Select(i => SyncTransfer.DeviceTree(device.ID, i, token))))
-            {
-                FilesSkipped = asked - items.Count,
-            });
-
+        if (outcome is not { Items.Count: > 0 } merge)
             return;
-        }
 
-        // Archive members are extracted to a staging folder first, keeping their names, and pulled from there
-        var stagingRoot = ArchiveStaging.CreateStagingRoot(device.ID);
+        items = [.. merge.Items];
+
+        // Archive members are extracted to a staging folder first, and pulled from there
+        var hasMembers = items.Any(i => ArchivePath.IsArchivePath(i.FullPath, device.ID));
+        var stagingRoot = hasMembers ? ArchiveStaging.CreateStagingRoot(device.ID) : null;
+        var title = Title(Strings.Resources.S_PULL_ACTION, items.Count, items[0].FullName);
         Enqueue(new(FileOperationBase.OperationType.Pull, device, title, parent, folder,
-            token => BatchRoot(stagingRoot, FilePathType.Android, items.Select(i => SyncTransfer.DeviceTree(device.ID, StageMember(device, i, stagingRoot, token), token))))
+            token => BatchRoot(parent, FilePathType.Android, KeptTrees(DeviceTrees(device, items, stagingRoot, token), merge.Answers, Path.DirectorySeparatorChar)))
         {
-            Cleanup = () => ArchiveStaging.CleanupStaging(device.ID, stagingRoot),
-            FilesSkipped = asked - items.Count,
+            Cleanup = () =>
+            {
+                if (stagingRoot is not null)
+                    ArchiveStaging.CleanupStaging(device.ID, stagingRoot);
+            },
+            Displaced = [.. items.SelectMany(i => merge.Answers.DisplacedBy(i.FullPath, folder))],
+            FilesSkipped = merge.Answers.SkippedCount,
         });
     }
 
-    /// <summary>An archive member extracted into <paramref name="stagingRoot"/> under its own name; other items as they are.</summary>
-    private static FileClassBase StageMember(LogicalDeviceViewModel device, FileClassBase item, string stagingRoot, CancellationToken token)
+    /// <summary>The deepest folder all the items are in, which stands for them as the source.</summary>
+    private static string CommonFolder(IEnumerable<string> paths, LogicalDeviceViewModel? device)
+    {
+        List<string> parents = [.. paths.Select(path => PathHelper.GetParentPath(path, device?.ID)).Distinct(StringComparer.Ordinal)];
+
+        return parents.Count == 1 ? parents[0] : PathHelper.GetLowestCommonParent(parents, device?.ID);
+    }
+
+
+    /// <summary>The tree of each device item with the item's own path, archive members from the staging folder.</summary>
+    private static IEnumerable<(string Key, SyncFile Tree)> DeviceTrees(LogicalDeviceViewModel device, IReadOnlyList<FileClassBase> items, string? stagingRoot, CancellationToken token)
+        => items.Select((item, i) =>
+        {
+            var staged = stagingRoot is null ? item : StageMember(device, item, $"{stagingRoot}/{i}", token);
+
+            return (item.FullPath, SyncTransfer.DeviceTree(device.ID, staged, token));
+        });
+
+    /// <summary>An archive member extracted into <paramref name="stagingFolder"/> under its own name; other items as they are.</summary>
+    private static FileClassBase StageMember(LogicalDeviceViewModel device, FileClassBase item, string stagingFolder, CancellationToken token)
     {
         if (!ArchivePath.TryParse(item.FullPath, out var archive, out var member, device.ID) || member.Length == 0)
             return item;
 
-        var staged = $"{stagingRoot}/{item.FullName}";
+        var staged = $"{stagingFolder}/{item.FullName}";
         ArchiveExtraction.ExtractSelection(device.ID, archive, member, item.IsDirectory, staged, token);
 
         return new(item.FullName, staged, item.Type, size: item.Size, modifiedTime: item.ModifiedTime);
@@ -125,20 +139,10 @@ public sealed partial class ExplorerPaneViewModel
         if (Prompts is null || ActionDevice is not { } device)
             return;
 
-        // As in the Windows app, a single selected folder is the target, else the open folder
-        string target;
-        IReadOnlyList<FileItem>? listing;
-        if (ActionItems is [{ File.IsDirectory: true } folder])
-        {
-            target = folder.FullPath;
-            listing = null;
-        }
-        else
-        {
-            target = ActionFolder;
-            listing = ActionListing;
-        }
+        DropOwnClipboard();
 
+        // As in the Windows app, a single selected folder or tar is the target, else the open folder
+        var (target, listing) = PasteTarget(device);
         var title = string.Format(Strings.Resources.S_PUSH_TO, DisplayNames.Of(target, device.ID));
         var paths = await Prompts.PickPathsAsync(title, files);
         if (paths.Count == 0)
@@ -149,125 +153,219 @@ public sealed partial class ExplorerPaneViewModel
 
     /// <summary>Pushes local files or folders into a device folder, asking before replacing items it's known to have.</summary>
     /// <param name="listing">The folder's items, or null to read its names from the device.</param>
-    private async Task PushPaths(LogicalDeviceViewModel device, IReadOnlyList<string> paths, string folder, IReadOnlyList<FileItem>? listing)
+    /// <param name="onCreated">Gets the operation before it's queued.</param>
+    private async Task PushPaths(LogicalDeviceViewModel device, IReadOnlyList<string> paths, string folder, IReadOnlyList<FileItem>? listing,
+        Action<TransferOperation>? onCreated = null)
     {
-        var parent = Path.GetDirectoryName(paths[0]) ?? "";
-        var asked = paths.Count;
+        var parent = CommonFolder(paths, device: null);
         var existing = await FolderEntries(device, folder, listing);
-        List<ConflictComparisonInfo> conflicts = [.. paths.Select(p => PushConflict(p, existing)).OfType<ConflictComparisonInfo>()];
-        if (conflicts.Count > 0)
-        {
-            if (Prompts is null || await Prompts.ResolveConflictsAsync(parent, folder, conflicts) is not { } replace)
-                return;
+        var outcome = await AskConflicts(paths, DescribeLocal, parent, folder, name => existing.GetValueOrDefault(name),
+            existing.Comparer, sourceIsLocal: true, targetIsLocal: false, device);
 
-            paths = [.. paths.Where(p => replace.Contains(Path.GetFileName(p)) || !existing.ContainsKey(Path.GetFileName(p)))];
-            if (paths.Count == 0)
-                return;
-        }
+        if (outcome is not { Items.Count: > 0 } merge)
+            return;
 
-        var names = paths.Select(Path.GetFileName).OfType<string>().ToList();
-        var title = Title(Strings.Resources.S_BUTTON_PUSH, paths.Count, names[0]);
+        paths = merge.Items;
+
+        var title = Title(Strings.Resources.S_BUTTON_PUSH, paths.Count, Path.GetFileName(paths[0]));
+        SyncFile Batch() => BatchRoot(parent, FilePathType.Windows, KeptTrees(paths.Select(path => (path, SyncFile.FromLocal(path))), merge.Answers, '/'));
+
         TransferOperation operation;
         if (ArchivePath.TryParse(folder, out var archive, out var inside, device.ID))
         {
             // Into a tar: pushed to a staging folder, then moved into the extracted archive, which is repacked
             var stagingRoot = ArchiveStaging.CreateStagingRoot(device.ID);
             var incoming = $"{stagingRoot}/incoming";
+            List<string> sent = [];
             operation = new(FileOperationBase.OperationType.Push, device, title, parent, folder, _ =>
             {
                 DeviceFileCommands.MakeDirs(device.ID, [incoming]).GetAwaiter().GetResult();
+                var batch = Batch();
+                sent = NamesOf(batch);
 
-                return BatchRoot(parent, FilePathType.Windows, paths.Select(SyncFile.FromLocal));
+                return batch;
             })
             {
                 TransferTarget = incoming,
-                AfterTransfer = token => ArchiveEditing.AddTarMembers(device.ID, archive, inside, dest => MoveInto(device, incoming, dest, names, token), token),
+                AfterTransfer = token => AddToTar(device, archive, inside, incoming, sent, ReplacedNames(merge.Answers, paths.Select(path => (path, Path.GetFileName(path)))), token),
                 Cleanup = () => ArchiveStaging.CleanupStaging(device.ID, stagingRoot),
             };
         }
         else
         {
-            operation = new(FileOperationBase.OperationType.Push, device, title, parent, folder,
-                _ => BatchRoot(parent, FilePathType.Windows, paths.Select(SyncFile.FromLocal)));
+            operation = new(FileOperationBase.OperationType.Push, device, title, parent, folder, _ => Batch())
+            {
+                Displaced = [.. paths.SelectMany(path => merge.Answers.DisplacedBy(path, folder))],
+            };
         }
 
-        operation.FilesSkipped = asked - paths.Count;
+        operation.FilesSkipped = merge.Answers.SkippedCount;
+        onCreated?.Invoke(operation);
 
         // The open folder shows what was pushed into it
         operation.WhenFinished(_ =>
         {
-            if (CurrentPath == folder)
-                ShowLocation(folder);
+            _host.ReloadFolder(device, folder);
+            _host.Tree.ReloadFolder(device.ID, folder);
         });
 
         Enqueue(operation);
     }
 
-    /// <summary>Moves the named items from one device folder into another, replacing what's there.</summary>
-    private static void MoveInto(LogicalDeviceViewModel device, string from, string to, IEnumerable<string> names, CancellationToken token)
-    {
-        foreach (var name in names)
-        {
-            token.ThrowIfCancellationRequested();
-            var target = $"{to}/{name}";
-            ArchiveStaging.RemoveDeviceTree(device.ID, target);
+    /// <summary>The names a batch's items get; folders of one name merge.</summary>
+    private static List<string> NamesOf(SyncFile batch) => [.. batch.Children.Select(c => c.FullName).Distinct(StringComparer.Ordinal)];
 
-            if (!DeviceFileCommands.Move(device.ID, $"{from}/{name}", target, out var error))
-                throw new IOException($"{name}: {error.Trim()}");
+    /// <summary>Names of items that go over what's in the target, which may be of another kind.</summary>
+    private static HashSet<string> ReplacedNames(MergeConflicts.MergeAnswers answers, IEnumerable<(string Key, string Name)> items)
+        => items.Where(i => answers.IsReplaced(i.Key, i.Name)).Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>Moves the named items from a device folder into a folder of a tar, merging folders and replacing files.</summary>
+    /// <param name="replaced">Names that may be replaced by an item of another kind.</param>
+    private static void AddToTar(LogicalDeviceViewModel device, string archive, string inside, string incoming, IReadOnlyList<string> names, IReadOnlySet<string> replaced, CancellationToken token)
+    {
+        // Everything in the folders was skipped
+        if (names.Count == 0)
+            return;
+
+        ArchiveEditing.AddTarMembers(device.ID, archive, inside, dest =>
+        {
+            foreach (var name in names)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!DeviceFileCommands.Place(device.ID, $"{incoming}/{name}", $"{dest}/{name}", isMove: true, out var error, replaced.Contains(name)))
+                    throw new IOException($"{name}: {error.Trim()}");
+            }
+        }, token);
+    }
+
+    /// <summary>A local item, as the conflict dialogs compare it.</summary>
+    private static MergeConflicts.ConflictCandidate DescribeLocal(string path)
+    {
+        var name = Path.GetFileName(path);
+        var entry = MergeConflicts.GetLocalDestEntry(Path.GetDirectoryName(path) ?? "", name);
+
+        return new(path, name, entry.IsDirectory, entry.Size, entry.MtimeUtc);
+    }
+
+    /// <inheritdoc cref="DescribeLocal"/>
+    private static MergeConflicts.ConflictCandidate DescribeFile(FileClassBase file)
+        => new(file.FullPath, file.FullName, file.IsDirectory, file.IsDirectory ? null : file.Size, file.ModifiedTime?.ToUniversalTime());
+
+    /// <summary>The trees without the files the user chose to skip.</summary>
+    /// <param name="trees">Each with the path of the item it was asked about by.</param>
+    private static IEnumerable<SyncFile> KeptTrees(IEnumerable<(string Key, SyncFile Tree)> trees, MergeConflicts.MergeAnswers answers, char separator)
+        => trees.Where(item => answers.Filter(item.Key, item.Tree, separator)).Select(item => item.Tree);
+
+    /// <summary>
+    /// Copies or moves items to another device, through this computer without a temporary file. Archive members are unpacked
+    /// on their device first, and an archive target is filled through a staging folder on its own.
+    /// </summary>
+    private async Task<bool> TransferBetweenDevices(LogicalDeviceViewModel source, LogicalDeviceViewModel target, IReadOnlyList<FileItem> items, string folder, bool isCut, Dictionary<string, MergeConflicts.DestEntry> existing)
+    {
+        if (await ResolveDeviceConflicts(target, items, folder, existing, source) is not { } merge)
+            return false;
+
+        // Under the name shown: one from the recycle bin or an app has another on the device
+        List<FileClassBase> files = [.. merge.Items.Select(i => new FileClassBase(i.Name, i.FullPath, i.Type, size: i.Size, modifiedTime: i.Modified))];
+        if (files.Count == 0)
+            return true;
+
+        var parent = CommonFolder(files.Select(f => f.FullPath), source);
+        var action = isCut ? Strings.Resources.S_ACTION_MOVE : Strings.Resources.S_MENU_COPY;
+        var type = isCut ? FileOperationBase.OperationType.Move : FileOperationBase.OperationType.Copy;
+        var fromArchive = files.Any(f => ArchivePath.IsArchivePath(f.FullPath, source.ID));
+        var sourceStaging = fromArchive ? ArchiveStaging.CreateStagingRoot(source.ID) : null;
+        var intoArchive = ArchivePath.TryParse(folder, out var archive, out var inside, target.ID);
+        var targetStaging = intoArchive ? ArchiveStaging.CreateStagingRoot(target.ID) : null;
+        var incoming = $"{targetStaging}/incoming";
+        List<string> sent = [];
+        HashSet<string> transferred = [];
+        TaskCompletionSource<bool> finished = new();
+
+        TransferOperation operation = new(type, source, Title(action, files.Count, files[0].FullName), parent, folder, token =>
+        {
+            if (intoArchive)
+                DeviceFileCommands.MakeDirs(target.ID, [incoming]).GetAwaiter().GetResult();
+
+            var batch = BatchRoot(parent, FilePathType.Android, KeptTrees(DeviceTrees(source, files, sourceStaging, token), merge.Answers, '/'));
+            sent = NamesOf(batch);
+            transferred = FolderTrees.FilePaths(batch).ToHashSet(StringComparer.Ordinal);
+
+            return batch;
+        })
+        {
+            TargetDevice = target,
+            TransferTarget = intoArchive ? incoming : null,
+            FilesSkipped = merge.Answers.SkippedCount,
+            Displaced = intoArchive ? [] : [.. files.SelectMany(f => merge.Answers.DisplacedBy(f.FullPath, folder))],
+            AfterTransfer = token =>
+            {
+                if (intoArchive)
+                    AddToTar(target, archive, inside, incoming, sent, ReplacedNames(merge.Answers, files.Select(f => (f.FullPath, f.FullName))), token);
+
+                if (isCut)
+                    RemoveTransferred(source, [.. files.Where(f => merge.Answers.SkippedInside(f.FullPath, f.FullName).Length == 0)], transferred);
+            },
+            Cleanup = () =>
+            {
+                if (sourceStaging is not null)
+                    ArchiveStaging.CleanupStaging(source.ID, sourceStaging);
+
+                if (targetStaging is not null)
+                    ArchiveStaging.CleanupStaging(target.ID, targetStaging);
+            },
+        };
+
+        operation.WhenFinished(status =>
+        {
+            _host.ReloadFolder(target, folder);
+            _host.Tree.ReloadFolder(target.ID, folder);
+            if (isCut)
+            {
+                foreach (var emptied in FoldersOf(files.Select(f => f.FullPath), source))
+                {
+                    _host.ReloadFolder(source, emptied);
+                    _host.Tree.ReloadFolder(source.ID, emptied);
+                }
+
+                _ = RemoveGone(source, files.Select(f => f.FullPath));
+            }
+
+            finished.TrySetResult(status is FileOperationBase.OperationStatus.Completed);
+        });
+
+        Enqueue(operation);
+
+        return await finished.Task;
+    }
+
+    /// <summary>Deletes what a move put on another device. A folder holding anything that isn't in <paramref name="transferred"/> stays.</summary>
+    private static void RemoveTransferred(LogicalDeviceViewModel source, IReadOnlyList<FileClassBase> files, IReadOnlySet<string> transferred)
+    {
+        List<string> gone = [];
+        List<(string Archive, string Member)> members = [];
+        foreach (var file in files)
+        {
+            if (ArchivePath.TryParse(file.FullPath, out var archive, out var member, source.ID) && member.Length > 0)
+            {
+                members.Add((archive, member));
+                continue;
+            }
+
+            if (FolderTrees.IsAllTransferred(source.ID, file, transferred))
+                gone.Add(file.FullPath);
+        }
+
+        if (gone.Count > 0 && !DeviceFileCommands.Delete(source.ID, gone, out var error))
+            throw new IOException(error.Trim());
+
+        foreach (var group in members.GroupBy(m => m.Archive, m => m.Member))
+        {
+            ArchiveEditing.DeleteTarMembers(source.ID, group.Key, [.. group]);
         }
     }
 
-    /// <summary>What the conflict dialogs show of an item and the one its name is taken by.</summary>
-    private static ConflictComparisonInfo Conflict(string name, bool isDirectory, long? sourceSize, DateTime? sourceTime, long? destSize, DateTime? destTime)
-    {
-        var sourceUtc = sourceTime?.ToUniversalTime();
-        var destUtc = destTime?.ToUniversalTime();
-        var identical = !isDirectory
-            && sourceSize is not null && sourceSize == destSize
-            && sourceUtc is { } s && destUtc is { } d && Math.Abs((s - d).TotalSeconds) < 2;
-
-        return new(name, isDirectory, sourceSize, sourceUtc, destSize, destUtc, identical);
-    }
-
-    /// <summary>The conflict of a pulled item with what's in the local folder, if its name is taken there.</summary>
-    private static ConflictComparisonInfo? LocalConflict(FileClassBase item, string folder)
-    {
-        var target = Path.Combine(folder, item.FullName);
-        if (Directory.Exists(target))
-            return Conflict(item.FullName, true, null, item.ModifiedTime, null, Directory.GetLastWriteTimeUtc(target));
-
-        if (!File.Exists(target))
-            return null;
-
-        var local = new FileInfo(target);
-
-        return Conflict(item.FullName, item.IsDirectory, item.Size, item.ModifiedTime, local.Length, local.LastWriteTimeUtc);
-    }
-
-    /// <summary>The conflict of a pushed local item with the device folder's item of its name, if there is one.</summary>
-    private static ConflictComparisonInfo? PushConflict(string path, IReadOnlyDictionary<string, FolderEntry> existing)
-    {
-        var name = Path.GetFileName(path);
-        if (!existing.TryGetValue(name, out var dest))
-            return null;
-
-        if (Directory.Exists(path))
-            return Conflict(name, true, null, Directory.GetLastWriteTimeUtc(path), null, dest.Modified);
-
-        var local = new FileInfo(path);
-
-        return Conflict(name, dest.IsDirectory, local.Length, local.LastWriteTimeUtc, dest.Size, dest.Modified);
-    }
-
-    /// <summary>The conflicts of items moved on the device with the folder's items of their names.</summary>
-    private static List<ConflictComparisonInfo> DeviceConflicts(IEnumerable<FileItem> items, IReadOnlyDictionary<string, FolderEntry> existing)
-        => [.. items.Where(i => existing.ContainsKey(i.Name)).Select(i =>
-        {
-            var dest = existing[i.Name];
-            return Conflict(i.Name, i.IsFolderLike || dest.IsDirectory, i.Size, i.Modified, dest.Size, dest.Modified);
-        })];
-
-    /// <summary>A folder standing for the items' parent, so several items go as one tree, as the Windows app's batches do.</summary>
+    /// <summary>A folder standing for the items' own, so several items go as one tree, as the Windows app's batches do.</summary>
     private static SyncFile BatchRoot(string parentPath, FilePathType pathType, IEnumerable<SyncFile> items)
     {
         SyncFile root = new(parentPath, FileType.Folder) { PathType = pathType };

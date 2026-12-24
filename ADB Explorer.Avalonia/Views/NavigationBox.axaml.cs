@@ -232,7 +232,7 @@ public partial class NavigationBox : UserControl
         if (crumb.Path == MainViewModel.DrivesLocation)
             return true;
 
-        return !isLast || viewModel.Pane.Items.Any(item => item.IsFolderLike);
+        return !isLast || viewModel.Pane.Items.Any(item => item.IsDirectory);
     }
 
     private Button CreateChevron(MainViewModel viewModel, Crumb crumb, bool isLast, string? nextPath, StackPanel panel)
@@ -338,7 +338,7 @@ public partial class NavigationBox : UserControl
         if (isLast)
         {
             folders = [.. viewModel.Pane.Items
-                .Where(item => item.IsFolderLike)
+                .Where(item => item.IsDirectory)
                 .Select(item => new DropDownEntry(item.Name, item.FullPath, FolderIcon(item.Name, item.FullPath, device)))];
         }
         else if (viewModel.Tree.LoadedSubfolders(device.ID, crumb.Path) is { } nodes)
@@ -464,6 +464,14 @@ public partial class NavigationBox : UserControl
         RestrictionsIcon.Icon = restrictions.Icon;
 
         var tooltip = restrictions.GetTooltipText();
+        if (_viewModel is { Pane: { IsDrivesView: false, IsSearchMode: false } pane, IsExplorerPage: true, SelectedDevice: { } owner }
+            && ArchivePath.TryParse(pane.CurrentPath, out var archive, out _, owner.ID))
+        {
+            RestrictionsButton.IsVisible = true;
+            RestrictionsIcon.Icon = AppIcon.FolderZip;
+            tooltip = ArchiveDetails.ModificationTooltip(PathHelper.GetFullName(archive), owner.ID);
+        }
+
         ToolTip.SetTip(RestrictionsButton, string.IsNullOrEmpty(tooltip) ? null : new TextBlock { Text = tooltip, MaxWidth = 300, TextWrapping = TextWrapping.Wrap });
     }
 
@@ -562,7 +570,11 @@ public partial class NavigationBox : UserControl
         };
 
         var refresh = new MenuItem { Header = Strings.Resources.S_MENU_REFRESH, Icon = new AppIconView { Icon = AppIcon.Refresh, Size = 16 } };
-        refresh.Click += (_, _) => _viewModel?.Pane.RefreshCommand.Execute(null);
+        refresh.Click += (_, _) =>
+        {
+            if (_viewModel?.Pane.RefreshCommand is { } command && command.CanExecute(null))
+                command.Execute(null);
+        };
 
         var menu = new MenuFlyout { Items = { edit, copy, new Separator(), refresh } };
         _crumbMenuOpening = () =>
@@ -639,6 +651,13 @@ public partial class NavigationBox : UserControl
     }
 
     private void OnPathBoxLostFocus(object? sender, RoutedEventArgs e) => EndPathEdit();
+
+    /// <summary>A press anywhere but in the open path box leaves it, as in the Windows app.</summary>
+    internal void EndEditOnPressOutside(Visual pressed)
+    {
+        if (PathBox.IsVisible && !MainWindow.IsWithin(PathBox, pressed))
+            EndPathEdit();
+    }
 
     private void EndPathEdit()
     {

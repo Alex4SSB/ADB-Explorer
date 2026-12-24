@@ -84,6 +84,109 @@ public class RecycleBinDeviceTests
     }
 
     [TestMethod]
+    [DataRow("target.txt")]
+    [DataRow("missing/a|b 'c' $d.txt")]
+    public void Recycle_Link_RestoresItWithTheSameTarget(string target)
+    {
+        var device = Device();
+        var folder = $"/data/local/tmp/adbx-recycle-{Guid.NewGuid():N}";
+        var link = $"{folder}/my link";
+        var quoted = target.Replace("'", @"'\''");
+        Shell(device, $"mkdir -p '{folder}' && echo hi > '{folder}/target.txt' && ln -s '{quoted}' '{link}'");
+        Assert.AreEqual(target, Shell(device, $"readlink '{link}'"), "Setup didn't create the link");
+
+        try
+        {
+            var indexer = RecycleBin.Recycle(device.Serial, link, out var error);
+            Assert.IsNotNull(indexer, error);
+            Assert.AreEqual("target.txt", Shell(device, $"ls '{folder}'"), "Only the link goes");
+
+            var read = RecycleBin.ReadIndex(device.Serial).Single(i => i.RecycleName == indexer.RecycleName);
+            Assert.AreEqual(link, read.OriginalPath);
+            Assert.AreEqual(target, read.LinkTarget);
+
+            Assert.IsTrue(RecycleBin.Restore(device.Serial, read, out error), error);
+            Assert.AreEqual(target, Shell(device, $"readlink '{link}'"));
+            AssertNotInBin(device, indexer);
+        }
+        finally
+        {
+            Shell(device, $"rm -rf '{folder}'");
+        }
+    }
+
+    [TestMethod]
+    public void Recycle_FolderWithLinks_RestoresFilesAndLinks()
+    {
+        var device = Device();
+        var folder = $"/data/local/tmp/adbx-recycle-{Guid.NewGuid():N}";
+        CreateLinkedFolder(device, folder);
+        var before = Tree(device, folder);
+
+        try
+        {
+            var indexer = RecycleBin.Recycle(device.Serial, folder, out var error);
+            Assert.IsNotNull(indexer, error);
+            Assert.AreEqual("", Shell(device, $"ls -d '{folder}' 2>/dev/null"));
+
+            var read = RecycleBin.ReadIndex(device.Serial).Single(i => i.RecycleName == indexer.RecycleName);
+            Assert.IsTrue(read.HasInnerLinks);
+            Assert.IsFalse(read.IsLink);
+
+            Assert.IsTrue(RecycleBin.Restore(device.Serial, read, out error), error);
+            Assert.AreEqual(before, Tree(device, folder));
+            AssertNotInBin(device, indexer);
+        }
+        finally
+        {
+            Shell(device, $"rm -rf '{folder}'");
+        }
+    }
+
+    [TestMethod]
+    public void Recycle_FailsHalfway_PutsEverythingBack()
+    {
+        var device = Device();
+        var folder = $"/data/local/tmp/adbx-recycle-{Guid.NewGuid():N}";
+        CreateLinkedFolder(device, folder);
+
+        // Shared storage refuses this name, so the move fails after some files went
+        Shell(device, $"echo n > '{folder}/no:good?.txt'");
+        var before = Tree(device, folder);
+        StringAssert.Contains(before, "no:good?.txt");
+
+        try
+        {
+            if (RecycleBin.Recycle(device.Serial, folder, out var error) is { } accepted)
+            {
+                RecycleBin.Delete(device.Serial, [$"{AdbExplorerConst.RECYCLE_PATH}/{accepted.RecycleName}"], [accepted], out _);
+                Assert.Inconclusive("This device's shared storage takes any name.");
+            }
+
+            Assert.AreNotEqual("", error.Trim());
+
+            Assert.AreEqual(before, Tree(device, folder));
+            Assert.IsFalse(RecycleBin.ReadIndex(device.Serial).Any(i => i.OriginalPath == folder));
+        }
+        finally
+        {
+            Shell(device, $"rm -rf '{folder}'");
+        }
+    }
+
+    private static void CreateLinkedFolder(DeviceData device, string folder)
+        => Shell(device, $"mkdir -p '{folder}/sub dir' && cd '{folder}' && echo a > a.txt && echo z > z.txt && echo s > 'sub dir/s.txt' "
+            + "&& ln -s a.txt m_link && ln -s '../z.txt' 'sub dir/up link' && ln -s /nowhere broken");
+
+    /// <summary>Every item with its link target or its text.</summary>
+    private static string Tree(DeviceData device, string folder)
+        => Shell(device, $"cd '{folder}' && find . | sort | while IFS= read -r f; do "
+            + "if [ -L \"$f\" ]; then echo \"$f > $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f = $(cat \"$f\")\"; else echo \"$f\"; fi; done");
+
+    private static void AssertNotInBin(DeviceData device, TrashIndexer indexer)
+        => Assert.AreEqual("", Shell(device, $"ls -d '{AdbExplorerConst.RECYCLE_PATH}/{indexer.RecycleName}' '{indexer.IndexerPath}' 2>/dev/null"));
+
+    [TestMethod]
     public void Delete_RemovesTheItemAndItsIndex()
     {
         var device = Device();

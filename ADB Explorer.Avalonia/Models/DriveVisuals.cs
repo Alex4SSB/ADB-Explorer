@@ -101,6 +101,10 @@ public static class DriveVisuals
             panel.Children.Add(badge);
         }
 
+        // Icon themes have one artwork for light and dark, and some disks are nearly white: the light theme outlines them
+        if (!LinuxHighContrast.IsActive)
+            panel.Bind(Visual.EffectProperty, panel.GetResourceObservable("DriveIconOutline"));
+
         return panel;
     }
 
@@ -113,10 +117,16 @@ public static class DriveVisuals
         if (!LinuxHighContrast.IsActive)
             return CreateThemeImage(size, names);
 
+        return CreateSymbolicImage(size, "SystemColorWindowTextColorBrush", names) ?? CreateThemeImage(size, names);
+    }
+
+    /// <summary>The first of <paramref name="names"/> with a symbolic (one color) variant in the icon theme, painted with a brush resource.</summary>
+    public static Control? CreateSymbolicImage(double size, string brushKey, params string[] names)
+    {
         var pixels = (int)Math.Ceiling(size * 2);
         var path = ThemeIcon.FindFile(LinuxLook.Appearance.IconTheme, pixels, [.. names.Select(n => n + "-symbolic")]);
         if (path is null || LoadBitmap(path, pixels) is not { } bitmap)
-            return CreateThemeImage(size, names);
+            return null;
 
         var tinted = new Border
         {
@@ -124,7 +134,7 @@ public static class DriveVisuals
             Height = size,
             OpacityMask = new ImageBrush(bitmap) { Stretch = Stretch.Uniform },
         };
-        tinted.Bind(Border.BackgroundProperty, tinted.GetResourceObservable("SystemColorWindowTextColorBrush"));
+        tinted.Bind(Border.BackgroundProperty, tinted.GetResourceObservable(brushKey));
 
         return tinted;
     }

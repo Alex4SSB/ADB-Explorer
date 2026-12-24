@@ -237,6 +237,13 @@ public static partial class ThumbnailService
         cts?.Dispose();
     }
 
+    /// <summary>Forgets the file's thumbnail; the details pane loads it again when it needs it.</summary>
+    public static void ReleasePaneThumbnail(FileClass file)
+    {
+        if (!IsPaneThumbnailLoading(file))
+            PaneThumbnails.Remove(file);
+    }
+
     public static void ApplyPaneThumbnail(FileClass file, Thumbnail thumb, ThumbnailSize size)
     {
         var state = PaneThumbnails.GetValue(file, static _ => new PaneThumbnailState());

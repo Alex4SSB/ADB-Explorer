@@ -30,6 +30,9 @@ public abstract class AbstractSyncFileOperation : FileOperation
 
     public override bool IsSyncTransfer => true;
 
+    /// <summary>What's in the target where something of another kind lands, by full path: it's deleted before the transfer.</summary>
+    public IReadOnlyList<string> Displaced { get; set; } = [];
+
     public string BatchName => Strings.Plurals.Items(BatchItems.Count);
 
     /// <summary>Each top-level item with where it goes - the batch items, or the op's own source and target.</summary>

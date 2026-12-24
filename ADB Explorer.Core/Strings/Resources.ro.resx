@@ -948,9 +948,6 @@ Anulează toate operațiile în execuție</value>
   <data name="S_POPUP_SELECTED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Un fișier selectat încalcă regulile de denumire din spațiul utilizatorului</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>Unele fișiere copiate au nume care se suprapun fără deosebire de majuscule</value>
-  </data>
   <data name="S_POPUP_COPIED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Un fișier copiat încalcă regulile de denumire din spațiul utilizatorului</value>
   </data>

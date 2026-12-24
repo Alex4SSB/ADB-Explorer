@@ -366,12 +366,68 @@ public sealed partial class DetailsPaneViewModel : ObservableObject
         if (item.Type is AbstractFile.FileType.File && ThumbnailLoader.IsEnabled)
             ThumbItem = item with { Thumb = new() };
 
+        if (item.Package is { } package)
+        {
+            AddPackageRows(package);
+            return;
+        }
+
         if (file is null)
             return;
 
         Watch(file);
         BuildFileRows(context, item, file);
         ProbeExtraInfo(context, file);
+    }
+
+    /// <summary>An installed app's rows, as the Windows app's DetailsRows.ForPackage.</summary>
+    private void AddPackageRows(PackageBase package)
+    {
+        Add(Rows, Strings.Resources.S_PACKAGE_ID, package.Name, isLtr: true);
+        Add(Rows, Strings.Resources.S_ITEM_LOCATION, PathHelper.GetParentPath(package.Path), isLtr: true);
+        Add(Rows, Strings.Resources.S_COLUMN_TYPE, $"{package.Type}");
+        Add(Rows, Strings.Resources.S_COLUMN_USER_ID, $"{package.Uid}");
+        Add(Rows, Strings.Resources.S_COLUMN_VERSION, package.VersionText);
+        Add(Rows, Strings.Resources.S_COLUMN_DATE_MODIFIED, package.LastUpdateTime?.ToString(CoreData.Settings.ActualFormatCulture));
+    }
+
+    private static long? SizeOf(FileClassBase file) => file.ShellLsSize ?? file.Size;
+
+    /// <summary>What an archive holds, or how one of its members is packed.</summary>
+    /// <returns>Whether these rows stand in for the file's size and a folder's content.</returns>
+    private bool AddArchiveRows(PaneContext context, FileClassBase file)
+    {
+        if (ArchiveDetails.SummaryPath(file, context.Device?.ID) is { } archive)
+        {
+            if (!ArchiveListing.TryGetArchiveSummary(archive, out var summary))
+            {
+                // A tar has no summary, and its size isn't its content's
+                var isTar = ArchiveFormats.GetFamily(PathHelper.GetFullName(archive)) is ArchiveFamily.Tar;
+                if (isTar && SizeOf(file) is long tarSize)
+                    Add(Rows, Strings.Resources.S_COLUMN_SIZE, tarSize.BytesToSize(true), isLtr: true);
+
+                return isTar;
+            }
+
+            Add(Rows, Strings.Resources.S_COMPRESSED_SIZE, summary.CompressedSize.BytesToSize(true), isLtr: true);
+            Add(Rows, Strings.Resources.S_PACKED_SIZE, summary.UncompressedSize.BytesToSize(true), isLtr: true);
+            Add(Rows, Strings.Resources.S_COMPRESSION_RATIO, summary.Ratio, isLtr: true);
+            Add(Rows, Strings.Resources.S_MENU_FILES, $"{summary.FileCount}", isLtr: true);
+
+            return true;
+        }
+
+        if (file.CompressedSize is long compressed)
+            Add(Rows, Strings.Resources.S_COMPRESSED_SIZE, compressed.BytesToSize(true), isLtr: true);
+
+        Add(Rows, Strings.Resources.S_COMPRESSION_RATIO, file.CompressionRatio, isLtr: true);
+
+        if (!string.IsNullOrEmpty(file.CompressionMethod))
+            Add(Rows, Strings.Resources.S_COMPRESSION_METHOD, ArchiveDetails.ZipMethodName(file.CompressionMethod), isLtr: true);
+
+        Add(Rows, "CRC-32", file.Crc32?.ToUpperInvariant(), isLtr: true, isMono: true);
+
+        return false;
     }
 
     private void BuildFileRows(PaneContext context, FileItem item, FileClassBase file)
@@ -385,12 +441,17 @@ public sealed partial class DetailsPaneViewModel : ObservableObject
         if (context.IsRecycleBin && item.TrashIndex is { } trash)
             Add(Rows, Strings.Resources.S_COLUMN_ORIGINAL_LOCATION, trash.OriginalPath, isLtr: true);
         else
-            Add(Rows, Strings.Resources.S_ITEM_LOCATION, PathHelper.GetParentPath(file.FullPath), isLtr: true);
+            Add(Rows, Strings.Resources.S_ITEM_LOCATION, ArchiveDetails.ParentLocation(file.ParentPath, context.Device?.ID), isLtr: true);
 
-        if (file.Type is AbstractFile.FileType.File && (file.ShellLsSize ?? file.Size) is long size)
-            Add(Rows, Strings.Resources.S_COLUMN_SIZE, UnitFormatter.BytesToSize(size, true));
+        var sizeIndex = Rows.Count;
+        if (!AddArchiveRows(context, file))
+        {
+            if (file.Type is AbstractFile.FileType.File && SizeOf(file) is long size)
+                Rows.Insert(sizeIndex, new(Strings.Resources.S_COLUMN_SIZE, UnitFormatter.BytesToSize(size, true), false, false));
 
-        AddFolderSize(context, file);
+            AddFolderSize(context, file);
+        }
+
         AddDates(context, file);
 
         if (context.IsRecycleBin && item.TrashIndex is { } deleted)

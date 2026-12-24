@@ -21,7 +21,10 @@ public static class ExplorerIcons
         _ => new AppIconView { Icon = AppIcon.Grid, Size = px },
     };
 
-    /// <summary>The Windows app's LargeThumbsIcon: two squares side by side.</summary>
+    /// <summary>
+    /// The Windows app's LargeThumbsIcon: two squares side by side, a little wider than the other icons;
+    /// a fixed width would clip the second one.
+    /// </summary>
     private static Control LargeThumbs(double px)
     {
         var square = px / 2;
@@ -29,10 +32,10 @@ public static class ExplorerIcons
         return new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Width = px,
-            Height = px,
+            Margin = new Thickness(0, 1, -1, 0),
             Spacing = 0.5,
             HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
                 new AppIconView { Icon = AppIcon.Stop, Size = square },

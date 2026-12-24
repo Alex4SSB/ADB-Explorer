@@ -63,10 +63,6 @@ public static partial class ThumbnailService
 
     public static void TryPullCustomThumbnail(LogicalDeviceViewModel device, FileClass file) => ThumbnailStore.TryPullCustomThumbnail(device, file);
 
-    public static bool TryReserveCustomThumbnailSeed(string serialNumber, FileClass file) => ThumbnailStore.TryReserveCustomThumbnailSeed(serialNumber, file);
-
-    public static void ReleaseCustomThumbnailSeed(string serialNumber, FileClass file) => ThumbnailStore.ReleaseCustomThumbnailSeed(serialNumber, file);
-
     private static bool IsPendingCustomPull(string serialNumber, string filePath) => ThumbnailStore.IsPendingCustomPull(serialNumber, filePath);
 
     /// <param name="loadCache">False on the UI thread, which must not wait for the device's media database.</param>
@@ -145,16 +141,19 @@ public static partial class ThumbnailService
     /// </summary>
     public static void SeedCustomThumbnail(LogicalDeviceViewModel device, FileClass file, BitmapSource image)
     {
-        ThumbnailStore.SeedCustomThumbnail(device, file, localFile =>
-        {
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(image));
+        ThumbnailStore.SeedCustomThumbnail(device, file, localFile => SaveThumbnail(image, localFile));
+    }
 
-            using (var fs = new FileStream(localFile, FileMode.Create, FileAccess.Write, FileShare.Read))
-                encoder.Save(fs);
+    /// <summary>Saves <paramref name="image"/> as a PNG and returns its size.</summary>
+    public static MediaResolution SaveThumbnail(BitmapSource image, string localFile)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
 
-            return new(image.PixelWidth, image.PixelHeight);
-        });
+        using (var fs = new FileStream(localFile, FileMode.Create, FileAccess.Write, FileShare.Read))
+            encoder.Save(fs);
+
+        return new(image.PixelWidth, image.PixelHeight);
     }
 
     // Images that came with files pushed from these Windows paths (the new Outlook's thumbnails), seeded once they're on the device

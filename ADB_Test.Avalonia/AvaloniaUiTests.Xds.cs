@@ -59,9 +59,9 @@ public partial class AvaloniaUiTests
         App.SendUntil("sysclip", r => r == "nemo_paste.txt", ActionTimeout);
         Assert.AreEqual("nemo_paste.txt", App.Send("sysclip"), "The copy in Nemo didn't reach the app");
 
-        // Activating the app reads the system clipboard
-        var empty = RowPoint(FolderName);
-        App.Click(int.Parse(empty[0]), int.Parse(empty[1]));
+        // Activating the app reads the system clipboard. Below the rows, as a selected folder would be the one pasted into
+        var row = RowPoint(FolderName);
+        App.Click(int.Parse(row[0]), int.Parse(row[1]) + 120);
         Thread.Sleep(500);
         App.Key("ctrl+v");
     });

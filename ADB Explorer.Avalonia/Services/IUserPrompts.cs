@@ -20,7 +20,7 @@ public interface IUserPrompts
     Task<IReadOnlySet<string>?> ResolveConflictsAsync(string sourcePath, string destinationPath, IReadOnlyList<ADB_Explorer.Helpers.ConflictComparisonInfo> conflicts);
 
     /// <returns>The local folder (or file, with <paramref name="file"/>) picked, or null when cancelled.</returns>
-    Task<string?> PickPathAsync(string title, bool file);
+    Task<string?> PickPathAsync(string title, bool file, (string Name, string Pattern)? type = null);
 
     /// <returns>The local files (or folders, without <paramref name="files"/>) picked; empty when cancelled.</returns>
     Task<IReadOnlyList<string>> PickPathsAsync(string title, bool files);
@@ -29,6 +29,9 @@ public interface IUserPrompts
 
     /// <summary>Puts the picture in <paramref name="image"/> on the clipboard; false when it can't be decoded.</summary>
     Task<bool> CopyImageAsync(Stream image);
+
+    /// <summary>Saves the clipboard's picture as a PNG; false when there's none.</summary>
+    Task<bool> SaveClipboardImageAsync(string path);
 
     /// <summary>Changes the file list's selection, for the toolbar's select all / none / invert.</summary>
     void ChangeSelection(SelectionChange change);

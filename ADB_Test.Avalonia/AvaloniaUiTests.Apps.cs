@@ -37,6 +37,9 @@ public partial class AvaloniaUiTests
     [TestMethod]
     public void AppsDrive_LoadsIconsAndNames()
     {
+        if (!HasUnzip())
+            Assert.Inconclusive("The phone has no unzip, which icons are read with.");
+
         var previous = App.Send("thumbsmode OnPhotoDir");
         try
         {

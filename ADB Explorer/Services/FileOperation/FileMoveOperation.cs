@@ -29,15 +29,31 @@ public class FileMoveOperation : AbstractShellFileOperation
         isLink = cutType is DragDropEffects.Link;
     }
 
+    /// <summary>The user agreed to replace what has the item's name at the target.</summary>
+    public bool ReplacesTarget { get; init; }
+
+    /// <summary>Files in the folder the user chose to skip, relative to it; a move leaves them at the source.</summary>
+    public IReadOnlyList<string> SkippedInside { get; init; } = [];
+
+    /// <summary>Other folders of this name go to the same target, maybe at the same time, and merge there.</summary>
+    public bool IsShared { get; init; }
+
     public override void Start()
     {
         BeginInProgress();
 
         if (OperationName is OperationType.Recycle)
         {
-            RecycleName = RecycleBin.NewRecycleName();
+            TrashIndexer indexer = new(RecycleBin.NewRecycleName(), FilePath.FullPath, DateTime.Now);
+            RecycleName = indexer.RecycleName;
+            DateModified = indexer.DateModified;
             TargetPath.UpdatePath(FileHelper.ConcatPaths(TargetPath.ParentPath, RecycleName));
-            IndexerPath = TrashIndexer.IndexerPathOf(RecycleName);
+            IndexerPath = indexer.IndexerPath;
+
+            // Core's recycle: writes the index entry, and puts back what a failed move left halfway
+            var script = RecycleBin.RecycleScript(indexer, RecycleBin.MayHoldLinks(FilePath.FullPath, Device.ID));
+            TrackShellResult(AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, script));
+            return;
         }
         else if (OperationName is OperationType.Restore)
         {
@@ -45,48 +61,29 @@ public class FileMoveOperation : AbstractShellFileOperation
             IndexerPath = FilePath.TrashIndex!.IndexerPath;
 
             // Core's restore: creates the folder and merges into an existing one
-            TrackShellResult(AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, RecycleBin.RestoreScript(FilePath.FullPath, TargetPath.FullPath)));
+            TrackShellResult(AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, RecycleBin.RestoreScript(FilePath.FullPath, TargetPath.FullPath, FilePath.TrashIndex)));
             return;
         }
 
-        var cmd = OperationName switch
-        {
-            OperationType.Copy when isLink => "ln",
-            OperationType.Copy => "cp",
-            _ => "mv",
-        };
-        var flag = "";
+        if (OperationName is OperationType.Copy)
+            DateModified = DateTime.Now;
 
         if (isLink)
         {
-            flag += "s";
-        }
-        else if (OperationName is OperationType.Copy)
-        {
-            flag += "p"; // Preserve timestamps, ownership, and mode
-            if (FilePath.IsDirectory)
-                flag += "r"; // Recurse into subdirectories (DEST must be a directory)
+            TrackShellResult(AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, "ln", "-s",
+                AdbService.EscapeAdbShellString(FilePath.FullPath),
+                AdbService.EscapeAdbShellString(TargetPath.FullPath)));
+
+            return;
         }
 
-        if (flag.Length > 0)
-            flag = "-" + flag;
-
-        if (OperationName is OperationType.Copy or OperationType.Recycle)
-            DateModified = DateTime.Now;
-
-        TrackShellResult(AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, cmd, flag,
-            AdbService.EscapeAdbShellString(FilePath.FullPath),
-            AdbService.EscapeAdbShellString(TargetPath.FullPath)));
+        // Core's: merges a folder into an existing one, past the files the user chose to skip
+        var place = DeviceFileCommands.PlaceScript(FilePath.FullPath, TargetPath.FullPath, OperationName is OperationType.Move, ReplacesTarget, SkippedInside, IsShared);
+        TrackShellResult(AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, place));
     }
 
     private void TrackShellResult(Task<string> operationTask)
     {
-        TrackTask(operationTask, "Move failed", result =>
-        {
-            SetParsedShellResult(result);
-
-            if (Status is OperationStatus.Failed && OperationName is OperationType.Recycle)
-                ShellFileOperation.SilentDelete(Device, TargetPath.FullPath, IndexerPath);
-        });
+        TrackTask(operationTask, "Move failed", SetParsedShellResult);
     }
 }

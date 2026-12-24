@@ -35,6 +35,32 @@ public static class PathHelper
         return result.Replace(separator is '/' ? '\\' : '/', separator);
     }
 
+    public static string ExtractRelativePath(string fullPath, string parent, bool includeSelf = true, bool isSearchMode = false)
+    {
+        if (isSearchMode)
+            includeSelf = false;
+
+        if (fullPath == parent)
+        {
+            if (includeSelf)
+                return GetFullName(fullPath);
+
+            return isSearchMode ? "" : $"{GetSeparator(fullPath)}";
+        }
+
+        var index = fullPath.IndexOf(parent, StringComparison.Ordinal);
+        
+        var result = index < 0
+            ? fullPath
+            : fullPath[parent.Length..];
+
+        result = result.TrimStart('/', '\\');
+
+        return isSearchMode
+            ? $"./{result.TrimEnd('/')}"
+            : result;
+    }
+
     /// <summary>
     /// Returns the relation of <paramref name="other"/> to <paramref name="self"/>.<br />
     /// Example: RelationFrom(File, File.Parent) = Ancestor
@@ -53,6 +79,63 @@ public static class PathHelper
             return AbstractFile.RelationType.Ancestor;
 
         return AbstractFile.RelationType.Unrelated;
+    }
+
+    /// <summary>Whether there are paths, and each is directly in <paramref name="folder"/>.</summary>
+    public static bool AreAllIn(IEnumerable<string> paths, string folder)
+        => paths.AnyAll(path => NavigationTreeNode.PathsEqual(GetParentPath(path), folder));
+
+    /// <summary>
+    /// Deepest directory path that contains every supplied path.
+    /// </summary>
+    public static string GetLowestCommonParent(IEnumerable<string> paths, string? deviceId = null)
+    {
+        var list = paths.Where(p => !string.IsNullOrEmpty(p)).ToList();
+        if (list.Count < 1)
+            return "";
+
+        if (list.Count == 1)
+            return GetParentPath(list[0], deviceId);
+
+        return list.Skip(1).Aggregate(list[0], GetCommonPathPrefix);
+    }
+
+    private static string GetCommonPathPrefix(string path1, string path2)
+    {
+        var sep = GetSeparator(path1.Length > 0 ? path1 : path2);
+        var common = PathSegments(path1, sep)
+            .Zip(PathSegments(path2, sep))
+            .TakeWhile(pair => pair.First == pair.Second)
+            .Select(pair => pair.First)
+            .ToList();
+
+        if (common.Count == 0)
+        {
+            if (path1.Length >= 2 && path1[1] == ':')
+                return path1[..Math.Min(3, path1.Length)].TrimEnd('\\');
+
+            return "/";
+        }
+
+        if (common[0].Length >= 2 && common[0][1] == ':')
+            return string.Join(sep, common);
+
+        return sep + string.Join(sep, common);
+    }
+
+    private static IEnumerable<string> PathSegments(string path, char sep)
+    {
+        if (string.IsNullOrEmpty(path))
+            yield break;
+
+        if (sep == '\0')
+        {
+            yield return path;
+            yield break;
+        }
+
+        foreach (var segment in path.Split(sep, StringSplitOptions.RemoveEmptyEntries))
+            yield return segment;
     }
 
     public static string GetParentPath(string fullPath, string? deviceId = null)
@@ -181,6 +264,20 @@ public static class PathHelper
         return CoreData.IsHiddenByFilter(file);
     }
 
+    /// <summary>
+    /// The name an item gets among the <paramref name="taken"/> ones, which it joins: its own, or "name - Copy", "name - Copy 2"…
+    /// where it doesn't go over what has it.
+    /// </summary>
+    public static string PlacedName(string name, bool keepsBoth, HashSet<string> taken)
+    {
+        if (keepsBoth && taken.Contains(name))
+            name = DuplicateFile(taken, name, asCopy: true);
+
+        taken.Add(name);
+
+        return name;
+    }
+
     /// <summary>A name not taken in <paramref name="names"/>: <paramref name="fullName"/>, or with an index (and a copy suffix when <paramref name="asCopy"/>).</summary>
     public static string DuplicateFile(IEnumerable<string> names, string fullName, bool asCopy = false)
     {
@@ -251,6 +348,10 @@ public static class PathHelper
         name.Length > 0
         && name is not "." and not ".."
         && !name.Contains('/');
+
+    /// <summary>Whether every item is an app package or app backup, by its extension.</summary>
+    public static bool AllFilesAreApks(IReadOnlyCollection<string> items)
+        => items.AnyAll(i => IsApkBackup(i) || AdbExplorerConst.APK_NAMES.Any(ext => i.EndsWith(ext, StringComparison.OrdinalIgnoreCase)));
 
     public static bool FileNameLegal(string fileName, RenameTarget target)
         => FileNameLegal([fileName], target);

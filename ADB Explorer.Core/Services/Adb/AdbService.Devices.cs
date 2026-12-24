@@ -179,6 +179,16 @@ public partial class AdbService
 
     public static void PairNetworkDevice(string fullAddress, string pairingCode, CancellationToken cancellationToken) => NetworkDeviceOperation("pair", fullAddress, cancellationToken, pairingCode);
 
+    /// <summary>Sends a ROM to a device in sideload mode, which takes until it's installed.</summary>
+    /// <param name="output">What adb said, to show either way.</param>
+    public static bool Sideload(string deviceId, string romPath, out string output)
+    {
+        var exitCode = ExecuteDeviceAdbCommand(deviceId, "sideload", out var stdout, out var stderr, CancellationToken.None, EscapeAdbString(romPath));
+        output = string.Join('\n', stdout, stderr).Trim();
+
+        return exitCode == 0;
+    }
+
     public static void KillEmulator(string emulatorName) => ExecuteDeviceAdbCommand(emulatorName, "emu", out _, out _, CancellationToken.None, "kill");
 
     /// <param name="cmd">connect / disconnect</param>

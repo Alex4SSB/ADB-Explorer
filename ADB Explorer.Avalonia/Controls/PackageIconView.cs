@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Models;
 using ADB_Explorer.Services;
 using Avalonia;
@@ -29,12 +30,7 @@ public class PackageIconView : Image
     }
 
     /// <summary>An Avalonia bitmap of <paramref name="bitmap"/>; each one is converted once.</summary>
-    public static Bitmap ToBitmap(SKBitmap bitmap) => Converted.GetValue(bitmap, b =>
-    {
-        using var data = b.Encode(SKEncodedImageFormat.Png, 100);
-        using var stream = data.AsStream();
-        return new Bitmap(stream);
-    });
+    public static Bitmap ToBitmap(SKBitmap bitmap) => Converted.GetValue(bitmap, SkiaBitmapConverter.ToAvaloniaBitmap);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

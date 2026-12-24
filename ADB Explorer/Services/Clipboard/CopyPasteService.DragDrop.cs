@@ -21,34 +21,11 @@ public partial class CopyPasteService
     /// Picks the drop effect from the allowed effects and modifier keys: move within the same source, copy otherwise.
     /// </summary>
     public static DragDropEffects ResolveDropEffect(DragDropEffects allowed, DragDropKeyStates keys, bool sameSource)
-    {
-        if ((!allowed.HasFlag(DragDropEffects.Copy) && keys.HasFlag(DragDropKeyStates.ControlKey))
-            || (!allowed.HasFlag(DragDropEffects.Move) && keys.HasFlag(DragDropKeyStates.ShiftKey))
-            || (!allowed.HasFlag(DragDropEffects.Link) && keys.HasFlag(DragDropKeyStates.AltKey)))
-        {
-            return DragDropEffects.None;
-        }
-
-        if (allowed.HasFlag(DragDropEffects.Move)
-            && sameSource
-            && !keys.HasFlag(DragDropKeyStates.ControlKey)
-            && !keys.HasFlag(DragDropKeyStates.AltKey))
-        {
-            return DragDropEffects.Move;
-        }
-
-        if (allowed.HasFlag(DragDropEffects.Move) && keys.HasFlag(DragDropKeyStates.ShiftKey))
-            return DragDropEffects.Move;
-
-        if (allowed.HasFlag(DragDropEffects.Link) && keys.HasFlag(DragDropKeyStates.AltKey))
-            return DragDropEffects.Link;
-
-        // Copy is the default and does not require Ctrl to be activated
-        if (allowed.HasFlag(DragDropEffects.Copy))
-            return DragDropEffects.Copy;
-
-        return allowed;
-    }
+        => (DragDropEffects)ResolveDropEffect((ClipboardEffect)allowed,
+                                              keys.HasFlag(DragDropKeyStates.ControlKey),
+                                              keys.HasFlag(DragDropKeyStates.ShiftKey),
+                                              keys.HasFlag(DragDropKeyStates.AltKey),
+                                              sameSource);
 
     public DragDropEffects GetAllowedDragEffects(IDataObject dataObject, FrameworkElement? sender = null)
     {
@@ -70,7 +47,7 @@ public partial class CopyPasteService
 
         // Clipboard evaluation (no drop target): keep the paste payload even when the
         // current location cannot accept it (e.g. still inside a read-only archive).
-        // EnableUiPaste / EnableKeyboardPaste re-check the real destination on navigate.
+        // FileActionRules.ApplyPaste re-checks the real destination on navigate.
         if (sender is null)
         {
             if (Data.FileActions.IsAppDrive)
@@ -303,7 +280,7 @@ public partial class CopyPasteService
             return;
         
         // Do not perform implicit duplicate by drag (only with Ctrl)
-        if (IsSelf && targetFolder == DragParent && e.KeyStates is DragDropKeyStates.None)
+        if (IsSelf && IsDraggedFrom(targetFolder) && e.KeyStates is DragDropKeyStates.None)
             return;
 
         AcceptDataObject(e.Data, targetFolder, e.KeyStates.HasFlag(DragDropKeyStates.AltKey));
@@ -316,16 +293,7 @@ public partial class CopyPasteService
         // resolve to that target device rather than always pasting back onto the source device.
         var device = Data.Active.Device ?? Data.ActiveDevice;
         var deviceId = device?.ID ?? "";
-        string targetFolder;
-        if (selectedFiles.Count() == 1
-            && selectedFiles.First() is { } item
-            && ArchiveHelper.IsPasteTargetContainer(item, deviceId))
-        {
-            var path = item.IsLink ? item.LinkTarget : item.FullPath;
-            targetFolder = ArchiveHelper.ResolvePasteTargetPath(path, deviceId);
-        }
-        else
-            targetFolder = Data.Active.Path;
+        var targetFolder = FileActionRules.PasteTarget([.. selectedFiles], Data.Active.Path, deviceId);
 
         AcceptDataObject(dataObject, targetFolder, isLink, device, Data.Active.Actions.IsAppDrive);
     }
@@ -410,7 +378,7 @@ public partial class CopyPasteService
         var targetFolder = ArchiveHelper.ResolvePasteTargetPath(node.DropTargetPath, deviceId);
         var isAppDrive = node.Drive?.Type is AbstractDrive.DriveType.Package;
 
-        if (IsFromDevice(device) && targetFolder == DragParent && e.KeyStates is DragDropKeyStates.None)
+        if (IsFromDevice(device) && IsDraggedFrom(targetFolder) && e.KeyStates is DragDropKeyStates.None)
             return;
 
         AcceptDataObject(e.Data, targetFolder, e.KeyStates.HasFlag(DragDropKeyStates.AltKey), device, isAppDrive);
@@ -459,49 +427,27 @@ public partial class CopyPasteService
             {
                 ClearTempFolder();
 
-                // Transfer from another Android device
+                // Packages from another Android device go through the temp folder
                 if (fromOtherAndroid || !IsWindows)
                 {
+                    if (!isAppDrive || !FileHelper.AllFilesAreApks(DragFiles))
+                        return;
+
+                    // Search results may share a name (base.apk of several apps)
+                    HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
                     foreach (var item in CurrentFiles)
                     {
                         SyncFile target = new(item) { PathType = FilePathType.Windows };
-                        target.UpdatePath(FileHelper.ConcatPaths(Data.RuntimeSettings.TempDragPath, item.FullName, '\\'));
+                        target.UpdatePath(FileHelper.ConcatPaths(Data.RuntimeSettings.TempDragPath, PathHelper.PlacedName(item.FullName, keepsBoth: true, names), '\\'));
 
-                        FolderTree[]? children = null;
-                        if (item.IsDirectory)
-                            children = item.GetChildren(SourceDevice!.ID);
-
-                        // Pull the file from the source device to the temp folder
-                        var pullOp = FileSyncOperation.PullFile(new(item, children), target, SourceDevice!, App.AppDispatcher);
+                        var pullOp = FileSyncOperation.PullFile(new(item), target, SourceDevice!, App.AppDispatcher);
                         pullOp.PropertyChanged += (s, e) =>
                         {
                             if (e.PropertyName != nameof(FileSyncOperation.Status)
                                 || pullOp.Status is not FileOperation.OperationStatus.Completed)
                                 return;
 
-                            // Once done, create a shell item and push it to the target device (current)
-                            FileClass file = new(target) { ShellItem = ShellItem.Open(target.FullPath) };
-                            if (isAppDrive)
-                            {
-                                if (FileHelper.AllFilesAreApks(DragFiles))
-                                    ShellFileOperation.PushPackages(device, [file.ShellItem], App.AppDispatcher);
-
-                                return;
-                            }
-
-                            var pushOp = VerifyAndPush(targetFolder, file, CurrentEffect, device: device);
-                            if (pushOp is null || CurrentEffect is not DragDropEffects.Move)
-                                return;
-
-                            pushOp.PropertyChanged += (s, e) =>
-                            {
-                                if (e.PropertyName != nameof(FileSyncOperation.Status)
-                                    || pushOp.Status is not FileOperation.OperationStatus.Completed)
-                                    return;
-
-                                // Once the second part is done, delete the file from the source device if needed
-                                ShellFileOperation.SilentDelete(SourceDevice!, item.FullName);
-                            };
+                            ShellFileOperation.PushPackages(device, [ShellItem.Open(target.FullPath)], App.AppDispatcher);
                         };
 
                         Data.FileOpQ.AddOperation(pullOp);

@@ -1,6 +1,5 @@
 using ADB_Explorer.AvaloniaUI.Models;
 using ADB_Explorer.AvaloniaUI.ViewModels;
-using ADB_Explorer.Helpers;
 using ADB_Explorer.ViewModels;
 using Avalonia;
 using Avalonia.Controls;
@@ -21,7 +20,7 @@ public partial class ExplorerPaneView
     /// <summary>As the Windows app: a middle press selects the item or drive under it, as a left one does.</summary>
     private void OnMiddlePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsMiddleButtonPressed)
+        if (!e.GetCurrentPoint(this).Properties.IsMiddleButtonPressed || Pane is not { IsBusy: false })
             return;
 
         switch (ItemUnder(e.Source))
@@ -35,7 +34,7 @@ public partial class ExplorerPaneView
         }
     }
 
-    /// <summary>A middle click on a folder or drive opens it in a new tab; in search results, any item's folder.</summary>
+    /// <summary>A middle click on a folder, archive or drive opens it in a new tab; in search results, any item's folder.</summary>
     private void OnMiddleReleased(object? sender, PointerReleasedEventArgs e)
     {
         // A right click on a drive card selects it and opens its menu
@@ -50,14 +49,11 @@ public partial class ExplorerPaneView
         if (e.InitialPressMouseButton is not MouseButton.Middle || ViewModel is not { } main || Pane is not { } pane)
             return;
 
-        string? path = ItemUnder(e.Source) switch
-        {
-            DriveViewModel drive => drive.Path,
-            FileItem { IsFolderLike: true } folder => folder.FullPath,
-            FileItem file when pane.IsSearchMode => PathHelper.GetParentPath(file.FullPath),
-            _ => null,
-        };
+        if (pane.IsBusy)
+            return;
 
+        var item = ItemUnder(e.Source);
+        var path = pane.NewTabPath(item is FileItem file ? file.File : item);
         if (string.IsNullOrEmpty(path))
             return;
 

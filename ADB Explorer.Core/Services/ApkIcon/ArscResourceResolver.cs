@@ -120,11 +120,26 @@ internal static class ArscResourceResolver
         var values = ResolveValues(arscBytes, resourceId, maxReferenceDepth: 3);
         foreach (var value in PreferDefaultConfig(values))
         {
-            if (value.DataType is DataTypeColorArgb8 or DataTypeColorRgb8 or DataTypeColorArgb4 or DataTypeColorRgb4)
+            if (IsColor(value))
                 return unchecked((uint)value.Data);
         }
 
         return null;
+    }
+
+    /// <summary>The table has values for the id.</summary>
+    public static bool IsKnown(byte[] arscBytes, int resourceId)
+        => ResolveValues(arscBytes, resourceId, maxReferenceDepth: 5).Count > 0;
+
+    private static bool IsColor(ConfigValue value)
+        => value.DataType is DataTypeColorArgb8 or DataTypeColorRgb8 or DataTypeColorArgb4 or DataTypeColorRgb4;
+
+    /// <summary>The table has values for the id, and none of them can be a color.</summary>
+    public static bool IsKnownNonColor(byte[] arscBytes, int resourceId)
+    {
+        var values = ResolveValues(arscBytes, resourceId, maxReferenceDepth: 3);
+
+        return values.Count > 0 && !values.Any(v => IsColor(v) || v.StringValue?.StartsWith('#') is true);
     }
 
     /// <summary>
@@ -434,16 +449,35 @@ internal static class ArscResourceResolver
         }
     }
 
-    private static bool TryParsePackages(byte[] data, out string[] valuePool, out List<PackageData> packages)
+    private sealed record ResourceTable(StringPool ValuePool, List<PackageData> Packages, bool IsValid);
+
+    private static readonly ConditionalWeakTable<byte[], ResourceTable> ParsedTables = new();
+
+    /// <summary>Parses a table once while its bytes are in use: loading an icon looks up many ids in it.</summary>
+    private static bool TryParsePackages(byte[] data, out StringPool valuePool, out List<PackageData> packages)
     {
-        valuePool = [];
+        var table = ParsedTables.GetValue(data, bytes =>
+        {
+            var isValid = ParsePackages(bytes, out var pool, out var parsed);
+            return new(pool, parsed, isValid);
+        });
+
+        valuePool = table.ValuePool;
+        packages = table.Packages;
+
+        return table.IsValid;
+    }
+
+    private static bool ParsePackages(byte[] data, out StringPool valuePool, out List<PackageData> packages)
+    {
+        valuePool = StringPool.Empty;
         packages = [];
 
         var tableHeaderSize = BitConverter.ToUInt16(data, 2);
         if (tableHeaderSize < 8 || tableHeaderSize >= data.Length)
             return false;
 
-        valuePool = ReadStringPool(data, tableHeaderSize);
+        valuePool = new(data, tableHeaderSize);
         var globalPoolSize = BitConverter.ToInt32(data, tableHeaderSize + 4);
         var pos = tableHeaderSize + globalPoolSize;
 
@@ -469,8 +503,8 @@ internal static class ArscResourceResolver
         var id = data[pos + 8];
         var end = pos + size;
         var cur = pos + headerSize;
-        string[]? types = null;
-        string[]? keys = null;
+        var typesFound = false;
+        StringPool? keys = null;
         var typeChunks = new List<TypeChunkData>();
 
         while (cur + 8 <= end)
@@ -483,11 +517,11 @@ internal static class ArscResourceResolver
 
             if (type == ResStringPoolType)
             {
-                var pool = ReadStringPool(data, cur);
-                if (types is null)
-                    types = pool;
-                else
-                    keys ??= pool;
+                // The type names come first, then the keys
+                if (typesFound)
+                    keys ??= new(data, cur);
+
+                typesFound = true;
             }
             else if (type == ResTableTypeType)
             {
@@ -515,7 +549,7 @@ internal static class ArscResourceResolver
             cur += chunkSize;
         }
 
-        return new PackageData(id, types ?? [], keys ?? [], typeChunks);
+        return new PackageData(id, keys ?? StringPool.Empty, typeChunks);
     }
 
     private static IEnumerable<(int Index, int Offset)> EnumerateEntryOffsets(byte[] data, TypeChunkData chunk)
@@ -579,42 +613,57 @@ internal static class ArscResourceResolver
         return true;
     }
 
-    private static string[] ReadStringPool(byte[] data, int offset)
+    /// <summary>A pool's strings, read when asked for: a large app has 300,000 and its icon and name need a few.</summary>
+    private sealed class StringPool
     {
-        var headerSize = BitConverter.ToUInt16(data, offset + 2);
-        var stringCount = BitConverter.ToInt32(data, offset + 8);
-        var flags = BitConverter.ToInt32(data, offset + 16);
-        var stringsStart = BitConverter.ToInt32(data, offset + 20);
-        var utf8 = (flags & 0x100) != 0;
-        var result = new string[stringCount];
-        var baseOff = offset + stringsStart;
+        public static readonly StringPool Empty = new();
 
-        for (var i = 0; i < stringCount; i++)
+        private readonly byte[] _data = [];
+        private readonly int _offsets;
+        private readonly int _strings;
+        private readonly bool _isUtf8;
+
+        public int Length { get; }
+
+        private StringPool()
+        { }
+
+        public StringPool(byte[] data, int offset)
         {
-            var stringOffset = BitConverter.ToInt32(data, offset + headerSize + i * 4);
-            var p = baseOff + stringOffset;
-            if (utf8)
+            _data = data;
+            _offsets = offset + BitConverter.ToUInt16(data, offset + 2);
+            Length = BitConverter.ToInt32(data, offset + 8);
+            _isUtf8 = (BitConverter.ToInt32(data, offset + 16) & 0x100) != 0;
+            _strings = offset + BitConverter.ToInt32(data, offset + 20);
+        }
+
+        public string this[int index]
+        {
+            get
             {
-                p = ReadUtf8Length(data, p, out _);
-                p = ReadUtf8Length(data, p, out var byteLen);
-                result[i] = Encoding.UTF8.GetString(data, p, Math.Min(byteLen, Math.Max(0, data.Length - p)));
-            }
-            else
-            {
-                var charLen = (int)BitConverter.ToUInt16(data, p);
+                var p = _strings + BitConverter.ToInt32(_data, _offsets + index * 4);
+                int byteLen;
+                if (_isUtf8)
+                {
+                    p = ReadUtf8Length(_data, p, out _);
+                    p = ReadUtf8Length(_data, p, out byteLen);
+
+                    return Encoding.UTF8.GetString(_data, p, Math.Min(byteLen, Math.Max(0, _data.Length - p)));
+                }
+
+                var charLen = (int)BitConverter.ToUInt16(_data, p);
                 p += 2;
                 if ((charLen & 0x8000) != 0)
                 {
-                    charLen = ((charLen & 0x7FFF) << 16) | BitConverter.ToUInt16(data, p);
+                    charLen = ((charLen & 0x7FFF) << 16) | BitConverter.ToUInt16(_data, p);
                     p += 2;
                 }
 
-                var byteLen = Math.Min(charLen * 2, Math.Max(0, data.Length - p));
-                result[i] = Encoding.Unicode.GetString(data, p, byteLen);
+                byteLen = Math.Min(charLen * 2, Math.Max(0, _data.Length - p));
+
+                return Encoding.Unicode.GetString(_data, p, byteLen);
             }
         }
-
-        return result;
     }
 
     private static int ReadUtf8Length(byte[] data, int pos, out int length)
@@ -630,7 +679,7 @@ internal static class ArscResourceResolver
         return pos + 2;
     }
 
-    private sealed record PackageData(int Id, string[] Types, string[] Keys, List<TypeChunkData> TypeChunks);
+    private sealed record PackageData(int Id, StringPool Keys, List<TypeChunkData> TypeChunks);
 
     private sealed record TypeChunkData(
         int ChunkPos,

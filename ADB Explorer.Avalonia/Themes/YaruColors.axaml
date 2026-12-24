@@ -79,6 +79,7 @@
     </ResourceDictionary.ThemeDictionaries>
     <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+    <CornerRadius x:Key="AppMenuCornerRadius">12</CornerRadius>
     <CornerRadius x:Key="AppRowCornerRadius">6</CornerRadius>
     <CornerRadius x:Key="AppControlLeftCornerRadius">6,0,0,6</CornerRadius>
     <CornerRadius x:Key="AppControlRightCornerRadius">0,6,6,0</CornerRadius>

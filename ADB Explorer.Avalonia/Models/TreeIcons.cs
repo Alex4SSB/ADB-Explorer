@@ -19,6 +19,9 @@ public static class TreeIcons
 
     public static readonly FuncValueConverter<NavigationTreeNode?, Control?> Converter = new(For);
 
+    /// <summary>A device that can't be opened yet.</summary>
+    public static readonly FuncValueConverter<ADB_Explorer.Models.DeviceStatus, bool> IsLocked = new(status => status is ADB_Explorer.Models.DeviceStatus.Locked);
+
     public static Control? For(NavigationTreeNode? node)
     {
         if (node is null)

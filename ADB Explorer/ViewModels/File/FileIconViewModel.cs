@@ -1,7 +1,22 @@
 ﻿namespace ADB_Explorer.ViewModels;
 
-public partial class FileIconViewModel : FileViewModelBase
+public partial class FileIconViewModel : FileViewModelBase, IBudgetedImage
 {
+    public LinkedListNode<ImageBudget.Entry>? BudgetNode { get; set; }
+
+    /// <summary>A tile on screen keeps showing the image it already has, and one scrolled back to loads it again.</summary>
+    public bool TryReleaseImage()
+    {
+        if (_cts is not null)
+            return false;
+
+        _cachedThumbnail = null;
+        _cachedSize = _currentlyLoadingSize = default;
+        ThumbnailService.ReleasePaneThumbnail(_file);
+
+        return true;
+    }
+
     private CancellationTokenSource? _cts;
     private Action<string, string>? _thumbnailUpdatedHandler;
 
@@ -30,7 +45,10 @@ public partial class FileIconViewModel : FileViewModelBase
 
             var size = Data.RuntimeSettings.ThumbsSize;
             if (_cachedThumbnail is not null && _cachedSize >= size)
+            {
+                ImageBudget.Thumbnails.Touch(this);
                 return _cachedThumbnail;
+            }
 
             if (_currentlyLoadingSize < size)
                 BeginLoadThumbnail(size);
@@ -89,7 +107,7 @@ public partial class FileIconViewModel : FileViewModelBase
                 || (updatedFilePath != _file.ParsedFullPath && updatedFilePath != _file.FullPath))
                 return;
 
-            Task.Run(() =>
+            ThumbnailStore.RunTileLoad(() =>
             {
                 if (token.IsCancellationRequested)
                     return;
@@ -120,7 +138,7 @@ public partial class FileIconViewModel : FileViewModelBase
 
         ThumbnailService.ThumbnailUpdated += _thumbnailUpdatedHandler;
 
-        Task.Run(() =>
+        ThumbnailStore.RunTileLoad(() =>
         {
             if (token.IsCancellationRequested)
                 return;
@@ -197,6 +215,9 @@ public partial class FileIconViewModel : FileViewModelBase
         UpdateVideoOverlay(thumb);
         UpdateTooltip(thumb);
         ThumbnailService.ApplyPaneThumbnail(_file, thumb, size);
+
+        if (thumb.Image is { } image)
+            ImageBudget.Thumbnails.Add(this, 4L * image.PixelWidth * image.PixelHeight);
     }
 
     private void UpdateVideoOverlay(ThumbnailService.Thumbnail thumb)
@@ -207,69 +228,12 @@ public partial class FileIconViewModel : FileViewModelBase
         }
     }
 
-    private void UpdateTooltip(ThumbnailService.Thumbnail thumb)
-    {
-        List<string> result = [];
+    private void UpdateTooltip(ThumbnailService.Thumbnail thumb) => SetTooltip(thumb.Info);
 
-        result.Add(_file.DisplayName);
+    private void UpdateTooltipNoThumbnail() => SetTooltip(null);
 
-        result.Add(IconViewTypeString());
-
-        if (thumb.Info.Type is MediaType.video)
-        {
-            result.Add($"{Strings.Resources.S_COLUMN_SIZE}: {SizeString}");
-            if (thumb.Info.Duration is not null)
-                result.Add($"{Strings.Resources.S_VIDEO_DURATION}: {thumb.Info.DurationString}");
-        }
-        else if (thumb.Info.Type is MediaType.images)
-        {
-            if (thumb.Info.Resolution is not null)
-                result.Add($"{Strings.Resources.S_PICTURE_DIMENSIONS}: {thumb.Info.ResolutionString}");
-
-            result.Add($"{Strings.Resources.S_COLUMN_SIZE}: {SizeString}");
-        }
-
-        IconViewTooltip = result.Count == 0 ? null : string.Join('\n', result);
-    }
-
-    private void UpdateTooltipNoThumbnail()
-    {
-        List<string> result = [];
-
-        result.Add(_file.DisplayName);
-
-        if (_file.IsLink)
-        {
-            if (!string.IsNullOrEmpty(_file.LinkTarget))
-            {
-                var type = _file.Type is AbstractFile.FileType.BrokenLink
-                    ? Strings.Resources.S_FILE_BROKEN_LINK
-                    : Strings.Resources.S_FILE_TYPE_LINK;
-
-                result.Add($"{type} \u2192 {_file.LinkTarget}");
-            }
-        }
-        else if (_file.Type is AbstractFile.FileType.Folder)
-        {
-            if (_file.ModifiedTime is not null)
-                result.Add($"{Strings.Resources.S_COLUMN_DATE_MODIFIED}: {ModifiedTimeString}");
-        }
-        else
-        {
-            if (_file.Type is not AbstractFile.FileType.Unknown)
-            {
-                result.Add(IconViewTypeString());
-            }
-
-            if (_file.Size is not null)
-                result.Add($"{Strings.Resources.S_COLUMN_SIZE}: {SizeString}");
-
-            if (_file.ModifiedTime is not null)
-                result.Add($"{Strings.Resources.S_COLUMN_DATE_MODIFIED}: {ModifiedTimeString}");
-        }
-
-        IconViewTooltip = result.Count == 0 ? null : string.Join('\n', result);
-    }
+    private void SetTooltip(ThumbnailInfo? thumbnail)
+        => IconViewTooltip = FileTooltip.Build(_file, _file.DisplayName, IconViewTypeString(), SizeString, ModifiedTimeString, thumbnail);
 
     private string IconViewTypeString()
     {
@@ -337,6 +301,7 @@ public partial class FileIconViewModel : FileViewModelBase
     {
         CancelLoading();
 
+        ImageBudget.Thumbnails.Remove(this);
         _cachedThumbnail = null;
         LargeIconOverlay = null;
         VideoIconOverlay = null;

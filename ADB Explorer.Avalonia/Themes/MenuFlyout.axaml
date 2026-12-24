@@ -8,8 +8,8 @@
         <Setter Property="BorderBrush" Value="{DynamicResource MenuFlyoutPresenterBorderBrush}" />
         <Setter Property="BorderThickness" Value="{DynamicResource MenuFlyoutPresenterBorderThemeThickness}" />
         <Setter Property="Padding" Value="{DynamicResource MenuFlyoutPresenterThemePadding}" />
-        <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
-        <Setter Property="Margin" Value="10" />
+        <Setter Property="CornerRadius" Value="{DynamicResource AppMenuCornerRadius}" />
+        <Setter Property="Margin" Value="{DynamicResource AppMenuShadowMargin}" />
         <Setter Property="ClipToBounds" Value="False" />
         <Setter Property="MaxWidth" Value="456" />
         <Setter Property="MinHeight" Value="{DynamicResource MenuFlyoutThemeMinHeight}" />
@@ -22,7 +22,7 @@
                     Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}"
-                    BoxShadow="0 2 8 0 #3D000000"
+                    BoxShadow="{DynamicResource AppMenuShadow}"
                     CornerRadius="{TemplateBinding CornerRadius}">
                     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                         <ItemsPresenter

@@ -278,7 +278,7 @@ public static partial class ApkIconService
             Mark(timing, "fallback string-pool / heuristic candidates");
             try
             {
-                iconCandidates = FindLikelyIconPathsInStringPool(new ArscFile(effectiveResources));
+                iconCandidates = FindLikelyIconPathsInStringPool(effectiveResources);
                 if (iconCandidates.Count == 0)
                     iconCandidates = HeuristicIconCandidates();
             }
@@ -391,15 +391,10 @@ public static partial class ApkIconService
 
         if (iconMember.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
         {
-            SKColor? ResolveColor(int id)
-            {
-                var arsc = new ArscFile(resourcesForIcon);
-                return TryGetResourceColor(arsc, resourcesForIcon, id);
-            }
+            SKColor? ResolveColor(int id) => TryGetResourceColor(resourcesForIcon, id);
 
             // Prefer base arsc for layer refs (adaptive XML may be in a density split, vectors in base).
             var composeResources = resourcesBytes;
-            var composeArsc = new ArscFile(composeResources);
             var apkBundle = PreferApksForRead(apkFiles, apkPath);
 
             Dictionary<int, byte[]>? xmlCache = null;
@@ -458,7 +453,7 @@ public static partial class ApkIconService
                 await GetXmlCacheAsync().ConfigureAwait(false);
                 Mark(timing, "TryComposeAdaptiveIconAsync start");
                 bitmap = await TryComposeAdaptiveIconAsync(
-                    device, apkBundle, memberBytes, composeArsc, composeResources, cancellationToken,
+                    device, apkBundle, memberBytes, composeResources, cancellationToken,
                     ResolveXml, packageName).ConfigureAwait(false);
                 Mark(timing, bitmap is null ? "adaptive compose failed" : "adaptive compose ok");
 
@@ -467,7 +462,7 @@ public static partial class ApkIconService
                 if (bitmap is null)
                 {
                     Mark(timing, "adaptive fg-raster fallback start");
-                    var layers = ResolveAdaptiveLayers(memberBytes, composeArsc, composeResources);
+                    var layers = ResolveAdaptiveLayers(memberBytes, composeResources);
                     var fgOnly = RankIconCandidates(layers.ForegroundImages);
                     if (fgOnly.Count == 0)
                     {
@@ -478,7 +473,7 @@ public static partial class ApkIconService
                                       ?? FindApplicationAttributeFromAxml(manifestBytes, "icon");
                         if (!string.IsNullOrWhiteSpace(iconRef))
                         {
-                            fgOnly = RankIconCandidates(ResolveIconRefToAllPaths(iconRef, composeArsc, composeResources));
+                            fgOnly = RankIconCandidates(ResolveIconRefToAllPaths(iconRef, composeResources));
 
                             // Density-split arsc often owns the legacy PNG while base only
                             // lists the adaptive XML for the same icon id.

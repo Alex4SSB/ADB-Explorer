@@ -64,7 +64,7 @@ public partial class FolderViewModel(FileClass file) : FileViewModelBase(file)
             FolderTree[]? tree;
             try
             {
-                tree = file.GetChildren();
+                tree = file.GetChildren(cancellationToken: token);
             }
             catch (OperationCanceledException)
             {

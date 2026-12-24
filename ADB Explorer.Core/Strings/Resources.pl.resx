@@ -940,9 +940,6 @@ Anuluj wszystkie uruchomione</value>
   <data name="S_POPUP_SELECTED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Wybrany plik narusza zasady nazewnictwa w przestrzeni użytkownika</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>Niektóre skopiowane pliki mają nazwy, w których występują sprzeczności związane z wielkością liter</value>
-  </data>
   <data name="S_POPUP_COPIED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Skopiowany plik narusza zasady nazewnictwa w przestrzeni użytkownika</value>
   </data>

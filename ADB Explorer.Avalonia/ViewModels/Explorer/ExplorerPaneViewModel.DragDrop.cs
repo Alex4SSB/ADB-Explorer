@@ -8,7 +8,14 @@ using ADB_Explorer.ViewModels;
 namespace ADB_Explorer.AvaloniaUI.ViewModels;
 
 /// <summary>Where a drop lands: a folder of a device, and its items when they're known (null: read from the device).</summary>
-public sealed record DropTarget(LogicalDeviceViewModel Device, string Folder, IReadOnlyList<FileItem>? Listing);
+public sealed record DropTarget(LogicalDeviceViewModel Device, string Folder, IReadOnlyList<FileItem>? Listing)
+{
+    /// <summary>The Apps drive, which installs the packages dropped on it.</summary>
+    public bool IsInstall { get; init; }
+
+    /// <summary>What the drag image calls the target.</summary>
+    public string Name => PathHelper.GetFullName(Folder);
+}
 
 public sealed partial class ExplorerPaneViewModel
 {
@@ -16,11 +23,13 @@ public sealed partial class ExplorerPaneViewModel
     public IReadOnlyList<FileItem> DraggedItems { get; private set; } = [];
 
     private LogicalDeviceViewModel? _dragDevice;
+    private bool _isDragOfApps;
 
     public void BeginDrag(IReadOnlyList<FileItem> items)
     {
-        DraggedItems = items;
+        DraggedItems = [.. items.Select(i => i.AsFile())];
         _dragDevice = SelectedDevice;
+        _isDragOfApps = IsAppDrive;
         _host.DragSource = this;
     }
 
@@ -37,7 +46,10 @@ public sealed partial class ExplorerPaneViewModel
         if (SelectedDevice is not { } device || IsDrivesView || IsRecycleBin)
             return null;
 
-        if (row is { IsFolderLike: true } && !DraggedItems.Contains(row))
+        if (IsAppDrive)
+            return new(device, AppsLocation, null) { IsInstall = true };
+
+        if (row is { IsDirectory: true } && !DraggedItems.Contains(row))
             return Writable(new(device, row.FullPath, null));
 
         // A tar that can be changed takes the drop at its top level
@@ -45,20 +57,27 @@ public sealed partial class ExplorerPaneViewModel
             && !ArchivePath.IsArchivePath(row.FullPath, device.ID) && ArchiveEditing.CanEditInside(ArchivePath.Join(row.FullPath, ""), device.ID))
             return Writable(new(device, ArchivePath.Join(row.FullPath, ""), null));
 
+        // Search results have no folder of their own
+        if (IsSearchMode)
+            return null;
+
         return Writable(new(device, CurrentPath, _listing));
     }
 
     /// <summary>A folder or drive node of the tree, where its menu could paste.</summary>
     public DropTarget? DropTargetOf(NavigationTreeNode node)
     {
+        if (ScopeOf(node) is { IsAppDrive: true } apps)
+            return new(apps.Device, AppsLocation, null) { IsInstall = true };
+
         if (ScopeOf(node) is not { } scope || scope.IsRecycleBin || scope.ForbidPaste || !scope.CanWrite)
             return null;
 
         IReadOnlyList<FileItem>? listing = null;
-        if (scope.Folder == CurrentPath)
+        if (node.Path == CurrentPath)
             listing = _listing;
 
-        return new(scope.Device, scope.Folder, listing);
+        return new(scope.Device, node.Path, listing);
     }
 
     /// <summary>The target, unless its drive is read-only or it's inside an archive that can't be changed.</summary>
@@ -77,35 +96,42 @@ public sealed partial class ExplorerPaneViewModel
     }
 
     /// <summary>
-    /// What a drop does, as in the Windows app: within a device a move, Ctrl copies; local files are pushed.
-    /// None where items would land inside themselves, or be moved to where they are.
+    /// What a drop does, as in the Windows app: within a device a move, else a copy. Ctrl copies, Shift moves, and Alt links.
+    /// Local files are pushed. None where items would land inside themselves, or be moved to where they are.
     /// </summary>
-    /// <summary>The Windows app's ResolveDropEffect keys: Ctrl copies, Shift moves, and Alt asks for a link, which isn't offered.</summary>
-    public ClipboardEffect DropEffect(DropTarget? target, bool fromApp, KeyModifiers modifiers)
+    /// <param name="localPaths">The files dragged in from another app, or null for this app's own items.</param>
+    public ClipboardEffect DropEffect(DropTarget? target, IReadOnlyList<string>? localPaths, KeyModifiers modifiers)
     {
-        if (target is null || modifiers.HasFlag(KeyModifiers.Alt))
+        if (target is null)
             return ClipboardEffect.None;
 
-        var copyKey = modifiers.HasFlag(KeyModifiers.Control);
+        IReadOnlyList<string> paths = localPaths ?? [.. DraggedItems.Select(i => i.FullPath)];
+        if (target.IsInstall)
+            return paths.Count > 0 && !_isDragOfApps && PathHelper.AllFilesAreApks([.. paths]) ? ClipboardEffect.Copy : ClipboardEffect.None;
 
-        if (!fromApp)
-            return ClipboardEffect.Copy;
+        var alt = modifiers.HasFlag(KeyModifiers.Alt);
+        if (localPaths is not null)
+            return alt || !FileActionRules.AcceptsNames(target.Folder, target.Device, localPaths) ? ClipboardEffect.None : ClipboardEffect.Copy;
 
-        if (DraggedItems.Count == 0 || _dragDevice?.ID != target.Device.ID)
+        if (_dragDevice is not { } source)
             return ClipboardEffect.None;
 
-        if (DraggedItems.Any(i => IsUnder(target.Folder, i.FullPath)))
+        // Without a key, items dropped where they are stay
+        if (modifiers is KeyModifiers.None && IsDraggedItemsFolder(target))
             return ClipboardEffect.None;
 
-        if (copyKey)
-            return ClipboardEffect.Copy;
+        var allowed = FileActionRules.AllowedDrop(paths, source, target.Folder, target.Device);
 
-        return IsDraggedItemsFolder(target) ? ClipboardEffect.None : ClipboardEffect.Move;
+        return CopyPasteServiceBase.ResolveDropEffect(allowed,
+                                                      modifiers.HasFlag(KeyModifiers.Control),
+                                                      modifiers.HasFlag(KeyModifiers.Shift),
+                                                      alt,
+                                                      source.ID == target.Device.ID);
     }
 
     /// <summary>The folder every dragged item is already in.</summary>
     public bool IsDraggedItemsFolder(DropTarget target)
-        => DraggedItems.Count > 0 && DraggedItems.All(i => ParentPath(i.FullPath) == target.Folder.TrimEnd('/'));
+        => DraggedItems.Count > 0 && _dragDevice?.ID == target.Device.ID && DraggedItems.All(i => ParentPath(i.FullPath) == target.Folder.TrimEnd('/'));
 
     public Task DropItems(DropTarget target, ClipboardEffect effect)
     {
@@ -113,9 +139,17 @@ public sealed partial class ExplorerPaneViewModel
         if (effect is ClipboardEffect.None || items.Count == 0)
             return Task.CompletedTask;
 
-        return TransferOnDevice(target.Device, items, target.Folder, effect is ClipboardEffect.Move, target.Listing);
+        if (target.IsInstall)
+            return InstallItems(target.Device, items, _dragDevice);
+
+        return TransferOnDevice(target.Device, items, target.Folder, effect is ClipboardEffect.Move, target.Listing, effect is ClipboardEffect.Link, _dragDevice);
     }
 
     public Task DropLocalPaths(DropTarget target, IReadOnlyList<string> paths)
-        => paths.Count == 0 ? Task.CompletedTask : PushPaths(target.Device, paths, target.Folder, target.Listing);
+    {
+        if (paths.Count == 0)
+            return Task.CompletedTask;
+
+        return target.IsInstall ? InstallLocal(target.Device, paths) : PushPaths(target.Device, paths, target.Folder, target.Listing);
+    }
 }

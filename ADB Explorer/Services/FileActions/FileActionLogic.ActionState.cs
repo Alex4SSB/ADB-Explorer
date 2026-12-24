@@ -139,17 +139,13 @@ internal static partial class FileActionLogic
             EnableApk = Data.Settings.EnableApk;
             Device = device;
             HasRoot = HasRootShell;
-            FuseProtectedRoot = SelectionIsFuseProtectedAndroidRoot;
 
-            ListingPath = list.DirList?.CurrentPath ?? list.Path;
+            // The apps list keeps the folder that was open before it
+            ListingPath = IsAppDrive ? list.Path : list.DirList?.CurrentPath ?? list.Path;
             IsArchiveFallback = Actions.IsArchive;
             CanWriteOverride = list.CanWrite;
             SearchOriginCanWrite = Data.SearchOriginCanWrite;
             LocationCanWrite = list.DirList?.CurrentLocation?.CanWriteLocation == true;
-            CanPasteIntoTar = device is not null && ArchiveHelper.CanPasteIntoArchive(list.Path ?? "", deviceId);
-
-            IsSelectedPasteTarget = SelectedFile is not null && ArchiveHelper.IsPasteTargetContainer(SelectedFile, deviceId);
-            IsSelectedTargetModifiable = IsSelectedPasteTarget && IsModifiable(SelectedFile!, device);
 
             var allSelectedAreCut = Data.CopyPaste.IsExactly(Selection,list.Device ?? ActionDevice);
 
@@ -162,17 +158,6 @@ internal static partial class FileActionLogic
             HasDirList = list.DirList is not null;
 
             Derive();
-        }
-
-        private static bool IsModifiable(FileClass selected, LogicalDeviceViewModel? device)
-        {
-            if (device is null)
-                return false;
-
-            var path = selected.IsLink ? selected.LinkTarget : selected.FullPath;
-            path = ArchiveHelper.ResolvePasteTargetPath(path, device.ID);
-
-            return DriveHelper.IsModificationAllowedAt(path, device.ID);
         }
     }
 
@@ -251,7 +236,7 @@ internal static partial class FileActionLogic
         if (treeNode is not null)
             actions.IsOpenInNewTabEnabled = c.Device is not null && !treeNode.IsTemp && !treeNode.IsInEditMode;
         else if (c.Device is not null && !c.IsRecycleBin)
-            actions.IsOpenInNewTabEnabled = GetNewTabPath(GetNewTabItem(c.List), c.Device, c.IsAppDrive, c.IsArchive, c.IsSearchMode) is not null;
+            actions.IsOpenInNewTabEnabled = FileActionRules.NewTabPath(GetNewTabItem(c.List), c.Device, c.IsAppDrive, c.IsArchive, c.IsSearchMode) is not null;
         else
             actions.IsOpenInNewTabEnabled = false;
 
@@ -284,37 +269,12 @@ internal static partial class FileActionLogic
         else
             FileActionRules.ApplyDelete(c, actions);
 
-        if (c.IsRecycleBin)
-        {
-            var recycleDelete = c.HasFileSelection
-                ? Strings.Resources.S_PERM_DEL
-                : Strings.Resources.S_EMPTY_TRASH;
-            actions.DeleteDescription.Value = recycleDelete;
-            actions.ContextDeleteDescription.Value = recycleDelete;
-        }
-        else if (IsTrashDriveSelectedInDriveView())
-        {
-            actions.DeleteDescription.Value = Strings.Resources.S_EMPTY_TRASH;
-            actions.ContextDeleteDescription.Value = Strings.Resources.S_EMPTY_TRASH;
-        }
-        else
-        {
-            actions.DeleteDescription.Value = Strings.Resources.S_DELETE_ACTION;
-            actions.ContextDeleteDescription.Value =
-                c.IsArchive || Keyboard.Modifiers is ModifierKeys.Shift
-                    ? Strings.Resources.S_PERM_DEL
-                    : Strings.Resources.S_DELETE_ACTION;
-        }
-
-        actions.RestoreDescription.Value = c.IsRecycleBin && !c.HasFileSelection
-            ? Strings.Resources.S_RESTORE_ALL
-            : Strings.Resources.S_RESTORE_ACTION;
+        FileActionRules.ApplyDeleteDescriptions(c, actions, IsTrashDriveSelectedInDriveView(), Keyboard.Modifiers is ModifierKeys.Shift);
     }
 
     private static void UpdateTransferActions(ActionContext c)
     {
         var actions = c.Actions;
-        var selectedFile = c.SelectedFile;
 
         FileActionRules.ApplyTransfers(c, actions);
         IsPasteEnabled();
@@ -326,46 +286,12 @@ internal static partial class FileActionLogic
             Data.FileActions.ContextPushDescription.Value = actions.PushDescription.Value;
         }
 
-        // Search results have no folder of their own to link into.
-        string? pasteLinkTarget;
-        if (!c.HasFileSelection)
-            pasteLinkTarget = c.IsSearchMode ? null : c.List.Path;
-        else if (selectedFile is { IsDirectory: true })
-            pasteLinkTarget = selectedFile.IsLink ? selectedFile.LinkTarget : selectedFile.FullPath;
-        else
-            pasteLinkTarget = null;
-
-        actions.IsPasteLinkEnabled = !c.IsAppDrive
-            && !c.IsRecycleBin
-            && !c.List.ForbidPaste
-            && pasteLinkTarget is not null
-            && Data.CopyPaste.Files.Length == 1
-            && Data.CopyPaste.IsSelf
-            && Data.CopyPaste.PasteState is DragDropEffects.Copy or DragDropEffects.Link
-            && IsSymlinkPasteAllowed(pasteLinkTarget);
+        FileActionRules.ApplyPasteLink(c, actions, PasteRequest(), Data.CopyPaste);
     }
 
     private static void UpdateArchiveActions(ActionContext c)
     {
-        var actions = c.Actions;
-
-        var clipboardIsSelectedArchiveContents = IsClipboardContentsOfSelectedArchive();
-        actions.IsCopyContentsEnabled =
-            TryGetSelectedNavigableArchive(out _)
-            && !clipboardIsSelectedArchiveContents;
-
-        actions.IsExtractHereEnabled =
-            (CanExtractSelectedArchiveHere() && !clipboardIsSelectedArchiveContents)
-            || CanExtractClipboardArchiveHere();
-
-        var tarAvailable = c.Device is not null
-            && ShellCommands.TarExists(c.Device.ID);
-
-        actions.IsCompressToEnabled.Value = actions.NewEnabled
-            && !c.IsArchive
-            && tarAvailable;
-        actions.IsCompressToContextEnabled = actions.IsCompressToEnabled
-            && c.HasFileSelection;
+        FileActionRules.ApplyArchives(c, c.Actions, ActionPath, Data.CopyPaste);
 
         // Compress-to commands act on Data.Active, so its device decides the shared format flags.
         if (c.Device is not null && ReferenceEquals(c.List, Data.Active))
@@ -375,11 +301,6 @@ internal static partial class FileActionLogic
             FileActionsEnable.IsTarXzSupported.Value = ShellCommands.CanCreateTar(c.Device.ID, TarCompression.Xz);
             FileActionsEnable.IsTarZstSupported.Value = ShellCommands.CanCreateTar(c.Device.ID, TarCompression.Zstd);
         }
-
-        actions.BackupPackageEnabled = c.IsAppDrive
-            && c.HasPackageSelection
-            && tarAvailable
-            && c.IsNotRecovery;
     }
 
     private static void ApplyListRestrictions(ActionContext c)
@@ -397,9 +318,7 @@ internal static partial class FileActionLogic
     {
         if (Data.FileActions.IsSearchMode && Data.FileActions.ListingInProgress)
         {
-            Data.FileActions.NavRefreshDescription.Value = string.Format(
-                Strings.Resources.S_MENU_STOP_LOADING,
-                SearchStopPathLabel());
+            Data.FileActions.NavRefreshDescription.Value = ExplorerSearch.StopDescription(Data.SearchOriginPath, Data.FileActions.ExplorerFilter, Data.ActiveDevice?.ID);
             Data.FileActions.NavRefreshIcon.Value = new BaseIcon(AppIcon.Dismiss, 16);
         }
         else
@@ -407,16 +326,5 @@ internal static partial class FileActionLogic
             Data.FileActions.NavRefreshDescription.Value = Strings.Resources.S_MENU_REFRESH;
             Data.FileActions.NavRefreshIcon.Value = new BaseIcon(AppIcon.Refresh, 16);
         }
-    }
-
-    private static string SearchStopPathLabel()
-    {
-        var root = Data.SearchOriginPath;
-        if (string.IsNullOrEmpty(root))
-            return Data.FileActions.ExplorerFilter ?? "";
-
-        return Data.CurrentDisplayNames.TryGetValue((Data.ActiveDevice?.ID, root), out var displayName)
-            ? displayName
-            : FileHelper.GetFullName(root);
     }
 }

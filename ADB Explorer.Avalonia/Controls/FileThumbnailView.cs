@@ -101,13 +101,17 @@ public class FileThumbnailView : Decorator
         if (_slot is not null)
         {
             _slot.PropertyChanged -= OnSlotChanged;
+            _slot.Viewers--;
             ThumbnailLoader.Cancel(_slot);
         }
 
         _slot = slot;
 
         if (_slot is not null)
+        {
             _slot.PropertyChanged += OnSlotChanged;
+            _slot.Viewers++;
+        }
     }
 
     private void OnSlotChanged(object? sender, PropertyChangedEventArgs e)

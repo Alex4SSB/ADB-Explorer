@@ -10,6 +10,15 @@ public class FileExtractOperation : AbstractShellFileOperation
     public string ArchiveInternalPath { get; }
     public bool IsArchiveDirectory { get; }
 
+    /// <inheritdoc cref="FileMoveOperation.ReplacesTarget"/>
+    public bool ReplacesTarget { get; init; }
+
+    /// <inheritdoc cref="FileMoveOperation.SkippedInside"/>
+    public IReadOnlyList<string> SkippedInside { get; init; } = [];
+
+    /// <inheritdoc cref="FileMoveOperation.IsShared"/>
+    public bool IsShared { get; init; }
+
     public FileExtractOperation(
         FileClass source,
         SyncFile targetPath,
@@ -47,7 +56,10 @@ public class FileExtractOperation : AbstractShellFileOperation
                 IsArchiveDirectory,
                 TargetPath.FullPath,
                 CancelTokenSource!.Token,
-                session.OnLine);
+                session.OnLine,
+                ReplacesTarget,
+                SkippedInside,
+                IsShared);
 
             session.Finish();
         }, CancelTokenSource!.Token);

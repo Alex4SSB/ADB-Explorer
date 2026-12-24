@@ -956,9 +956,6 @@ Cancelar Todas las Activas</value>
   <data name="S_POPUP_SELECTED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Un archivo seleccionado viola reglas de nombres de espacio de usuario</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>Algunos archivos copiados tienen un conflicto con los nombres sin distinción de capitalinas</value>
-  </data>
   <data name="S_POPUP_COPIED_RESTRICTED_NAMING" xml:space="preserve">
     <value>Un archivo copiado viola las reglas del nombre del espacio de usuario</value>
   </data>

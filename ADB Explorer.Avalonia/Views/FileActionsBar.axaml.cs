@@ -28,6 +28,8 @@ public partial class FileActionsBar : UserControl
         InitializeComponent();
         AddGesturesToTips();
         ToolTip.AddToolTipOpeningHandler(DeleteButton, (_, _) => ToolTip.SetTip(DeleteButton, DeleteTip()));
+        ToolTip.AddToolTipOpeningHandler(RestoreButton, (_, _) => ToolTip.SetTip(RestoreButton, _pane?.Actions.RestoreDescription.Value ?? R.S_RESTORE_ACTION));
+        ToolTip.AddToolTipOpeningHandler(PasteButton, (_, _) => ToolTip.SetTip(PasteButton, $"{_pane?.Actions.PasteDescription.Value ?? R.S_STRING_PASTE} ({Gestures[R.S_STRING_PASTE]})"));
         ToolTip.AddToolTipOpeningHandler(PullButton, (_, _) => ToolTip.SetTip(PullButton, TransferTip(pull: true)));
         ToolTip.AddToolTipOpeningHandler(PushButton, (_, _) => ToolTip.SetTip(PushButton, TransferTip(pull: false)));
         ClipToBounds = true;
@@ -149,8 +151,8 @@ public partial class FileActionsBar : UserControl
 
         FillFormats(NewArchiveMenu, pane, withSelection: false);
         FillFormats(CompressToMenu, pane, withSelection: true);
-        CompressToMenu.IsEnabled &= pane.ActionItems.Count > 0 && pane.CanCompress;
-        ExtractHereItem.IsVisible = pane.SelectedArchive is null || !Helpers.DrivePaths.GetRestrictions(pane.ActionFolder, pane.ActionDevice).ReadOnly;
+        NewArchiveMenu.IsEnabled &= pane.CanCompress;
+        CompressToMenu.IsEnabled &= pane.Actions.IsCompressToContextEnabled;
     }
 
     private static void FillFormats(MenuItem menu, ExplorerPaneViewModel pane, bool withSelection)
@@ -158,7 +160,7 @@ public partial class FileActionsBar : UserControl
         menu.Items.Clear();
         foreach (var extension in ExplorerPaneViewModel.TarExtensions.Where(pane.CanCreateArchive))
         {
-            var item = new MenuItem { Header = extension };
+            var item = new MenuItem { Header = extension[1..] };
             item.Click += (_, _) => pane.BeginCompress(extension, withSelection);
             menu.Items.Add(item);
         }
@@ -177,13 +179,11 @@ public partial class FileActionsBar : UserControl
     {
         SortMenu.Items.Clear();
 
-        void By(string name, SortColumn column)
-            => SortMenu.Items.Add(Choice(Header(null, name), pane.SortColumn == column, () => pane.SortByColumn(column, pane.SortDescending)));
+        foreach (var (name, column) in pane.SortChoices)
+        {
+            SortMenu.Items.Add(Choice(Header(null, name), pane.SortColumn == column, () => pane.SortByColumn(column, pane.SortDescending)));
+        }
 
-        By(R.S_COLUMN_NAME, SortColumn.Name);
-        By(R.S_COLUMN_DATE_MODIFIED, SortColumn.Modified);
-        By(R.S_COLUMN_SIZE, SortColumn.Size);
-        By(R.S_COLUMN_TYPE, SortColumn.Type);
         SortMenu.Items.Add(new Separator());
         SortMenu.Items.Add(Choice(Header(null, R.S_SORT_ASCENDING), !pane.SortDescending, () => pane.SortByColumn(pane.SortColumn, false)));
         SortMenu.Items.Add(Choice(Header(null, R.S_SORT_DESCENDING), pane.SortDescending, () => pane.SortByColumn(pane.SortColumn, true)));
@@ -287,7 +287,8 @@ public partial class FileActionsBar : UserControl
         [R.S_STRING_PASTE] = "Ctrl+V",
         [R.S_MENU_RENAME] = "F2",
         [R.S_DELETE_ACTION] = "Delete",
-        [R.S_MENU_OPEN_LOCATION] = "Shift+Enter",
+        [R.S_MENU_OPEN_LOCATION] = "Enter",
+        [R.S_UNINSTALL] = "Shift+F11",
         [R.S_MENU_SEARCH_WEB] = "Ctrl+O",
     };
 
@@ -323,10 +324,19 @@ public partial class FileActionsBar : UserControl
         return new($"{tip} ({gesture})", pull ? R.S_PULL_ITEMS + "… (" + gesture + ")" : R.S_PUSH_TO + " (" + gesture + ")");
     }
 
+    // A click, not the command: with Shift held it skips the recycle bin
+    private void OnDeleteClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_pane is { } pane)
+            _ = pane.DeleteItems(pane.Host.IsShiftHeld);
+    }
+
     /// <summary>Delete asks first only when it skips the recycle bin.</summary>
     private string DeleteTip()
     {
-        var tip = _pane?.DeleteOpensDialog is true ? $"{R.S_DELETE_ACTION}…" : R.S_DELETE_ACTION;
+        var tip = _pane?.Actions.DeleteDescription.Value ?? R.S_DELETE_ACTION;
+        if (_pane?.DeleteOpensDialog(tip) is true)
+            tip += "…";
 
         return $"{tip} ({Gestures[R.S_DELETE_ACTION]})";
     }

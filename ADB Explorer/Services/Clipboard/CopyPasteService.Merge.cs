@@ -14,7 +14,7 @@ public partial class CopyPasteService
             children = folder.GetChildren(deviceId);
         else
         {
-            children = FileHelper.GetFolderTree([folder.FullPath], out _, cancellationToken: Data.DeviceCts.Token, deviceId: deviceId, modifiedAfter: modifiedAfter);
+            children = FileHelper.GetFolderTree([folder.FullPath], out _, deviceId: deviceId, modifiedAfter: modifiedAfter);
 
             // Nothing new - listing the whole folder below would undo the point
             if (children.Length == 0)
@@ -38,116 +38,59 @@ public partial class CopyPasteService
     }
 
     /// <summary>
-    /// Check for existing items in the target location and resolve conflicts.
+    /// Finds what collides, with the target or among the items, and asks what to do; no items when canceled.
     /// Matching folders are merged; only nested file collisions are prompted.
     /// </summary>
-    public static async Task<FileMergeHelper.MergeOutcome<string>> MergeFiles(IEnumerable<string> filePaths, string targetPath, LogicalDeviceViewModel? device = null)
+    /// <param name="device">The target's device, or the source's when the target is a Windows folder.</param>
+    /// <param name="sourceDevice">The items' device, when that's another one.</param>
+    public static async Task<MergeConflicts.MergeOutcome<FileClass>> MergeFiles(string targetPath, IEnumerable<FileClass> files, LogicalDeviceViewModel? device = null, LogicalDeviceViewModel? sourceDevice = null)
     {
-        if (filePaths is null || targetPath is null)
-            return new([], EmptyPathSet, EmptyPathSet);
-
-        var items = filePaths.ToList();
+        List<FileClass> items = [.. files];
         if (items.Count == 0)
-            return new(items, EmptyPathSet, EmptyPathSet);
+            return new([], MergeConflicts.MergeAnswers.None);
 
         device ??= Data.ActiveDevice;
-        var target = MergeTarget.Create(targetPath, device);
-        var comparer = target.Comparer;
+        var target = await MergeTarget.Create(targetPath, device);
+        var isOtherDevice = sourceDevice is not null && sourceDevice.ID != device?.ID;
 
-        var candidates = items.Select(path =>
-        {
-            var name = FileHelper.GetFullName(path);
-            var isWindowsSource = path.Contains('\\') || (path.Length >= 2 && path[1] == ':');
+        var outcome = await MergeConflicts.Resolve(
+            items,
+            Describe,
+            targetPath,
+            target.GetDest,
+            sourceIsLocal: null,
+            targetIsLocal: target.Separator is '\\',
+            device?.ID,
+            target.Comparer,
+            rows => PromptConflictResolution(GetCommonParentPath(items.Select(f => f.FullPath)), targetPath, rows, device?.ID),
+            sourceDevice?.ID,
+            target.GetName,
+            isInPlace: f => !isOtherDevice && f.ParentPath == targetPath,
+            FileMergeHelper.OpenVirtualFolder);
 
-            bool isDir;
-            long? size = null;
-            DateTime? mtimeUtc = null;
-
-            if (isWindowsSource)
-            {
-                isDir = Directory.Exists(path);
-                if (!isDir)
-                {
-                    try
-                    {
-                        if (File.Exists(path))
-                        {
-                            var info = new FileInfo(path);
-                            size = info.Length;
-                            mtimeUtc = info.LastWriteTimeUtc;
-                        }
-                    }
-                    catch
-                    { }
-                }
-            }
-            else
-            {
-                var src = Data.DirList?.FileList?.FirstOrDefault(f =>
-                    comparer.Equals(f.FullPath, path) || comparer.Equals(f.FullName, name));
-                isDir = src?.IsDirectory ?? false;
-                if (!isDir)
-                {
-                    size = src?.Size;
-                    mtimeUtc = src?.ModifiedTime?.ToUniversalTime();
-                }
-            }
-
-            return new FileMergeHelper.ConflictCandidate(path, name, isDir, size, mtimeUtc);
-        }).ToList();
-
-        if (await ResolveConflicts(target, candidates, GetCommonParentPath(items), device?.ID) is not { } conflicts)
-            return new(items, EmptyPathSet, EmptyPathSet);
-
-        return ApplyPathMergeOutcome(items, candidates, target.GetDest, conflicts.Names, conflicts.Resolution, comparer);
+        return outcome ?? new([], MergeConflicts.MergeAnswers.None);
     }
 
-    public static Task<FileMergeHelper.MergeOutcome<FileClass>> MergeFiles(string targetPath, params IEnumerable<FileClass> filePaths)
-        => MergeFiles(targetPath, filePaths, null);
-
-    /// <summary>
-    /// Check for existing items in the target location and resolve conflicts.
-    /// Matching folders are merged; only nested file collisions are prompted.
-    /// </summary>
-    public static async Task<FileMergeHelper.MergeOutcome<FileClass>> MergeFiles(string targetPath, IEnumerable<FileClass> filePaths, LogicalDeviceViewModel? device, LogicalDeviceViewModel? sourceDevice = null)
+    private static MergeConflicts.ConflictCandidate Describe(FileClass file)
     {
-        if (filePaths is null || targetPath is null)
-            return new([], EmptyPathSet, EmptyPathSet);
+        long? size = file.Size;
+        DateTime? mtimeUtc = file.IsDirectory ? null : file.ModifiedTime?.ToUniversalTime();
 
-        var items = filePaths.ToList();
-        if (items.Count == 0)
-            return new(items, EmptyPathSet, EmptyPathSet);
-
-        device ??= Data.ActiveDevice;
-        var target = MergeTarget.Create(targetPath, device);
-
-        var candidates = items.Select(f =>
+        if (!file.IsDirectory
+            && file.PathType is FilePathType.Windows
+            && File.Exists(file.FullPath))
         {
-            long? size = f.Size;
-            DateTime? mtimeUtc = f.IsDirectory ? null : f.ModifiedTime?.ToUniversalTime();
-
-            if (!f.IsDirectory
-                && f.PathType is FilePathType.Windows
-                && File.Exists(f.FullPath))
+            try
             {
-                try
-                {
-                    var info = new FileInfo(f.FullPath);
-                    size ??= info.Length;
-                    mtimeUtc ??= info.LastWriteTimeUtc;
-                }
-                catch
-                { }
+                var info = new FileInfo(file.FullPath);
+                size ??= info.Length;
+                mtimeUtc ??= info.LastWriteTimeUtc;
             }
+            catch
+            { }
+        }
 
-            return new FileMergeHelper.ConflictCandidate(f.FullPath, f.FullName, f.IsDirectory, size, mtimeUtc);
-        }).ToList();
-
-        var sourcePath = GetCommonParentPath(items.Select(f => f.FullPath));
-        if (await ResolveConflicts(target, candidates, sourcePath, device?.ID, sourceDevice?.ID) is not { } conflicts)
-            return new(items, EmptyPathSet, EmptyPathSet);
-
-        return ApplyFileClassMergeOutcome(items, target.GetDest, conflicts.Names, conflicts.Resolution, target.Comparer);
+        return new(file.FullPath, file.FullName, file.IsDirectory, size, mtimeUtc);
     }
 
     /// <summary>The paste destination: separator, name comparer, and a lookup of what already exists there.</summary>
@@ -157,12 +100,11 @@ public partial class CopyPasteService
         public required char Separator { get; init; }
         public required StringComparer Comparer { get; init; }
         public Dictionary<string, FileStat>? AndroidListing { get; init; }
-        public bool AndroidListingFailed { get; init; }
 
         /// <summary>A device target with restricted naming, where names it refuses may arrive with lookalikes.</summary>
         public bool RestrictedNaming { get; init; }
 
-        public static MergeTarget Create(string targetPath, LogicalDeviceViewModel? device)
+        public static async Task<MergeTarget> Create(string targetPath, LogicalDeviceViewModel? device)
         {
             var sep = FileHelper.GetSeparator(targetPath);
             var restrictions = DriveHelper.GetRestrictions(targetPath, device);
@@ -171,10 +113,10 @@ public partial class CopyPasteService
                 ? StringComparer.InvariantCulture
                 : StringComparer.InvariantCultureIgnoreCase;
 
+            // A folder that can't be listed has nothing known to collide with
             Dictionary<string, FileStat>? androidListing = null;
-            var listAndroid = sep is '/' && device is not null && !IsExplorerListing(targetPath, device);
-            if (listAndroid)
-                androidListing = FileMergeHelper.TryListAndroidDirByName(device!.ID, targetPath, comparer);
+            if (sep is '/' && device is not null && !IsExplorerListing(targetPath, device))
+                androidListing = await Task.Run(() => MergeConflicts.TryListDeviceFolder(device.ID, targetPath, comparer));
 
             return new()
             {
@@ -182,58 +124,27 @@ public partial class CopyPasteService
                 Separator = sep,
                 Comparer = comparer,
                 AndroidListing = androidListing,
-                AndroidListingFailed = listAndroid && androidListing is null,
                 RestrictedNaming = sep is '/' && restrictions.RestrictedNaming,
             };
         }
 
+        /// <summary>The name an item gets at the target.</summary>
+        public string GetName(string name)
+            => Separator is '/' ? FileHelper.DeviceTargetName(name, RestrictedNaming) : FileHelper.WindowsTargetName(name);
+
         /// <summary>What exists at the target under the name the item would get there.</summary>
-        public FileMergeHelper.DestEntry GetDest(string name) => Separator is '/'
-            ? FileMergeHelper.GetAndroidDestEntry(Path, FileHelper.DeviceTargetName(name, RestrictedNaming), AndroidListing)
-            : FileMergeHelper.GetWindowsDestEntry(Path, FileHelper.WindowsTargetName(name));
+        public MergeConflicts.DestEntry GetDest(string name) => Separator is '/'
+            ? FileMergeHelper.GetAndroidDestEntry(Path, GetName(name), AndroidListing)
+            : MergeConflicts.GetLocalDestEntry(Path, GetName(name));
     }
 
-    /// <summary>Finds candidates that collide with the target and prompts for a resolution; null when nothing collides.</summary>
-    private static async Task<(HashSet<string> Names, (FileMergeHelper.ConflictResolution Resolution, IReadOnlyList<string>? ReplaceNames) Resolution)?> ResolveConflicts(
-        MergeTarget target,
-        List<FileMergeHelper.ConflictCandidate> candidates,
-        string sourcePath,
-        string? deviceId,
-        string? sourceDeviceId = null)
+    /// <summary>The names in a device folder; none when it can't be listed.</summary>
+    private static async Task<IEnumerable<string>> GetNamesIn(string targetPath, LogicalDeviceViewModel device)
     {
-        HashSet<string> existingNames;
-        if (target.AndroidListingFailed)
-        {
-            existingNames = candidates.Select(c => c.Name).ToHashSet(target.Comparer);
-        }
-        else
-        {
-            existingNames = candidates
-                .Select(c => c.Name)
-                .Where(n => target.GetDest(n).Exists)
-                .ToHashSet(target.Comparer);
-        }
+        if (IsExplorerListing(targetPath, device))
+            return Data.DirList?.FileList?.Select(f => f.FullName).ToList() ?? [];
 
-        if (existingNames.Count == 0)
-            return null;
-
-        var comparisons = await Task.Run(() => FileMergeHelper.ExpandConflicts(
-            candidates.Where(c => existingNames.Contains(c.Name)),
-            target.Path,
-            target.GetDest,
-            target.Separator is '\\',
-            deviceId,
-            target.Comparer,
-            sourceDeviceId: sourceDeviceId));
-
-        if (comparisons.Count == 0)
-            return null;
-
-        var conflictNames = comparisons.Select(c => c.Name).ToHashSet(target.Comparer);
-        var resolution = await PromptConflictResolution(
-            sourcePath, target.Path, conflictNames.Count, comparisons, deviceId);
-
-        return (conflictNames, resolution);
+        return (IEnumerable<string>?)(await Task.Run(() => MergeConflicts.TryListDeviceFolder(device.ID, targetPath, StringComparer.Ordinal)))?.Keys ?? [];
     }
 
     private static bool IsExplorerListing(string targetPath, LogicalDeviceViewModel? device)
@@ -247,8 +158,6 @@ public partial class CopyPasteService
         return string.Equals(Data.CurrentPath, targetPath, StringComparison.Ordinal);
     }
 
-    private static readonly HashSet<string> EmptyPathSet = [];
-
     private static string GetCommonParentPath(IEnumerable<string> fullPaths)
     {
         var parents = fullPaths
@@ -260,10 +169,10 @@ public partial class CopyPasteService
         return parents.Count == 0 ? string.Empty : parents[0];
     }
 
-    private static async Task<(FileMergeHelper.ConflictResolution Resolution, IReadOnlyList<string>? ReplaceNames)> PromptConflictResolution(
+    /// <returns>The keys of the conflicts to replace, or null when canceled.</returns>
+    private static async Task<IReadOnlySet<string>?> PromptConflictResolution(
         string sourcePath,
         string targetPath,
-        int conflictCount,
         IReadOnlyList<ConflictComparisonInfo> comparisons,
         string? deviceId = null)
     {
@@ -271,94 +180,18 @@ public partial class CopyPasteService
         if (Data.CurrentDisplayNames.TryGetValue((deviceId ?? Data.ActiveDevice?.ID, targetPath), out var drive))
             destination = drive;
 
-        var message = Strings.Plurals.ConflictingItemsIn(conflictCount, destination);
+        var message = Strings.Plurals.ConflictingItemsIn(comparisons.Count, destination);
 
-        var choice = await DialogService.ShowConflictResolution(message, conflictCount);
-
-        if (choice is FileMergeHelper.ConflictResolution.PerFile)
+        return await DialogService.ShowConflictResolution(message, comparisons.Count) switch
         {
-            var replaceNames = await DialogService.ShowPerFileConflictResolution(
+            MergeConflicts.ConflictResolution.Replace => comparisons.Select(c => c.Key).ToHashSet(StringComparer.Ordinal),
+            MergeConflicts.ConflictResolution.SkipConflicts => new HashSet<string>(),
+            MergeConflicts.ConflictResolution.PerFile => await DialogService.ShowPerFileConflictResolution(
                 comparisons,
                 Strings.Plurals.ResolveConflicts(comparisons.Count),
                 sourcePath,
-                targetPath);
-
-            if (replaceNames is null)
-                return (FileMergeHelper.ConflictResolution.Cancel, null);
-
-            return (FileMergeHelper.ConflictResolution.PerFile, replaceNames);
-        }
-
-        return (choice, null);
-    }
-
-    private static FileMergeHelper.MergeOutcome<string> ApplyPathMergeOutcome(
-        List<string> items,
-        List<FileMergeHelper.ConflictCandidate> candidates,
-        Func<string, FileMergeHelper.DestEntry> getDest,
-        HashSet<string> conflictRelativePaths,
-        (FileMergeHelper.ConflictResolution Resolution, IReadOnlyList<string>? ReplaceNames) resolution,
-        StringComparer comparer)
-    {
-        if (resolution.Resolution is FileMergeHelper.ConflictResolution.Cancel)
-            return new([], EmptyPathSet, EmptyPathSet);
-
-        var replaceSet = ResolveReplaceSet(conflictRelativePaths, resolution, comparer);
-        var byName = candidates.ToDictionary(c => c.Name, comparer);
-
-        var kept = items.Where(p =>
-        {
-            var name = FileHelper.GetFullName(p);
-            var dest = getDest(name);
-            if (!dest.Exists)
-                return true;
-
-            if (byName.TryGetValue(name, out var candidate) && candidate.IsDirectory && dest.IsDirectory)
-                return true; // merge folder
-
-            return replaceSet.Contains(name);
-        }).ToList();
-
-        return new(kept, replaceSet, conflictRelativePaths);
-    }
-
-    private static FileMergeHelper.MergeOutcome<FileClass> ApplyFileClassMergeOutcome(
-        List<FileClass> items,
-        Func<string, FileMergeHelper.DestEntry> getDest,
-        HashSet<string> conflictRelativePaths,
-        (FileMergeHelper.ConflictResolution Resolution, IReadOnlyList<string>? ReplaceNames) resolution,
-        StringComparer comparer)
-    {
-        if (resolution.Resolution is FileMergeHelper.ConflictResolution.Cancel)
-            return new([], EmptyPathSet, EmptyPathSet);
-
-        var replaceSet = ResolveReplaceSet(conflictRelativePaths, resolution, comparer);
-
-        var kept = items.Where(f =>
-        {
-            var dest = getDest(f.FullName);
-            if (!dest.Exists)
-                return true;
-
-            if (f.IsDirectory && dest.IsDirectory)
-                return true; // merge folder
-
-            return replaceSet.Contains(f.FullName);
-        }).ToList();
-
-        return new(kept, replaceSet, conflictRelativePaths);
-    }
-
-    private static HashSet<string> ResolveReplaceSet(
-        HashSet<string> conflictRelativePaths,
-        (FileMergeHelper.ConflictResolution Resolution, IReadOnlyList<string>? ReplaceNames) resolution,
-        StringComparer comparer)
-        => resolution.Resolution switch
-        {
-            FileMergeHelper.ConflictResolution.Replace => conflictRelativePaths,
-            FileMergeHelper.ConflictResolution.SkipConflicts => new HashSet<string>(comparer),
-            FileMergeHelper.ConflictResolution.PerFile =>
-                resolution.ReplaceNames?.ToHashSet(comparer) ?? new HashSet<string>(comparer),
-            _ => new HashSet<string>(comparer),
+                targetPath),
+            _ => null,
         };
+    }
 }

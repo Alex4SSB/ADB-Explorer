@@ -900,9 +900,6 @@ Annulla tutte le operazioni in corso</value>
   <data name="S_POPUP_SELECTED_UNIQUE" xml:space="preserve">
     <value>Alcuni file selezionati hanno nomi in conflitto tra FUSE e Windows</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>Alcuni file selezionati hanno nomi in conflitto su FUSE</value>
-  </data>
   <data name="S_POPUP_NON_FILE" xml:space="preserve">
     <value>Un file selezionato non è un file / cartella</value>
   </data>

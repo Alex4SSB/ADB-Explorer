@@ -102,7 +102,7 @@ public static class DialogService
     /// <summary>
     /// Conflict dialog: Replace / Skip these files / Decide each (content buttons); Close = Cancel.
     /// </summary>
-    public static async Task<Helpers.FileMergeHelper.ConflictResolution> ShowConflictResolution(
+    public static async Task<Helpers.MergeConflicts.ConflictResolution> ShowConflictResolution(
         string message,
         int conflictCount)
     {
@@ -134,16 +134,16 @@ public static class DialogService
             .ShowAsync(dialog, CancellationToken.None);
 
         if (result is ContentDialogResult.None || panel.Choice is null)
-            return Helpers.FileMergeHelper.ConflictResolution.Cancel;
+            return Helpers.MergeConflicts.ConflictResolution.Cancel;
 
         return panel.Choice.Value;
     }
 
     /// <summary>
     /// Per-file Replace/Skip with source/destination size and date. Returns null if cancelled;
-    /// otherwise names to replace (skip the rest of the conflict set).
+    /// otherwise the keys of the conflicts to replace (skip the rest of the conflict set).
     /// </summary>
-    public static async Task<IReadOnlyList<string>?> ShowPerFileConflictResolution(
+    public static async Task<IReadOnlySet<string>?> ShowPerFileConflictResolution(
         IEnumerable<ConflictComparisonInfo> comparisons,
         string title,
         string sourcePath,
@@ -171,6 +171,6 @@ public static class DialogService
         if (result is not ContentDialogResult.Primary)
             return null;
 
-        return panel.GetNamesToReplace();
+        return panel.KeysToReplace();
     }
 }

@@ -161,8 +161,12 @@ public static class FlyingPill
                 return;
             }
 
+            var size = Anchor(target).Size;
+
+            // Redrawing runs a layout pass, which ends up here again: with nothing changed, that would never stop
+            var isChanged = _left != left || _size != size || !ReferenceEquals(_fill, target.Fill);
             _left = left;
-            _size = Anchor(target).Size;
+            _size = size;
             _fill = target.Fill;
 
             // Scrolling or resizing moves the same item: the pill follows it without flying
@@ -180,7 +184,8 @@ public static class FlyingPill
             }
 
             FadeTo(1);
-            InvalidateVisual();
+            if (isChanged)
+                InvalidateVisual();
         }
 
         private IEnumerable<Rectangle> Indicators()

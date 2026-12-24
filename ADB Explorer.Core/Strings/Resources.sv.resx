@@ -894,9 +894,6 @@ Avbryt alla pågående</value>
   <data name="S_POPUP_SELECTED_UNIQUE" xml:space="preserve">
     <value>Vissa valda filer har motstridiga namn som inte skiljer mellan versaler och gemener</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>Vissa kopierade filer har motstridiga namn som inte skiljer mellan versaler och gemener</value>
-  </data>
   <data name="S_POPUP_NON_FILE" xml:space="preserve">
     <value>Ett valt objekt är inte en fil eller mapp</value>
   </data>

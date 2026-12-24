@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using ADB_Explorer.Helpers;
 using ADB_Explorer.Models;
+using ADB_Explorer.Services;
 using Avalonia.Data.Converters;
 using Avalonia.Controls;
 using DriveType = ADB_Explorer.Models.AbstractDrive.DriveType;
@@ -74,10 +75,14 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
     /// <summary>An Apps drive row: its name is the app's, its path the package id, its file the installed APK.</summary>
     public static FileItem From(PackageBase package)
     {
-        var apk = new FileClassBase(PathHelper.GetFullName(package.Path), package.Path, AbstractFile.FileType.File);
+        // Named after the app, as in the Windows app: on the device each one's is base.apk
+        var apk = new FileClassBase(package.Name + ".apk", package.Path, AbstractFile.FileType.File);
 
         return new(package.DisplayName, package.Name, FileKind.File, AbstractFile.FileType.File, null, null) { File = apk, Package = package };
     }
+
+    /// <summary>What copying or dragging an app takes: its installed APK. Files are themselves.</summary>
+    public FileItem AsFile() => Package is not null && File is { } apk ? From(apk) : this;
 
     /// <summary>The app an Apps drive row shows; null for files.</summary>
     public PackageBase? Package { get; init; }
@@ -97,11 +102,17 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
     /// <summary>Whether the name is being edited inline. A reference, so copies made with <c>with</c> share it.</summary>
     public RenameState Rename { get; init; } = new();
 
+    /// <summary>Whether the item waits for a paste, shared by copies made with <c>with</c>.</summary>
+    public ClipboardMark Clipboard { get; init; } = new();
+
     /// <summary>The row's thumbnail in the Content and icon views, shared by copies made with <c>with</c>.</summary>
     public ThumbnailSlot Thumb { get; init; } = new();
 
-    /// <summary>Folders, and links that may point at one (/sdcard is a link); opening them lists them.</summary>
+    /// <summary>Folders, and links that may point at one; copied and merged with what is in them.</summary>
     public bool IsFolderLike => Kind is FileKind.Folder or FileKind.Link;
+
+    /// <summary>A folder or a link known to point at one, which opening lists; not a link to a file or a broken one.</summary>
+    public bool IsDirectory => Type is AbstractFile.FileType.Folder;
 
     /// <summary>The icon theme's icon for this item, as Linux file managers show it.</summary>
     public Control? Icon => FileIcons.For(this);
@@ -122,6 +133,20 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
 
     /// <summary>The Content view's "Size: …" line; an app's own line as it is.</summary>
     public string ContentSizeText => Package is null ? Labeled(Strings.Resources.S_COLUMN_SIZE, SizeText) : SizeText;
+
+    /// <summary>The icon view's tooltip, as the Windows app's: an app's name only.</summary>
+    private string GetIconTooltip(ThumbnailInfo? thumbnail)
+        => File is null || Package is not null
+            ? DisplayName
+            : FileTooltip.Build(File, DisplayName, Labeled(Strings.Resources.S_COLUMN_TYPE, TypeName), SizeText, ModifiedText, thumbnail);
+
+    /// <summary>(item, its thumbnail's data) to <see cref="GetIconTooltip"/>, which grows once the thumbnail loads.</summary>
+    public static readonly IMultiValueConverter IconTooltip = new FuncMultiValueConverter<object?, string?>(values =>
+    {
+        object?[] parts = [.. values];
+
+        return parts is [FileItem item, ..] ? item.GetIconTooltip(parts.ElementAtOrDefault(1) as ThumbnailInfo?) : null;
+    });
 
     /// <summary>"Label: value", or nothing without a value, as the Windows app's FormatLabeledValue.</summary>
     private static string Labeled(string label, string value) => string.IsNullOrEmpty(value) ? "" : $"{label}: {value}";
@@ -199,6 +224,13 @@ public sealed record FileItem(string Name, string FullPath, FileKind Kind, Abstr
         AbstractFile.FileType.Socket => "inode/socket",
         _ => null,
     };
+}
+
+/// <summary>How a row shows that it's cut or copied, as the Windows app's CutState.</summary>
+public sealed partial class ClipboardMark : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial NodeCutState State { get; set; }
 }
 
 /// <summary>A row's inline rename, as the Windows app's edit mode.</summary>

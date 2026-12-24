@@ -20,6 +20,18 @@ public static class DeviceCardConverters
 
     public static readonly FuncValueConverter<DeviceStatus, bool> IsLocked = new(s => s is DeviceStatus.Locked);
 
+    public static readonly FuncValueConverter<DeviceStatus, string?> Hint = new(HintOf);
+
+    public static readonly FuncValueConverter<DeviceStatus, bool> HasHint = new(s => HintOf(s) is not null);
+
+    private static string? HintOf(DeviceStatus status) => status switch
+    {
+        DeviceStatus.Unauthorized => Strings.Resources.S_HINT_UNAUTHORIZED,
+        DeviceStatus.Offline => Strings.Resources.S_HINT_OFFLINE,
+        DeviceStatus.Locked => Strings.Resources.S_HINT_LOCKED,
+        _ => null,
+    };
+
     public static readonly FuncValueConverter<DeviceStatus, bool> IsNotLocked = new(s => s is not DeviceStatus.Locked);
 
     /// <summary>The Admin icon: shown while root is possible or on, but not for a locked device.</summary>

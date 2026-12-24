@@ -1,7 +1,10 @@
 using ADB_Explorer.AvaloniaUI.ViewModels;
+using ADB_Explorer.Models;
+using ADB_Explorer.ViewModels;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using System.Windows.Input;
@@ -40,6 +43,11 @@ public partial class MainWindow
             return;
         }
 
+        var pane = viewModel.Pane;
+
+        // These act on the drive view's selected drive too
+        ICommand OnDrive(ICommand command) => new DriveKeyCommand(viewModel, pane, command);
+
         Bind(this,
         [
             ("Alt+Left", viewModel.Pane.GoBackCommand),
@@ -49,15 +57,68 @@ public partial class MainWindow
             ("F6", new CommunityToolkit.Mvvm.Input.RelayCommand(() => NavBox.FocusPath())),
             ("Alt+F6", new CommunityToolkit.Mvvm.Input.RelayCommand(NavBox.CopyPath)),
             ("F5", viewModel.Pane.RefreshCommand),
+            ("Ctrl+R", viewModel.Pane.RefreshCommand),
             ("Ctrl+Shift+N", viewModel.Pane.NewFolderCommand),
-            ("Alt+C", viewModel.Pane.PullCommand),
-            ("Alt+V", viewModel.Pane.PushFilesCommand),
+            ("Alt+C", OnDrive(pane.PullCommand)),
+            ("Alt+V", OnDrive(pane.PushFilesCommand)),
+            ("Alt+I", viewModel.Pane.PushPackagesCommand),
+            ("Ctrl+C", OnDrive(pane.CopyCommand)),
+            ("Ctrl+X", OnDrive(pane.CutCommand)),
+            ("Ctrl+V", OnDrive(pane.PasteByKeyboardCommand)),
+            ("Ctrl+Shift+C", OnDrive(pane.CopyItemPathCommand)),
+            ("Ctrl+Shift+L", OnDrive(pane.CopyLinkCommand)),
+            ("Ctrl+L", OnDrive(pane.PasteLinkCommand)),
+            ("Shift+Enter", pane.FollowLinkCommand),
+            ("Shift+F10", pane.InstallPackagesCommand),
+            ("Shift+F11", pane.UninstallPackagesCommand),
+            ("Ctrl+O", pane.SearchApkOnWebCommand),
             ("Ctrl+T", viewModel.NewTabCommand),
             ("Ctrl+W", viewModel.CloseTabCommand),
             ("Ctrl+Tab", viewModel.NextTabCommand),
             ("Ctrl+Shift+Tab", viewModel.PreviousTabCommand),
         ]);
+    }
 
+    /// <summary>
+    /// A shortcut that acts on the drive view's selected drive, by the rules of its menu, as the Windows app's do;
+    /// elsewhere it's the pane's own command.
+    /// </summary>
+    private sealed class DriveKeyCommand(MainViewModel viewModel, ExplorerPaneViewModel pane, ICommand inner) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged
+        {
+            add => inner.CanExecuteChanged += value;
+            remove => inner.CanExecuteChanged -= value;
+        }
+
+        /// <summary>The selected drive's tree node; the recycle bin's card has its own delete.</summary>
+        private NavigationTreeNode? DriveNode
+        {
+            get
+            {
+                if (!pane.IsDrivesView || pane.SelectedDrive is not { Type: not AbstractDrive.DriveType.Trash } drive)
+                    return null;
+
+                return viewModel.Tree.FindDriveNode(drive);
+            }
+        }
+
+        public bool CanExecute(object? parameter) => DriveNode is not null || inner.CanExecute(parameter);
+
+        public void Execute(object? parameter)
+        {
+            if (DriveNode is not { } node || !pane.BeginActionScope(node, forbidNew: true))
+            {
+                inner.Execute(parameter);
+                return;
+            }
+
+            if (inner.CanExecute(parameter))
+                inner.Execute(parameter);
+
+            // The command has read the scope by then, as with the tree's menu
+            Dispatcher.UIThread.Post(pane.EndActionScope, DispatcherPriority.Background);
+        }
     }
 
     private void Bind(InputElement target, (string Gesture, ICommand Command)[] keys)

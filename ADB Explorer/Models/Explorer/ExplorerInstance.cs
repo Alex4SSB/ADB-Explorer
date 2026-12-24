@@ -35,32 +35,6 @@ public partial class ExplorerInstance : ExplorerPane<ExplorerInstance>
         return entries.Select(path => path.GetIconSubMenu(device, spansDevices));
     }
 
-    /// <summary>Call when the app-wide current device changes under a tab that tracks it.</summary>
-    public override void NotifyEffectiveDeviceChanged()
-    {
-        base.NotifyEffectiveDeviceChanged();
-        RefreshSavedItems();
-    }
-
-    /// <summary>Saved locations of this tab's own device - per tab, not shared, so switching
-    /// tabs can never show another device's list.</summary>
-    [ObservableProperty]
-    public partial ObservableList<SavedLocation> SavedItems { get; set; } = [];
-
-    public void RefreshSavedItems()
-    {
-        var deviceId = EffectiveDevice?.SavedLocationsKey;
-        if (Data.Settings.SavedLocations is not { } saved)
-        {
-            SavedItems = [];
-            return;
-        }
-
-        SavedItems = [.. saved
-            .Where(entry => entry.DeviceId == deviceId)
-            .Select(entry => new SavedLocation(entry.Path, deviceId))];
-    }
-
     protected override bool IsRightToLeft => Data.RuntimeSettings.IsRTL;
 
     // The folder's search is named as a search of all subfolders is

@@ -246,7 +246,7 @@ public static partial class ApkIconService
         var cache = new Dictionary<int, byte[]>();
         foreach (var id in ApkVectorIconRenderer.CollectFillResourceIds(vectorOrAdaptiveBytes))
         {
-            if (TryGetResourceColor(new ArscFile(resourcesBytes), resourcesBytes, id) is not null)
+            if (TryGetResourceColor(resourcesBytes, id) is not null)
                 continue;
 
             foreach (var path in ArscResourceResolver.ResolvePaths(resourcesBytes, id))
@@ -265,6 +265,15 @@ public static partial class ApkIconService
 
         return cache;
     }
+
+    private static readonly ConditionalWeakTable<byte[], ArscFile> ParsedResources = new();
+
+    /// <summary>
+    /// An APK's resource table by AlphaOmega, parsed once while its bytes are in use. It allocates hundreds of MB
+    /// for a large app, so it's asked only when <see cref="ArscResourceResolver"/> doesn't know the answer.
+    /// </summary>
+    private static ArscFile ParseResources(byte[] resourcesBytes)
+        => ParsedResources.GetValue(resourcesBytes, bytes => new ArscFile(bytes));
 
     private static byte[]? ToByteArray(MemoryStream? stream)
     {

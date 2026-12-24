@@ -86,8 +86,19 @@ public sealed partial class ExplorerPaneViewModel
         _listing[index] = renamed;
 
         var shown = Items.IndexOf(old);
-        if (shown >= 0)
-            Items[shown] = renamed;
+        if (shown < 0)
+            return;
+
+        var selected = SelectedItems.ToList();
+        var selectedAt = selected.IndexOf(old);
+        Items[shown] = renamed;
+
+        // The list drops a replaced item from its selection
+        if (selectedAt >= 0)
+        {
+            selected[selectedAt] = renamed;
+            SetSelection(selected, scrollTo: false);
+        }
     }
 
     /// <summary>Leaving the Apps drive drops its queued icon loads, as the Windows app does on navigation.</summary>
@@ -119,7 +130,7 @@ public sealed partial class ExplorerPaneViewModel
     private void OpenApkLocation()
     {
         if (SelectedPackages() is [var package] && ParentPath(package.Path) is { } folder)
-            Navigate(folder);
+            NavigateToPath(folder);
     }
 
     private bool CanOpenApkLocation() => Actions.IsOpenApkLocationEnabled;

@@ -96,7 +96,8 @@ public static class ArchiveListing
                 path = path[prefix.Length..];
             }
 
-            if (string.IsNullOrEmpty(path))
+            // "." is the archive's own root
+            if (path is "" or ".")
                 continue;
 
             var slash = path.IndexOf('/');

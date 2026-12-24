@@ -12,7 +12,8 @@
         Orientation="Horizontal"
         Spacing="6"
         ToolTip.Placement="Top"
-        ToolTip.ShowDelay="0">
+        ToolTip.ShowDelay="0"
+        ToolTip.VerticalOffset="0">
         <StackPanel.IsVisible>
             <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryShown}">
                 <Binding Path="Status" />

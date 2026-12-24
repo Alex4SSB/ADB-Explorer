@@ -89,7 +89,12 @@ public static class LinuxHighContrast
             _patchedKeys.Add($"SystemFillColor{status}");
             SetBrushes(app, palette.WindowText, $"SystemFillColor{status}Brush");
         }
-        SetBrushes(app, Colors.Transparent, "AppRowHoverBackground", "AppSidebarHoverBackground", "AppHeaderButtonBackground");
+        // Icon view cells: a hovered one is outlined, a selected one filled, and both inverted, as the Windows app's
+        SetBrushes(app, palette.Highlight, "AppIconCellSelectedBackground");
+        SetBrushes(app, palette.HighlightText, "AppIconCellSelectedForeground");
+        SetBrushes(app, palette.WindowText, "AppIconCellHoverBorderBrush", "AppIconCellSelectedHoverBackground");
+        SetBrushes(app, palette.Window, "AppIconCellSelectedHoverForeground");
+        SetBrushes(app, Colors.Transparent, "AppIconCellHoverBackground", "AppRowHoverBackground", "AppSidebarHoverBackground", "AppHeaderButtonBackground");
         Changed?.Invoke();
     }
 

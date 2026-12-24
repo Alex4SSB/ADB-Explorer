@@ -32,19 +32,16 @@ public partial class ConflictPerFilePanel : UserControl
         string sourcePath,
         string destinationPath)
     {
-        SourcePath = sourcePath ?? string.Empty;
-        DestinationPath = destinationPath ?? string.Empty;
-
         Items.Clear();
         foreach (var item in ConflictItemDecision.ListOf(comparisons))
             Items.Add(item);
+
+        SourcePath = ConflictItemDecision.HeaderSource(Items, sourcePath ?? string.Empty);
+        DestinationPath = destinationPath ?? string.Empty;
     }
 
-    public IReadOnlyList<string> GetNamesToReplace()
-        => [.. Items.Where(i => i.Replace).Select(i => i.Name)];
-
-    public IReadOnlyList<string> GetNamesToSkip()
-        => [.. Items.Where(i => i.Skip).Select(i => i.Name)];
+    public IReadOnlySet<string> KeysToReplace()
+        => Items.Where(i => i.Replace).Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
 
     private void SourceCard_Click(object sender, RoutedEventArgs e)
     {

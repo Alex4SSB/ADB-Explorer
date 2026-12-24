@@ -5,9 +5,19 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="clr-namespace:ADB_Explorer.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:services="clr-namespace:ADB_Explorer.Services;assembly=ADB_Explorer.Core"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     x:Name="ThumbProgress"
     mc:Ignorable="d">
+    <UserControl.Style>
+        <Style TargetType="UserControl">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive, Source={x:Static services:ThumbnailProgress.Current}}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Style>
     <Grid
         Width="22"
         Height="22"
@@ -16,7 +26,7 @@
         ToolTipService.Placement="Top"
         ToolTipService.ShowDuration="60000">
         <Grid.ToolTip>
-            <ToolTip MaxWidth="800" Content="{Binding ProgressText}" />
+            <ToolTip MaxWidth="800" Content="{Binding Text, Source={x:Static services:ThumbnailProgress.Current}}" />
         </Grid.ToolTip>
         <Image
             Height="16"
@@ -30,23 +40,33 @@
             Stroke="{DynamicResource SystemFillColorCautionBrush}"
             StrokeDashArray="6.67 47.33"
             StrokeThickness="2">
-            <Rectangle.Triggers>
-                <EventTrigger RoutedEvent="Loaded">
-                    <BeginStoryboard>
-                        <Storyboard RepeatBehavior="Forever">
-                            <DoubleAnimation
-                                Storyboard.TargetProperty="StrokeDashOffset"
-                                From="0"
-                                To="-54"
-                                Duration="0:0:3">
-                                <DoubleAnimation.EasingFunction>
-                                    <CircleEase EasingMode="EaseInOut" />
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                        </Storyboard>
-                    </BeginStoryboard>
-                </EventTrigger>
-            </Rectangle.Triggers>
+            <Rectangle.Style>
+                <Style TargetType="Rectangle">
+                    <Style.Triggers>
+                        <!--  Runs only while shown: a hidden endless storyboard still redraws every frame  -->
+                        <Trigger Property="IsVisible" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard x:Name="RunDash">
+                                    <Storyboard RepeatBehavior="Forever">
+                                        <DoubleAnimation
+                                            Storyboard.TargetProperty="StrokeDashOffset"
+                                            From="0"
+                                            To="-54"
+                                            Duration="0:0:3">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CircleEase EasingMode="EaseInOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <StopStoryboard BeginStoryboardName="RunDash" />
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Rectangle.Style>
         </Rectangle>
     </Grid>
 </UserControl>

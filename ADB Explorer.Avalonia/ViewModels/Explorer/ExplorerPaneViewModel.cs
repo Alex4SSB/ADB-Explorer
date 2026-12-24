@@ -100,6 +100,8 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
             _host.OnPaneSelectionChanged(this);
         };
 
+        Items.CollectionChanged += (_, _) => UpdateEmptyNotice();
+
         UpdateStatus();
         UpdateCrumbs();
     }
@@ -199,10 +201,14 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         UpdateFileActions();
         ApplyLocationThumbSize();
         NotifyColumnHeaders();
+        UpdateEmptyNotice();
     }
 
     private void OnSelectedDevicePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(LogicalDeviceViewModel.Root))
+            Avalonia.Threading.Dispatcher.UIThread.Post(UpdateEmptyNotice);
+
         if (e.PropertyName is not (nameof(LogicalDeviceViewModel.Name) or null))
             return;
 
@@ -272,8 +278,37 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     /// <summary>Goes where <paramref name="source"/> is, on its device, as a split or duplicated tab starts.</summary>
     public void NavigateLike(ExplorerPaneViewModel source)
     {
+        // A tab that hasn't opened yet is copied by where it will
+        if (source.DeferredLocation is { } deferred)
+        {
+            OpenAt(source.Device, PathOf(deferred));
+            return;
+        }
+
         var path = source.IsSearchMode ? source.SearchOrigin ?? DrivesLocation : source.CurrentPath;
         OpenAt(source.SelectedDevice, path);
+    }
+
+    /// <summary>
+    /// A tab opened in the background opens its device once it's first switched to, as the Windows app's
+    /// OpenDeferredTab: where it was opened for, or behind its page. A device that isn't ready leaves it waiting.
+    /// </summary>
+    internal void OpenDeferred()
+    {
+        if (SelectedDevice is not null || Device is not { } known
+            || _host.DeviceList.FirstOrDefault(d => d.Matches(known.ID) && d.Status is DeviceStatus.Ok) is not { } device)
+            return;
+
+        if (History.Current is { IsPage: true } page)
+        {
+            _historyStep = page;
+            SelectedDevice = device;
+        }
+        else if (DeferredLocation is { } location)
+        {
+            DeferredLocation = null;
+            OpenAt(device, PathOf(location));
+        }
     }
 
     /// <summary>Opens <paramref name="device"/> at <paramref name="path"/>, or just goes there when it's already open.</summary>
@@ -281,7 +316,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     {
         if (ReferenceEquals(SelectedDevice, device))
         {
-            Navigate(path);
+            NavigateToPath(path);
             return;
         }
 
@@ -294,7 +329,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     {
         var path = PathText.Trim();
         if (path.Length > 0)
-            Navigate(path);
+            NavigateToPath(path);
     }
 
     [RelayCommand]
@@ -303,11 +338,18 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     [RelayCommand(CanExecute = nameof(CanGoBack))]
     private void GoBack()
     {
-        if (History.GoBack(SelectedDevice) is { } location)
-            ShowHistoryLocation(location);
+        if (History.GoBack(SelectedDevice) is not { } location)
+            return;
+
+        // The folder come from is selected once its parent lists
+        _selectAfterListing = History.TakePendingSelectionPath();
+        ShowHistoryLocation(location);
+
+        if (location.IsPage || PathOf(location) == DrivesLocation)
+            _selectAfterListing = null;
     }
 
-    private bool CanGoBack() => History.BackAvailable;
+    private bool CanGoBack() => History.BackAvailable && !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanGoForward))]
     private void GoForward()
@@ -316,7 +358,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
             ShowHistoryLocation(location);
     }
 
-    private bool CanGoForward() => History.ForwardAvailable;
+    private bool CanGoForward() => History.ForwardAvailable && !IsBusy;
 
     private void ShowHistoryLocation(AdbLocation location)
     {
@@ -339,7 +381,7 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         if (location.Location is Navigation.SpecialLocation.SearchMode)
             RestoreSearch(location);
         else
-            ShowLocation(PathOf(location));
+            _ = OpenFolderAsync(PathOf(location), ShowLocation);
     }
 
     /// <summary>Records an app page opened from this pane as a step in its history, as the Windows app does.</summary>
@@ -362,6 +404,9 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
 
     private void OnPageStep()
     {
+        // A folder still being looked up doesn't open behind the page
+        ForgetOpening();
+
         NotifyTabChanged();
         GoBackCommand.NotifyCanExecuteChanged();
         GoForwardCommand.NotifyCanExecuteChanged();
@@ -385,20 +430,106 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         if (parent is null || Drives.Any(d => d.Path == CurrentPath))
             parent = DrivesLocation;
 
-        Navigate(parent);
+        NavigateToPath(parent);
     }
 
-    private bool CanGoUp() => !IsDrivesView;
+    /// <summary>As the Windows app's ParentEnabled: not from search results, the recycle bin or the Apps drive.</summary>
+    private bool CanGoUp() => !IsDrivesView && !IsBusy && !IsSearchMode && !IsRecycleBin && !IsAppDrive;
 
-    [RelayCommand]
+    /// <summary>A running search, which Refresh stops, as in the Windows app.</summary>
+    private bool IsSearching => IsSearchMode && IsBusy;
+
+    /// <summary>Refresh's tooltip: what it stops while a search runs.</summary>
+    public string RefreshDescription => IsSearching
+        ? ExplorerSearch.StopDescription(SearchOrigin, SearchQueryText, SelectedDevice?.ID)
+        : Strings.Resources.S_MENU_REFRESH;
+
+    public ADB_Explorer.Models.Icons.AppIcon RefreshIcon => IsSearching ? ADB_Explorer.Models.Icons.AppIcon.Dismiss : ADB_Explorer.Models.Icons.AppIcon.Refresh;
+
+    private bool CanRefresh() => !IsBusy || IsSearchMode;
+
+    private void NotifyNavigationChanged()
+    {
+        GoBackCommand.NotifyCanExecuteChanged();
+        GoForwardCommand.NotifyCanExecuteChanged();
+        GoUpCommand.NotifyCanExecuteChanged();
+        RefreshCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(RefreshDescription));
+        OnPropertyChanged(nameof(RefreshIcon));
+    }
+
+    private Avalonia.Threading.DispatcherTimer? _unfinishedTimer;
+
+    /// <summary>The progress line shows only for what takes a while, so quick folders don't flash it.</summary>
+    private void UpdateUnfinished()
+    {
+        _unfinishedTimer?.Stop();
+        if (!IsBusy)
+        {
+            IsListingUnfinished = false;
+            return;
+        }
+
+        if (_unfinishedTimer is null)
+        {
+            _unfinishedTimer = new() { Interval = AdbExplorerConst.DIR_LIST_VISIBLE_PROGRESS_DELAY };
+            _unfinishedTimer.Tick += (_, _) =>
+            {
+                _unfinishedTimer.Stop();
+                IsListingUnfinished = IsBusy;
+            };
+        }
+
+        _unfinishedTimer.Start();
+    }
+
+    /// <summary>Whether the folder is known to be empty: listed, with nothing to show.</summary>
+    public bool IsEmptyNoticeVisible => !IsDrivesView && SelectedDevice is not null && !IsBusy && Items.Count == 0;
+
+    /// <summary>The Windows app's texts; without root, one with XAML tags.</summary>
+    public string EmptyNotice
+    {
+        get
+        {
+            if (SearchQueryText.Length > 0)
+                return Strings.Resources.S_EMPTY_FILTER;
+
+            if (IsAppDrive)
+                return Strings.Resources.S_EMPTY_APP_DRIVE;
+
+            return SelectedDevice?.Root is RootStatus.Enabled ? Strings.Resources.S_FOLDER_EMPTY : Strings.Resources.S_NON_ROOT_EMPTY_FOLDER;
+        }
+    }
+
+    private bool _wasEmptyNoticeVisible;
+
+    private void UpdateEmptyNotice()
+    {
+        var visible = IsEmptyNoticeVisible;
+        if (visible)
+            OnPropertyChanged(nameof(EmptyNotice));
+
+        if (visible == _wasEmptyNoticeVisible)
+            return;
+
+        _wasEmptyNoticeVisible = visible;
+        OnPropertyChanged(nameof(IsEmptyNoticeVisible));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRefresh))]
     private void Refresh()
     {
-        if (IsSearchMode)
+        if (IsSearching)
+        {
+            _searchCts?.Cancel();
+            _lister?.Stop(keepPending: true);
+        }
+        else if (IsSearchMode)
             StartSearch(SearchQueryText);
         else if (IsDrivesView)
             _ = _host.Polling.PollDrivesAsync(SelectedDevice, CancellationToken.None);
         else
-            ShowLocation(CurrentPath);
+            _ = OpenFolderAsync(CurrentPath, ShowLocation);
     }
 
     /// <summary>Sorts by a column in a given direction, as the context menu's Sort choices do.</summary>
@@ -428,19 +559,34 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     /// <summary>Opens a folder, a link to one, or an archive that can be browsed; other files have nothing to open yet.</summary>
     public void Open(FileItem? item)
     {
-        if (item is { IsFolderLike: true })
-            Navigate(item.FullPath);
-        else if (item is { Kind: FileKind.File } && SelectedDevice is { } device
-            && ArchiveFormats.CanNavigateIntoArchive(item.FullPath, item.Name, device.ID, ArchivePath.IsArchivePath(CurrentPath, device.ID)))
-            Navigate(ArchivePath.Join(item.FullPath, ""));
-        else if (item?.Package is { } package && ParentPath(package.Path) is { } folder)
-            Navigate(folder); // as the Windows app's Enter on an app
+        // Nothing opens while a listing or search runs, as in the Windows app
+        if (item is null || IsBusy)
+            return;
+
+        if (item.Package is { } package)
+            OpenPathLocation(package.Path);
+        else if (OpenedPath(item) is { } path)
+            NavigateToPath(path);
+    }
+
+    /// <summary>Where opening the item goes: a folder, a link's target or an archive's contents; null when it doesn't open.</summary>
+    public string? OpenedPath(FileItem item) => NewTabPath(item.File, searchMode: false);
+
+    /// <summary>The location a drive, or an item's file, opens in a new tab; null when it can't.</summary>
+    public string? NewTabPath(object? target) => NewTabPath(target, IsSearchLike);
+
+    private string? NewTabPath(object? target, bool searchMode)
+    {
+        if (SelectedDevice is not { } device)
+            return null;
+
+        return FileActionRules.NewTabPath(target, device, IsAppDrive, ArchivePath.IsArchivePath(CurrentPath, device.ID), searchMode);
     }
 
     public void OpenDrive(DriveViewModel? drive)
     {
         if (drive is not null)
-            Navigate(drive.Path);
+            NavigateToPath(drive.Path);
     }
 
     /// <summary>
@@ -485,22 +631,69 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
     }
 
     /// <summary>Goes to a folder (or <see cref="DrivesLocation"/>) as a new history step, as the location box does.</summary>
-    public void NavigateToPath(string path) => Navigate(path);
+    public void NavigateToPath(string path) => _ = OpenFolderAsync(path, Navigate);
+
+    /// <summary>Counts what was opened, so a folder still being looked up gives way to anything opened after it.</summary>
+    private int _openings;
+
+    /// <summary>A folder is being looked up on the device before it opens.</summary>
+    internal bool IsOpeningFolder { get; private set; }
+
+    private void ForgetOpening()
+    {
+        _openings++;
+        IsOpeningFolder = false;
+    }
+
+    /// <summary>Shows a folder once the device confirms it's there. As in the Windows app, one that can't be opened
+    /// shows the device's error, and the pane stays where it is.</summary>
+    /// <returns>Whether it opened.</returns>
+    private async Task<bool> OpenFolderAsync(string path, Action<string> show)
+    {
+        var opening = ++_openings;
+        if (SelectedDevice is not { } device || path == DrivesLocation || path == AppsLocation || path == AdbExplorerConst.RECYCLE_PATH)
+        {
+            show(path);
+            return true;
+        }
+
+        IsOpeningFolder = true;
+        var error = "";
+        var folder = await Task.Run(() => FolderPaths.Resolve(path, device, out error));
+        if (opening != _openings)
+            return false;
+
+        IsOpeningFolder = false;
+        if (!ReferenceEquals(SelectedDevice, device))
+            return false;
+
+        if (folder is not null)
+        {
+            show(folder);
+            return true;
+        }
+
+        if (Prompts is { } prompts)
+            await prompts.ShowMessageAsync(Strings.Resources.S_NAV_ERR_TITLE, error.Trim());
+
+        return false;
+    }
 
     /// <summary>Goes to a tree node's location, as the tree's navigation does.</summary>
-    internal void NavigateTo(AdbLocation location)
+    /// <returns>Whether it opened.</returns>
+    internal async Task<bool> NavigateTo(AdbLocation location)
     {
         if (location.Location is Navigation.SpecialLocation.RecycleBin)
         {
             Navigate(AdbExplorerConst.RECYCLE_PATH);
-            return;
+            return true;
         }
 
         // Search has no location of its own here
         if (location.Location is not (Navigation.SpecialLocation.None or Navigation.SpecialLocation.DriveView or Navigation.SpecialLocation.PackageDrive))
-            return;
+            return false;
 
-        Navigate(PathOf(location));
+        return await OpenFolderAsync(PathOf(location), Navigate);
     }
 
     /// <summary>Goes to a location as a new history step.</summary>
@@ -510,8 +703,17 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
         ShowLocation(path);
     }
 
+    /// <summary>Lists the open folder again; search results stay, as they're of many folders.</summary>
+    internal void ReloadListing()
+    {
+        if (!IsSearchMode)
+            ShowLocation(CurrentPath);
+    }
+
     private void ShowLocation(string path)
     {
+        ForgetOpening();
+
         // A refresh of the same folder keeps the box's filter
         ResetSearchOnNavigate(keepSearchText: path == CurrentPath);
         _lister?.Stop();
@@ -570,10 +772,18 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
             _lister.PropertyChanged -= OnListerPropertyChanged;
         }
 
-        _lister = device is null ? null : new DirectoryLister<FileClassBase>(device, stat => new FileClassBase(stat));
+        _lister = device is null ? null : new PaneLister(device, () => Prompts);
 
         if (_lister is not null)
             _lister.PropertyChanged += OnListerPropertyChanged;
+    }
+
+    /// <summary>The shared listing, which tells the user when a folder can't be listed.</summary>
+    private sealed class PaneLister(LogicalDeviceViewModel device, Func<IUserPrompts?> prompts)
+        : DirectoryLister<FileClassBase>(device, stat => new FileClassBase(stat))
+    {
+        protected override void ShowListingError(Exception e) => Avalonia.Threading.Dispatcher.UIThread.Post(
+            () => _ = prompts()?.ShowMessageAsync(Strings.Resources.S_LS_ERROR_TITLE, ListingErrorText(e)));
     }
 
     private void List(LogicalDeviceViewModel device, string path)
@@ -643,17 +853,23 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
 
         ShowListing([.. listing
             .Where(i => !i.Name.EndsWith(AdbExplorerConst.RECYCLE_INDEX_SUFFIX, StringComparison.Ordinal))
-            .Select(i => indexers.FirstOrDefault(x => x.MatchesRecycleFile(i.Name)) is { } indexer
-                ? i with { Name = PathHelper.GetFullName(indexer.OriginalPath), TrashIndex = indexer }
-                : i)]);
+            .Select(i => indexers.FirstOrDefault(x => x.MatchesRecycleFile(i.Name)) is { } indexer ? AsRecycled(i, indexer) : i)]);
     }
+
+    private static FileItem AsRecycled(FileItem item, TrashIndexer indexer) => item with
+    {
+        Name = PathHelper.GetFullName(indexer.OriginalPath),
+        TrashIndex = indexer,
+        Kind = indexer.IsLink ? FileKind.Link : item.Kind,
+    };
 
     private void ShowListing(List<FileItem> listing)
     {
-        IsBusy = false;
         _listing = listing;
-
         ApplySort();
+
+        // After the items: what can be done, and whether the folder is empty, follow from them
+        IsBusy = false;
         UpdateStatus();
         SyncTree();
 
@@ -703,27 +919,41 @@ public sealed partial class ExplorerPaneViewModel : ExplorerPane<ExplorerPaneVie
             _ => Order(shown, i => i.Name, NameComparer),
         };
 
-        // The selection survives a re-sort or a hidden items change, as the Windows app's filtered view keeps it
-        var selected = SelectedItems.ToHashSet();
+        UpdateCutStates(_listing);
+
+        // The selection survives a re-sort, a hidden items change and the listing's second pass, which makes
+        // new items once the links are known
+        var selected = SelectedItems.Select(i => i.FullPath).ToHashSet(StringComparer.Ordinal);
         Items.Clear();
         foreach (var item in sorted)
         {
             Items.Add(item);
         }
 
-        foreach (var item in Items.Where(selected.Contains).ToList())
-        {
-            if (!SelectedItems.Contains(item))
-                SelectedItems.Add(item);
-        }
+        if (selected.Count > 0)
+            SetSelection([.. Items.Where(i => selected.Contains(i.FullPath))], scrollTo: false);
 
         UpdateStatus();
+    }
+
+    /// <summary>The selection was set here rather than in the list, which then shows it; whether to scroll to it.</summary>
+    public event Action<bool>? SelectionSet;
+
+    private void SetSelection(IReadOnlyList<FileItem> items, bool scrollTo)
+    {
+        SelectedItems.Clear();
+        foreach (var item in items)
+        {
+            SelectedItems.Add(item);
+        }
+
+        SelectionSet?.Invoke(scrollTo);
     }
 
     /// <summary>Folders stay first in either direction.</summary>
     private IEnumerable<FileItem> Order<TKey>(IEnumerable<FileItem> items, Func<FileItem, TKey> key, IComparer<TKey>? comparer = null)
     {
-        var folders = items.OrderByDescending(i => i.IsFolderLike);
+        var folders = items.OrderByDescending(i => i.IsDirectory);
 
         return SortDescending ? folders.ThenByDescending(key, comparer) : folders.ThenBy(key, comparer);
     }

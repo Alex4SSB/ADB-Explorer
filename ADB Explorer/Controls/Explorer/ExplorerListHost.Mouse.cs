@@ -29,7 +29,7 @@ public partial class ExplorerListHost
             return;
 
         var item = FindItemUnder(source);
-        var path = FileActionLogic.GetNewTabPath(item, device, FileActions.IsAppDrive, FileActions.IsArchive, FileActions.IsSearchMode);
+        var path = FileActionRules.NewTabPath(item, device, FileActions.IsAppDrive, FileActions.IsArchive, FileActions.IsSearchMode);
 
         if (string.IsNullOrEmpty(path))
             return;

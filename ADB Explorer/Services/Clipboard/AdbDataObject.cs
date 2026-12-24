@@ -16,9 +16,14 @@ public class AdbDataObject : VirtualFileDataObject
         UseDefaultDragCursors = false;
     }
 
+    /// <summary>Whether these files were placed on the clipboard, rather than dragged.</summary>
+    public bool IsForClipboard { get; private set; }
+
     /// <summary>Places the files on the clipboard; false when another app holds it.</summary>
     public bool TrySetClipboard(DragDropEffects effect)
     {
+        // Before the shell can ask for them
+        IsForClipboard = true;
         try
         {
             SetClipboard(effect);
@@ -148,6 +153,11 @@ public class AdbDataObject : VirtualFileDataObject
     public static AdbDataObject? PrepareTransfer(IEnumerable<FileClass> files,
                                                  DragDropEffects preferredEffect = DragDropEffects.Copy)
     {
+        // A refresh can clear the selection between opening a menu and choosing Cut or Copy
+        var fileList = files.ToList();
+        if (fileList.Count == 0)
+            return null;
+
         CopyPasteService.ClearTempFolder();
 
         var source = Data.Active;
@@ -163,13 +173,14 @@ public class AdbDataObject : VirtualFileDataObject
             && !actions.IsAppDrive
             && !FileHelper.FileNameLegal(selectedFiles, RenameTarget.RestrictedNaming);
         FileActionLogic.SetSelectionNaming(actions, selectedFiles, illegalOnWindows, illegalNaming);
-        actions.IsSelectionConflictingNames = selectedFiles.Select(f => f.FullName)
+
+        // Search results keep their folders in Windows, below the one that holds them all
+        actions.IsSelectionConflictingNames = selectedFiles.Select(f => actions.IsSearchMode ? f.FullPath : f.FullName)
             .Distinct(StringComparer.InvariantCultureIgnoreCase)
             .Count() != selectedFiles.Count();
 
         AdbDataObject vfdo = new(preferredEffect);
 
-        var fileList = files.ToList();
         Data.SearchTransferParent = actions.IsSearchMode
             ? FileHelper.GetSearchTransferParent(fileList)
             : null;

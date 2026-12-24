@@ -32,8 +32,9 @@ public static class FileContextMenu
     /// <summary>An item that opens a dialog first ends in "…".</summary>
     private static string Dialog(string header, bool opensDialog = true) => opensDialog ? $"{header}…" : header;
 
+    /// <param name="Info">What the item does, as a tooltip.</param>
     /// <param name="AccentFormat">The format <paramref name="Header"/> is made from, whose "{0}" is accented.</param>
-    private sealed record Entry(string Header, Control? Icon, Action? Run, string? Gesture = null, IReadOnlyList<object>? Children = null, bool IsChecked = false, string? AccentFormat = null);
+    private sealed record Entry(string Header, Control? Icon, Action? Run, string? Gesture = null, IReadOnlyList<object>? Children = null, bool IsChecked = false, string? AccentFormat = null, string? Info = null);
 
     /// <param name="isTreeMenu">The tree's menu shows no shortcuts and no empty placeholder, as in the Windows app.</param>
     public static void Fill(MenuFlyout flyout, MainViewModel vm, bool isTreeMenu = false)
@@ -63,7 +64,7 @@ public static class FileContextMenu
 
     /// <summary>A device node's menu, as the Windows app's DeviceContextMenu: only what's enabled shows.</summary>
     /// <returns>False when nothing applies, so no menu opens.</returns>
-    public static bool FillDevice(MenuFlyout flyout, LogicalDeviceViewModel device, Action open)
+    public static bool FillDevice(MenuFlyout flyout, LogicalDeviceViewModel device, MainViewModel vm)
     {
         _showGestures = false;
         flyout.Items.Clear();
@@ -74,9 +75,12 @@ public static class FileContextMenu
         var canOpen = device.Status is DeviceStatus.Ok && device.Type is not DeviceType.Sideload;
         List<Entry?> opening =
         [
-            canOpen ? new(R.S_OPEN_IN_NEW_TAB, Composed(ComposedIcons.OpenInNewTab), open) : null,
+            canOpen ? new(R.S_OPEN_IN_NEW_TAB, Composed(ComposedIcons.OpenInNewTab), () => vm.OpenInNewTab(device, null)) : null,
             Enabled(device.OpenInExplorerCommand.Description, Composed(ComposedIcons.FolderOpen), device.OpenInExplorerCommand),
         ];
+
+        var canInstall = CoreData.Settings.EnableApk && device.Status is DeviceStatus.Ok && device.Type is not DeviceType.Recovery;
+        List<Entry?> installing = [canInstall ? new(Dialog(R.S_PUSH_PKG), Composed(ComposedIcons.Install), () => _ = vm.Pane.PushPackagesTo(device), Info: R.S_PUSH_PACKAGES_INFO) : null];
 
         var toggleRoot = device.Root is RootStatus.Enabled ? R.S_BUTTON_DISABLE : R.S_BUTTON_ENABLE;
         Entry? root = null;
@@ -87,6 +91,10 @@ public static class FileContextMenu
         if (device.Status is DeviceStatus.Ok)
             reboot = new(R.S_DEVICE_REBOOT_TITLE, AppIcon(Ic.ArrowCounterclockwise), null, Children: [.. device.RebootCommands.Select(c => Enabled(c.Description, null, c)).OfType<Entry>().Select(e => (object)e)]);
 
+        // The root status is told even with nothing to switch
+        if (reboot is { Children.Count: 0 })
+            reboot = null;
+
         List<Entry?> device_ =
         [
             root,
@@ -95,8 +103,8 @@ public static class FileContextMenu
             Enabled(R.S_REBOOT_SIDELOAD, AppIcon(Ic.Firmware), device.SideloadCommand),
         ];
 
-        var visible = new[] { opening, device_ }
-            .Select(g => g.OfType<Entry>().Where(e => e.Run is not null || e.Children is { Count: > 0 }).ToList())
+        var visible = new[] { opening, installing, device_ }
+            .Select(g => g.OfType<Entry>().ToList())
             .Where(g => g.Count > 0)
             .ToList();
 
@@ -129,10 +137,7 @@ public static class FileContextMenu
         [
             new(R.S_SORT, ExplorerIcons.SortDirection(vm.Pane.SortDescending), null, Children:
             [
-                SortBy(R.S_COLUMN_NAME, SortColumn.Name),
-                SortBy(R.S_COLUMN_DATE_MODIFIED, SortColumn.Modified),
-                SortBy(R.S_COLUMN_SIZE, SortColumn.Size),
-                SortBy(R.S_COLUMN_TYPE, SortColumn.Type),
+                .. vm.Pane.SortChoices.Select(choice => SortBy(choice.Name, choice.Column)),
                 new Separator(),
                 SortIn(R.S_SORT_ASCENDING, false),
                 SortIn(R.S_SORT_DESCENDING, true),
@@ -150,14 +155,36 @@ public static class FileContextMenu
 
     private static List<Entry> Opening(MainViewModel vm)
     {
-        if (vm.Pane.ActionItems is not [{ IsFolderLike: true } folder])
-            return [];
+        var pane = vm.Pane;
+        List<Entry> entries = [];
 
-        return
-        [
-            new(R.S_OPEN_FOLDER, Composed(ComposedIcons.FolderOpen), () => vm.Pane.Open(folder), "Enter"),
-            new(R.S_OPEN_IN_NEW_TAB, Composed(ComposedIcons.OpenInNewTab), () => vm.OpenInNewTab(folder.FullPath)),
-        ];
+        // A tree node or drive card opens on a click, so its menu starts with the new tab
+        if (pane.Scope is { } scope)
+        {
+            if (pane.Actions.IsOpenInNewTabEnabled)
+                entries.Add(new(R.S_OPEN_IN_NEW_TAB, Composed(ComposedIcons.OpenInNewTab), () => vm.Tree.OpenNodeInNewTab(scope.Node)));
+
+            return entries;
+        }
+
+        if (pane.ActionItems is not [{ } item])
+            return entries;
+
+        if (pane.Actions.IsSingleFolder)
+            entries.Add(new(R.S_OPEN_FOLDER, Composed(ComposedIcons.FolderOpen), () => pane.Open(item), "Enter"));
+
+        // In search results, any item's folder
+        if (pane.Actions.IsOpenInNewTabEnabled && pane.NewTabPath(item.File) is { } path)
+            entries.Add(new(R.S_OPEN_IN_NEW_TAB, Composed(ComposedIcons.OpenInNewTab), () => vm.OpenInNewTab(path)));
+
+        if (pane.OpenApkLocationCommand.CanExecute(null))
+            entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), () => pane.OpenApkLocationCommand.Execute(null), "Enter"));
+
+        // A search result opens its folder with it selected
+        if (pane.Actions.IsOpenItemLocationEnabled)
+            entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), () => pane.OpenItemLocation(item)));
+
+        return entries;
     }
 
     private static List<Entry> Transfers(MainViewModel vm)
@@ -167,6 +194,9 @@ public static class FileContextMenu
         List<Entry> entries = [];
         if (vm.Pane.ActionItems.Count > 0 && actions.PullEnabled)
             entries.Add(new(Dialog(actions.PullDescription.Value), TransferIcon(pull: true), () => vm.Pane.PullCommand.Execute(null), "Alt+C", AccentFormat: R.S_PULL_ITEMS));
+
+        if (vm.Pane.BackupPackagesCommand.CanExecute(null))
+            entries.Add(new(Dialog(R.S_MENU_BACKUP_PACKAGE), Composed(ComposedIcons.Zip), () => vm.Pane.BackupPackagesCommand.Execute(null), Info: R.S_BACKUP_PACKAGE_INFO));
 
         if (actions.ContextPushEnabled)
         {
@@ -185,17 +215,19 @@ public static class FileContextMenu
         if (!vm.Pane.Actions.ContextNewEnabled)
             return [];
 
-        return
-        [
-            new(R.S_MENU_NEW, Composed(ComposedIcons.AddCircle), null, Children:
-            [
-                new Entry(R.S_MENU_FOLDER, AppIcon(Ic.Folder), () => vm.Pane.NewFolderCommand.Execute(null)),
-                new Entry(R.S_MENU_FILE, AppIcon(Ic.Document), () => vm.Pane.NewFileCommand.Execute(null)),
-                .. (IEnumerable<object>)(vm.Pane.CanCompress
-                    ? [new Separator(), new Entry(R.S_MENU_ARCHIVE, Composed(ComposedIcons.Zip), null, Children: TarFormats(vm, withSelection: false))]
-                    : []),
-            ]),
-        ];
+        List<object> children = [new Entry(R.S_MENU_FOLDER, AppIcon(Ic.Folder), () => vm.Pane.NewFolderCommand.Execute(null))];
+
+        // The tree shows folders only
+        if (vm.Pane.Scope is null)
+            children.Add(new Entry(R.S_MENU_FILE, AppIcon(Ic.Document), () => vm.Pane.NewFileCommand.Execute(null)));
+
+        if (vm.Pane.Scope is null && vm.Pane.CanCompress)
+        {
+            children.Add(new Separator());
+            children.Add(new Entry(R.S_MENU_ARCHIVE, Composed(ComposedIcons.Zip), null, Children: TarFormats(vm, withSelection: false)));
+        }
+
+        return [new(R.S_MENU_NEW, Composed(ComposedIcons.AddCircle), null, Children: children)];
     }
 
     private static List<Entry> Clipboard(MainViewModel vm)
@@ -215,15 +247,10 @@ public static class FileContextMenu
             entries.Add(new(R.S_MENU_COPY_AS_IMAGE, Composed(ComposedIcons.ClipboardImage), () => vm.Pane.CopyAsImageCommand.Execute(null)));
 
         if (vm.Pane.PasteCommand.CanExecute(null))
-        {
-            var clipboard = vm.CopyPaste;
-            var count = clipboard.Files.Length;
-            var paste = clipboard.IsCut ? Strings.Plurals.PasteCutItems(count) : Strings.Plurals.PasteCopiedItems(count);
-            entries.Add(new(paste, Composed(ComposedIcons.Paste), () => vm.Pane.PasteCommand.Execute(null), "Ctrl+V"));
+            entries.Add(new(vm.Pane.Actions.PasteDescription.Value, Composed(vm.Pane.PasteIcon), () => vm.Pane.PasteCommand.Execute(null), "Ctrl+V"));
 
-            if (vm.Pane.CanPasteLink())
-                entries.Add(new(R.S_MENU_PASTE_LINK, Composed(ComposedIcons.DocumentLink), () => vm.Pane.PasteLinkCommand.Execute(null), "Ctrl+L"));
-        }
+        if (vm.Pane.PasteLinkCommand.CanExecute(null))
+            entries.Add(new(R.S_MENU_PASTE_LINK, Composed(ComposedIcons.DocumentLink), () => vm.Pane.PasteLinkCommand.Execute(null), "Ctrl+L"));
 
         return entries;
     }
@@ -231,16 +258,13 @@ public static class FileContextMenu
     private static List<Entry> Archive(MainViewModel vm)
     {
         List<Entry> entries = [];
-        var selection = vm.Pane.ActionItems.ToList();
-
-        if (vm.Pane.SelectedArchive is not null)
-        {
+        if (vm.Pane.CopyArchiveContentsCommand.CanExecute(null))
             entries.Add(new(R.S_MENU_COPY_CONTENTS, Composed(ComposedIcons.CopyArrowRight), () => vm.Pane.CopyArchiveContentsCommand.Execute(null)));
-            if (!DrivePaths.GetRestrictions(vm.Pane.ActionFolder, vm.Pane.ActionDevice).ReadOnly)
-                entries.Add(new(R.S_MENU_EXTRACT_HERE, Composed(ComposedIcons.FolderArrowRight), () => vm.Pane.ExtractArchiveHereCommand.Execute(null)));
-        }
 
-        if (selection.Count > 0 && vm.Pane.CanCompress)
+        if (vm.Pane.ExtractArchiveHereCommand.CanExecute(null))
+            entries.Add(new(R.S_MENU_EXTRACT_HERE, Composed(ComposedIcons.FolderArrowRight), () => vm.Pane.ExtractArchiveHereCommand.Execute(null)));
+
+        if (vm.Pane.Actions.IsCompressToContextEnabled)
             entries.Add(new(R.S_MENU_COMPRESS_TO, Composed(ComposedIcons.Zip), null, Children: TarFormats(vm, withSelection: true)));
 
         return entries;
@@ -249,64 +273,49 @@ public static class FileContextMenu
     private static List<Entry> ItemActions(MainViewModel vm)
     {
         List<Entry> entries = [];
-        var selection = vm.Pane.ActionItems.ToList();
 
         if (vm.Pane.RenameCommand.CanExecute(null))
             entries.Add(new(R.S_MENU_RENAME, Composed(ComposedIcons.RenameA), () => vm.Pane.RenameCommand.Execute(null), "F2"));
 
-        // A search result opens its folder with it selected
-        if (vm.Pane.Actions.IsOpenItemLocationEnabled && selection is [FileItem result])
-            entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), () => vm.Pane.OpenItemLocation(result)));
-
         if (vm.Pane.Actions.IsFollowLinkEnabled)
             entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), () => vm.Pane.FollowLinkCommand.Execute(null), "Shift+Enter"));
 
-        if (vm.Pane.OpenApkLocationCommand.CanExecute(null))
-            entries.Add(new(R.S_MENU_OPEN_LOCATION, Composed(ComposedIcons.FolderOpen), () => vm.Pane.OpenApkLocationCommand.Execute(null), "Enter"));
-
-        // In the Apps drive this copies the package id, named by the shared rules
-        var copyPathHeader = vm.Pane.IsAppDrive ? vm.Pane.Actions.CopyPathDescription.Value : R.S_COPY_PATH;
+        // In the Apps drive this copies the package id
         if (vm.Pane.Actions.IsCopyItemPathEnabled)
-            entries.Add(new(copyPathHeader, Composed(PlatformIcons.ItemPath), () => vm.Pane.CopyItemPathCommand.Execute(null), "Ctrl+Shift+C"));
+            entries.Add(new(vm.Pane.Actions.CopyPathDescription.Value, Composed(PlatformIcons.ItemPath), () => vm.Pane.CopyItemPathCommand.Execute(null), "Ctrl+Shift+C"));
 
-        if (selection is [{ IsFolderLike: true } folder] && vm.Pane.CanSaveLocation && vm.Pane.ActionDevice is { } device)
+        // Saved locations are the tree's, so only its own menus change them
+        if (vm.Pane.Scope is { } scope)
         {
-            var key = device.SavedLocationsKey;
-            var saved = CoreData.Settings.SavedLocations.FirstOrDefault(e => e.DeviceId == key && e.Path == folder.FullPath);
-            if (saved is null)
-                entries.Add(new(R.S_MENU_ADD_SAVED_LOCATION, AppIcon(Ic.Star), () => CoreData.Settings.SavedLocations.Add(new(key, folder.FullPath))));
-            else
+            var key = scope.Device.SavedLocationsKey;
+            var path = scope.Node.Path;
+            if (scope.CanAddSavedLocation)
+                entries.Add(new(R.S_MENU_ADD_SAVED_LOCATION, AppIcon(Ic.Star), () => CoreData.Settings.SavedLocations.Add(new(key, path))));
+
+            var saved = CoreData.Settings.SavedLocations.FirstOrDefault(e => e.DeviceId == key && NavigationTreeNode.PathsEqual(e.Path, path));
+            if (scope.Node.IsSavedLocation && saved is not null)
                 entries.Add(new(R.S_MENU_REMOVE_SAVED_LOCATION, AppIcon(Ic.StarOffFilled), () => CoreData.Settings.SavedLocations.Remove(saved)));
         }
 
         if (vm.Pane.Actions.UpdateModifiedEnabled)
-            entries.Add(new(R.S_MENU_UPDATE_MODIFIED, AppIcon(Ic.Calendar), () => vm.Pane.UpdateModifiedCommand.Execute(null)));
+            entries.Add(new(R.S_MENU_UPDATE_MODIFIED, AppIcon(Ic.Calendar), () => vm.Pane.UpdateModifiedCommand.Execute(null), Info: R.S_UPDATE_MODIFIED_INFO));
+
+        if (vm.Pane.IsActionAppDrive && vm.Pane.UninstallPackagesCommand.CanExecute(null))
+            entries.Add(new(Dialog(R.S_UNINSTALL), Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null), "Shift+F11"));
+
+        if (vm.Pane.RestoreCommand.CanExecute(null))
+            entries.Add(new(vm.Pane.Actions.RestoreDescription.Value, Composed(ComposedIcons.Restore), () => vm.Pane.RestoreCommand.Execute(null)));
 
         return entries;
     }
 
     private static List<Entry> Package(MainViewModel vm)
     {
-        // The Apps drive's own: uninstall the selected apps, or install more when none is selected
-        if (vm.Pane.IsAppDrive)
+        if (vm.Pane.IsActionAppDrive)
         {
-            if (vm.Pane.Actions.UninstallPackageEnabled)
-            {
-                List<Entry> entries = [];
-                if (vm.Pane.BackupPackagesCommand.CanExecute(null))
-                    entries.Add(new(Dialog(R.S_MENU_BACKUP_PACKAGE), Composed(ComposedIcons.Zip), () => vm.Pane.BackupPackagesCommand.Execute(null)));
-
-                entries.Add(new(Dialog(R.S_UNINSTALL), Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null)));
-                if (vm.Pane.SearchApkOnWebCommand.CanExecute(null))
-                    entries.Add(new(R.S_MENU_SEARCH_WEB, Composed(ComposedIcons.GlobeSearch), () => vm.Pane.SearchApkOnWebCommand.Execute(null), "Ctrl+O"));
-
-                return entries;
-            }
-
-            if (vm.Pane.Actions.ContextPushPackagesEnabled)
-                return [new(Dialog(R.S_PUSH_PKG), Composed(ComposedIcons.Install), () => vm.Pane.PushPackagesCommand.Execute(null))];
-
-            return [];
+            return vm.Pane.SearchApkOnWebCommand.CanExecute(null)
+                ? [new(R.S_MENU_SEARCH_WEB, Composed(ComposedIcons.GlobeSearch), () => vm.Pane.SearchApkOnWebCommand.Execute(null), "Ctrl+O")]
+                : [];
         }
 
         if (!vm.Pane.Actions.PackageActionsEnabled)
@@ -317,7 +326,7 @@ public static class FileContextMenu
             children.Add(new(R.S_MENU_INSTALL, Composed(ComposedIcons.Install), () => vm.Pane.InstallPackagesCommand.Execute(null), "Shift+F10"));
 
         if (vm.Pane.UninstallPackagesCommand.CanExecute(null))
-            children.Add(new(Dialog(R.S_UNINSTALL), Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null)));
+            children.Add(new(Dialog(R.S_UNINSTALL), Composed(ComposedIcons.Uninstall), () => vm.Pane.UninstallPackagesCommand.Execute(null), "Shift+F11"));
 
         if (children.Count == 0)
             return [];
@@ -328,11 +337,16 @@ public static class FileContextMenu
     private static List<Entry> Deleting(MainViewModel vm)
     {
         List<Entry> entries = [];
-        if (vm.Pane.RestoreCommand.CanExecute(null))
-            entries.Add(new(R.S_RESTORE_ACTION, Composed(ComposedIcons.Restore), () => vm.Pane.RestoreCommand.Execute(null)));
+        vm.Pane.RefreshDeleteDescriptions();
 
         if (vm.Pane.DeleteCommand.CanExecute(null))
-            entries.Add(new(Dialog(vm.Pane.DeleteEmptiesBin ? R.S_EMPTY_TRASH : R.S_DELETE_ACTION, vm.Pane.DeleteOpensDialog), Composed(ComposedIcons.Delete), () => vm.Pane.DeleteCommand.Execute(null), "Delete"));
+        {
+            var delete = vm.Pane.Actions.ContextDeleteDescription.Value;
+            entries.Add(new(Dialog(delete, vm.Pane.DeleteOpensDialog(delete)), Composed(ComposedIcons.Delete), () => _ = vm.Pane.DeleteItems(delete == R.S_PERM_DEL), "Delete"));
+        }
+
+        if (vm.Pane.IsActionAppDrive && vm.Pane.Actions.ContextPushPackagesEnabled)
+            entries.Add(new(Dialog(R.S_PUSH_PKG), Composed(ComposedIcons.Install), () => vm.Pane.PushPackagesCommand.Execute(null), "Alt+I", Info: R.S_PUSH_PACKAGES_INFO));
 
         return entries;
     }
@@ -341,7 +355,7 @@ public static class FileContextMenu
     private static IReadOnlyList<object> TarFormats(MainViewModel vm, bool withSelection)
         => [.. ExplorerPaneViewModel.TarExtensions
             .Where(vm.Pane.CanCreateArchive)
-            .Select(ext => (object)new Entry(ext, null, () => vm.Pane.BeginCompress(ext, withSelection)))];
+            .Select(ext => (object)new Entry(ext[1..], null, () => vm.Pane.BeginCompress(ext, withSelection)))];
 
     private static MenuItem Item(Entry entry)
     {
@@ -357,6 +371,13 @@ public static class FileContextMenu
         {
             item.ToggleType = MenuItemToggleType.Radio;
             item.IsChecked = true;
+        }
+
+        // A disabled item still says what it's for
+        if (entry.Info is { } info)
+        {
+            ToolTip.SetTip(item, new TextBlock { Text = info, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 400 });
+            ToolTip.SetShowOnDisabled(item, true);
         }
 
         if (entry.Children is { } children)

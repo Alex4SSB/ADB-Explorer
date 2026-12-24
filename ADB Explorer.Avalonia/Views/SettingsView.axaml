@@ -13,11 +13,18 @@
     x:DataType="vm:SettingsPageViewModel">
 
     <UserControl.Resources>
+        <!--  No empty rows above and below a switch: the Windows app's is as tall as its track  -->
+        <Thickness x:Key="ToggleSwitchTopHeaderMargin">0</Thickness>
+        <GridLength x:Key="ToggleSwitchPreContentMargin">0</GridLength>
+        <GridLength x:Key="ToggleSwitchPostContentMargin">0</GridLength>
         <DataTemplate x:Key="SettingCard" x:DataType="core:AbstractSetting">
+            <!--  Its own margin and not the list's spacing, which hidden cards take too  -->
             <Border
+                Margin="0,0,0,4"
                 Classes="card"
                 Classes.caution="{Binding CardAppearance, Converter={x:Static m:SettingsConverters.IsCaution}}"
                 Classes.danger="{Binding CardAppearance, Converter={x:Static m:SettingsConverters.IsDanger}}"
+                Classes.expander="{Binding Converter={x:Static m:SettingsConverters.IsExpander}}"
                 Classes.link="{Binding Converter={x:Static m:SettingsConverters.IsLink}}"
                 IsEnabled="{Binding IsEnabled}"
                 IsVisible="{Binding IsShown}"
@@ -38,8 +45,72 @@
             <Setter Property="MinHeight" Value="70" />
             <Setter Property="TextElement.FontSize" Value="14" />
         </Style>
-        <Style Selector="Border.card.link">
+        <Style Selector="Border.card.link, Border.card.expander">
             <Setter Property="Padding" Value="0" />
+        </Style>
+        <!--  WPF UI's CardExpander: the header row opens the card, with a chevron that turns over  -->
+        <Style Selector="c|CardExpander">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel>
+                        <ToggleButton
+                            x:Name="Header"
+                            HorizontalAlignment="Stretch"
+                            Foreground="{TemplateBinding Foreground}"
+                            IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate>
+                                    <Border Padding="14,16" Background="Transparent">
+                                        <ContentPresenter Content="{TemplateBinding Content}" />
+                                    </Border>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                            <Grid MinHeight="37" ColumnDefinitions="Auto,*,Auto">
+                                <ContentPresenter
+                                    Margin="0,0,14,0"
+                                    VerticalAlignment="Center"
+                                    Content="{TemplateBinding Icon}" />
+                                <ContentPresenter
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Content="{TemplateBinding Header}" />
+                                <c:AppIconView
+                                    x:Name="Chevron"
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Icon="ChevronDown"
+                                    RenderTransform="rotate(0deg)"
+                                    Size="16" />
+                            </Grid>
+                        </ToggleButton>
+                        <Panel x:Name="PART_ContentHost">
+                            <Border
+                                x:Name="Content"
+                                Padding="14,16"
+                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="0,1,0,0"
+                                CornerRadius="0,0,4,4"
+                                IsVisible="False">
+                                <ContentPresenter Content="{TemplateBinding Content}" />
+                            </Border>
+                        </Panel>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="c|CardExpander:expanded /template/ Border#Content">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="c|CardExpander:expanded /template/ c|AppIconView#Chevron">
+            <Setter Property="RenderTransform" Value="rotate(180deg)" />
+        </Style>
+        <Style Selector="Window.motion c|CardExpander /template/ c|AppIconView#Chevron">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.167" />
+                </Transitions>
+            </Setter>
         </Style>
         <!--  As the Windows app's card brushes: the system color's border over a 12% fill of it  -->
         <Style Selector="Border.card.caution">
@@ -57,11 +128,15 @@
         <!--  The Windows app's switches show their On/Off label on the left, not as content  -->
         <Style Selector="ToggleSwitch.setting">
             <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <!--  The space before the content, which is empty  -->
+            <Setter Property="Margin" Value="0,0,-12,0" />
             <Setter Property="OnContent" Value="{x:Null}" />
             <Setter Property="OffContent" Value="{x:Null}" />
         </Style>
-        <Style Selector="ComboBox">
-            <Setter Property="VerticalContentAlignment" Value="Center" />
+        <!--  As tall as WPF UI's  -->
+        <Style Selector="ComboBox, TextBox.setting">
+            <Setter Property="MinHeight" Value="36" />
         </Style>
         <Style Selector="NumericUpDown">
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -114,64 +189,53 @@
         </DataTemplate>
 
         <DataTemplate x:DataType="core:LongDescriptionSetting">
-            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-                <ContentControl
-                    Grid.RowSpan="2"
-                    Margin="0,0,16,0"
-                    VerticalAlignment="Top"
-                    Content="{Binding IconContent}" />
-                <TextBlock Grid.Column="1" Text="{Binding Description}" />
-                <TextBlock
-                    Grid.Row="1"
-                    Grid.Column="1"
-                    Margin="0,4,0,0"
-                    Classes="secondary"
-                    Text="{Binding AltText}" />
-            </Grid>
+            <c:CardExpander Icon="{Binding IconContent}">
+                <c:CardExpander.Header>
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+                </c:CardExpander.Header>
+                <TextBlock Text="{Binding AltText}" TextWrapping="Wrap" />
+            </c:CardExpander>
         </DataTemplate>
 
         <DataTemplate x:DataType="core:MultiLinkSetting">
-            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-                <ContentControl
-                    Grid.RowSpan="2"
-                    Margin="0,0,16,0"
-                    VerticalAlignment="Top"
-                    Content="{Binding IconContent}" />
-                <TextBlock
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    Text="{Binding Description}" />
-                <HyperlinkButton
-                    Grid.Column="2"
-                    VerticalAlignment="Center"
-                    Command="{Binding HeaderLink.Command.Command, FallbackValue={x:Null}}"
-                    IsVisible="{Binding HeaderLink, Converter={x:Static ObjectConverters.IsNotNull}}"
-                    ToolTip.Tip="{Binding HeaderLink.ToolTip, FallbackValue={x:Null}}">
-                    <TextBlock Text="{Binding HeaderLink.Description, FallbackValue={x:Null}}" />
-                </HyperlinkButton>
-                <ItemsControl
-                    Grid.Row="1"
-                    Grid.Column="1"
-                    Grid.ColumnSpan="2"
-                    Margin="-8,4,0,0"
-                    ItemsSource="{Binding Links}">
+            <c:CardExpander x:Name="LinksCard" Icon="{Binding IconContent}">
+                <c:CardExpander.Header>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="{Binding Description}"
+                            TextWrapping="Wrap" />
+                        <!--  Shown while the card is open, as the Windows app's  -->
+                        <Panel
+                            Grid.Column="1"
+                            Margin="8,0"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding #LinksCard.IsExpanded}">
+                            <HyperlinkButton
+                                Command="{Binding HeaderLink.Command.Command, FallbackValue={x:Null}}"
+                                IsVisible="{Binding HeaderLink, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                ToolTip.Tip="{Binding HeaderLink.ToolTip, FallbackValue={x:Null}}">
+                                <TextBlock Text="{Binding HeaderLink.Description, FallbackValue={x:Null}}" />
+                            </HyperlinkButton>
+                        </Panel>
+                    </Grid>
+                </c:CardExpander.Header>
+                <ItemsControl ItemsSource="{Binding Links}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel />
+                            <UniformGrid Columns="2" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="core:LinkSetting">
                             <!--  Its text in a TextBlock, which the theme doesn't underline: WPF UI's links underline on hover only (App.axaml)  -->
-                            <HyperlinkButton
-                                Command="{Binding Command.Command}"
-                                ToolTip.Tip="{Binding ToolTip}">
+                            <HyperlinkButton Command="{Binding Command.Command}" ToolTip.Tip="{Binding ToolTip}">
                                 <TextBlock Text="{Binding Description}" />
                             </HyperlinkButton>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </Grid>
+            </c:CardExpander>
         </DataTemplate>
 
         <DataTemplate x:DataType="core:LinkSetting">
@@ -213,7 +277,7 @@
                     TextWrapping="Wrap" />
                 <StackPanel
                     Grid.Column="2"
-                    Margin="14,0,0,0"
+                    Margin="20,0,0,0"
                     VerticalAlignment="Center"
                     IsVisible="{Binding IsEnabled}">
                     <ItemsControl
@@ -232,6 +296,7 @@
                 <TextBlock
                     Grid.Column="2"
                     MaxWidth="260"
+                    Margin="20,0,0,0"
                     VerticalAlignment="Center"
                     IsVisible="{Binding !IsEnabled}"
                     Text="{x:Static strings:Resources.S_SETTINGS_UNAVAILABLE_ON_SYSTEM}"
@@ -252,6 +317,7 @@
                     Grid.Column="2"
                     Width="48"
                     Height="32"
+                    Margin="20,0,0,0"
                     Padding="4"
                     BorderBrush="{DynamicResource AppDividerBrush}"
                     BorderThickness="1"
@@ -274,8 +340,9 @@
                     TextWrapping="Wrap" />
                 <StackPanel
                     Grid.Column="2"
+                    Margin="20,0,0,0"
                     Orientation="Horizontal"
-                    Spacing="8">
+                    Spacing="6">
                     <NumericUpDown
                         Width="140"
                         FormatString="0"
@@ -283,7 +350,10 @@
                         Maximum="{Binding MaxValue}"
                         Minimum="{Binding MinValue}"
                         Value="{Binding Value, Converter={x:Static m:SettingsConverters.IntToDecimal}}" />
-                    <TextBlock VerticalAlignment="Center" Text="{Binding Unit}" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding Unit, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Text="{Binding Unit}" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -300,6 +370,8 @@
                     <StackPanel>
                         <ItemsControl Classes="actions" ItemsSource="{Binding Commands}" />
                         <TextBox
+                            VerticalContentAlignment="Center"
+                            Classes="setting"
                             IsReadOnly="True"
                             Text="{Binding Value}"
                             PlaceholderText="{x:Static strings:Resources.S_PLACEHOLDER_NOT_SET}" />
@@ -311,6 +383,8 @@
         <DataTemplate x:DataType="core:SettingsAction">
             <!--  The Windows app's RestartAppButtonStyle: a small accent button with a 14 px icon  -->
             <Button
+                MinWidth="0"
+                MinHeight="0"
                 Padding="2,2,3,3"
                 Classes="accent"
                 CornerRadius="{DynamicResource ControlCornerRadius}"
@@ -329,7 +403,7 @@
                     VerticalAlignment="Center"
                     Text="{Binding Description}"
                     TextWrapping="Wrap" />
-                <StackPanel Grid.Column="2" Margin="14,0,0,0">
+                <StackPanel Grid.Column="2" Margin="20,0,0,0">
                 <ItemsControl Classes="actions" ItemsSource="{Binding Commands}" />
                 <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                 <TextBlock
@@ -373,7 +447,7 @@
                     TextWrapping="Wrap" />
                 <ComboBox
                     Grid.Column="2"
-                    Margin="14,0,0,0"
+                    Margin="20,0,0,0"
                     ItemsSource="{Binding Options}"
                     SelectedItem="{Binding SelectedOption}">
                     <ComboBox.ItemTemplate>
@@ -512,7 +586,7 @@
                     c:HeaderFillPanel.Scope="{x:Static helpers:HeaderFillScopes.Group}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <StackPanel Spacing="4" />
+                            <StackPanel />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
@@ -524,7 +598,7 @@
                     c:HeaderFillPanel.Scope="{x:Static helpers:HeaderFillScopes.Search}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <StackPanel Spacing="4" />
+                            <StackPanel />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>

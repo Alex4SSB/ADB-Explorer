@@ -27,6 +27,7 @@ public partial class MainWindow
         NavigationTree.AddHandler(PointerPressedEvent, OnTreePointerPressed, RoutingStrategies.Tunnel);
         NavigationTree.AddHandler(PointerReleasedEvent, OnTreePointerReleased, RoutingStrategies.Tunnel);
         _treeMenu.Closed += OnTreeMenuClosed;
+        InitializeTreeRename();
     }
 
     private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
@@ -54,7 +55,7 @@ public partial class MainWindow
         bool hasItems;
         if (node.Device is { } device)
         {
-            hasItems = FileContextMenu.FillDevice(_treeMenu, device, () => viewModel.OpenDevice(device));
+            hasItems = FileContextMenu.FillDevice(_treeMenu, device, viewModel);
         }
         else
         {
@@ -101,7 +102,11 @@ public partial class MainWindow
         => (source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext as NavigationTreeNode;
 
     // After the clicked item's command has read the scope
-    private void OnTreeMenuClosed(object? sender, EventArgs e) => Dispatcher.UIThread.Post(EndTreeMenu, DispatcherPriority.Background);
+    private void OnTreeMenuClosed(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+    {
+        EndTreeMenu();
+        ViewModel?.Tree.StartQueuedEdit();
+    }, DispatcherPriority.Background);
 
     private void EndTreeMenu()
     {

@@ -137,7 +137,7 @@ public class FilePath : AbstractFile, IBaseFile
         {
             var ext = PathHelper.GetExtension(FullName).ToUpper();
             if (AdbExplorerConst.APK_NAMES.Contains(ext))
-                SpecialType = SpecialFileType.Apk;
+                SpecialType |= SpecialFileType.Apk;
 
             if (AdbExplorerConst.ARCHIVE_NAMES.Contains(ext))
                 SpecialType |= SpecialFileType.Archive;

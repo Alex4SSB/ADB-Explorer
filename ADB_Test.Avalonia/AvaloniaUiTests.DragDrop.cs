@@ -60,6 +60,27 @@ public partial class AvaloniaUiTests
     [TestMethod]
     public void Drag_EscapeCancels() => DragCancelled(() => App.Key("Escape"));
 
+    /// <summary>The drag image follows the pointer out of the window, rather than being cut at its edge.</summary>
+    [TestMethod]
+    public void Drag_ImageLeavesTheWindow()
+    {
+        var hints = "";
+        var edge = 0;
+        DragCancelled(() =>
+        {
+            var window = App.ScreenBounds();
+            edge = window.X + window.Width;
+            App.Move(window.Width + 60, 300);
+            hints = App.SendUntil("draghints", r => ImageLeft(r) > edge, ActionTimeout);
+            App.Key("Escape");
+        });
+
+        Assert.IsGreaterThan(edge, ImageLeft(hints), hints);
+
+        static int ImageLeft(string hints)
+            => int.TryParse(hints.Split("at=")[^1].Split(',')[0], out var left) ? left : -1;
+    }
+
     /// <summary>A right click during a drag cancels it, and opens no menu under the pointer.</summary>
     [TestMethod]
     public void Drag_RightClickCancels()

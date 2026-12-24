@@ -17,9 +17,6 @@ internal static partial class FileActionLogic
 
     private static bool HasRootShell => ActionDevice?.HasRootShell == true;
 
-    private static bool SelectionIsFuseProtectedAndroidRoot =>
-        Data.SelectedFiles.Any(f => ShellAccessHelper.IsFuseProtectedAndroidRoot(f.FullPath));
-
     private static bool IsTrashDriveSelectedInDriveView()
         => Data.FileActions.IsDriveViewVisible
            && Data.RuntimeSettings.SelectedDrive?.Type is AbstractDrive.DriveType.Trash;
@@ -433,18 +430,10 @@ internal static partial class FileActionLogic
         {
             itemsToDelete = [.. hasRootShell
                 ? Data.SelectedFiles
-                : Data.SelectedFiles.Where(file => file.Type is FileType.File or FileType.Folder)];
+                : Data.SelectedFiles.Where(FileActionRules.CanDeleteWithoutRoot)];
         }
-        
-        string deletedString;
-        if (itemsToDelete.Count == 1)
-            deletedString = FileHelper.DisplayName(itemsToDelete.First());
-        else if (itemsToDelete.All(item => item.IsDirectory))
-            deletedString = Strings.Plurals.Folders(itemsToDelete.Count);
-        else if (itemsToDelete.All(item => !item.IsDirectory))
-            deletedString = Strings.Plurals.Files(itemsToDelete.Count);
-        else
-            deletedString = Strings.Plurals.Items(itemsToDelete.Count);
+
+        var deletedString = FileActionRules.DescribeItems(itemsToDelete, FileHelper.DisplayName);
 
         if (!isRecycleBin && !emptyTrashFromDriveView && Data.Settings.EnableRecycle && !permanent.Value)
         {

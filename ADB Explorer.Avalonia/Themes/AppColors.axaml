@@ -18,6 +18,12 @@
             <!--  Search matches in names, as the Windows app's SearchHighlight  -->
             <SolidColorBrush x:Key="AppSearchHighlightBrush" Color="#FFFDFB00" />
             <SolidColorBrush x:Key="AppRowActiveBackground" Color="#15FFFFFF" />
+            <!--  Icon view cells, as the Windows app's MouseOver and Selected brushes  -->
+            <SolidColorBrush x:Key="AppIconCellHoverBackground" Color="#5F4D4D4D" />
+            <SolidColorBrush x:Key="AppIconCellSelectedBackground" Color="#7F777777" />
+            <SolidColorBrush x:Key="AppIconCellSelectedForeground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AppIconCellSelectedHoverBackground" Color="#7F777777" />
+            <SolidColorBrush x:Key="AppIconCellSelectedHoverForeground" Color="#FFFFFF" />
             <SolidColorBrush x:Key="AppSidebarActiveBackground" Color="#15FFFFFF" />
             <SolidColorBrush x:Key="AppSidebarHoverBackground" Color="#0FFFFFFF" />
             <SolidColorBrush x:Key="AppSidebarForeground" Color="#FFFFFF" />
@@ -34,6 +40,14 @@
             <SolidColorBrush x:Key="AppFlatButtonPressedBackground" Color="#0AFFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
+            <!--  Around drive icons, which are nearly white in some icon themes (Mint-Y)  -->
+            <DropShadowEffect
+                x:Key="DriveIconOutline"
+                BlurRadius="2"
+                OffsetX="0"
+                OffsetY="0"
+                Opacity="0.6"
+                Color="Black" />
             <SolidColorBrush x:Key="AppWindowBackground" Color="#F3F3F3" />
             <SolidColorBrush x:Key="AppSidebarBackground" Color="#FFFFFF" />
             <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#F3F3F3" />
@@ -49,6 +63,12 @@
             <SolidColorBrush x:Key="AppRowHoverBackground" Color="#09000000" />
             <SolidColorBrush x:Key="AppSearchHighlightBrush" Color="#FFFFFD00" />
             <SolidColorBrush x:Key="AppRowActiveBackground" Color="#0F000000" />
+            <!--  The Windows app's pale blues are its default accent at 10% and 20%; here they follow the desktop's accent  -->
+            <SolidColorBrush x:Key="AppIconCellHoverBackground" Opacity="0.1" Color="{DynamicResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="AppIconCellSelectedBackground" Opacity="0.2" Color="{DynamicResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="AppIconCellSelectedForeground" Color="#E4000000" />
+            <SolidColorBrush x:Key="AppIconCellSelectedHoverBackground" Opacity="0.2" Color="{DynamicResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="AppIconCellSelectedHoverForeground" Color="#E4000000" />
             <SolidColorBrush x:Key="AppSidebarActiveBackground" Color="#0F000000" />
             <SolidColorBrush x:Key="AppSidebarHoverBackground" Color="#09000000" />
             <SolidColorBrush x:Key="AppSidebarForeground" Color="#E4000000" />
@@ -69,6 +89,8 @@
     <SolidColorBrush x:Key="AppDangerButtonBackground" Color="#F44336" />
     <!--  Cards show by their fill; high contrast has none, so it outlines them as the Windows app's HC cards  -->
     <SolidColorBrush x:Key="AppCardBorderBrush" Color="Transparent" />
+    <!--  A hovered icon cell is outlined only in high contrast, as the Windows app's MouseOverBorderBrush  -->
+    <SolidColorBrush x:Key="AppIconCellHoverBorderBrush" Color="Transparent" />
     <!--  Outlined only in high contrast, as the Windows app's address box  -->
     <SolidColorBrush x:Key="AppAddressBarBorderBrush" Color="Transparent" />
     <CornerRadius x:Key="AppRowCornerRadius">4</CornerRadius>
@@ -76,4 +98,8 @@
     <CornerRadius x:Key="AppControlLeftCornerRadius">4,0,0,4</CornerRadius>
     <CornerRadius x:Key="AppControlRightCornerRadius">0,4,4,0</CornerRadius>
     <x:Double x:Key="AppHeaderBarHeight">32</x:Double>
+    <!--  All cleared at startup where the window manager doesn't leave room for shadows (X11FrameExtents.IsHonored)  -->
+    <Thickness x:Key="AppMenuShadowMargin">10</Thickness>
+    <CornerRadius x:Key="AppMenuCornerRadius">8</CornerRadius>
+    <BoxShadows x:Key="AppMenuShadow">0 2 8 0 #3D000000</BoxShadows>
 </ResourceDictionary>

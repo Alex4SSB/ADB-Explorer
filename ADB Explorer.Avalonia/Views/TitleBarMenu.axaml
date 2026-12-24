@@ -10,15 +10,22 @@
     <!--  The Windows app's title bar menu (Controls/MenuControls/TitleBarMenu.xaml): transfers, notifications, Report an issue  -->
     <UserControl.Styles>
         <Style Selector="Button.titleMenu">
-            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="Padding" Value="10,0" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="6" />
         </Style>
         <Style Selector="Button.titleMenu:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppFlatButtonHoverBackground}" />
+        </Style>
+        <!--  Stays lit while its menu is open  -->
+        <Style Selector="Button.titleMenu:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource AppFlatButtonHoverBackground}" />
         </Style>
         <Style Selector="Button.titleMenu:pressed /template/ ContentPresenter#PART_ContentPresenter">
@@ -46,7 +53,7 @@
         </Style>
     </UserControl.Styles>
 
-    <StackPanel Orientation="Horizontal" Spacing="2">
+    <StackPanel Orientation="Horizontal">
         <!--  adb's disk use; while the server doesn't answer, a click offers to kill it  -->
         <Button
             Classes="titleMenu"
@@ -87,7 +94,7 @@
                 </MenuFlyout>
             </FlyoutBase.AttachedFlyout>
             <!--  Arrows 14 left and 13 right of the server's center, where the Windows app's grid margins put them  -->
-            <Panel Width="38" Margin="0,-4">
+            <Panel Width="38" Margin="-5,0">
                 <c:AppIconView
                     HorizontalAlignment="Center"
                     Icon="{x:Static icons:AppIcon.Server}"

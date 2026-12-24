@@ -188,7 +188,8 @@ public static partial class ShellFileOperation
                                  string currentPath,
                                  IEnumerable<string> existingItems,
                                  Dispatcher dispatcher,
-                                 DragDropEffects cutType = DragDropEffects.None)
+                                 DragDropEffects cutType = DragDropEffects.None,
+                                 MergeConflicts.MergeAnswers? answers = null)
     {
         // Only reached when targetPath == RECYCLE_PATH (see dispatch below), so never null here.
         IEnumerable<FileMoveOperation> Recycle()
@@ -234,17 +235,31 @@ public static partial class ShellFileOperation
         {
             // A name the target refuses gets lookalikes there, when names are substituted.
             // The device copies a folder's contents as they are, so only the item's own name can be.
-            var restrictedTarget = DriveHelper.GetRestrictions(targetPath!, device).RestrictedNaming;
+            var restrictions = DriveHelper.GetRestrictions(targetPath!, device);
+            var comparer = restrictions.CaseInsensitiveNames is true ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            HashSet<string> taken = new(existingItems, comparer);
+
             foreach (var item in items)
             {
-                var targetName = FileHelper.DeviceTargetName(item.FullName, restrictedTarget);
-                // Same-folder self-copy (Ctrl+C / Ctrl+V in place) gets a unique " - Copy" name.
+                // A copy next to the item itself (Ctrl+C / Ctrl+V in place) and a link get a unique " - Copy" name.
                 // Paste from elsewhere already went through MergeFiles (replace / skip).
-                if (cutType is DragDropEffects.Copy && item.ParentPath == targetPath)
-                    targetName = FileHelper.DuplicateFile(existingItems, targetName, cutType);
+                var isInPlace = item.ParentPath == targetPath;
+                var keepsBoth = cutType is DragDropEffects.Link || (cutType is DragDropEffects.Copy && isInPlace);
+                var targetName = PathHelper.PlacedName(FileHelper.DeviceTargetName(item.FullName, restrictions.RestrictedNaming), keepsBoth, taken);
 
                 SyncFile target = new(FileHelper.ConcatPaths(targetPath!, targetName));
-                yield return new(item, target, device, dispatcher, cutType);
+                if (answers is null || keepsBoth)
+                {
+                    yield return new(item, target, device, dispatcher, cutType);
+                    continue;
+                }
+
+                yield return new(item, target, device, dispatcher, cutType)
+                {
+                    ReplacesTarget = answers.IsReplaced(item.FullPath, item.FullName),
+                    SkippedInside = answers.SkippedInside(item.FullPath, item.FullName),
+                    IsShared = answers.IsShared(item.FullPath),
+                };
             }
         }
 
@@ -269,13 +284,9 @@ public static partial class ShellFileOperation
 
     private static void OnMoveCompleted(FileMoveOperation op)
     {
-        // write or delete indexer, even if not current device
+        // count the item or delete its indexer, even if not current device
         if (op.OperationName is FileOperation.OperationType.Recycle)
         {
-            TrashIndexer indexer = new(op.RecycleName, op.FilePath.FullPath, op.DateModified);
-            var deviceId = op.Device.ID;
-            Task.Run(() => RecycleBin.WriteIndex(deviceId, indexer));
-
             if (TrashHelper.GetTrashDrive(op.Device) is { } trash)
             {
                 var baseline = trash.ItemsCount is null or <= 0 ? 0 : trash.ItemsCount.Value;
@@ -292,7 +303,8 @@ public static partial class ShellFileOperation
 
         var sourcePath = op.FilePath.FullPath;
         var removeFromTree = op.OperationName is FileOperation.OperationType.Recycle or FileOperation.OperationType.Move
-            && op.FilePath.IsDirectory;
+            && op.FilePath.IsDirectory
+            && op.SkippedInside.Count == 0;
 
         if (op.Device.ID == Data.ActiveDevice?.ID)
         {
@@ -306,7 +318,8 @@ public static partial class ShellFileOperation
         // Every pane listing the source or the target folder is updated, not only the focused one.
         var sourceParent = op.FilePath.ParentPath;
         var targetParent = op.TargetPath.ParentPath;
-        var isMoved = op.OperationName is not FileOperation.OperationType.Copy;
+        // A folder whose files were skipped stays where it was, with them in it
+        var isMoved = op.OperationName is not FileOperation.OperationType.Copy && op.SkippedInside.Count == 0;
         var listingsChanged = false;
 
         // update UI when cut / restore / recycle source is listed
@@ -331,6 +344,10 @@ public static partial class ShellFileOperation
         {
             if (instance.FileList.DirList?.FileList is not { } listing)
                 return;
+
+            // The item it replaced, or was merged into
+            var targetPath = op.TargetPath.FullPath;
+            listing.RemoveAll(f => f.FullPath == targetPath);
 
             FileClass added;
             if (isMoved && !movedItemUsed)

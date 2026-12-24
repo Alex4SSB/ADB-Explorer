@@ -900,9 +900,6 @@ Batalkan Semua yang Sedang Berjalan</value>
   <data name="S_POPUP_SELECTED_UNIQUE" xml:space="preserve">
     <value>Beberapa file yang dipilih memiliki nama yang bentrok secara case-insensitive</value>
   </data>
-  <data name="S_POPUP_COPIED_UNIQUE" xml:space="preserve">
-    <value>Beberapa file yang disalin memiliki nama yang bentrok secara case-insensitive</value>
-  </data>
   <data name="S_POPUP_NON_FILE" xml:space="preserve">
     <value>Item yang dipilih bukan file/folder</value>
   </data>

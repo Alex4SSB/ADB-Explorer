@@ -14,7 +14,7 @@ namespace ADB_Test;
 
 /// <summary>
 /// Drives the Debug build of the WPF app on a connected phone through its debug pipe, off screen, on the default adb server.
-/// Run: set ADB_EXPLORER_UI_TESTS=1 (ADB_EXPLORER_TEST_DEVICE picks a USB serial), build ADB Explorer in Debug,
+/// Run: set ADB_EXPLORER_UI_TESTS=1 (ADB_EXPLORER_TEST_DEVICE picks a serial), build ADB Explorer in Debug,
 /// then dotnet test --filter WpfDeviceUiTests
 /// </summary>
 [TestClass]
@@ -53,9 +53,7 @@ public partial class WpfDeviceUiTests
         try
         {
             var wanted = Environment.GetEnvironmentVariable("ADB_EXPLORER_TEST_DEVICE");
-            _serial = new AdbClient().GetDevices()
-                .FirstOrDefault(d => d.State is DeviceState.Online && !d.Serial.Contains("._adb-tls-") && !d.Serial.Contains(':')
-                    && (wanted is null || d.Serial == wanted)).Serial;
+            _serial = OnlineSerials().FirstOrDefault(s => wanted is null ? !s.Contains(':') : s == wanted);
         }
         catch
         {
@@ -81,6 +79,8 @@ public partial class WpfDeviceUiTests
 
             Assert.AreEqual("ok", App.SendUntil($"device {_serial}", r => r == "ok", DeviceTimeout), "The app didn't list the phone");
             App.SendUntil("state", r => r.Contains("driveView=True") && !DrivesRegex().IsMatch(r), DeviceTimeout);
+            GoTo(_root, TopCount);
+            WaitListSettled();
         }
         catch (AssertInconclusiveException ex)
         {
@@ -91,6 +91,23 @@ public partial class WpfDeviceUiTests
         {
             Release();
             throw;
+        }
+    }
+
+    /// <summary>The first folder is listed again soon after the app starts, which clears a selection made before.</summary>
+    private static void WaitListSettled()
+    {
+        var kept = 0;
+        for (var deadline = DateTime.UtcNow + ActionTimeout; kept < 8 && DateTime.UtcNow < deadline; Thread.Sleep(250))
+        {
+            if (Selected() == 1)
+            {
+                kept++;
+                continue;
+            }
+
+            kept = 0;
+            App.Send($"select {FileA}");
         }
     }
 
@@ -132,6 +149,22 @@ public partial class WpfDeviceUiTests
             Assert.Inconclusive($"The phone has no Wi-Fi connection: {devices}");
 
         StringAssert.Contains(phone, "Service:Ok", devices);
+    }
+
+    /// <summary>With nothing going on, the app doesn't keep laying itself out, which takes a whole core.</summary>
+    [TestMethod]
+    public void Idle_LeavesTheProcessorAlone()
+    {
+        // The listing, icons and animations finish first
+        var share = 1.0;
+        for (var i = 0; i < 10 && share > 0.3; i++)
+        {
+            var before = App.ProcessorTime;
+            Thread.Sleep(1000);
+            share = (App.ProcessorTime - before).TotalSeconds;
+        }
+
+        Assert.IsLessThanOrEqualTo(0.3, share, "Processor time per second");
     }
 
     [TestMethod]
@@ -487,11 +520,19 @@ public partial class WpfDeviceUiTests
         return match.Success ? int.Parse(match.Groups[1].Value) : -1;
     }
 
-    private static string Shell(string command)
+    private static void PressKey(string keys) => App.Send($"key {keys}");
+
+    private static string[] OnlineSerials()
+        => [.. new AdbClient().GetDevices().Where(d => d.State is DeviceState.Online && !d.Serial.Contains("._adb-tls-")).Select(d => d.Serial)];
+
+    private static string Shell(string command) => ShellOn(_serial!, command);
+
+    private static string ShellOn(string serial, string command)
     {
-        var info = new ProcessStartInfo(RunningAdb(), ["-s", _serial!, "shell", command])
+        var info = new ProcessStartInfo(RunningAdb(), ["-s", serial, "shell", command])
         {
             RedirectStandardOutput = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true,
         };

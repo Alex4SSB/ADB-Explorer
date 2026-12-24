@@ -6,13 +6,14 @@ namespace ADB_Test.Avalonia;
 
 /// <summary>
 /// Drives the Debug build of the Avalonia app on a connected phone (the default adb server).
-/// Run on Linux: set ADB_EXPLORER_UI_TESTS=1 (ADB_EXPLORER_TEST_DEVICE picks a serial), build ADB Explorer.Avalonia in Debug,
-/// then dotnet test ADB_Test.Avalonia
+/// Run on Linux: set ADB_EXPLORER_UI_TESTS=1 (ADB_EXPLORER_TEST_DEVICE picks a serial, ADB_EXPLORER_TEST_FOLDER a device folder
+/// other than Download), build ADB Explorer.Avalonia in Debug, then dotnet test ADB_Test.Avalonia
 /// </summary>
 [TestClass]
 [DoNotParallelize]
 public partial class AvaloniaUiTests
 {
+    private const string RootPrefix = "adbx_ui_test_";
     private const string FolderName = "sub_dir";
     private const string FileA = "a.txt";
     private const string FileB = "b_file.txt";
@@ -43,11 +44,7 @@ public partial class AvaloniaUiTests
         }
 
         var wanted = Environment.GetEnvironmentVariable("ADB_EXPLORER_TEST_DEVICE");
-        _serial = Adb("devices").Split('\n')
-            .Select(l => l.Split('\t'))
-            .Where(p => p.Length == 2 && p[1].Trim() == "device" && !p[0].Contains(':') && !p[0].Contains("._adb-tls-"))
-            .Select(p => p[0].Trim())
-            .FirstOrDefault(s => wanted is null || s == wanted);
+        _serial = OnlineSerials().FirstOrDefault(s => wanted is null ? !s.Contains(':') : s == wanted);
 
         if (_serial is null)
         {
@@ -55,8 +52,15 @@ public partial class AvaloniaUiTests
             return;
         }
 
+        var folder = Environment.GetEnvironmentVariable("ADB_EXPLORER_TEST_FOLDER") ?? "/sdcard/Download";
+        if (Shell($"[ -d '{folder}' ] && echo ok").Trim() != "ok")
+        {
+            _skipReason = $"The phone has no {folder}; its storage is locked from a restart until it's first unlocked.";
+            return;
+        }
+
         // Underscores, which the breadcrumbs once hid as access keys
-        _root = $"/sdcard/Download/adbx_ui_test_{Guid.NewGuid():N}"[..40];
+        _root = $"{folder}/{RootPrefix}{Guid.NewGuid():N}"[..(folder.Length + 24)];
         Shell($"mkdir -p '{_root}/{FolderName}' && echo a > '{_root}/{FileA}' && echo b > '{_root}/{FileB}' && echo n > '{_root}/{FolderName}/{DeepFile}'");
 
         try
@@ -177,11 +181,11 @@ public partial class AvaloniaUiTests
             App.Type("needle");
             App.SendUntil("state", r => r.Contains("search=True") && r.Contains("listing=False"), ActionTimeout);
 
-            // As drawn: one "Search results in" crumb, the same tab label, and Open file location for a result
+            // As drawn: the device and a "Search results in" crumb, the same tab label, and Open file location for a result
             var crumbs = App.Send("crumbs");
             var tabText = App.Send("tabtext");
             var folder = _root[(_root.LastIndexOf('/') + 1)..];
-            Assert.IsTrue(!crumbs.Contains('|') && crumbs.Contains(folder), crumbs);
+            Assert.IsTrue(crumbs.Split('|') is [_, var results] && results.Contains(folder), crumbs);
             Assert.IsTrue(tabText.Contains(folder) && !tabText.Contains("needle"), tabText);
 
             Select(DeepFile);
@@ -596,7 +600,20 @@ public partial class AvaloniaUiTests
         return match.Success ? int.Parse(match.Groups[1].Value) : -1;
     }
 
-    private static string Shell(string command) => Adb("-s", _serial!, "shell", command);
+    private static void PressKey(string keys) => App.Key(keys);
+
+    private static string[] OnlineSerials()
+        => [.. Adb("devices").Split('\n')
+            .Select(l => l.Split('\t'))
+            .Where(p => p.Length == 2 && p[1].Trim() == "device" && !p[0].Contains("._adb-tls-"))
+            .Select(p => p[0].Trim())];
+
+    private static string Shell(string command) => ShellOn(_serial!, command);
+
+    private static string ShellOn(string serial, string command) => Adb("-s", serial, "shell", command);
+
+    /// <summary>Some phones don't ship unzip; the app lists no zips and reads no APKs on them.</summary>
+    private static bool HasUnzip() => Shell("command -v unzip").Trim().Length > 0;
 
     private static string Adb(params string[] args)
     {
@@ -614,7 +631,7 @@ public partial class AvaloniaUiTests
         _app?.Dispose();
         _app = null;
 
-        if (_serial is not null && _root.StartsWith("/sdcard/Download/adbx_ui_test_"))
+        if (_serial is not null && _root.Contains($"/{RootPrefix}"))
         {
             Shell($"rm -rf '{_root}'");
             RemoveStrayPushes();

@@ -1,10 +1,13 @@
 using ADB_Explorer.AvaloniaUI.Models;
+using ADB_Explorer.AvaloniaUI.ViewModels;
+using ADB_Explorer.AvaloniaUI.Services;
 using ADB_Explorer.Models.Icons;
 using ADB_Explorer.Services;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -14,7 +17,8 @@ namespace ADB_Explorer.AvaloniaUI.Controls;
 
 /// <summary>
 /// The drag image the desktop doesn't draw for a drag inside the app: the first item's thumbnail and a count,
-/// with the Windows shell's "Move to folder" label, following the pointer. Avalonia's X11 drag sets the theme's dnd cursors.
+/// with the Windows shell's "Move to folder" label, following the pointer. As the Windows app's drag window, a window of
+/// its own, so it isn't cut at the app's edge. Avalonia's X11 drag sets the theme's dnd cursors.
 /// </summary>
 public sealed class DragGhost
 {
@@ -24,7 +28,7 @@ public sealed class DragGhost
     private readonly TextBlock _label;
     private readonly AppIconView _effectIcon;
     private readonly Border _labelBox;
-    private readonly TranslateTransform _offset = new();
+    private readonly Popup _window;
     private readonly bool _allowedDrop;
 
     /// <summary>Where the image was grabbed, which stays under the pointer; null for a file drag's image above it.</summary>
@@ -74,18 +78,29 @@ public sealed class DragGhost
             IsHitTestVisible = false,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            RenderTransform = _offset,
             Children = { picture, _labelBox },
-            IsVisible = false,
         };
 
         if (pillText is not null)
             ((Grid)_ghost).Children.Add(Pill(pillText));
 
-        // Above the drop hints shown under it later (a tab's split overlay)
-        _ghost.ZIndex = int.MaxValue;
+        // Its offsets are then its top left corner in the layer, which may be anywhere on the screen
+        _window = new Popup
+        {
+            Child = _ghost,
+            PlacementTarget = layer,
+            Placement = PlacementMode.AnchorAndGravity,
+            PlacementAnchor = PopupAnchor.TopLeft,
+            PlacementGravity = PopupGravity.BottomRight,
+            PlacementConstraintAdjustment = PopupPositionerConstraintAdjustment.None,
+            PlacementRect = new Rect(0, 0, 1, 1),
+            IsHitTestVisible = false,
+            Topmost = true,
+        };
 
-        layer.Children.Add(_ghost);
+        // The drop goes to what's under the image
+        _window.Opened += (_, _) => X11FrameExtents.LetInputThrough(TopLevel.GetTopLevel(_ghost)?.TryGetPlatformHandle()?.Handle ?? 0);
+        layer.Children.Add(_window);
 
         // The window takes drags everywhere, so the ghost follows the pointer outside the drop targets too
         _allowedDrop = DragDrop.GetAllowDrop(topLevel);
@@ -158,6 +173,9 @@ public sealed class DragGhost
     /// <summary>The tooltip's text while it shows, for the debug pipe.</summary>
     public string? LabelText => _labelBox.IsVisible ? string.Concat(_label.Inlines?.OfType<Run>().Select(r => r.Text) ?? []) : null;
 
+    /// <summary>Where the image is on the screen, for the debug pipe; null while it's hidden.</summary>
+    public PixelPoint? ScreenPosition => _window.IsOpen ? _ghost.PointToScreen(default) : null;
+
     /// <summary>A tab drop's tooltip beside the image, as "Split horizontally" or "Open in new tab"; null hides it.</summary>
     public void SetLabel(string? text)
     {
@@ -166,6 +184,19 @@ public sealed class DragGhost
         _effectIcon.Icon = AppIcon.OpenPane;
         _effectIcon.IsVisible = true;
         _label.Inlines = text is null ? [] : [new Run(text) { Foreground = Brushes.DodgerBlue }];
+    }
+
+    /// <summary>What a drop on <paramref name="target"/> would do.</summary>
+    public void SetTarget(DragDropEffects effect, DropTarget? target)
+    {
+        if (target is { IsInstall: true } && effect is not DragDropEffects.None)
+        {
+            SetLabel(Strings.Resources.S_DRAG_INSTALL);
+            _effectIcon.Icon = AppIcon.Download;
+            return;
+        }
+
+        SetEffect(effect, target?.Name);
     }
 
     /// <summary>The effect a drop target settles on, and the folder it names, as "Move to folder".</summary>
@@ -181,6 +212,11 @@ public sealed class DragGhost
         {
             format = Strings.Resources.S_DRAGDROP_COPY_TO;
             _effectIcon.Icon = AppIcon.Add;
+        }
+        else if (folderName is not null && effect.HasFlag(DragDropEffects.Link))
+        {
+            format = Strings.Resources.S_DRAGDROP_LINK;
+            _effectIcon.Icon = AppIcon.ArrowUpRight;
         }
 
         _labelBox.IsVisible = format is not null;
@@ -201,7 +237,8 @@ public sealed class DragGhost
 
     public void End()
     {
-        _layer.Children.Remove(_ghost);
+        _window.IsOpen = false;
+        _layer.Children.Remove(_window);
         _topLevel.RemoveHandler(DragDrop.DragOverEvent, OnBubbleDragOver);
         _topLevel.RemoveHandler(DragDrop.DragEnterEvent, OnBubbleDragOver);
         _topLevel.RemoveHandler(DragDrop.DragLeaveEvent, OnDragLeave);
@@ -221,21 +258,22 @@ public sealed class DragGhost
         var point = e.GetPosition(_layer);
         if (_grab is { } grab)
         {
-            _offset.X = point.X - grab.X;
-            _offset.Y = point.Y - grab.Y;
+            _window.HorizontalOffset = point.X - grab.X;
+            _window.VerticalOffset = point.Y - grab.Y;
         }
         else
         {
-            _offset.X = point.X - _imageSize.Width / 2;
-            _offset.Y = point.Y - _imageSize.Height - ImageGap;
+            _window.HorizontalOffset = point.X - _imageSize.Width / 2;
+            _window.VerticalOffset = point.Y - _imageSize.Height - ImageGap;
         }
-        _ghost.IsVisible = true;
+
+        _window.IsOpen = true;
     }
 
     private void OnDragLeave(object? sender, DragEventArgs e)
     {
         if (ReferenceEquals(e.Source, _topLevel))
-            _ghost.IsVisible = false;
+            _window.IsOpen = false;
     }
 
     /// <summary>

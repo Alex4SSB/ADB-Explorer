@@ -220,7 +220,7 @@ public partial class ExplorerPageContent
         if (!FileActionLogic.IsPendingClipboardImage)
             return;
 
-        var fileName = FileHelper.DuplicateFile(Instance.FileList.DirList.FileList, FileActionLogic.GetClipboardImageFileName());
+        var fileName = ClipboardImage.FileName(Instance.FileList.DirList.FileList.Select(f => f.FullName));
         FileClass newItem = new(fileName, FileHelper.ConcatPaths(Instance.FileList.Path, fileName), FileType.File, isTemp: true);
         FileActionLogic.SetPendingClipboardImageTemp(newItem);
 
