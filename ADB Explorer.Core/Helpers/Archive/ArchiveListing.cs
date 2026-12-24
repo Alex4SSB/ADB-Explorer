@@ -12,7 +12,8 @@ public readonly record struct ArchiveEntry(
     string? Method = null,
     string? Ratio = null,
     string? Crc = null,
-    UnixFileMode? Permissions = null);
+    UnixFileMode? Permissions = null,
+    bool IsLink = false);
 
 public readonly record struct ArchiveSummary(long UncompressedSize, long CompressedSize, string Ratio, int FileCount);
 
@@ -222,9 +223,11 @@ public static class ArchiveListing
 
             var rawName = match.Groups["Name"].Value.TrimEnd();
             var mode = match.Groups["Mode"].Value;
+            var isLink = false;
             // Toybox: "name -> target" for symlinks, "name link to target" for hard links.
             if (mode.Length > 0 && mode[0] is 'l')
             {
+                isLink = true;
                 var arrow = rawName.IndexOf(" -> ", StringComparison.Ordinal);
                 if (arrow >= 0)
                     rawName = rawName[..arrow];
@@ -233,7 +236,10 @@ public static class ArchiveListing
             {
                 var linkTo = rawName.IndexOf(" link to ", StringComparison.Ordinal);
                 if (linkTo >= 0)
+                {
+                    isLink = true;
                     rawName = rawName[..linkTo];
+                }
             }
 
             var isDirectory = mode[0] is 'd' || rawName.EndsWith('/');
@@ -251,7 +257,8 @@ public static class ArchiveListing
                 isDirectory,
                 size,
                 modified,
-                Permissions: permissions));
+                Permissions: permissions,
+                IsLink: isLink));
         }
 
         return new(result, null, usesDotSlash);

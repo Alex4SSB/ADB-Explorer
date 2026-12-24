@@ -138,80 +138,6 @@ public abstract class FileOperation : FileOperationBase
         return icon;
     }
 
-    public bool ValidationAllowed
-    {
-        get
-        {
-            if (OperationName is not (OperationType.Push or OperationType.Pull or OperationType.Copy or OperationType.Extract))
-                return false;
-
-            if (Status is not OperationStatus.Completed)
-                return false;
-
-            if (StatusInfo is not null
-                && (StatusInfo.IsValidationInProgress || Device.Status is not DeviceStatus.Ok))
-                return false;
-
-            // The archive is unpacked into a staging folder that is gone by the time the operation completes.
-            if (this is FileTransferOperation { TargetStagingRoot: not null })
-                return false;
-
-            // Files handed to the shell are wherever it put them
-            if (this is FileSyncOperation { IsShellStream: true })
-                return false;
-
-            // Archive pull / extract-to-device: prefer cksum -HNPL (IEEE CRC), else MD5.
-            if (TryGetArchiveValidationSource(out var archivePath, out _, out _))
-            {
-                var androidDest = TargetPath?.PathType is AbstractFile.FilePathType.Android;
-                if (!ArchiveHelper.SupportsHashValidation(archivePath, Device.ID, androidDest))
-                    return false;
-
-                if (TargetDevice is null)
-                    return true;
-
-                var archiveMode = ArchiveHelper.UsesCrc32Validation(archivePath, Device.ID, androidDest)
-                    ? ValidationHashMode.Crc32
-                    : ValidationHashMode.Md5;
-
-                return TargetDevice.Status is DeviceStatus.Ok && ShellCommands.SupportsHashMode(TargetDevice.ID, archiveMode);
-            }
-
-            if (TargetDevice is not null)
-            {
-                return TargetDevice.Status is DeviceStatus.Ok
-                    && ShellCommands.GetSharedValidationHashMode(Device.ID, TargetDevice.ID) is not ValidationHashMode.None;
-            }
-
-            return ShellCommands.GetValidationHashMode(Device.ID) is not ValidationHashMode.None;
-        }
-    }
-
-    /// <summary>Archive pull or copy-extract ops that can be validated against the original archive.</summary>
-    public bool TryGetArchiveValidationSource(out string archivePath, out string internalPath, out bool isDirectory)
-    {
-        if (this is AbstractSyncFileOperation { IsArchivePull: true, ArchiveSourcePath: { } pullArchive } pullOp)
-        {
-            archivePath = pullArchive;
-            internalPath = pullOp.ArchiveInternalPath ?? "";
-            isDirectory = pullOp.FilePath.IsDirectory;
-            return true;
-        }
-
-        if (this is FileExtractOperation extractOp)
-        {
-            archivePath = extractOp.ArchiveSourcePath;
-            internalPath = extractOp.ArchiveInternalPath;
-            isDirectory = extractOp.IsArchiveDirectory;
-            return true;
-        }
-
-        archivePath = "";
-        internalPath = "";
-        isDirectory = false;
-        return false;
-    }
-
     // A source standing in for a special location (e.g. files from another app) can't be opened
     public bool IsSourceNavigable => AltSource.IsNoneOrNavigable
                 && (FilePath?.PathType is AbstractFile.FilePathType.Windows || Device.Status is DeviceStatus.Ok);
@@ -287,10 +213,71 @@ public abstract class FileOperation : FileOperationBase
         Data.RequestNavigation(location);
     }
 
-    public void SetValidation(bool value)
-    {
-        StatusInfo ??= new CompletedShellProgressViewModel();
+    #region Validation
 
+    // Past this, a finished validation lists just the files that differ
+    private const int MaxListedFiles = 1000;
+
+    /// <summary>The operation deletes its source once it's done.</summary>
+    protected virtual bool RemovesSource => OperationName is OperationType.Move;
+
+    protected override void SetValidating(bool value)
+    {
+        base.SetValidating(value);
+
+        if (Status is OperationStatus.InProgress)
+        {
+            StatusInfo = new InProgShellProgressViewModel { IsValidationInProgress = value };
+            return;
+        }
+
+        StatusInfo ??= new CompletedShellProgressViewModel();
         StatusInfo.IsValidationInProgress = value;
     }
+
+    protected override void ShowValidation(ValidationResult result)
+    {
+        ClearChildren();
+        AndroidPath?.ClearAll();
+        List(result.Files.Count > MaxListedFiles ? result.Failed : result.Files);
+
+        IsValidated = result.IsPassed;
+        StatusInfo = StatusOf(result);
+    }
+
+    /// <summary>Lists the files that failed the validation before completion below the operation.</summary>
+    protected void ListFailedValidation() => List(Validation?.Failed ?? []);
+
+    private void List(IEnumerable<ValidatedFile> files)
+    {
+        var isSource = ReferenceEquals(AndroidPath, FilePath);
+        AndroidPath?.AddUpdates(files.Take(MaxListedFiles).Select(file => file.UpdateFor(isSource ? file.File.ShownPath ?? $"{file.File.Source}" : $"{file.File.Target}")));
+    }
+
+    private static FileOpProgressViewModel StatusOf(ValidationResult result, bool keepsSource = false)
+    {
+        var message = result.Message(keepsSource);
+
+        return result.Failed.Any()
+            ? new FailedOpProgressViewModel(message)
+            : new CompletedShellProgressViewModel(message);
+    }
+
+    /// <summary>What the validation of an operation that's done gave, or <paramref name="completed"/> when it wasn't validated.</summary>
+    /// <param name="isComplete">Every file was transferred, or <paramref name="completed"/> has more to tell than that the others match.</param>
+    protected FileOpProgressViewModel CompletedStatus(FileOpProgressViewModel completed, bool isComplete = true)
+    {
+        if (Validation is not { IsEmpty: false } result)
+            return completed;
+
+        if (!result.Failed.Any() && !isComplete)
+            return completed;
+
+        if (result.IsPassed)
+            Dispatcher.BeginInvoke(() => { IsValidated = true; });
+
+        return StatusOf(result, RemovesSource);
+    }
+
+    #endregion
 }

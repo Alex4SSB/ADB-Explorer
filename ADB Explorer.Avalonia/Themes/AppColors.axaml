@@ -85,6 +85,7 @@
             <SolidColorBrush x:Key="AppFlatButtonPressedBackground" Color="#06000000" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
+    <SolidColorBrush x:Key="EditorTextChangedBrush" Color="#FCCB58" />
     <!--  Wpf.Ui's palette red; high contrast replaces it with the highlight, as the Windows app's PaletteRedBrush  -->
     <SolidColorBrush x:Key="AppDangerButtonBackground" Color="#F44336" />
     <!--  Cards show by their fill; high contrast has none, so it outlines them as the Windows app's HC cards  -->

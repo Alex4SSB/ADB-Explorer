@@ -417,6 +417,10 @@ public partial class AppSettingsBase : ObservableObject, IJsonOnDeserialized, IJ
     [ObservableProperty]
     public partial int AutoRetryFailedItems { get; set; } = 1;
 
+    /// <summary>Transferred files are compared with their sources, and a move deletes its source only after they matched.</summary>
+    [ObservableProperty]
+    public partial bool ValidateTransfers { get; set; }
+
     [ObservableProperty]
     public partial bool RescanOnPush { get; set; } = true;
 

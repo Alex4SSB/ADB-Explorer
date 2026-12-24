@@ -11,7 +11,11 @@ public enum SyncDirection
 }
 
 /// <summary>What a <see cref="SyncTransfer"/> ended with.</summary>
-public readonly record struct SyncTransferResult(int Completed, int Failed, long Bytes, TimeSpan Duration, bool Canceled, string? FirstError);
+public readonly record struct SyncTransferResult(int Completed, int Failed, long Bytes, TimeSpan Duration, bool Canceled, string? FirstError)
+{
+    /// <summary>What comparing the files with their sources gave, when it was asked for.</summary>
+    public ValidationResult? Validation { get; init; }
+}
 
 /// <summary>
 /// Moves a <see cref="SyncFile"/> tree between this computer and a device over the adb sync protocol:
@@ -46,7 +50,19 @@ public sealed class SyncTransfer
     /// <summary>What's in the target where something of another kind lands, by full path: it's deleted before the transfer.</summary>
     public IReadOnlyList<string> Displaced { get; init; } = [];
 
+    /// <summary>Compares the files with their sources once they're on the target, and sends those that differ again, up to <see cref="AutoRetries"/> times.</summary>
+    public bool Validates { get; init; }
+
     #region Hooks
+
+    /// <summary>Where a file is really from, when the transfer reads a copy of it (an extracted archive member).</summary>
+    public Func<SyncFile, FileSpot>? OriginOf { get; init; }
+
+    /// <summary>Called as validation begins, and as it ends or files are sent again.</summary>
+    public Action<bool>? OnValidating { get; init; }
+
+    /// <summary>More files to compare: those of a move that the target already had, as their sources are deleted too.</summary>
+    public Func<IReadOnlyList<TransferredFile>>? AlsoValidated { get; init; }
 
     /// <summary>The phone's MTP connection when it can transfer now, read only for a transfer in shared storage; none by default.</summary>
     public Func<IMtpTransport?>? Mtp { get; init; }
@@ -93,6 +109,16 @@ public sealed class SyncTransfer
     private int _completed;
     private int _failed;
     private bool _isCanceled;
+    private string? _firstError;
+
+    // The files that made it, by the item itself
+    private readonly ConcurrentDictionary<SyncFile, byte> _sent = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The files that are on the target now, less virtual ones, which have no path to compare.</summary>
+    public IReadOnlyList<TransferredFile> Transferred => [.. _sent.Keys.Where(item => !item.IsVirtual).Select(PairOf)];
+
+    private TransferredFile PairOf(SyncFile item)
+        => new(OriginOf?.Invoke(item) ?? item.FullPath, TargetOf(item), item.FullPath);
 
     public SyncTransfer(SyncDirection direction, LogicalDeviceViewModel device, SyncFile source, string targetPath)
     {
@@ -114,23 +140,98 @@ public sealed class SyncTransfer
         Interlocked.Exchange(ref _totalBytes, files.Sum(f => f.Size ?? 0));
 
         using var registration = cancellationToken.Register(() => _isCanceled = true);
-        string? firstError = null;
 
         ClearDisplaced(all);
         await CreateFolders(all);
+        await SendFiles(files, cancellationToken);
+
+        ValidationResult? validation = null;
+        if (Validates && !_isCanceled)
+            validation = await ValidateFiles(cancellationToken);
+
+        RaiseProgress(force: true);
+
+        return new(_completed, _failed, BytesTransferred, DateTime.UtcNow - started, _isCanceled, _firstError) { Validation = validation };
+    }
+
+    /// <summary>Compares what was sent, and sends what differs again. Files that failed to transfer are left out.</summary>
+    private async Task<ValidationResult?> ValidateFiles(CancellationToken cancellationToken)
+    {
+        if (_sent.Keys.Any(item => item.IsVirtual))
+            return ValidationResult.NotPossible;
+
+        Dictionary<TransferredFile, SyncFile> items = [];
+        foreach (var item in _sent.Keys)
+        {
+            items[PairOf(item)] = item;
+        }
+
+        async Task<IReadOnlyList<TransferredFile>> Resend(IReadOnlyList<TransferredFile> failed)
+        {
+            OnValidating?.Invoke(false);
+
+            List<SyncFile> again = [.. failed.Select(file => items.GetValueOrDefault(file)).OfType<SyncFile>()];
+            foreach (var item in again)
+            {
+                _sent.TryRemove(item, out _);
+                Interlocked.Decrement(ref _completed);
+                Interlocked.Add(ref _bytesTransferred, -(item.Size ?? 0));
+                FileReset?.Invoke(item);
+            }
+
+            await SendFiles(again, cancellationToken);
+            OnValidating?.Invoke(true);
+
+            return [.. again.Where(_sent.ContainsKey).Select(PairOf)];
+        }
+
+        try
+        {
+            OnValidating?.Invoke(true);
+            List<TransferredFile> files = [.. items.Keys, .. AlsoValidated?.Invoke() ?? []];
+            var sourceDevice = Direction is SyncDirection.Push && TargetDevice is null ? null : Device.ID;
+            var targetDevice = Direction is SyncDirection.Pull ? null : (TargetDevice ?? Device).ID;
+            var result = await TransferValidation.ValidateAndResend(files, sourceDevice, targetDevice, AutoRetries, Resend, cancellationToken);
+
+            // A file that failed as it was sent again already says why
+            foreach (var file in result.Failed)
+            {
+                if (items.TryGetValue(file.File, out var item) && item.LastUpdate is not SyncErrorInfo)
+                    item.AddUpdates(file.UpdateFor(item.FullPath));
+            }
+
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch (Exception) when (!_isCanceled)
+        {
+            return ValidationResult.NotPossible;
+        }
+        finally
+        {
+            OnValidating?.Invoke(false);
+        }
+    }
+
+    private async Task SendFiles(List<SyncFile> files, CancellationToken cancellationToken)
+    {
+        if (files.Count == 0)
+            return;
 
         var threads = Math.Max(1, MaxThreads);
+        var failedBefore = _failed;
         if (TargetDevice is { } targetDevice)
         {
             await Task.Run(() => Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = threads }, item =>
             {
                 if (!_isCanceled && TransferBetweenDevices(item, targetDevice, cancellationToken) is { } error)
-                    Interlocked.CompareExchange(ref firstError, error, null);
+                    Interlocked.CompareExchange(ref _firstError, error, null);
             }), CancellationToken.None);
 
-            RaiseProgress(force: true);
-
-            return new(_completed, _failed, BytesTransferred, DateTime.UtcNow - started, _isCanceled, firstError);
+            return;
         }
 
         var devicePath = Direction is SyncDirection.Push ? TargetPath : Source.FullPath;
@@ -149,7 +250,7 @@ public sealed class SyncTransfer
             await SyncLanes.Run(lanes, queue, threads, () => _isCanceled, (item, lane, other) =>
             {
                 if (TransferFile(item, lane, other) is { } error)
-                    Interlocked.CompareExchange(ref firstError, error, null);
+                    Interlocked.CompareExchange(ref _firstError, error, null);
             }, mtp);
         }
         finally
@@ -158,15 +259,17 @@ public sealed class SyncTransfer
         }
 
         // A clean push into shared storage tells the phone's file rate there, for the next plan
-        if (Direction is SyncDirection.Push && !_isCanceled && _failed == 0 && mtp is null
+        if (Direction is SyncDirection.Push && !_isCanceled && _failed == failedBefore && mtp is null
             && SharedStorage.RelativePath(devicePath.TrimEnd('/') + '/') is not null)
         {
             SharedStorageRates.Learn(Device, lanes, threads, files.Count, sizes.Sum(), running.Elapsed);
         }
+    }
 
-        RaiseProgress(force: true);
-
-        return new(_completed, _failed, BytesTransferred, DateTime.UtcNow - started, _isCanceled, firstError);
+    private void OnSent(SyncFile item)
+    {
+        _sent[item] = 0;
+        Interlocked.Increment(ref _completed);
     }
 
     private void ClearDisplaced(List<SyncFile> all)
@@ -289,7 +392,7 @@ public sealed class SyncTransfer
             if (DevicePipe.CopyFile(Device, item.FullPath, targetDevice, targetPath, item.Size, item.DateModified, Progress, cancellationToken) is not { } error)
             {
                 item.AddUpdates(new AdbSyncProgressInfo(item.FullPath, null, 100, item.Size));
-                Interlocked.Increment(ref _completed);
+                OnSent(item);
 
                 return null;
             }
@@ -367,7 +470,7 @@ public sealed class SyncTransfer
 
             // Settles the claim to what synced, as an adb transfer does
             usbLane.Claim(reported - claimed);
-            Interlocked.Increment(ref _completed);
+            OnSent(item);
 
             return true;
         }
@@ -389,7 +492,7 @@ public sealed class SyncTransfer
             var (error, failedLane, failedAt) = TryTransferFile(item, lane, other);
             if (error is null)
             {
-                Interlocked.Increment(ref _completed);
+                OnSent(item);
                 return null;
             }
 

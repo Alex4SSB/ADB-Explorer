@@ -107,6 +107,10 @@ public static class DebugControl
                 "backup" => Backup(arg),
                 // The file operations, as type:status:name separated by |
                 "operations" => string.Join('|', Data.FileOpQ.Operations.Select(o => $"{o.OperationName}:{o.Status}:{o.FilePath?.FullName}")),
+                // What validating each operation showed, as validated:message separated by |
+                "validations" => string.Join('|', Data.FileOpQ.Operations.Select(DescribeValidation)),
+                // Compares the newest operation's files with their sources, as the Validate button
+                "validate" => ValidateNewest(),
                 // The status bar's thumbnail loading message, empty when nothing is loading
                 "thumbprogress" => ThumbnailProgress.Current.Text,
                 // Where keyboard focus is: dialog, rename, preview, search, path, list, or the focused element's type
@@ -682,6 +686,31 @@ public static class DebugControl
         settings.SearchText = query;
 
         return string.Join('|', settings.SortedSettings.Cast<AbstractSetting>().Select(s => s.Description));
+    }
+
+    private static string DescribeValidation(FileOperation operation)
+    {
+        var message = operation.StatusInfo switch
+        {
+            CompletedShellProgressViewModel completed => completed.Message,
+            FailedOpProgressViewModel failed => failed.Error,
+            _ => "",
+        };
+
+        return $"{operation.IsValidated}:{message}";
+    }
+
+    private static string ValidateNewest()
+    {
+        if (Data.FileOpQ.Operations.LastOrDefault() is not { } operation)
+            return "error: no operations";
+
+        if (!operation.ValidationAllowed)
+            return "disabled";
+
+        _ = operation.Validate();
+
+        return "ok";
     }
 
     private static string DescribePage()

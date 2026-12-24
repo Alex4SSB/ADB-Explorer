@@ -38,6 +38,15 @@ public class FileMoveOperation : AbstractShellFileOperation
     /// <summary>Other folders of this name go to the same target, maybe at the same time, and merge there.</summary>
     public bool IsShared { get; init; }
 
+    /// <summary>A link has nothing to compare, and a move on the device leaves nothing to compare with.</summary>
+    private bool IsFileCopy => OperationName is OperationType.Copy && !isLink;
+
+    protected override ValidationHashMode ValidationMode
+        => IsFileCopy ? TransferValidation.SharedMode((Device.ID, ArchiveFamily.None)) : ValidationHashMode.None;
+
+    protected override IReadOnlyList<TransferredFile> ListTransferred(CancellationToken cancellationToken)
+        => TransferValidation.PlacedFiles(Device.ID, [new(FilePath.FullPath, FilePath.IsDirectory, TargetPath.FullPath, SkippedInside)], cancellationToken);
+
     public override void Start()
     {
         BeginInProgress();
@@ -79,7 +88,18 @@ public class FileMoveOperation : AbstractShellFileOperation
 
         // Core's: merges a folder into an existing one, past the files the user chose to skip
         var place = DeviceFileCommands.PlaceScript(FilePath.FullPath, TargetPath.FullPath, OperationName is OperationType.Move, ReplacesTarget, SkippedInside, IsShared);
-        TrackShellResult(AdbService.ExecuteVoidShellCommand(Device.ID, CancelTokenSource!.Token, place));
+        var token = CancelTokenSource!.Token;
+        var copy = AdbService.ExecuteVoidShellCommand(Device.ID, token, place);
+        TrackShellResult(IsFileCopy && ValidatesWhenDone ? CopyAndValidate(copy, token) : copy);
+    }
+
+    private async Task<string> CopyAndValidate(Task<string> copy, CancellationToken cancellationToken)
+    {
+        var result = await copy.ConfigureAwait(false);
+        if (result == "")
+            ValidateWhenDone(cancellationToken);
+
+        return result;
     }
 
     private void TrackShellResult(Task<string> operationTask)

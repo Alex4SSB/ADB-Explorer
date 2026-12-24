@@ -83,12 +83,36 @@ public class FileSyncOperation : AbstractSyncFileOperation
         }
     }
 
+    /// <summary>Files the shell reads itself are left to it, as only it knows where they went.</summary>
+    public override bool ValidatesWhenDone
+    {
+        get => base.ValidatesWhenDone && !IsShellStream;
+        set => base.ValidatesWhenDone = value;
+    }
+
+    /// <summary>Whether a pushed item can be deleted here: when transfers are validated, only once every file in it matched.</summary>
+    public bool MayRemovePushed(SyncFile item)
+    {
+        if (!ValidatesWhenDone)
+            return true;
+
+        return MayRemoveSource
+            && FolderTrees.IsAllTransferred(item.FullPath, Validation!.Files.Select(file => file.File.Source.Path));
+    }
+
     public ShellItem? OriginalShellItem { get; set; }
 
     public DateTime TransferStart { get; private set; }
     public DateTime TransferEnd { get; private set; }
 
     private bool _isCanceled = false;
+    private volatile bool _isValidating;
+
+    protected override bool RemovesSource => DropEffects.HasFlag(DragDropEffects.Move);
+
+    protected override string TargetPathOf(string sourcePath) => FilePath.IsDirectory
+        ? FileHelper.ConcatPaths(TargetPath, FileHelper.ExtractRelativePath(sourcePath, FilePath.FullPath))
+        : TargetPath.FullPath;
 
     public FileSyncOperation(OperationType operationName, FileDescriptor sourcePath, SyncFile targetPath, LogicalDeviceViewModel device, FailedOpProgressViewModel status)
         : base(new SyncFile(new FileClass(sourcePath)), device, App.AppDispatcher)
@@ -180,8 +204,17 @@ public class FileSyncOperation : AbstractSyncFileOperation
             _useSyncV2 = Device.SupportsSyncV2;
 
             var direction = OperationName is OperationType.Push ? SyncDirection.Push : SyncDirection.Pull;
+            var before = TransferredBefore();
             var transfer = new SyncTransfer(direction, Device, FilePath, TargetPath.FullPath)
             {
+                Validates = ValidatesWhenDone,
+                OriginOf = OriginOf,
+                AlsoValidated = () => before,
+                OnValidating = value =>
+                {
+                    _isValidating = value;
+                    SetValidating(value);
+                },
                 MaxThreads = MaxThreads.Value,
                 AutoRetries = _autoRetries,
                 UseSyncV2 = _useSyncV2,
@@ -205,7 +238,13 @@ public class FileSyncOperation : AbstractSyncFileOperation
                 },
             };
 
-            await transfer.RunAsync(_cancelTokenSource.Token);
+            var result = await transfer.RunAsync(_cancelTokenSource.Token);
+            Transferred = [.. before, .. transfer.Transferred];
+            Validation = result.Validation;
+
+            // Canceled as its files were compared, it hasn't completed
+            if (ValidatesWhenDone && result.Canceled)
+                throw new OperationCanceledException();
         });
 
         task.ContinueWith((t) =>
@@ -217,7 +256,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
         {
             var files = Files.Where(f => !f.IsDirectory);
             int filesCount = files.Count();
-            var completed = files.Count(IsSyncFileCompleted);
+            var completed = files.Count(IsTransferred);
             if (filesCount == 0 && Files.First().IsDirectory)
             {
                 filesCount = 1;
@@ -244,10 +283,11 @@ public class FileSyncOperation : AbstractSyncFileOperation
 
                 var (completedTotal, bytesTotal) = RecordRunResult(completed, Interlocked.Read(ref _totalBytes));
                 AdbSyncStatsInfo adbInfo = new(FilePath.FullPath, bytesTotal, totalSeconds, completedTotal, filesCount - completed);
-                StatusInfo = new CompletedSyncProgressViewModel(adbInfo);
+                StatusInfo = CompletedStatus(new CompletedSyncProgressViewModel(adbInfo), completed == filesCount);
             }
 
             ReleaseTransferResources();
+            ListFailedValidation();
 
         }, TaskContinuationOptions.OnlyOnRanToCompletion);
 
@@ -339,20 +379,6 @@ public class FileSyncOperation : AbstractSyncFileOperation
         return Math.Max(deltaBytes, 0);
     }
 
-    /// <summary>
-    /// Empty files never reach 100% via byte ratio (denominator is 0); treat size 0 without error as complete.
-    /// </summary>
-    private static bool IsSyncFileCompleted(SyncFile file)
-    {
-        if (file.LastUpdate is SyncErrorInfo)
-            return false;
-
-        if (file.CurrentPercentage >= 100)
-            return true;
-
-        return file.Size is 0;
-    }
-
     private long CorrectReceivedBytes(string path, ulong rawReceived)
     {
         var lastRaw = _lastRawReceivedBytes.GetOrAdd(path, 0);
@@ -387,7 +413,7 @@ public class FileSyncOperation : AbstractSyncFileOperation
 
     private void ProgressUpdates_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (Status is not OperationStatus.InProgress)
+        if (Status is not OperationStatus.InProgress || _isValidating)
             return;
 
         if (ProgressUpdates.LastOrDefault() is AdbSyncProgressInfo currProgress and not null)
@@ -744,26 +770,23 @@ public class FileSyncOperation : AbstractSyncFileOperation
     {
         KeepFailedFiles();
 
-        if (StatusInfo is CompletedSyncProgressViewModel completed && completed.FilesSkipped > 0)
+        List<(SyncFile File, FileOpProgressInfo Update)> faultyFiles = [];
+        if (Status is OperationStatus.Completed)
         {
-            var faultyFiles = Files.Where(f => !f.IsDirectory && f.LastUpdate is SyncErrorInfo)
+            faultyFiles = [.. Files.Where(f => !f.IsDirectory && f.LastUpdate is SyncErrorInfo)
                                    .Take(20)
-                                   .Select(f => (File: f, Update: f.LastUpdate))
-                                   .ToList();
-
-            FilePath.ClearAll();
-
-            foreach (var (file, update) in faultyFiles)
-            {
-                file.ProgressUpdates.Add(update);
-            }
-
-            FilePath.Children.AddRange(faultyFiles.Select(f => f.File));
+                                   .Select(f => (f, f.LastUpdate!))];
         }
-        else
+
+        FilePath.ClearAll();
+
+        foreach (var (file, update) in faultyFiles)
         {
-            FilePath.ClearAll();
+            file.ProgressUpdates.Add(update);
         }
+
+        if (FilePath.IsDirectory)
+            FilePath.Children.AddRange(faultyFiles.Select(f => f.File));
 
         ProgressUpdates?.Clear();
 

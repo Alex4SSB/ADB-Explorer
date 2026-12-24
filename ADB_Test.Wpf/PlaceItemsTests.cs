@@ -6,12 +6,14 @@ using AdvancedSharpAdbClient;
 using AdvancedSharpAdbClient.Models;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Linq;
+using System.Net.Sockets;
 using System.Threading;
 
 namespace ADB_Test;
 
 /// <summary>Copies and moves on a device onto names already taken: folders merge, and skipped files stay on both sides.</summary>
 [TestClass]
+[TestCategory("Device")]
 [DoNotParallelize]
 public class PlaceItemsTests
 {
@@ -24,7 +26,15 @@ public class PlaceItemsTests
     {
         Data.Settings = new AppSettings { KillAdbOnExit = false };
         AdbService.VerifyAdbVersion(AdbExplorerConst.ADB_PROCESS);
-        _serial = new AdbClient().GetDevices().FirstOrDefault(d => d.State is DeviceState.Online && !d.Serial.Contains("._adb-tls-"))?.Serial ?? "";
+
+        try
+        {
+            _serial = new AdbClient().GetDevices().FirstOrDefault(d => d.State is DeviceState.Online && !d.Serial.Contains("._adb-tls-"))?.Serial ?? "";
+        }
+        catch (SocketException)
+        {
+            // No adb server, so no device: Setup skips the tests
+        }
     }
 
     [TestInitialize]

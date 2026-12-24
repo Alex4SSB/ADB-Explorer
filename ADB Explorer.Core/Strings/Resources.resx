@@ -1201,6 +1201,20 @@ Cancel All Running</value>
     <value>Auto retry failed items</value>
     <comment>The setting used to set how many times a file that failed to transfer is retried automatically (0 = never)</comment>
   </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS" xml:space="preserve">
+    <value>Validate completed transfers</value>
+    <comment>The setting used to compare files with their sources after they're copied, pushed or pulled</comment>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_INFO" xml:space="preserve">
+    <value>Compares the checksums of copied, pushed and pulled files with those of their sources. Files that differ are transferred again, as many times as failed items are retried.
+
+A move deletes its source only once all files matched. If they can't be compared, the source is kept.</value>
+    <comment>More info about the setting used to compare files with their sources after they're copied, pushed or pulled</comment>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_SHELL" xml:space="preserve">
+    <value>Files pasted into or dropped on other programs aren't compared, as Windows copies them.</value>
+    <comment>Added to S_SETTINGS_VALIDATE_TRANSFERS_INFO as a paragraph of its own, in the Windows app only</comment>
+  </data>
   <data name="S_SETTINGS_UNIT_TIMES" xml:space="preserve">
     <value>times</value>
     <comment>The unit displayed after the number (0 to 10) of the auto retry setting, e.g. "3 times"</comment>
@@ -1263,6 +1277,14 @@ Cancel All Running</value>
   <data name="S_VALIDATE_MISSING" xml:space="preserve">
     <value>Missing from target location</value>
     <comment>The error displayed when during validation of a file operation the file was not found in the target location</comment>
+  </data>
+  <data name="S_VALIDATE_UNREADABLE" xml:space="preserve">
+    <value>Couldn't be read</value>
+    <comment>The error displayed when during validation of a file operation the file in the target location couldn't be read</comment>
+  </data>
+  <data name="S_VALIDATE_NO_SOURCE" xml:space="preserve">
+    <value>The source is missing or couldn't be read</value>
+    <comment>The error displayed when during validation of a file operation the source file had nothing to compare with</comment>
   </data>
   <data name="S_LOCATION_PERM_DEL" xml:space="preserve">
     <value>Permanent Deletion</value>
@@ -1447,6 +1469,14 @@ Cancel All Running</value>
   <data name="S_FILEOP_VALIDATED" xml:space="preserve">
     <value>Validated</value>
     <comment>A file operation status - validated</comment>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
+    <value>Not validated</value>
+    <comment>A file operation status - the files couldn't be compared with their sources</comment>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
+    <value>Not validated, the source was kept</value>
+    <comment>A file operation status - the files of a move couldn't be compared with their sources, so these weren't deleted</comment>
   </data>
   <data name="S_FILEOP_COMPLETED" xml:space="preserve">
     <value>Completed</value>

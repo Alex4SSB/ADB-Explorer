@@ -30,6 +30,8 @@ public class FileOperationQueueTests
 
         public override void ClearChildren() { }
 
+        protected override void ShowValidation(ValidationResult result) { }
+
         public override void AddUpdates(IEnumerable<FileOpProgressInfo> newUpdates) { }
 
         public override void AddUpdates(params FileOpProgressInfo[] newUpdates) { }

@@ -93,6 +93,8 @@ public class SettingsCatalog
         new BoolSetting(() => Settings.AutoOpen, R.S_SETTINGS_AUTO_OPEN, icon: Icon(AppIcon.FolderOpen)),
     ];
 
+    protected virtual string ValidateTransfersInfo => R.S_SETTINGS_VALIDATE_TRANSFERS_INFO;
+
     protected virtual List<AbstractSetting>? FileOperationsGroup() =>
     [
         new BoolSetting(() => Settings.StopPollingOnSync, R.S_SETTINGS_STOP_ON_SYNC, icon: Icon(AppIcon.DisableUpdates)),
@@ -100,6 +102,10 @@ public class SettingsCatalog
             AppSettingsBase.MaxSimultaneousOpsMin, AppSettingsBase.MaxSimultaneousOpsMax, icon: Icon(AppIcon.MultiSelect)),
         new NumericSetting(() => Settings.AutoRetryFailedItems, R.S_SETTINGS_AUTO_RETRY,
             0, AppSettingsBase.AutoRetryFailedItemsMax, R.S_SETTINGS_UNIT_TIMES, icon: Icon(AppIcon.Refresh)),
+        new BoolSetting(() => Settings.ValidateTransfers, R.S_SETTINGS_VALIDATE_TRANSFERS, icon: Icon(AppIcon.Checkmark))
+        {
+            Info = ValidateTransfersInfo,
+        },
         new BoolSetting(() => Settings.RescanOnPush, R.S_SETTINGS_MEDIA_RESCAN, icon: Icon(AppIcon.ImageSearch)),
         new BoolSetting(() => Settings.KeepDateModified, R.S_SETTINGS_KEEP_MODIFIED_DATE, icon: Icon(AppIcon.CalendarClock)),
         new BoolSetting(() => Settings.SubstituteIllegalNames, R.S_SETTINGS_SUBSTITUTE_NAMES, icon: Icon(AppIcon.Rename))

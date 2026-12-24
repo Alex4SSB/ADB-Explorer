@@ -155,10 +155,10 @@ public partial class OperationsView : UserControl
 
     #endregion
 
-    // Only a failed operation has an error to copy
+    // Only a failed operation, or one whose files differ, has an error to copy
     private void OnRowMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (sender is ContextMenu { DataContext: TransferOperation { HasFailed: true } })
+        if (sender is ContextMenu { DataContext: TransferOperation { Error: not null } })
             return;
 
         e.Cancel = true;

@@ -92,6 +92,7 @@ public sealed partial class ExplorerPaneViewModel
                 if (stagingRoot is not null)
                     ArchiveStaging.CleanupStaging(device.ID, stagingRoot);
             },
+            OriginOf = file => OriginOf(device, items, stagingRoot, file),
             Displaced = [.. items.SelectMany(i => merge.Answers.DisplacedBy(i.FullPath, folder))],
             FilesSkipped = merge.Answers.SkippedCount,
         });
@@ -114,6 +115,20 @@ public sealed partial class ExplorerPaneViewModel
 
             return (item.FullPath, SyncTransfer.DeviceTree(device.ID, staged, token));
         });
+
+    /// <summary>Where a file in <see cref="DeviceTrees"/> is really from: its archive, for one in the staging folder.</summary>
+    private static FileSpot OriginOf(LogicalDeviceViewModel device, IReadOnlyList<FileClassBase> items, string? stagingRoot, SyncFile file)
+    {
+        if (stagingRoot is null || !file.FullPath.StartsWith($"{stagingRoot}/", StringComparison.Ordinal))
+            return file.FullPath;
+
+        // {index}/{name}, and the path inside a folder
+        var parts = file.FullPath[(stagingRoot.Length + 1)..].Split('/', 3);
+        ArchivePath.TryParse(items[int.Parse(parts[0])].FullPath, out var archive, out var member, device.ID);
+        FileSpot origin = new(member, archive);
+
+        return parts.Length < 3 ? origin : origin.Below(parts[2]);
+    }
 
     /// <summary>An archive member extracted into <paramref name="stagingFolder"/> under its own name; other items as they are.</summary>
     private static FileClassBase StageMember(LogicalDeviceViewModel device, FileClassBase item, string stagingFolder, CancellationToken token)
@@ -187,6 +202,7 @@ public sealed partial class ExplorerPaneViewModel
             })
             {
                 TransferTarget = incoming,
+                ArchiveTarget = new(inside, archive),
                 AfterTransfer = token => AddToTar(device, archive, inside, incoming, sent, ReplacedNames(merge.Answers, paths.Select(path => (path, Path.GetFileName(path)))), token),
                 Cleanup = () => ArchiveStaging.CleanupStaging(device.ID, stagingRoot),
             };
@@ -281,6 +297,10 @@ public sealed partial class ExplorerPaneViewModel
         List<string> sent = [];
         HashSet<string> transferred = [];
         TaskCompletionSource<bool> finished = new();
+        FileSpot? archiveTarget = intoArchive ? new(inside, archive) : null;
+        Action? removeSource = null;
+        if (isCut)
+            removeSource = () => RemoveTransferred(source, [.. files.Where(f => merge.Answers.SkippedInside(f.FullPath, f.FullName).Length == 0)], transferred);
 
         TransferOperation operation = new(type, source, Title(action, files.Count, files[0].FullName), parent, folder, token =>
         {
@@ -298,14 +318,14 @@ public sealed partial class ExplorerPaneViewModel
             TransferTarget = intoArchive ? incoming : null,
             FilesSkipped = merge.Answers.SkippedCount,
             Displaced = intoArchive ? [] : [.. files.SelectMany(f => merge.Answers.DisplacedBy(f.FullPath, folder))],
+            ArchiveTarget = archiveTarget,
+            OriginOf = file => OriginOf(source, files, sourceStaging, file),
             AfterTransfer = token =>
             {
                 if (intoArchive)
                     AddToTar(target, archive, inside, incoming, sent, ReplacedNames(merge.Answers, files.Select(f => (f.FullPath, f.FullName))), token);
-
-                if (isCut)
-                    RemoveTransferred(source, [.. files.Where(f => merge.Answers.SkippedInside(f.FullPath, f.FullName).Length == 0)], transferred);
             },
+            RemoveSource = removeSource,
             Cleanup = () =>
             {
                 if (sourceStaging is not null)

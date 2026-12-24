@@ -391,36 +391,34 @@ public class ArchiveCapabilityTests
         """;
 
     [TestMethod]
-    public void SupportsHashValidation_PrefersCrc32ThenMd5()
+    public void SharedMode_PrefersCrc32ThenMd5()
     {
+        static ValidationHashMode Extracting(ArchiveFamily family) => TransferValidation.SharedMode((DeviceId, family), (DeviceId, ArchiveFamily.None));
+        static ValidationHashMode Pulling(ArchiveFamily family) => TransferValidation.SharedMode((DeviceId, family), (null, ArchiveFamily.None));
+
         // Tar needs a hash pipeline (--to-command or -O) plus a hash tool.
         ShellCommands.DeviceCommands[DeviceId] = MakeCommands(tarExists: true, tarToCommandSupported: true);
-        Assert.IsFalse(ArchiveHelper.SupportsHashValidation("backup.tar.gz", DeviceId));
+        Assert.AreEqual(ValidationHashMode.None, Extracting(ArchiveFamily.Tar));
 
         ShellCommands.DeviceCommands[DeviceId] = MakeCommands(
             tarExists: true, tarToCommandSupported: true, md5SumExists: true);
-        Assert.IsTrue(ArchiveHelper.SupportsHashValidation("backup.tar.gz", DeviceId));
-        Assert.IsFalse(ArchiveHelper.UsesCrc32Validation("backup.tar", DeviceId));
+        Assert.AreEqual(ValidationHashMode.Md5, Extracting(ArchiveFamily.Tar));
 
         ShellCommands.DeviceCommands[DeviceId] = MakeCommands(
             tarExists: true, tarToStdoutSupported: true, md5SumExists: true);
-        Assert.IsTrue(ArchiveHelper.SupportsHashValidation("backup.tar.gz", DeviceId));
+        Assert.AreEqual(ValidationHashMode.Md5, Extracting(ArchiveFamily.Tar));
 
         ShellCommands.DeviceCommands[DeviceId] = MakeCommands(
             tarExists: true, tarToCommandSupported: true, crc32Exists: true, md5SumExists: true);
-        Assert.IsTrue(ArchiveHelper.SupportsHashValidation("backup.tar.gz", DeviceId));
-        Assert.IsTrue(ArchiveHelper.UsesCrc32Validation("backup.tar", DeviceId));
+        Assert.AreEqual(ValidationHashMode.Crc32, Extracting(ArchiveFamily.Tar));
 
         // Zip TOC is CRC-32: Android dest needs shell cksum; Windows pull can CRC locally.
         ShellCommands.DeviceCommands[DeviceId] = MakeCommands(unzipExists: true, md5SumExists: true);
-        Assert.IsFalse(ArchiveHelper.SupportsHashValidation("archive.zip", DeviceId, androidDestination: true));
-        Assert.IsTrue(ArchiveHelper.SupportsHashValidation("archive.zip", DeviceId, androidDestination: false));
-        Assert.IsTrue(ArchiveHelper.UsesCrc32Validation("archive.zip", DeviceId, androidDestination: false));
+        Assert.AreEqual(ValidationHashMode.None, Extracting(ArchiveFamily.Zip));
+        Assert.AreEqual(ValidationHashMode.Crc32, Pulling(ArchiveFamily.Zip));
 
         ShellCommands.DeviceCommands[DeviceId] = MakeCommands(unzipExists: true, crc32Exists: true);
-        Assert.IsTrue(ArchiveHelper.SupportsHashValidation("archive.zip", DeviceId));
-        Assert.IsTrue(ArchiveHelper.SupportsHashValidation("app.apk", DeviceId));
-        Assert.IsTrue(ArchiveHelper.UsesCrc32Validation("archive.zip", DeviceId));
+        Assert.AreEqual(ValidationHashMode.Crc32, Extracting(ArchiveFamily.Zip));
     }
 
     [TestMethod]
@@ -819,23 +817,22 @@ public class ArchivePathTests
     }
 
     [TestMethod]
-    public void GetZipCrc32FromEntries_RelativizesToSelection()
+    public void HashesFromListing_TakesAZipsCrc32()
     {
         var entries = new List<ArchiveEntry>
         {
             new("docs/readme.txt", false, 10, null, Crc: "48d7f063"),
             new("docs/images/pic.png", false, 20, null, Crc: "aabbccdd"),
-            new("other.txt", false, 5, null, Crc: "11223344"),
+            new("docs/link", false, 0, null, IsLink: true),
+            new("docs/plain.txt", false, 5, null),
         };
 
-        var file = Security.GetZipCrc32FromEntries(entries, "docs/readme.txt", isDirectory: false);
-        Assert.AreEqual(1, file.Count);
-        Assert.AreEqual("48D7F063", file["readme.txt"]);
+        var hashes = FileHashes.FromListing(entries, ["docs/readme.txt", "docs/images/pic.png", "docs/link", "docs/plain.txt", "docs/gone.txt"]);
 
-        var folder = Security.GetZipCrc32FromEntries(entries, "docs", isDirectory: true);
-        Assert.AreEqual(2, folder.Count);
-        Assert.AreEqual("48D7F063", folder["readme.txt"]);
-        Assert.AreEqual("AABBCCDD", folder["images/pic.png"]);
-        Assert.IsFalse(folder.ContainsKey("other.txt"));
+        Assert.AreEqual(FileHash.Of("48D7F063"), hashes["docs/readme.txt"]);
+        Assert.AreEqual(FileHash.Of("AABBCCDD"), hashes["docs/images/pic.png"]);
+        Assert.AreEqual(FileHash.Link, hashes["docs/link"]);
+        Assert.AreEqual(FileHash.Unreadable, hashes["docs/plain.txt"], "A tar's listing has no hash");
+        Assert.AreEqual(FileHash.Missing, hashes["docs/gone.txt"]);
     }
 }

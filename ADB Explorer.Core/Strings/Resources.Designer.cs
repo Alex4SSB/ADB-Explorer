@@ -1978,6 +1978,24 @@ namespace ADB_Explorer.Strings {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Not validated.
+        /// </summary>
+        public static string S_FILEOP_NOT_VALIDATED {
+            get {
+                return ResourceManager.GetString("S_FILEOP_NOT_VALIDATED", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Not validated, the source was kept.
+        /// </summary>
+        public static string S_FILEOP_NOT_VALIDATED_KEPT {
+            get {
+                return ResourceManager.GetString("S_FILEOP_NOT_VALIDATED_KEPT", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Previous Operation.
         /// </summary>
         public static string S_FILEOP_PREV {
@@ -4499,6 +4517,35 @@ namespace ADB_Explorer.Strings {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Validate completed transfers.
+        /// </summary>
+        public static string S_SETTINGS_VALIDATE_TRANSFERS {
+            get {
+                return ResourceManager.GetString("S_SETTINGS_VALIDATE_TRANSFERS", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Compares the checksums of copied, pushed and pulled files with those of their sources. Files that differ are transferred again, as many times as failed items are retried.
+        ///
+        ///A move deletes its source only once all files matched. If they can&apos;t be compared, the source is kept..
+        /// </summary>
+        public static string S_SETTINGS_VALIDATE_TRANSFERS_INFO {
+            get {
+                return ResourceManager.GetString("S_SETTINGS_VALIDATE_TRANSFERS_INFO", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Files pasted into or dropped on other programs aren&apos;t compared, as Windows copies them..
+        /// </summary>
+        public static string S_SETTINGS_VALIDATE_TRANSFERS_SHELL {
+            get {
+                return ResourceManager.GetString("S_SETTINGS_VALIDATE_TRANSFERS_SHELL", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Include Video Thumbnails.
         /// </summary>
         public static string S_SETTINGS_VIDEO_THUMBNAILS {
@@ -4965,6 +5012,24 @@ namespace ADB_Explorer.Strings {
         public static string S_VALIDATE_MISSING {
             get {
                 return ResourceManager.GetString("S_VALIDATE_MISSING", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The source is missing or couldn&apos;t be read.
+        /// </summary>
+        public static string S_VALIDATE_NO_SOURCE {
+            get {
+                return ResourceManager.GetString("S_VALIDATE_NO_SOURCE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Couldn&apos;t be read.
+        /// </summary>
+        public static string S_VALIDATE_UNREADABLE {
+            get {
+                return ResourceManager.GetString("S_VALIDATE_UNREADABLE", resourceCulture);
             }
         }
         

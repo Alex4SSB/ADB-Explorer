@@ -94,7 +94,26 @@ public static class FolderTrees
         return present.All(path => transferred.Contains(path.Replace("//", "/")));
     }
 
-    /// <summary>The paths of a tree's files, as <see cref="IsAllTransferred"/> takes them.</summary>
+    /// <summary>Whether every file now at a path on this computer, or under it, is among the <paramref name="transferred"/> ones.</summary>
+    public static bool IsAllTransferred(string localPath, IEnumerable<string> transferred)
+    {
+        var paths = transferred.ToHashSet(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        if (!Directory.Exists(localPath))
+            return paths.Contains(localPath);
+
+        try
+        {
+            EnumerationOptions all = new() { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = false };
+
+            return Directory.EnumerateFiles(localPath, "*", all).All(paths.Contains);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The paths of a tree's files, as <see cref="IsAllTransferred(string, FilePath, IReadOnlySet{string})"/> takes them.</summary>
     public static IEnumerable<string> FilePaths(SyncFile tree)
         => tree.AllChildren().Where(file => !file.IsDirectory).Select(file => file.FullPath.Replace("//", "/"));
 

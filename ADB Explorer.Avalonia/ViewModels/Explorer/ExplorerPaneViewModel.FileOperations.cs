@@ -925,10 +925,11 @@ public sealed partial class ExplorerPaneViewModel
                 return true;
         }
 
-        void Place(CancellationToken token)
+        void Place(TransferOperation operation, CancellationToken token)
         {
             List<string> errors = [];
             HashSet<string> failed = [];
+            List<PlacedItem> copied = [];
             void Fail(FileItem item, string error)
             {
                 errors.Add(error);
@@ -967,10 +968,22 @@ public sealed partial class ExplorerPaneViewModel
                     done = DeviceFileCommands.Place(device.ID, item.FullPath, target, isCut, out error, replace, skipped);
 
                 if (!done)
+                {
                     Fail(item, $"{item.Name}: {error.Trim()}");
+                    continue;
+                }
+
+                // A link has nothing to compare, and what was moved has no source left
+                FileSpot origin = item.FullPath;
+                if (ArchivePath.TryParse(item.FullPath, out var archive, out var member, device.ID) && member.Length > 0)
+                    origin = new(member, archive);
+                else if (asLink || isCut)
+                    continue;
+
+                copied.Add(new(origin, item.IsFolderLike, target, skipped));
             }
 
-            if (isCut)
+            if (operation.ValidatePlaced(copied, isCut, token) && isCut)
                 DeleteExtracted(device, [.. items.Where(i => !failed.Contains(i.FullPath) && answers.SkippedInside(i.FullPath, i.Name).Length == 0)], errors);
 
             if (errors.Count > 0)

@@ -115,10 +115,37 @@ public class FileArchiveModifyOperation : AbstractShellFileOperation
         };
     }
 
+    protected override ValidationHashMode ValidationMode
+        => TransferValidation.SharedMode((SourceDeviceId, ArchiveFamily.None), (Device.ID, ArchiveFormats.GetFamily(TarArchivePath)));
+
+    protected override IReadOnlyList<TransferredFile>? ListTransferred(CancellationToken cancellationToken)
+    {
+        FileSpot folder = new(InternalDestDir, TarArchivePath);
+        List<TransferredFile> files = [.. TransferValidation.PlacedFiles(Device.ID, DeviceSources.Select(item =>
+            new PlacedItem(item.FullPath, item.IsDirectory, folder.Below(item.FullName), Answers?.SkippedInside(item.FullPath, item.FullName) ?? [])), cancellationToken)];
+
+        foreach (var item in WindowsSources)
+        {
+            // As SilentPush sends it
+            var source = SyncFile.FromShell(item, includeContent: true);
+            if (Answers?.Filter(source.FullPath, source, '/') is false)
+                continue;
+
+            // Virtual files have no path to read them from again
+            if (source.IsVirtual)
+                return null;
+
+            files.AddRange(TransferValidation.PushedFiles(source, folder.Below(item.Name)));
+        }
+
+        return files;
+    }
+
     public override void Start()
     {
         BeginInProgress();
 
+        var token = CancelTokenSource!.Token;
         var operationTask = Task.Run(() =>
         {
             var session = ArchiveOpProgressSession.FromToc(
@@ -138,12 +165,13 @@ public class FileArchiveModifyOperation : AbstractShellFileOperation
                 session.BeginPhase);
 
             session.Finish();
+            ValidateWhenDone(token);
 
             // A folder with skipped files stays, as they aren't in the archive
             var moved = DeviceSources.Where(f => Answers?.SkippedInside(f.FullPath, f.FullName) is not { Length: > 0 }).ToList();
-            if (IsMove && moved.Count > 0)
+            if (IsMove && moved.Count > 0 && MayRemoveSource)
                 ShellFileOperation.SilentDelete(Device, moved);
-        }, CancelTokenSource!.Token);
+        }, token);
 
         TrackTask(operationTask, "Archive modify failed");
     }

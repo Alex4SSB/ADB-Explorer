@@ -51,6 +51,51 @@ public abstract class AbstractSyncFileOperation : FileOperation
         }
     }
 
+    /// <summary>The files the target has once the op is done, by full path at the source; a move leaves a folder holding any other.</summary>
+    public IReadOnlySet<string> SourceFiles { get; set; } = new HashSet<string>();
+
+    /// <summary>Where a file is from: its archive, when it was extracted to be transferred.</summary>
+    protected FileSpot OriginOf(SyncFile file)
+    {
+        if (!IsArchivePull)
+            return file.FullPath;
+
+        FileSpot root = new(ArchiveInternalPath ?? "", ArchiveSourcePath);
+        var relative = file.FullPath[FilePath.FullPath.Length..].TrimStart('/');
+
+        return relative.Length == 0 ? root : root.Below(relative);
+    }
+
+    /// <summary>Where a file at the source lands on the target.</summary>
+    protected abstract string TargetPathOf(string sourcePath);
+
+    /// <summary>The op's files that this run doesn't send: those sent before a retry, and those a move found on the target already.</summary>
+    protected IReadOnlyList<TransferredFile> TransferredBefore()
+    {
+        var known = Files.Select(file => file.FullPath).ToHashSet();
+        List<TransferredFile> before = [.. (Transferred ?? []).Where(file => !known.Contains(file.ShownPath!))];
+        if (!RemovesSource)
+            return before;
+
+        known.UnionWith(before.Select(file => file.ShownPath!));
+        var items = BatchItems.Select(item => item.FullPath).ToHashSet();
+        bool IsOurs(string path)
+        {
+            var top = FileHelper.DirectChildPath(FilePath.FullPath, path);
+
+            return top is not null && (!IsBatch || items.Contains(top));
+        }
+
+        before.AddRange(SourceFiles.Where(path => !known.Contains(path) && IsOurs(path))
+                                   .Select(path => new TransferredFile(path, TargetPathOf(path), path)));
+
+        return before;
+    }
+
+    /// <summary>Whether a file made it to the target, even if it turned out to differ there.</summary>
+    protected static bool IsTransferred(SyncFile file)
+        => file.LastUpdate is HashFailInfo || (file.LastUpdate is not SyncErrorInfo && (file.CurrentPercentage >= 100 || file.Size is 0));
+
     protected AbstractSyncFileOperation(SyncFile sourcePath, LogicalDeviceViewModel device, Dispatcher dispatcher)
         : base(sourcePath, device, dispatcher)
     {
@@ -98,7 +143,7 @@ public abstract class AbstractSyncFileOperation : FileOperation
     }
 
     protected void KeepFailedFiles()
-        => FailedFiles = [.. Files.Where(f => !f.IsDirectory && f.LastUpdate is SyncErrorInfo)];
+        => FailedFiles = [.. Files.Where(f => !f.IsDirectory && f.LastUpdate is SyncErrorInfo or HashFailInfo)];
 
     /// <summary>Queues the op again, for just the files that failed in its last run.</summary>
     public void Retry()
@@ -112,6 +157,7 @@ public abstract class AbstractSyncFileOperation : FileOperation
         _bytesBefore = Math.Max(0, _lastBytes - failed.Sum(f => f.Size ?? 0));
 
         FilePath.ClearAll();
+        AndroidPath.ClearAll();
         failed.ForEach(f => f.ProgressUpdates.Clear());
 
         // A single file op retries its own FilePath. A tree gets the failed files, and their folders in case they're gone.
@@ -126,6 +172,7 @@ public abstract class AbstractSyncFileOperation : FileOperation
         }
 
         IsValidated = false;
+        Validation = null;
         IsPastOp = false;
         Status = OperationStatus.Waiting;
         Data.FileOpQ.Start();

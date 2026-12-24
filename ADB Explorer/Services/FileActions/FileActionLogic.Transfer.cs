@@ -52,21 +52,30 @@ internal static partial class FileActionLogic
         if (device is null)
             return null;
 
-        var source = GetPushSource(item, targetPath, device.ID, null, targetName);
+        HashSet<string> sourceFiles = new(StringComparer.OrdinalIgnoreCase);
+        var source = GetPushSource(item, targetPath, device.ID, null, sourceFiles, targetName);
         if (source is null)
             return null;
 
         var pushDevice = device;
-        return QueuePush(() => FileSyncOperation.PushFile(source, DestinationOf(source, targetPath, targetName: targetName), pushDevice, App.AppDispatcher), dropEffects);
+        return QueuePush(() =>
+        {
+            var op = FileSyncOperation.PushFile(source, DestinationOf(source, targetPath, targetName: targetName), pushDevice, App.AppDispatcher);
+            op.SourceFiles = sourceFiles;
+
+            return op;
+        }, dropEffects);
     }
 
     /// <summary><paramref name="item"/>'s tree, less what needn't be pushed; null when nothing is left.</summary>
+    /// <param name="sourceFiles">Gets the files the target will have: all in the tree but what's skipped.</param>
     /// <param name="targetName">Its name on the device, when that isn't its name here.</param>
     private static SyncFile? GetPushSource(
         ShellItem item,
         string targetPath,
         string deviceId,
         MergeConflicts.MergeAnswers? answers,
+        HashSet<string> sourceFiles,
         string? targetName = null)
     {
         SyncFile source;
@@ -81,6 +90,8 @@ internal static partial class FileActionLogic
 
         if (string.IsNullOrEmpty(source.FullName))
             return null;
+
+        sourceFiles.UnionWith(KeptFiles(source, answers, source.FullPath, source.FullName, '\\'));
 
         if (!FilterPushTree(source, FileHelper.ConcatPaths(targetPath, targetName ?? source.FullName), deviceId, answers, source.FullPath))
             return null;
@@ -101,13 +112,19 @@ internal static partial class FileActionLogic
     /// <summary><see cref="FilterPushTree"/>, adding to <paramref name="sourceFiles"/> what the target will have: all but what's skipped.</summary>
     private static bool FilterTransferTree(SyncFile source, string androidDest, LogicalDeviceViewModel targetDevice, MergeConflicts.MergeAnswers? answers, FileClass item, HashSet<string> sourceFiles)
     {
-        var skipped = (answers?.SkippedInside(item.FullPath, item.FullName) ?? [])
-            .Select(path => FileHelper.ConcatPaths(source.FullPath, path))
-            .ToHashSet(StringComparer.Ordinal);
-
-        sourceFiles.UnionWith(FolderTrees.FilePaths(source).Where(path => !skipped.Contains(path)));
+        sourceFiles.UnionWith(KeptFiles(source, answers, item.FullPath, item.FullName, '/'));
 
         return FilterPushTree(source, androidDest, targetDevice.ID, answers, item.FullPath);
+    }
+
+    /// <summary>The files in <paramref name="source"/>'s tree but those the user chose to skip.</summary>
+    private static IEnumerable<string> KeptFiles(SyncFile source, MergeConflicts.MergeAnswers? answers, string itemPath, string itemName, char separator)
+    {
+        var skipped = (answers?.SkippedInside(itemPath, itemName) ?? [])
+            .Select(path => FileHelper.ConcatPaths(source.FullPath, path, separator))
+            .ToHashSet(StringComparer.Ordinal);
+
+        return FolderTrees.FilePaths(source).Where(path => !skipped.Contains(path));
     }
 
     /// <summary>
@@ -285,7 +302,7 @@ internal static partial class FileActionLogic
             var stagedType = op.FilePath.IsDirectory ? FileType.Folder : FileType.File;
             FileClass staged = new(op.FilePath.FullName, op.TargetPath.FullPath, stagedType, size: op.FilePath.Size, modifiedTime: op.FilePath.DateModified);
             var archiveOp = ShellFileOperation.PasteItemsToTar(op.TargetDevice!, [staged], archiveTarget, App.AppDispatcher);
-            archiveOp?.WhenFinished(archiveStatus => OnArchiveTransferFinished(op, archiveStatus));
+            archiveOp?.WhenFinished(archiveStatus => OnArchiveTransferFinished(op, archiveOp, archiveStatus));
 
             return;
         }
@@ -308,13 +325,15 @@ internal static partial class FileActionLogic
         RemoveTransferSourceFromListings(op);
     }
 
-    private static void OnArchiveTransferFinished(FileTransferOperation op, FileOperation.OperationStatus status)
+    private static void OnArchiveTransferFinished(FileTransferOperation op, FileOperation archiveOp, FileOperation.OperationStatus status)
     {
         CleanupStaging(op.TargetDevice!, op.TargetStagingRoot);
 
         if (status is not FileOperation.OperationStatus.Completed
             || op.OperationName is not FileOperation.OperationType.Move
-            || !op.IsFullyTransferred)
+            || !op.IsFullyTransferred
+            || !op.MayRemoveSource
+            || !archiveOp.MayRemoveSource)
             return;
 
         Task.Run(() =>
@@ -355,10 +374,11 @@ internal static partial class FileActionLogic
             return;
 
         var pushDevice = device;
-        var sources = items.Select(item => GetPushSource(item, targetPath, pushDevice.ID, answers))
+        HashSet<string> sourceFiles = new(StringComparer.OrdinalIgnoreCase);
+        var sources = items.Select(item => GetPushSource(item, targetPath, pushDevice.ID, answers, sourceFiles))
                            .OfType<SyncFile>();
 
-        QueuePushes(sources, targetPath, dropEffects, pushDevice, answers);
+        QueuePushes(sources, targetPath, dropEffects, pushDevice, answers, sourceFiles);
     }
 
     /// <summary>Pushes trees of virtual files with no shell item behind them, each file read from its own content.</summary>
@@ -374,7 +394,7 @@ internal static partial class FileActionLogic
         QueuePushes(sources, targetPath, DragDropEffects.Copy, device, answers);
     }
 
-    private static void QueuePushes(IEnumerable<SyncFile> sources, string targetPath, DragDropEffects dropEffects, LogicalDeviceViewModel device, MergeConflicts.MergeAnswers? answers)
+    private static void QueuePushes(IEnumerable<SyncFile> sources, string targetPath, DragDropEffects dropEffects, LogicalDeviceViewModel device, MergeConflicts.MergeAnswers? answers, IReadOnlySet<string>? sourceFiles = null)
     {
         foreach (var group in GroupByParent(sources))
         {
@@ -387,6 +407,7 @@ internal static partial class FileActionLogic
                     op = FileSyncOperation.SyncBatch(FileOperation.OperationType.Push, group, new(targetPath, FileType.Folder), device, App.AppDispatcher);
 
                 op.Displaced = DisplacedBy(group, targetPath, answers);
+                op.SourceFiles = sourceFiles ?? op.SourceFiles;
 
                 return op;
             }, dropEffects);
@@ -448,7 +469,7 @@ internal static partial class FileActionLogic
         }
 
         // In push we can delete the source once the operation has completed
-        if (op.DropEffects is DragDropEffects.Move)
+        if (op.DropEffects is DragDropEffects.Move && op.MayRemovePushed(source))
         {
             try
             {

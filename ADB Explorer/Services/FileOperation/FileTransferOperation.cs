@@ -49,9 +49,6 @@ public class FileTransferOperation : AbstractSyncFileOperation
 
     public DateTime TransferStart { get; private set; }
 
-    /// <summary>The files the target has once the op is done, by full path at the source; a move leaves a folder holding any other.</summary>
-    public IReadOnlySet<string> SourceFiles { get; set; } = new HashSet<string>();
-
     /// <summary>The items a move deleted at the source, once every file made it to the target.</summary>
     public IReadOnlyList<SyncFile> RemovedSources { get; private set; } = [];
 
@@ -73,6 +70,9 @@ public class FileTransferOperation : AbstractSyncFileOperation
         TargetPath = targetPath;
         TargetDevice = targetDevice;
     }
+
+    // The archive is unpacked into a staging folder that is gone by the time the operation completes
+    public override bool ValidationAllowed => TargetStagingRoot is null && base.ValidationAllowed;
 
     public void SetArchiveTarget(string archiveDisplayPath, string stagingRoot)
     {
@@ -130,6 +130,10 @@ public class FileTransferOperation : AbstractSyncFileOperation
 
     private bool _restrictedTarget;
 
+    protected override string TargetPathOf(string sourcePath) => FilePath.IsDirectory
+        ? FileHelper.ConcatPaths(TargetPath, TargetRelativePath(FileHelper.ExtractRelativePath(sourcePath, FilePath.FullPath)))
+        : TargetPath.FullPath;
+
     private string TargetRelativePath(string relativePath) => FileHelper.DeviceTargetRelativePath(relativePath, _restrictedTarget);
 
     private void RunTransfer(CancellationToken token)
@@ -168,6 +172,10 @@ public class FileTransferOperation : AbstractSyncFileOperation
             Parallel.ForEach(Files.Where(f => !f.IsDirectory).ToList(), options, TransferFile);
             token.ThrowIfCancellationRequested();
 
+            Transferred = [.. TransferredBefore().Concat(Files.Where(f => !f.IsDirectory && IsTransferred(f)).Select(PairOf))];
+            if (ValidatesWhenDone)
+                ValidateTransfer(token);
+
             SetResult();
         }
         catch (OperationCanceledException)
@@ -183,6 +191,31 @@ public class FileTransferOperation : AbstractSyncFileOperation
         finally
         {
             ReleaseResources();
+        }
+    }
+
+    private TransferredFile PairOf(SyncFile item) => new(OriginOf(item), TargetPathOf(item.FullPath), item.FullPath);
+
+    private void ValidateTransfer(CancellationToken token)
+    {
+        var items = Files.Where(f => !f.IsDirectory && IsTransferred(f)).ToDictionary(PairOf);
+
+        ValidateBeforeCompletion(token, _autoRetries, file =>
+        {
+            if (!items.TryGetValue(file, out var item))
+                return false;
+
+            TransferFile(item);
+            token.ThrowIfCancellationRequested();
+            SetValidating(true);
+
+            return IsTransferred(item);
+        });
+
+        foreach (var file in Validation!.Failed)
+        {
+            if (items.TryGetValue(file.File, out var item) && IsTransferred(item))
+                item.AddUpdates(file.UpdateFor(item.FullPath));
         }
     }
 
@@ -214,9 +247,7 @@ public class FileTransferOperation : AbstractSyncFileOperation
         var progress = new FileProgress();
         _progress[item.FullPath] = progress;
 
-        var targetPath = FilePath.IsDirectory
-            ? FileHelper.ConcatPaths(TargetPath, TargetRelativePath(FileHelper.ExtractRelativePath(item.FullPath, FilePath.FullPath)))
-            : TargetPath.FullPath;
+        var targetPath = TargetPathOf(item.FullPath);
 
         Interlocked.Increment(ref _activeFiles);
         Log($"pull {item.FullPath} ({Device.Name}) -> push {targetPath} ({TargetDevice!.Name})");
@@ -285,14 +316,11 @@ public class FileTransferOperation : AbstractSyncFileOperation
         StatusInfo = new InProgSyncProgressViewModel(info, TransferStart, totalBytes, transferred);
     }
 
-    private static bool IsFileCompleted(SyncFile file)
-        => file.LastUpdate is not SyncErrorInfo && (file.CurrentPercentage >= 100 || file.Size is 0);
-
     private void SetResult()
     {
         var files = Files.Where(f => !f.IsDirectory).ToList();
         var filesCount = files.Count;
-        var completed = files.Count(IsFileCompleted);
+        var completed = files.Count(IsTransferred);
 
         // Nothing but (empty) folders, which were already created on the target.
         if (filesCount == 0)
@@ -312,10 +340,10 @@ public class FileTransferOperation : AbstractSyncFileOperation
             return;
         }
 
-        // The source is only removed when every file made it across.
+        // The source is only removed when every file made it across, and matched when transfers are validated.
         var skipped = filesCount - completed;
         IsFullyTransferred = skipped == 0;
-        if (OperationName is OperationType.Move && IsFullyTransferred && TargetStagingRoot is null)
+        if (OperationName is OperationType.Move && IsFullyTransferred && MayRemoveSource && TargetStagingRoot is null)
             RemoveSource();
 
         var totalSeconds = Math.Max(0, (DateTime.Now - TransferStart).TotalSeconds);
@@ -323,7 +351,7 @@ public class FileTransferOperation : AbstractSyncFileOperation
         AdbSyncStatsInfo stats = new(FilePath.FullPath, bytesTotal, totalSeconds, completedTotal, skipped);
 
         Status = OperationStatus.Completed;
-        StatusInfo = new CompletedSyncProgressViewModel(stats);
+        StatusInfo = CompletedStatus(new CompletedSyncProgressViewModel(stats), IsFullyTransferred);
     }
 
     private void ReleaseResources()
@@ -344,8 +372,10 @@ public class FileTransferOperation : AbstractSyncFileOperation
             file.ProgressUpdates.Add(update);
         }
 
-        FilePath.Children.AddRange(faulty.Select(f => f.File));
+        if (FilePath.IsDirectory)
+            FilePath.Children.AddRange(faulty.Select(f => f.File));
 
+        ListFailedValidation();
         CleanupArchiveStaging();
     }
 

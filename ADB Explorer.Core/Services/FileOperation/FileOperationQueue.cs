@@ -276,6 +276,7 @@ public class FileOperationQueue<TOperation> : ObservableObject where TOperation 
                     foreach (var op in operations)
                     {
                         op.PropertyChanged += CurrentOperation_PropertyChanged;
+                        op.ValidatesWhenDone = CoreData.Settings.ValidateTransfers;
                         op.Start();
                     }
                 }

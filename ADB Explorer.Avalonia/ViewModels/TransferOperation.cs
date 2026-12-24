@@ -16,7 +16,7 @@ public sealed partial class TransferOperation : FileOperationBase
 {
     private readonly Func<CancellationToken, SyncFile>? _createSource;
 
-    private readonly Action<CancellationToken>? _work;
+    private readonly Action<TransferOperation, CancellationToken>? _work;
     private SyncFile? _source;
 
     /// <param name="createSource">Lists what to transfer, off the UI thread, when the operation starts.</param>
@@ -32,7 +32,7 @@ public sealed partial class TransferOperation : FileOperationBase
     }
 
     /// <summary>A device task: it runs <paramref name="work"/> off the UI thread, which fails the operation by throwing.</summary>
-    public TransferOperation(OperationType type, LogicalDeviceViewModel device, string title, string sourceFolder, string targetFolder, Action<CancellationToken> work)
+    public TransferOperation(OperationType type, LogicalDeviceViewModel device, string title, string sourceFolder, string targetFolder, Action<TransferOperation, CancellationToken> work)
         : base(new SyncFile(sourceFolder, FileType.Folder), device)
     {
         OperationName = type;
@@ -43,8 +43,11 @@ public sealed partial class TransferOperation : FileOperationBase
 
     public string Title { get; }
 
-    /// <summary>A device task reports no progress while it runs.</summary>
-    public bool IsIndeterminate => _work is not null && IsRunning;
+    /// <summary>A device task reports no progress while it runs, and neither does validation.</summary>
+    public bool IsIndeterminate => IsValidating || (_work is not null && IsRunning);
+
+    /// <summary>Whether to show the progress bar.</summary>
+    public bool IsBusy => IsRunning || IsValidating;
 
     /// <summary>The device folder the items are really pushed to, when it isn't the target shown (an archive's staging folder).</summary>
     public string? TransferTarget { get; init; }
@@ -54,6 +57,15 @@ public sealed partial class TransferOperation : FileOperationBase
 
     /// <summary>Runs off the UI thread once every item was transferred; throwing fails the operation.</summary>
     public Action<CancellationToken>? AfterTransfer { get; init; }
+
+    /// <summary>Where a file is really from, when it was extracted from an archive to be transferred.</summary>
+    public Func<SyncFile, FileSpot>? OriginOf { get; init; }
+
+    /// <summary>The archive folder that <see cref="AfterTransfer"/> puts what's in <see cref="TransferTarget"/> in.</summary>
+    public FileSpot? ArchiveTarget { get; init; }
+
+    /// <summary>Deletes what a move transferred, off the UI thread; when transfers are validated, only once all files passed.</summary>
+    public Action? RemoveSource { get; init; }
 
     /// <summary>Runs off the UI thread when the operation ends, however it ends.</summary>
     public Action? Cleanup { get; init; }
@@ -82,10 +94,10 @@ public sealed partial class TransferOperation : FileOperationBase
     public bool IsCanceled => Status is OperationStatus.Canceled;
 
     /// <summary>A finished pull or push, shown with its file count and stats, as the Windows app's CompletedSyncProgressViewModel.</summary>
-    public bool IsSyncCompleted => Status is OperationStatus.Completed && _work is null;
+    public bool IsSyncCompleted => IsCompleted && _work is null && !IsValidating && ValidationText is null;
 
     /// <summary>A finished device task, shown with its message, as the Windows app's CompletedShellProgressViewModel.</summary>
-    public bool IsShellCompleted => Status is OperationStatus.Completed && _work is not null;
+    public bool IsShellCompleted => IsCompleted && _work is not null && !IsValidating && ValidationText is null;
 
     /// <summary>The status's name, as the Windows app's FileOpProgressViewModel.Name.</summary>
     public string StatusName => FileOpFilter.GetFilterName(Filter);
@@ -137,17 +149,23 @@ public sealed partial class TransferOperation : FileOperationBase
     {
         base.OnPropertyChanged(e);
 
+        if (e.PropertyName is nameof(Status) or nameof(IsValidating) or nameof(ValidationText))
+        {
+            OnPropertyChanged(nameof(IsBusy));
+            OnPropertyChanged(nameof(IsIndeterminate));
+            OnPropertyChanged(nameof(IsSyncCompleted));
+            OnPropertyChanged(nameof(IsShellCompleted));
+            OnPropertyChanged(nameof(IsValidationShown));
+        }
+
         if (e.PropertyName is nameof(Status))
         {
             OnPropertyChanged(nameof(IsRunning));
-            OnPropertyChanged(nameof(IsIndeterminate));
             OnPropertyChanged(nameof(HasFailed));
             OnPropertyChanged(nameof(IsWaiting));
             OnPropertyChanged(nameof(IsCompleted));
             OnPropertyChanged(nameof(IsFailedOrCanceled));
             OnPropertyChanged(nameof(IsCanceled));
-            OnPropertyChanged(nameof(IsSyncCompleted));
-            OnPropertyChanged(nameof(IsShellCompleted));
             OnPropertyChanged(nameof(StatusName));
             CancelCommand.NotifyCanExecuteChanged();
         }
@@ -179,16 +197,23 @@ public sealed partial class TransferOperation : FileOperationBase
                     TargetDevice = TargetDevice,
                     RelativeTargets = SyncTransfer.BatchTargets(_source, item => item.FullName),
                     Displaced = Displaced,
+                    Validates = ValidatesWhenDone,
+                    OriginOf = OriginOf,
+                    OnValidating = SetValidating,
                 };
                 transfer.ProgressChanged += (_, _) => PlatformServices.Dispatcher.Post(() => Update(transfer));
 
                 result = await transfer.RunAsync(token);
 
-                if (!result.Canceled && result.Failed == 0 && result.FirstError is null && AfterTransfer is { } after)
+                if (!result.Canceled && result.Failed == 0 && result.FirstError is null)
                 {
                     try
                     {
-                        after(token);
+                        AfterTransfer?.Invoke(token);
+                        SetTransferred(transfer, result, token);
+
+                        if (MayRemoveSource)
+                            RemoveSource?.Invoke();
                     }
                     catch (Exception e)
                     {
@@ -216,12 +241,31 @@ public sealed partial class TransferOperation : FileOperationBase
         });
     }
 
-    private void RunWork(Action<CancellationToken> work, CancellationToken token)
+    private void SetTransferred(SyncTransfer transfer, SyncTransferResult result, CancellationToken token)
+    {
+        Validation = result.Validation;
+        if (ArchiveTarget is not { } archive)
+        {
+            Transferred = transfer.Transferred;
+            return;
+        }
+
+        var staging = TransferTarget!.Length;
+        Transferred = [.. transfer.Transferred.Select(file => file with { Target = archive.Below(file.Target.Path[staging..].TrimStart('/')) })];
+
+        // The staged files matched, but the archive was written from them since
+        if (Validation is not { IsPassed: true })
+            return;
+
+        ValidateBeforeCompletion(token);
+    }
+
+    private void RunWork(Action<TransferOperation, CancellationToken> work, CancellationToken token)
     {
         SyncTransferResult result;
         try
         {
-            work(token);
+            work(this, token);
             result = new(1, 0, 0, TimeSpan.Zero, false, null);
         }
         catch (Exception e)
@@ -273,9 +317,89 @@ public sealed partial class TransferOperation : FileOperationBase
         {
             CompletedFilesText = string.Format(Strings.Resources.S_COMPLETED_FILES_NUM, result.Completed, result.Completed + FilesSkipped);
             CompletedStatsText = Stats(result);
+            if (Validation is { IsEmpty: false } validation)
+                Show(validation, keepsSource: _isMove || RemoveSource is not null);
+
             Status = OperationStatus.Completed;
         }
     }
+
+    #region Validation
+
+    private const int MaxListedFiles = 100;
+
+    private IReadOnlyList<PlacedItem>? _placed;
+    private ValidationHashMode _placedMode;
+    private bool _isMove;
+    private bool _isSourceRemoved;
+
+    /// <summary>What validating the files gave, as the operation's status.</summary>
+    public string? ValidationText
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public bool IsValidationShown => IsCompleted && !IsValidating && ValidationText is not null;
+
+    public bool HasValidationFailed
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    /// <summary>The files couldn't be compared.</summary>
+    public bool IsNotValidated
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    /// <summary>The compared files, those that differ first.</summary>
+    public IReadOnlyList<ValidatedRow> ValidatedFiles
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    } = [];
+
+    public override bool ValidationAllowed => !_isSourceRemoved && base.ValidationAllowed;
+
+    protected override ValidationHashMode ValidationMode => _placed is null ? base.ValidationMode : _placedMode;
+
+    protected override IReadOnlyList<TransferredFile>? ListTransferred(CancellationToken cancellationToken)
+        => _placed is null ? Transferred : TransferValidation.PlacedFiles(Device.ID, _placed, cancellationToken);
+
+    /// <summary>For a device task: keeps what it placed, and compares it with its sources when transfers are validated.</summary>
+    /// <param name="isMove">The task deletes the sources after this.</param>
+    /// <returns>Whether it may delete them.</returns>
+    public bool ValidatePlaced(IReadOnlyList<PlacedItem> items, bool isMove, CancellationToken token)
+    {
+        _placed = items;
+        _isMove = isMove;
+        if (items.Count > 0)
+            _placedMode = TransferValidation.SharedMode(items.SelectMany(i => new[] { (Device.ID, i.Source.Family), (Device.ID, i.Target.Family) }).Distinct());
+
+        if (ValidatesWhenDone)
+            ValidateBeforeCompletion(token, CoreData.Settings.AutoRetryFailedItems, file => TransferValidation.PlaceAgain(Device.ID, file, token));
+
+        _isSourceRemoved = isMove && MayRemoveSource;
+
+        return MayRemoveSource;
+    }
+
+    protected override void ShowValidation(ValidationResult result) => Show(result, keepsSource: false);
+
+    private void Show(ValidationResult result, bool keepsSource)
+    {
+        HasValidationFailed = result.Failed.Any();
+        IsNotValidated = !result.IsPossible || result.IsEmpty;
+        ValidatedFiles = [.. result.Files.OrderBy(file => file.State is ValidationState.Passed).Take(MaxListedFiles).Select(ValidatedRow.From)];
+        ValidationText = result.Message(keepsSource);
+        Error = HasValidationFailed ? ValidationText : null;
+        IsValidated = result.IsPassed;
+    }
+
+    #endregion
 
     /// <summary>As the Windows app's CompletedStatsConverter, with its CompletedSyncProgressViewModel's rate.</summary>
     private static string Stats(SyncTransferResult result)
@@ -299,6 +423,19 @@ public sealed partial class TransferOperation : FileOperationBase
     public override void AddUpdates(IEnumerable<FileOpProgressInfo> newUpdates) => AndroidPath.AddUpdates(newUpdates);
 
     public override void AddUpdates(params FileOpProgressInfo[] newUpdates) => AndroidPath.AddUpdates(newUpdates);
+}
+
+/// <summary>A compared file in an operation's details.</summary>
+public sealed record ValidatedRow(string Name, string Path, string Status, bool IsPassed)
+{
+    public static ValidatedRow From(ValidatedFile file)
+    {
+        var path = file.File.Target.Path;
+        var update = file.UpdateFor(path);
+
+        return new(PathHelper.GetFullName(path), path,
+            FileOpStatusFormatter.StatusString(update.GetType(), message: (update as FileOpErrorInfo)?.Message), file.State is ValidationState.Passed);
+    }
 }
 
 /// <summary>The Avalonia app's queue: it takes a transfer's progress from its <see cref="TransferOperation.Percentage"/>.</summary>

@@ -96,6 +96,13 @@ public abstract class FileOperationBase : ObservableObject
         set => SetProperty(ref _isValidated, value);
     }
 
+    /// <summary>The operation's files are being compared with their sources.</summary>
+    public bool IsValidating
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
     #endregion
 
     #region Base Properties
@@ -234,6 +241,102 @@ public abstract class FileOperationBase : ObservableObject
         if (Status is OperationStatus.None)
             Status = OperationStatus.Waiting;
     }
+
+    #region Validation
+
+    /// <summary>Set as the queue starts the operation: it compares its files with their sources before it completes.</summary>
+    public virtual bool ValidatesWhenDone { get; set; }
+
+    /// <summary>The files the operation put on its target, once it did; null when they can't be told.</summary>
+    public IReadOnlyList<TransferredFile>? Transferred
+    {
+        get;
+        protected set
+        {
+            field = value;
+            _transferredMode = value is { Count: > 0 }
+                ? TransferValidation.SharedMode(value, SourceDeviceId, TargetDeviceId)
+                : ValidationHashMode.None;
+        }
+    }
+
+    private ValidationHashMode _transferredMode;
+
+    /// <summary>The hash the operation's files can be compared by.</summary>
+    protected virtual ValidationHashMode ValidationMode => _transferredMode;
+
+    /// <summary>The files to compare, read from the device by operations that don't keep <see cref="Transferred"/>.</summary>
+    protected virtual IReadOnlyList<TransferredFile>? ListTransferred(CancellationToken cancellationToken) => Transferred;
+
+    /// <summary>The device the files came from, or null for this computer.</summary>
+    protected string? SourceDeviceId => OperationName is OperationType.Push ? null : Device.ID;
+
+    /// <summary>The device the files went to, or null for this computer.</summary>
+    protected string? TargetDeviceId => OperationName is OperationType.Pull ? null : (TargetDevice ?? Device).ID;
+
+    /// <summary>What the validation before the operation completed gave.</summary>
+    public ValidationResult? Validation { get; protected set; }
+
+    /// <summary>Whether a move that's done may delete its source: when transfers are validated, only once its files passed.</summary>
+    public bool MayRemoveSource => !ValidatesWhenDone || Validation is { IsPassed: true } or { IsEmpty: true };
+
+    /// <summary>Whether the finished operation can be compared with its source now, as the Validate button does.</summary>
+    public virtual bool ValidationAllowed
+        => OperationName is OperationType.Push or OperationType.Pull or OperationType.Copy or OperationType.Extract
+        && Status is OperationStatus.Completed
+        && !IsValidating
+        && Device.Status is DeviceStatus.Ok
+        && (TargetDevice is null || TargetDevice.Status is DeviceStatus.Ok)
+        && ValidationMode is not ValidationHashMode.None;
+
+    /// <summary>Compares the finished operation's files with their sources, and shows the result on it.</summary>
+    public async Task Validate()
+    {
+        SetValidating(true);
+        var result = await Task.Run(() => ValidateFiles(CancellationToken.None));
+        ShowValidation(result);
+        SetValidating(false);
+    }
+
+    /// <param name="retries">How many times files that differ are sent again.</param>
+    /// <param name="resend">Sends files again, for an operation that can; see <see cref="TransferValidation.ValidateAndResend"/>.</param>
+    protected ValidationResult ValidateFiles(CancellationToken cancellationToken, int retries = 0, Func<TransferredFile, bool>? resend = null)
+    {
+        try
+        {
+            if (ListTransferred(cancellationToken) is not { } files)
+                return ValidationResult.NotPossible;
+
+            return TransferValidation.ValidateAndResend(files, SourceDeviceId, TargetDeviceId, retries,
+                failed => Task.FromResult<IReadOnlyList<TransferredFile>>([.. failed.Where(file => resend?.Invoke(file) is true)]),
+                cancellationToken).GetAwaiter().GetResult();
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ValidationResult.NotPossible;
+        }
+    }
+
+    /// <summary><see cref="ValidateFiles"/> before the operation completes, kept as its <see cref="Validation"/>.</summary>
+    protected void ValidateBeforeCompletion(CancellationToken cancellationToken, int retries = 0, Func<TransferredFile, bool>? resend = null)
+    {
+        SetValidating(true);
+        try
+        {
+            Validation = ValidateFiles(cancellationToken, retries, resend);
+        }
+        finally
+        {
+            SetValidating(false);
+        }
+    }
+
+    protected virtual void SetValidating(bool value) => PlatformServices.Dispatcher.Post(() => IsValidating = value);
+
+    /// <summary>Shows a result as the operation's status, with the files that differ below it.</summary>
+    protected abstract void ShowValidation(ValidationResult result);
+
+    #endregion
 
     public abstract void ClearChildren();
 

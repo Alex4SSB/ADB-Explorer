@@ -164,10 +164,15 @@ public sealed partial class ExplorerPaneViewModel
         var type = isCut ? FileOperationBase.OperationType.Move : FileOperationBase.OperationType.Copy;
         var action = isCut ? Strings.Resources.S_ACTION_MOVE : Strings.Resources.S_MENU_COPY;
 
-        return await RunDeviceOperation(device, type, action, [.. placed.Select(p => p.Item)], folder, token =>
+        return await RunDeviceOperation(device, type, action, [.. placed.Select(p => p.Item)], folder, (operation, token) =>
         {
             List<string> errors = [];
             HashSet<string> failed = [];
+            List<PlacedItem> copied = [];
+
+            // When transfers are validated, the files are compared before their sources are deleted
+            var isMove = isCut && !operation.ValidatesWhenDone;
+            FileSpot targetFolder = new(inside, archive);
             ArchiveEditing.AddTarMembers(device.ID, archive, inside, dest =>
             {
                 var root = inside.Length == 0 ? dest : dest[..^(inside.Length + 1)];
@@ -178,8 +183,11 @@ public sealed partial class ExplorerPaneViewModel
 
                     string error;
                     bool done;
+                    FileSpot origin = item.FullPath;
                     if (ArchivePath.TryParse(item.FullPath, out var source, out var member, device.ID) && member.Length > 0)
                     {
+                        origin = new(member, source);
+
                         // A member of this tar is already in the extracted tree
                         if (source == archive)
                         {
@@ -192,23 +200,36 @@ public sealed partial class ExplorerPaneViewModel
                     }
                     else
                     {
-                        done = DeviceFileCommands.Place(device.ID, item.FullPath, target, isCut, out error, replace, skipped);
+                        done = DeviceFileCommands.Place(device.ID, item.FullPath, target, isMove, out error, replace, skipped);
                     }
+
+                    // What was moved, here or inside the tar, has no source left to compare with
+                    var isMoved = origin.Archive == archive ? isCut : isMove && origin.Archive is null;
 
                     if (!done)
                     {
                         errors.Add($"{item.Name}: {error.Trim()}");
                         failed.Add(item.FullPath);
                     }
+                    else if (!isMoved)
+                    {
+                        copied.Add(new(origin, item.IsFolderLike, targetFolder.Below(name), skipped));
+                    }
                 }
             }, token);
 
-            // Members moved out of another archive leave it after it's written
-            if (isCut)
+            // Members moved out of another archive leave it after it's written, as do files that were copied to be compared
+            if (operation.ValidatePlaced(copied, isCut, token) && isCut)
             {
-                DeleteExtracted(device, [.. placed.Select(p => p.Item).Where(i => !failed.Contains(i.FullPath)
+                List<FileItem> done = [.. placed.Select(p => p.Item).Where(i => !failed.Contains(i.FullPath)
                     && answers.SkippedInside(i.FullPath, i.Name).Length == 0
-                    && !ArchivePath.GetArchivePath(i.FullPath, device.ID).Equals(archive, StringComparison.Ordinal))], errors);
+                    && !ArchivePath.GetArchivePath(i.FullPath, device.ID).Equals(archive, StringComparison.Ordinal))];
+
+                DeleteExtracted(device, done, errors);
+
+                List<string> left = [.. done.Where(i => !isMove && !IsArchiveMember(device, i)).Select(i => i.FullPath)];
+                if (left.Count > 0 && !DeviceFileCommands.Delete(device.ID, left, out var error))
+                    errors.Add(error.Trim());
             }
 
             if (errors.Count > 0)
@@ -225,6 +246,11 @@ public sealed partial class ExplorerPaneViewModel
     /// </summary>
     /// <returns>Whether it completed.</returns>
     private Task<bool> RunDeviceOperation(LogicalDeviceViewModel device, FileOperationBase.OperationType type, string action, IReadOnlyList<FileItem> items, string target, Action<CancellationToken> work, string? select = null)
+        => RunDeviceOperation(device, type, action, items, target, (_, token) => work(token), select);
+
+    /// <param name="work">Gets the operation too, to have it validate what was placed.</param>
+    /// <inheritdoc cref="RunDeviceOperation(LogicalDeviceViewModel, FileOperationBase.OperationType, string, IReadOnlyList{FileItem}, string, Action{CancellationToken}, string?)"/>
+    private Task<bool> RunDeviceOperation(LogicalDeviceViewModel device, FileOperationBase.OperationType type, string action, IReadOnlyList<FileItem> items, string target, Action<TransferOperation, CancellationToken> work, string? select = null)
     {
         var path = CurrentPath;
         var source = items.Count > 0 ? CommonFolder(items.Select(i => i.FullPath), device) : path;

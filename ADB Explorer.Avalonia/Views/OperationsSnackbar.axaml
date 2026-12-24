@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
     xmlns:icons="using:ADB_Explorer.Models.Icons"
+    xmlns:strings="using:ADB_Explorer.Strings"
     xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
     x:DataType="vm:OperationsSnackbarViewModel">
     <!--  The Windows app's operations snackbar: a title, each device's operations, and the queue's progress at the bottom  -->
@@ -55,6 +56,10 @@
                                                             IsIndeterminate="{Binding IsIndeterminate}"
                                                             Maximum="100"
                                                             Value="{Binding Percentage}" />
+                                                        <TextBlock
+                                                            VerticalAlignment="Center"
+                                                            IsVisible="{Binding IsValidating}"
+                                                            Text="{x:Static strings:Resources.S_FILEOP_VALIDATING}" />
                                                         <TextBlock
                                                             MinWidth="40"
                                                             VerticalAlignment="Center"

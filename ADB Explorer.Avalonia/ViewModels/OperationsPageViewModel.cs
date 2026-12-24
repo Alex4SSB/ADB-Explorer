@@ -22,6 +22,8 @@ public sealed partial class OperationsPageViewModel : ObservableObject
 
     public string RemoveTooltip => Strings.Plurals.RemoveOperations(Selected.Count > 0 ? Selected.Count : Queue.Operations.Count);
 
+    public string ValidateTooltip => Strings.Plurals.ValidateOperations(Selected.Count);
+
     public string AutoPlayTooltip => Queue.IsAutoPlayStopped ? Strings.Resources.S_ENABLE_AUTO_PLAY : Strings.Resources.S_AUTO_PLAY_DISABLE;
 
     public bool IsAutoPlayStopped
@@ -64,6 +66,15 @@ public sealed partial class OperationsPageViewModel : ObservableObject
 
     private bool CanRemove() => Queue.Operations.Count > 0;
 
+    [RelayCommand(CanExecute = nameof(CanValidate))]
+    private void Validate()
+    {
+        foreach (var operation in Selected)
+            _ = operation.Validate();
+    }
+
+    private bool CanValidate() => Selected.Count > 0 && Selected.All(operation => operation.ValidationAllowed);
+
     private void OnOperationsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (e.NewItems is not null)
@@ -84,7 +95,8 @@ public sealed partial class OperationsPageViewModel : ObservableObject
     // A state change can move an operation in or out of the filters
     private void OnOperationChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(TransferOperation.Status) or nameof(TransferOperation.IsPastOp) or nameof(TransferOperation.IsValidated))
+        if (e.PropertyName is nameof(TransferOperation.Status) or nameof(TransferOperation.IsPastOp) or nameof(TransferOperation.IsValidated)
+            or nameof(TransferOperation.IsValidating))
             Platform.PlatformServices.Dispatcher.Post(Refresh);
     }
 
@@ -117,6 +129,8 @@ public sealed partial class OperationsPageViewModel : ObservableObject
     private void UpdateActions()
     {
         OnPropertyChanged(nameof(RemoveTooltip));
+        OnPropertyChanged(nameof(ValidateTooltip));
         RemoveCommand.NotifyCanExecuteChanged();
+        ValidateCommand.NotifyCanExecuteChanged();
     }
 }

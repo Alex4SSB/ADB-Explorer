@@ -170,6 +170,10 @@ public static class DebugControl
                 "push" => PushAsync(arg),
                 // The Operations queue, newest last, as type:status:title separated by |
                 "operations" => Task.FromResult(string.Join('|', _viewModel.Queue.Operations.OfType<TransferOperation>().Select(o => $"{o.OperationName}:{o.Status}:{o.Title}:{o.DeviceName}:{o.FilesSkipped}"))),
+                // What validating each operation showed, as validated:message separated by |
+                "validations" => Task.FromResult(string.Join('|', _viewModel.Queue.Operations.OfType<TransferOperation>().Select(o => $"{o.IsValidated}:{o.ValidationText}"))),
+                // Selects the newest operation on the Operations page and presses Validate
+                "validate" => Task.FromResult(ValidateNewest()),
                 // The status bar's thumbnail loading message, empty when nothing is loading
                 "thumbprogress" => Task.FromResult(ThumbnailProgress.Current.Text),
                 // Presses the newest operation's source or target link on the Operations page
@@ -799,6 +803,22 @@ public static class DebugControl
         var page = _viewModel.OperationsPage;
         var command = side == "target" ? page.OpenTargetCommand : page.OpenSourceCommand;
         command.Execute(operation);
+
+        return "ok";
+    }
+
+    private static string ValidateNewest()
+    {
+        if (_viewModel.Queue.Operations.OfType<TransferOperation>().LastOrDefault() is not { } operation)
+            return "error: no operations";
+
+        var page = _viewModel.OperationsPage;
+        page.Selected.Clear();
+        page.Selected.Add(operation);
+        if (!page.ValidateCommand.CanExecute(null))
+            return "disabled";
+
+        page.ValidateCommand.Execute(null);
 
         return "ok";
     }

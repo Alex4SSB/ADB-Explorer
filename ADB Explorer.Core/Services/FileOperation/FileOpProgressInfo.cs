@@ -30,6 +30,12 @@ public class HashFailInfo : FileOpErrorInfo
     {
         AndroidPath = androidPath;
     }
+
+    public HashFailInfo(string androidPath, string message)
+        : base(message)
+    {
+        AndroidPath = androidPath;
+    }
 }
 
 public class HashSuccessInfo : FileOpProgressInfo

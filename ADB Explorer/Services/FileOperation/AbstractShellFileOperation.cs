@@ -39,8 +39,16 @@ public abstract class AbstractShellFileOperation : FileOperation
 
     protected void SetCompleted()
     {
+        ListFailedValidation();
         Status = OperationStatus.Completed;
-        StatusInfo = new CompletedShellProgressViewModel();
+        StatusInfo = CompletedStatus(new CompletedShellProgressViewModel());
+    }
+
+    /// <summary>Compares what was copied with its source while the operation is still running, when transfers are validated.</summary>
+    protected void ValidateWhenDone(CancellationToken cancellationToken)
+    {
+        if (ValidatesWhenDone)
+            ValidateBeforeCompletion(cancellationToken, Data.Settings.AutoRetryFailedItems, file => TransferValidation.PlaceAgain(Device.ID, file, cancellationToken));
     }
 
     protected void SetCanceled()

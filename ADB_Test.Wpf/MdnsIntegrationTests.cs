@@ -23,7 +23,6 @@ namespace ADB_Test;
 [DoNotParallelize]
 public class MdnsIntegrationTests
 {
-    private const string ServerPort = "5039";
     private const string PairingType = MockMdns.PairingType;
     private const string ConnectType = MockMdns.ConnectType;
 
@@ -33,6 +32,7 @@ public class MdnsIntegrationTests
 
     private static string? _previousServerPort;
     private static string? _previousMaxPort;
+    private static string _previousAdb = "";
 
     private MockMdns? _mock;
     private readonly List<TcpListener> _listeners = [];
@@ -45,7 +45,10 @@ public class MdnsIntegrationTests
         // App's static ctor (reached through App.SafeInvoke) would kill adb when the test host exits
         Data.Settings = new AppSettings { KillAdbOnExit = false };
         _previousServerPort = Environment.GetEnvironmentVariable("ANDROID_ADB_SERVER_PORT");
-        Environment.SetEnvironmentVariable("ANDROID_ADB_SERVER_PORT", ServerPort);
+        _previousAdb = AdbHelper.CurrentAdbState.Path;
+
+        // A fixed port could be another server's, which the tests would then talk to and kill
+        Environment.SetEnvironmentVariable("ANDROID_ADB_SERVER_PORT", $"{MockMdns.FreePort()}");
 
         _previousMaxPort = Environment.GetEnvironmentVariable("ADB_LOCAL_TRANSPORT_MAX_PORT");
 
@@ -59,6 +62,8 @@ public class MdnsIntegrationTests
         if (!string.IsNullOrEmpty(AdbHelper.CurrentAdbState.Path))
             AdbService.KillAdbServer();
 
+        // Or a later class's adb command would start this adb's server on the port restored below
+        AdbHelper.CurrentAdbState.Path = _previousAdb;
         Environment.SetEnvironmentVariable("ANDROID_ADB_SERVER_PORT", _previousServerPort);
         Environment.SetEnvironmentVariable("ADB_LOCAL_TRANSPORT_MAX_PORT", _previousMaxPort);
     }

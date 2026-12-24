@@ -36,10 +36,17 @@ public class FileExtractOperation : AbstractShellFileOperation
         OperationName = OperationType.Extract;
     }
 
+    protected override ValidationHashMode ValidationMode
+        => TransferValidation.SharedMode((Device.ID, ArchiveFormats.GetFamily(ArchiveSourcePath)), (Device.ID, ArchiveFamily.None));
+
+    protected override IReadOnlyList<TransferredFile> ListTransferred(CancellationToken cancellationToken)
+        => TransferValidation.PlacedFiles(Device.ID, [new(new(ArchiveInternalPath, ArchiveSourcePath), IsArchiveDirectory, TargetPath.FullPath, SkippedInside)], cancellationToken);
+
     public override void Start()
     {
         BeginInProgress();
 
+        var token = CancelTokenSource!.Token;
         var operationTask = Task.Run(() =>
         {
             var toc = ArchiveListing.GetOrFetchToc(Device.ID, ArchiveSourcePath, CancelTokenSource!.Token);
@@ -62,7 +69,8 @@ public class FileExtractOperation : AbstractShellFileOperation
                 IsShared);
 
             session.Finish();
-        }, CancelTokenSource!.Token);
+            ValidateWhenDone(token);
+        }, token);
 
         TrackTask(operationTask, "Extract failed");
     }

@@ -100,6 +100,13 @@
                 ToolTip.Tip="{Binding RemoveTooltip}">
                 <c:AppIconView Icon="Dismiss" Size="20" />
             </Button>
+            <Button
+                x:Name="ValidateButton"
+                Classes="toolItem"
+                Command="{Binding ValidateCommand}"
+                ToolTip.Tip="{Binding ValidateTooltip}">
+                <c:AppIconView Icon="Checkmark" Size="20" />
+            </Button>
             <TextBlock
                 Margin="6,0,0,0"
                 VerticalAlignment="Center"
@@ -251,149 +258,216 @@
                     SelectionMode="Multiple">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:TransferOperation">
-                            <Grid Background="Transparent">
-                                <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="C0" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="C1" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="C2" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="C3" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="C4" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="C5" />
-                                <ColumnDefinition Width="Auto" SharedSizeGroup="C6" />
-                            </Grid.ColumnDefinitions>
-                                <!--  A failed operation's error can be copied, as in the Windows app  -->
-                                <Grid.ContextMenu>
-                                    <ContextMenu Opening="OnRowMenuOpening">
-                                        <MenuItem
-                                            Click="OnCopyError"
-                                            Header="{x:Static strings:Resources.S_BUTTON_COPY_TO_CLIP}" />
-                                    </ContextMenu>
-                                </Grid.ContextMenu>
-                                <!--  The operation type's icon, as the Windows app's OpIcon  -->
-                                <ContentControl
-                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TypeColumn.Index}"
-                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TypeColumn.Width}"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    HorizontalContentAlignment="Center"
-                                    Content="{Binding OperationName, Converter={x:Static c:OperationIcons.Converter}}"
-                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TypeColumn.IsVisible}" />
-                                <TextBlock
-                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).NameColumn.Index}"
-                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).NameColumn.Width}"
-                                    Classes="cell"
-                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).NameColumn.IsVisible}"
-                                    Text="{Binding Title}" />
-                                <!--  The Windows app's FileOpProgressTemplate: a past operation's mark, then its status's template  -->
-                                <Grid
-                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).ProgressColumn.Index}"
-                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).ProgressColumn.Width}"
-                                    VerticalAlignment="Center"
-                                    ColumnDefinitions="Auto,*"
-                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).ProgressColumn.IsVisible}">
-                                    <c:AppIconView
-                                        Margin="4,0"
-                                        Foreground="{DynamicResource HistoryDeviceBottomBorderBrush}"
-                                        Icon="History"
-                                        IsVisible="{Binding IsPastOp}"
-                                        Size="16"
-                                        ToolTip.Tip="{x:Static strings:Resources.S_FILEOP_PREV}" />
-                                    <Panel Grid.Column="1" Margin="4,0">
-                                        <ProgressBar
-                                            IsIndeterminate="{Binding IsIndeterminate}"
-                                            IsVisible="{Binding IsRunning}"
-                                            Maximum="100"
-                                            Value="{Binding Percentage}" />
-                                        <TextBlock IsVisible="{Binding IsWaiting}" Text="{Binding StatusName}" />
-                                        <StackPanel IsVisible="{Binding IsSyncCompleted}">
-                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                            <StackPanel>
+                                <Grid MinHeight="40" Background="Transparent">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="C0" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="C1" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="C2" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="C3" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="C4" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="C5" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="C6" />
+                                    </Grid.ColumnDefinitions>
+                                    <!--  A failed operation's error can be copied, as in the Windows app  -->
+                                    <Grid.ContextMenu>
+                                        <ContextMenu Opening="OnRowMenuOpening">
+                                            <MenuItem
+                                                Click="OnCopyError"
+                                                Header="{x:Static strings:Resources.S_BUTTON_COPY_TO_CLIP}" />
+                                        </ContextMenu>
+                                    </Grid.ContextMenu>
+                                    <!--  The operation type's icon, as the Windows app's OpIcon  -->
+                                    <ContentControl
+                                        Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TypeColumn.Index}"
+                                        Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TypeColumn.Width}"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        HorizontalContentAlignment="Center"
+                                        Content="{Binding OperationName, Converter={x:Static c:OperationIcons.Converter}}"
+                                        IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TypeColumn.IsVisible}" />
+                                    <TextBlock
+                                        Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).NameColumn.Index}"
+                                        Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).NameColumn.Width}"
+                                        Classes="cell"
+                                        IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).NameColumn.IsVisible}"
+                                        Text="{Binding Title}" />
+                                    <!--  The Windows app's FileOpProgressTemplate: a past operation's mark, then its status's template  -->
+                                    <Grid
+                                        Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).ProgressColumn.Index}"
+                                        Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).ProgressColumn.Width}"
+                                        VerticalAlignment="Center"
+                                        ColumnDefinitions="Auto,*"
+                                        IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).ProgressColumn.IsVisible}">
+                                        <c:AppIconView
+                                            Margin="4,0"
+                                            Foreground="{DynamicResource HistoryDeviceBottomBorderBrush}"
+                                            Icon="History"
+                                            IsVisible="{Binding IsPastOp}"
+                                            Size="16"
+                                            ToolTip.Tip="{x:Static strings:Resources.S_FILEOP_PREV}" />
+                                        <Panel Grid.Column="1" Margin="4,0">
+                                            <StackPanel IsVisible="{Binding IsBusy}">
+                                                <TextBlock
+                                                    Margin="0,0,0,2"
+                                                    IsVisible="{Binding IsValidating}"
+                                                    Text="{x:Static strings:Resources.S_FILEOP_VALIDATING}" />
+                                                <ProgressBar
+                                                    IsIndeterminate="{Binding IsIndeterminate}"
+                                                    Maximum="100"
+                                                    Value="{Binding Percentage}" />
+                                            </StackPanel>
+                                            <TextBlock IsVisible="{Binding IsWaiting}" Text="{Binding StatusName}" />
+                                            <StackPanel IsVisible="{Binding IsSyncCompleted}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <c:AppIconView
+                                                        Foreground="{DynamicResource NewDeviceAltBorder}"
+                                                        Icon="StatusCheckmark"
+                                                        Size="18" />
+                                                    <TextBlock
+                                                        VerticalAlignment="Center"
+                                                        Text="{Binding CompletedFilesText}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <Separator Margin="0,2" />
+                                                <TextBlock Text="{Binding CompletedStatsText}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <StackPanel
+                                                IsVisible="{Binding IsShellCompleted}"
+                                                Orientation="Horizontal"
+                                                Spacing="4">
                                                 <c:AppIconView
                                                     Foreground="{DynamicResource NewDeviceAltBorder}"
                                                     Icon="StatusCheckmark"
                                                     Size="18" />
+                                                <TextBlock VerticalAlignment="Center" Text="{Binding CompletedMessage}" />
+                                            </StackPanel>
+                                            <Grid
+                                                ColumnDefinitions="Auto,*"
+                                                ColumnSpacing="4"
+                                                IsVisible="{Binding IsValidationShown}">
+                                                <Panel>
+                                                    <c:AppIconView
+                                                        Foreground="{DynamicResource NewDeviceAltBorder}"
+                                                        Icon="StatusCheckmark"
+                                                        IsVisible="{Binding IsValidated}"
+                                                        Size="18" />
+                                                    <c:AppIconView
+                                                        Foreground="{DynamicResource EditorTextChangedBrush}"
+                                                        Icon="Question"
+                                                        IsVisible="{Binding IsNotValidated}"
+                                                        Size="18" />
+                                                    <c:AppIconView
+                                                        Foreground="{DynamicResource TrashDriveAltBorder}"
+                                                        Icon="StatusDismiss"
+                                                        IsVisible="{Binding HasValidationFailed}"
+                                                        Size="18" />
+                                                </Panel>
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Text="{Binding ValidationText}"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    ToolTip.Tip="{Binding ValidationText}" />
+                                            </Grid>
+                                            <StackPanel
+                                                IsVisible="{Binding IsCanceled}"
+                                                Orientation="Horizontal"
+                                                Spacing="4">
+                                                <c:AppIconView
+                                                    Foreground="{DynamicResource TrashDriveAltBorder}"
+                                                    Icon="StatusDismiss"
+                                                    Size="18" />
+                                                <TextBlock VerticalAlignment="Center" Text="{Binding StatusName}" />
+                                            </StackPanel>
+                                            <StackPanel
+                                                IsVisible="{Binding HasFailed}"
+                                                Orientation="Horizontal"
+                                                Spacing="4">
+                                                <c:AppIconView
+                                                    Foreground="{DynamicResource TrashDriveAltBorder}"
+                                                    Icon="StatusDismiss"
+                                                    Size="18" />
                                                 <TextBlock
                                                     VerticalAlignment="Center"
-                                                    Text="{Binding CompletedFilesText}"
-                                                    TextTrimming="CharacterEllipsis" />
+                                                    Text="{Binding Error}"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    ToolTip.Tip="{Binding Error}" />
                                             </StackPanel>
-                                            <Separator Margin="0,2" />
-                                            <TextBlock Text="{Binding CompletedStatsText}" TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                        <StackPanel
-                                            IsVisible="{Binding IsShellCompleted}"
-                                            Orientation="Horizontal"
-                                            Spacing="4">
-                                            <c:AppIconView
-                                                Foreground="{DynamicResource NewDeviceAltBorder}"
-                                                Icon="StatusCheckmark"
-                                                Size="18" />
-                                            <TextBlock VerticalAlignment="Center" Text="{Binding CompletedMessage}" />
-                                        </StackPanel>
-                                        <StackPanel
-                                            IsVisible="{Binding IsCanceled}"
-                                            Orientation="Horizontal"
-                                            Spacing="4">
-                                            <c:AppIconView
-                                                Foreground="{DynamicResource TrashDriveAltBorder}"
-                                                Icon="StatusDismiss"
-                                                Size="18" />
-                                            <TextBlock VerticalAlignment="Center" Text="{Binding StatusName}" />
-                                        </StackPanel>
-                                        <StackPanel
-                                            IsVisible="{Binding HasFailed}"
-                                            Orientation="Horizontal"
-                                            Spacing="4">
-                                            <c:AppIconView
-                                                Foreground="{DynamicResource TrashDriveAltBorder}"
-                                                Icon="StatusDismiss"
-                                                Size="18" />
-                                            <TextBlock
-                                                VerticalAlignment="Center"
-                                                Text="{Binding Error}"
-                                                TextTrimming="CharacterEllipsis"
-                                                ToolTip.Tip="{Binding Error}" />
-                                        </StackPanel>
-                                    </Panel>
+                                        </Panel>
+                                    </Grid>
+                                    <!--  The folders open in the explorer, or on this computer, as the Windows app's links  -->
+                                    <HyperlinkButton
+                                        Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).SourceColumn.Index}"
+                                        Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).SourceColumn.Width}"
+                                        Padding="4,0"
+                                        HorizontalContentAlignment="Left"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).OpenSourceCommand}"
+                                        CommandParameter="{Binding}"
+                                        IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).SourceColumn.IsVisible}"
+                                        ToolTip.Tip="{Binding FilePath.FullPath}">
+                                        <TextBlock Text="{Binding FilePath.FullPath}" TextTrimming="CharacterEllipsis" />
+                                    </HyperlinkButton>
+                                    <HyperlinkButton
+                                        Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TargetColumn.Index}"
+                                        Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TargetColumn.Width}"
+                                        Padding="4,0"
+                                        HorizontalContentAlignment="Left"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).OpenTargetCommand}"
+                                        CommandParameter="{Binding}"
+                                        IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TargetColumn.IsVisible}"
+                                        ToolTip.Tip="{Binding TargetPath.FullPath}">
+                                        <TextBlock Text="{Binding TargetPath.FullPath}" TextTrimming="CharacterEllipsis" />
+                                    </HyperlinkButton>
+                                    <TextBlock
+                                        Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).AddedColumn.Index}"
+                                        Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).AddedColumn.Width}"
+                                        Classes="cell"
+                                        IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).AddedColumn.IsVisible}"
+                                        Text="{Binding Time}" />
+                                    <TextBlock
+                                        Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).DeviceColumn.Index}"
+                                        Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).DeviceColumn.Width}"
+                                        Classes="cell"
+                                        IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).DeviceColumn.IsVisible}"
+                                        Text="{Binding DeviceName}"
+                                        ToolTip.Tip="{Binding DeviceName}" />
                                 </Grid>
-                                <!--  The folders open in the explorer, or on this computer, as the Windows app's links  -->
-                                <HyperlinkButton
-                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).SourceColumn.Index}"
-                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).SourceColumn.Width}"
-                                    Padding="4,0"
-                                    HorizontalContentAlignment="Left"
-                                    VerticalAlignment="Center"
-                                    Command="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).OpenSourceCommand}"
-                                    CommandParameter="{Binding}"
-                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).SourceColumn.IsVisible}"
-                                    ToolTip.Tip="{Binding FilePath.FullPath}">
-                                    <TextBlock Text="{Binding FilePath.FullPath}" TextTrimming="CharacterEllipsis" />
-                                </HyperlinkButton>
-                                <HyperlinkButton
-                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TargetColumn.Index}"
-                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TargetColumn.Width}"
-                                    Padding="4,0"
-                                    HorizontalContentAlignment="Left"
-                                    VerticalAlignment="Center"
-                                    Command="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).OpenTargetCommand}"
-                                    CommandParameter="{Binding}"
-                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).TargetColumn.IsVisible}"
-                                    ToolTip.Tip="{Binding TargetPath.FullPath}">
-                                    <TextBlock Text="{Binding TargetPath.FullPath}" TextTrimming="CharacterEllipsis" />
-                                </HyperlinkButton>
-                                <TextBlock
-                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).AddedColumn.Index}"
-                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).AddedColumn.Width}"
-                                    Classes="cell"
-                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).AddedColumn.IsVisible}"
-                                    Text="{Binding Time}" />
-                                <TextBlock
-                                    Grid.Column="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).DeviceColumn.Index}"
-                                    Width="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).DeviceColumn.Width}"
-                                    Classes="cell"
-                                    IsVisible="{Binding $parent[ListBox].((vm:OperationsPageViewModel)DataContext).DeviceColumn.IsVisible}"
-                                    Text="{Binding DeviceName}"
-                                    ToolTip.Tip="{Binding DeviceName}" />
-                            </Grid>
+                                <!--  A selected operation's compared files, as the Windows app's row details  -->
+                                <ItemsControl
+                                    Margin="20,0,0,8"
+                                    IsVisible="{Binding $parent[ListBoxItem].IsSelected}"
+                                    ItemsSource="{Binding ValidatedFiles}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ValidatedRow">
+                                            <Grid Margin="0,2" ColumnDefinitions="150,Auto,*">
+                                                <TextBlock
+                                                    Text="{Binding Name}"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    ToolTip.Tip="{Binding Path}" />
+                                                <Panel Grid.Column="1" Margin="4,0">
+                                                    <c:AppIconView
+                                                        Foreground="{DynamicResource NewDeviceAltBorder}"
+                                                        Icon="StatusCheckmark"
+                                                        IsVisible="{Binding IsPassed}"
+                                                        Size="16" />
+                                                    <c:AppIconView
+                                                        Foreground="{DynamicResource TrashDriveAltBorder}"
+                                                        Icon="StatusDismiss"
+                                                        IsVisible="{Binding !IsPassed}"
+                                                        Size="16" />
+                                                </Panel>
+                                                <TextBlock
+                                                    Grid.Column="2"
+                                                    Text="{Binding Status}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>

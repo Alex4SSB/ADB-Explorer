@@ -206,7 +206,7 @@ public partial class OperationsViewModel : ObservableObject, INavigationAware
         {
             foreach (var item in SelectedFileOps)
             {
-                Security.ValidateOperation(item);
+                _ = item.Validate();
             }
         });
 

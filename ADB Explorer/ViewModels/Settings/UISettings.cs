@@ -27,6 +27,9 @@ public static class UISettings
 /// <summary>The shared settings plus the Windows app's own: thumbnails, theme, accent, WSA and the vault.</summary>
 public class WpfSettingsCatalog : SettingsCatalog
 {
+    protected override string ValidateTransfersInfo
+        => $"{Strings.Resources.S_SETTINGS_VALIDATE_TRANSFERS_INFO}\n\n{Strings.Resources.S_SETTINGS_VALIDATE_TRANSFERS_SHELL}";
+
     protected override object? Icon(AppIcon icon, VectorIcon? path = null)
     {
         // The WPF geometry carries the icon's RTL behavior

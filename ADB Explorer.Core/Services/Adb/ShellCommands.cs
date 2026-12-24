@@ -152,21 +152,6 @@ public static class ShellCommands
         _ => false,
     };
 
-    /// <summary>The strongest hash mode both devices support, so their hashes can be compared.</summary>
-    public static ValidationHashMode GetSharedValidationHashMode(string deviceId, string otherDeviceId)
-    {
-        var mode = GetValidationHashMode(deviceId);
-        var otherMode = GetValidationHashMode(otherDeviceId);
-
-        if (mode == otherMode)
-            return mode;
-
-        if (Md5SumExists(deviceId) && Md5SumExists(otherDeviceId))
-            return ValidationHashMode.Md5;
-
-        return ValidationHashMode.None;
-    }
-
     public static string? GetCrc32Command(string deviceId)
         => DeviceCommands.TryGetValue(deviceId, out var commands) ? commands.Crc32Command : null;
 

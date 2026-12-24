@@ -57,9 +57,13 @@ public partial class WpfDeviceUiTests
         }
     }
 
+    /// <summary>Only the shell knows where it put the file, so validating transfers doesn't keep it from being moved.</summary>
     [TestMethod]
-    public void Cut_PasteIntoWindowsFolderMovesFile()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Cut_PasteIntoWindowsFolderMovesFile(bool validates)
     {
+        App.Send($"setting ValidateTransfers {validates}");
         const string cutFile = "cut_me.txt";
         var target = NewLocalFolder();
         Shell($"echo c > '{_root}/{cutFile}'");
@@ -82,9 +86,11 @@ public partial class WpfDeviceUiTests
             }
 
             Assert.AreEqual("", Shell($"ls '{_root}/{cutFile}' 2>/dev/null").Trim(), "Cut didn't remove the device file");
+            Assert.AreEqual("False:", App.Send("validations").Split('|')[^1], "The files are the shell's to check");
         }
         finally
         {
+            App.Send("setting ValidateTransfers False");
             Shell($"rm -f '{_root}/{cutFile}'");
             Directory.Delete(target, true);
         }
