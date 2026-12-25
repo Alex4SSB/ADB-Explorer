@@ -80,6 +80,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         // A package hides once its emulator is online and named: a property change, not a list change
         Polling.EmulatorsChanged += SyncDevicePage;
+        Polling.IsTransferring = () => Queue.IsActive;
         actions.Prompts = () => Prompts;
         actions.DeviceOpenRequested += device => SelectedDevice = device;
         actions.DeviceBrowseRequested += OpenDevice;

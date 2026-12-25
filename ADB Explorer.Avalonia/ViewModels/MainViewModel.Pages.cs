@@ -88,6 +88,9 @@ public sealed partial class MainViewModel
     /// <summary>The mDNS card's way to Google's adb, when the one in use has no mDNS.</summary>
     public PlatformToolsSetupViewModel PlatformTools => field ??= new(WebClient, PickPathAsync);
 
+    /// <summary>The snap's card for turning on its access to USB.</summary>
+    private SnapUsbViewModel SnapUsb => field ??= new(text => Prompts?.CopyTextAsync(text) ?? Task.CompletedTask);
+
     /// <summary>The mDNS setting shows or hides the card at once; turned on, discovery is checked again.</summary>
     private void OnMdnsSettingChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -149,7 +152,7 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// The last column's cards in one list, as the Windows app's: mDNS (this view-model), its phones,
-    /// the new-device card, then saved devices.
+    /// the new-device card, then saved devices. A snap that can't reach USB says so above them.
     /// </summary>
     public ObservableCollection<object> SecondaryCards { get; } = [];
 
@@ -159,6 +162,10 @@ public sealed partial class MainViewModel
     private void SyncSecondaryCards()
     {
         List<object> wanted = [];
+        SnapUsb.Missing = Polling.MissingSnapUsb;
+        if (SnapUsb.Missing.Count > 0 && !PhoneDevices.Any(d => d.HasUsbConnection))
+            wanted.Add(SnapUsb);
+
         if (Mdns is not null && Settings.EnableMdns)
             wanted.Add(this);
 

@@ -1,4 +1,5 @@
 ﻿using ADB_Explorer.Models;
+using ADB_Explorer.Platform.Linux;
 using ADB_Explorer.Services;
 using ADB_Explorer.ViewModels;
 using Avalonia.Threading;
@@ -27,7 +28,42 @@ public sealed class DevicePolling(Devices devices) : DevicePoller(devices)
 
     protected override void OnDevicesPolled(IReadOnlyList<DeviceSnapshot> snapshots) => Dispatcher.UIThread.Post(() => EmulatorsChanged?.Invoke());
 
-    protected override void OnDevicesPagePolled() => Dispatcher.UIThread.Post(() => EmulatorsChanged?.Invoke());
+    protected override void OnDevicesPagePolled()
+    {
+        UpdateSnapUsb();
+        Dispatcher.UIThread.Post(() => EmulatorsChanged?.Invoke());
+    }
+
+    /// <summary>The snap interfaces adb needs for USB that aren't connected, as of the last poll of the Devices page.</summary>
+    public IReadOnlyList<string> MissingSnapUsb { get; private set; } = [];
+
+    /// <summary>Whether transfers run, which restarting adb would break.</summary>
+    public Func<bool> IsTransferring { get; set; } = () => false;
+
+    private long? _snapUsbCheckedAt;
+
+    private bool _restartForSnapUsb;
+
+    /// <summary>
+    /// Asks snapd every few seconds until everything is connected, so the card goes away on its own.
+    /// An adb server started without access never finds the phones, so each new permission restarts it.
+    /// </summary>
+    private void UpdateSnapUsb()
+    {
+        if (_restartForSnapUsb && !IsTransferring())
+        {
+            _restartForSnapUsb = false;
+            AdbService.KillAdbServer(restart: true);
+        }
+
+        if (_snapUsbCheckedAt is { } last && (MissingSnapUsb.Count == 0 || Environment.TickCount64 - last < 2000))
+            return;
+
+        var missing = SnapInterfaces.MissingUsb();
+        _restartForSnapUsb |= missing.Length < MissingSnapUsb.Count;
+        MissingSnapUsb = missing;
+        _snapUsbCheckedAt = Environment.TickCount64;
+    }
 
     protected override void OnPollFailed(Exception e) => Console.Error.WriteLine($"Device polling failed: {e.Message}");
 

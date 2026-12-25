@@ -97,6 +97,9 @@
                         <DataTemplate DataType="vm:MainViewModel">
                             <views:MdnsCard />
                         </DataTemplate>
+                        <DataTemplate DataType="vm:SnapUsbViewModel">
+                            <views:SnapUsbCard />
+                        </DataTemplate>
                         <DataTemplate DataType="core:ServiceDeviceViewModel">
                             <views:ServiceDeviceCard />
                         </DataTemplate>

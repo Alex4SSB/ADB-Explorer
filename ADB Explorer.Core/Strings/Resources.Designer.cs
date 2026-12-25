@@ -6140,5 +6140,23 @@ namespace ADB_Explorer.Strings {
                 return ResourceManager.GetString("S_ADB_SOURCE_CUSTOM", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No access to USB.
+        /// </summary>
+        public static string S_SNAP_USB_TITLE {
+            get {
+                return ResourceManager.GetString("S_SNAP_USB_TITLE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to To find phones connected by USB, allow it in a terminal:.
+        /// </summary>
+        public static string S_SNAP_USB_INFO {
+            get {
+                return ResourceManager.GetString("S_SNAP_USB_INFO", resourceCulture);
+            }
+        }
     }
 }

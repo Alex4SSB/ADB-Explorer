@@ -2778,4 +2778,12 @@ The checks attempt to prevent an unsuspecting user from launching a possibly mal
     <value>Custom path</value>
     <comment>Option of the ADB is used from setting: the adb the user picked</comment>
   </data>
+  <data name="S_SNAP_USB_TITLE" xml:space="preserve">
+    <value>No access to USB</value>
+    <comment>Card on the Devices page of the Linux snap, when the system doesn't let the app use USB devices</comment>
+  </data>
+  <data name="S_SNAP_USB_INFO" xml:space="preserve">
+    <value>To find phones connected by USB, allow it in a terminal:</value>
+    <comment>Under S_SNAP_USB_TITLE, followed by terminal commands to run</comment>
+  </data>
 </root>

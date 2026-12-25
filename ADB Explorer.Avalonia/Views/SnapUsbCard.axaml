@@ -1,0 +1,43 @@
+<UserControl
+    x:Class="ADB_Explorer.AvaloniaUI.Views.SnapUsbCard"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
+    xmlns:strings="using:ADB_Explorer.Strings"
+    xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
+    Width="250"
+    Margin="5"
+    x:DataType="vm:SnapUsbViewModel">
+    <!--  Only in the snap, until the user allows it to reach USB devices  -->
+    <Border Classes="deviceCard">
+        <StackPanel Spacing="8">
+            <Grid Margin="0,2,0,0" ColumnDefinitions="Auto,*">
+                <c:AppIconView
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                    Icon="Warning"
+                    Size="20" />
+                <TextBlock
+                    Grid.Column="1"
+                    Margin="8,0"
+                    VerticalAlignment="Center"
+                    Text="{x:Static strings:Resources.S_SNAP_USB_TITLE}"
+                    TextWrapping="Wrap" />
+            </Grid>
+            <TextBlock
+                Opacity="0.8"
+                Text="{x:Static strings:Resources.S_SNAP_USB_INFO}"
+                TextWrapping="Wrap" />
+            <SelectableTextBlock
+                FontFamily="monospace"
+                FontSize="12"
+                Text="{Binding WrappedCommands}"
+                TextWrapping="Wrap" />
+            <Button
+                HorizontalAlignment="Center"
+                Classes="accent"
+                Command="{Binding CopyCommand}"
+                Content="{x:Static strings:Resources.S_BUTTON_COPY_TO_CLIP}" />
+        </StackPanel>
+    </Border>
+</UserControl>
