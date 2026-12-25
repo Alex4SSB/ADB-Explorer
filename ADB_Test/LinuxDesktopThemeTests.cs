@@ -41,6 +41,23 @@ public class LinuxDesktopThemeTests
     }
 
     [TestMethod]
+    public void IconThemesAreFoundInTheXdgDataDirs()
+    {
+        var roots = IconThemePaths.Roots("/home/user", ["/home/user/.local/share", "/snap/app/x1/data-dir", "/usr/share"])
+            .Select(root => root.Replace('\\', '/'));
+
+        // Windows joins paths with a backslash, so the same folders differ until normalized
+        if (OperatingSystem.IsWindows())
+            roots = roots.Distinct();
+
+        CollectionAssert.AreEqual(new[]
+        {
+            "/home/user/.local/share/icons", "/home/user/.icons", "/snap/app/x1/data-dir/icons",
+            "/usr/share/icons", "/usr/local/share/icons",
+        }, roots.ToList());
+    }
+
+    [TestMethod]
     public void ParsesInheritsOfTheIconThemeGroup()
     {
         string[] lines = ["[Icon Theme]", "Name=Mint-Y-Aqua", "Inherits=Mint-Y, Adwaita,hicolor", "", "[places/16]", "Inherits=x"];

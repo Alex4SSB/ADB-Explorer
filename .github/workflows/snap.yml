@@ -1,12 +1,17 @@
 name: Snap
 
 # Builds the snap for amd64 and arm64, each on its own architecture, and keeps it as a run artifact.
-# Published releases also go to the Snap Store's edge channel, once SNAPCRAFT_STORE_CREDENTIALS is set
+# Published releases, and manual runs that ask for it, also go to the Snap Store's edge channel, once SNAPCRAFT_STORE_CREDENTIALS is set
 # (from: snapcraft export-login --snaps=adb-explorer --channels=edge -).
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload to the Snap Store's edge channel
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,7 +52,7 @@ jobs:
           path: ${{ steps.build.outputs.snap }}
 
       - name: Publish to edge
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.publish
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
           SNAP: ${{ steps.build.outputs.snap }}

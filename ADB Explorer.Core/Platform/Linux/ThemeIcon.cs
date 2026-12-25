@@ -123,7 +123,8 @@ public static class IconThemePaths
 
     public static IEnumerable<string> Folders(string? theme)
     {
-        var roots = Roots();
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var roots = Roots(home, FileManagerNameLookup.XdgDataDirs());
 
         foreach (var name in Chain(theme, name => ReadInherits(roots, name)))
         {
@@ -136,11 +137,16 @@ public static class IconThemePaths
         }
     }
 
-    private static string[] Roots()
+    /// <summary>
+    /// The folders that hold icon themes: the user's, then the XDG data dirs' (a snap gets the desktop's themes
+    /// only there), then the usual system ones.
+    /// </summary>
+    public static string[] Roots(string home, IEnumerable<string> dataDirs)
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var dataIcons = dataDirs.Select(dir => Path.Combine(dir, "icons"));
+        string[] roots = [Path.Combine(home, ".local/share/icons"), Path.Combine(home, ".icons"), .. dataIcons, .. SystemRoots];
 
-        return [Path.Combine(home, ".local/share/icons"), Path.Combine(home, ".icons"), .. SystemRoots];
+        return [.. roots.Distinct()];
     }
 
     /// <summary>
