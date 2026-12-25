@@ -48,13 +48,6 @@
     <ProjectReference Include="..\ADB Explorer.Core\ADB Explorer.Core.csproj" />
   </ItemGroup>
 
-  <!-- The crash reports' collector, as the Windows app takes it: the release workflow writes it only for the .deb build -->
-  <ItemGroup Condition="Exists('FaroCollector.url') And '$(Configuration)' != 'Debug'">
-    <EmbeddedResource Include="FaroCollector.url">
-      <LogicalName>FaroCollector.url</LogicalName>
-    </EmbeddedResource>
-  </ItemGroup>
-
   <ItemGroup>
     <Content Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
