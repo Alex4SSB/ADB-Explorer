@@ -2186,4 +2186,10 @@ En flytt tar bara bort sin källa när alla filer matchar. Om de inte kan jämf�
   <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
     <value>Inte validerad, källan behölls</value>
   </data>
+  <data name="S_SNAP_USB_TITLE" xml:space="preserve">
+    <value>Ingen åtkomst till USB</value>
+  </data>
+  <data name="S_SNAP_USB_INFO" xml:space="preserve">
+    <value>För att hitta telefoner anslutna via USB, tillåt det i en terminal:</value>
+  </data>
 </root>
