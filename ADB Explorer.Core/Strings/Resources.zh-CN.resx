@@ -846,7 +846,7 @@ ADB 包含在 Android SDK Platform Tools 中。
     <value>温度过低</value>
   </data>
   <data name="S_BUTTON_LAUNCH" xml:space="preserve">
-    <value>启动 WSA</value>
+    <value>启动 (WSA)</value>
   </data>
   <data name="S_WSA_DIALOG_TITLE" xml:space="preserve">
     <value>WSA 启动器</value>
@@ -1211,7 +1211,7 @@ ADB 包含在 Android SDK Platform Tools 中。
     <value>找不到文件</value>
   </data>
   <data name="S_SYNC_NO_CONFIRM" xml:space="preserve">
-    <value>已完成，但未收到ADB确认</value>
+    <value>已完成，但未经确认</value>
   </data>
   <data name="S_VALIDATION_ERROR" xml:space="preserve">
     <value>验证错误：{0}</value>
