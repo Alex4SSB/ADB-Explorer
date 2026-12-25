@@ -1843,4 +1843,7 @@ Los caracteres no permitidos se convierten en su forma completa (? se convierte 
   <data name="S_DISABLE_MDNS" xml:space="preserve">
     <value>Deshabilitar mDNS</value>
   </data>
+  <data name="S_THIRD_PARTY_NOTICES" xml:space="preserve">
+    <value>Avisos de terceros</value>
+  </data>
 </root>
