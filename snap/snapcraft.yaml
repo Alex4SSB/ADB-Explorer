@@ -1,0 +1,80 @@
+# Strictly confined snap of the Avalonia app, with Ubuntu's own adb.
+# Built by .github/workflows/snap.yml, or locally on Linux with: snapcraft
+name: adb-explorer
+title: ADB Explorer
+summary: Browse and manage files on Android devices over ADB
+description: |
+  A file explorer for Android devices, connected by USB or Wi-Fi through ADB: browse, copy, move,
+  rename and delete files, drag them to and from the desktop, open archives, and manage installed apps.
+
+  If a phone connected by USB isn't found, allow access to USB devices:
+
+      sudo snap connect adb-explorer:adb-support
+      sudo snap connect adb-explorer:raw-usb
+
+  To copy to and from USB drives and other mounted disks:
+
+      sudo snap connect adb-explorer:removable-media
+license: MIT
+website: https://github.com/Alex4SSB/ADB-Explorer
+source-code: https://github.com/Alex4SSB/ADB-Explorer
+issues: https://github.com/Alex4SSB/ADB-Explorer/issues
+icon: packaging/linux/icons/256.png
+adopt-info: adb-explorer
+
+base: core24
+grade: devel
+confinement: strict
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  adb-explorer:
+    command: app/adb-explorer
+    desktop: usr/share/applications/adb-explorer.desktop
+    extensions: [gnome]
+    environment:
+      # The staged adb looks for its libraries in the host's /usr/lib, which a snap doesn't see
+      ADB_PATH: $SNAP/usr/lib/android-sdk/platform-tools/adb
+      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/android:$LD_LIBRARY_PATH
+    plugs:
+      - network
+      - network-bind
+      - home
+      - removable-media
+      # Known phone vendors, and any other USB device; neither connects by itself without the store's approval
+      - adb-support
+      - raw-usb
+
+parts:
+  adb-explorer:
+    plugin: nil
+    source: .
+    build-packages:
+      - dotnet-sdk-10.0
+    stage-packages:
+      - adb
+      - libglib2.0-bin
+      - libice6
+      - libicu74
+      - libsm6
+    override-build: |
+      craftctl default
+
+      # 1.1.26123.0 in the Windows package's manifest -> 1.1.26123, as in releases
+      version=$(sed -n 's/^ *Version="\([0-9]*\.[0-9]*\.[0-9]*\)\.[0-9]*".*/\1/p' "ADB Package/Package.appxmanifest" | head -n 1)
+      test -n "$version"
+      craftctl set version="$version"
+
+      rid=linux-x64
+      if [ "$CRAFT_ARCH_BUILD_FOR" = arm64 ]; then rid=linux-arm64; fi
+      dotnet publish "ADB Explorer.Avalonia/ADB Explorer.Avalonia.csproj" -c Deploy -r "$rid" \
+        --self-contained -p:AppPackaged=true -o "$CRAFT_PART_INSTALL/app"
+
+      id=io.github.alex4ssb.ADBExplorer
+      install -Dm644 packaging/linux/icons/256.png "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/256x256/apps/$id.png"
+      install -Dm644 "packaging/linux/$id.desktop" "$CRAFT_PART_INSTALL/usr/share/applications/adb-explorer.desktop"
+      sed -i "s|^Icon=.*|Icon=\${SNAP}/usr/share/icons/hicolor/256x256/apps/$id.png|" \
+        "$CRAFT_PART_INSTALL/usr/share/applications/adb-explorer.desktop"

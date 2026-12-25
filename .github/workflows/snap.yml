@@ -1,0 +1,59 @@
+name: Snap
+
+# Builds the snap for amd64 and arm64, each on its own architecture, and keeps it as a run artifact.
+# Published releases also go to the Snap Store's edge channel, once SNAPCRAFT_STORE_CREDENTIALS is set
+# (from: snapcraft export-login --snaps=adb-explorer --channels=edge -).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snap:
+    name: Snap (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            os: ubuntu-24.04
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # As in the .deb: the snap embeds the crash reports' collector URL
+      - name: Add the crash report collector
+        env:
+          FARO_COLLECTOR_URL: ${{ secrets.FARO_COLLECTOR_URL }}
+        run: |
+          if [ -n "$FARO_COLLECTOR_URL" ]; then
+            printf '%s' "$FARO_COLLECTOR_URL" > "ADB Explorer.Avalonia/FaroCollector.url"
+          else
+            echo "::warning::FARO_COLLECTOR_URL is not set; the snap won't send crash reports."
+          fi
+
+      - name: Build
+        id: build
+        uses: snapcore/action-build@v1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snap-${{ matrix.arch }}
+          path: ${{ steps.build.outputs.snap }}
+
+      - name: Publish to edge
+        if: github.event_name == 'release'
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          SNAP: ${{ steps.build.outputs.snap }}
+        run: |
+          if [ -z "$SNAPCRAFT_STORE_CREDENTIALS" ]; then
+            echo "::warning::SNAPCRAFT_STORE_CREDENTIALS is not set; the snap wasn't published."
+            exit 0
+          fi
+          snapcraft upload --release=edge "$SNAP"
