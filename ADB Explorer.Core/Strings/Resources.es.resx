@@ -1846,4 +1846,64 @@ Los caracteres no permitidos se convierten en su forma completa (? se convierte 
   <data name="S_THIRD_PARTY_NOTICES" xml:space="preserve">
     <value>Avisos de terceros</value>
   </data>
+  <data name="S_LICENSE_TEXT" xml:space="preserve">
+    <value>Texto de licencia</value>
+  </data>
+  <data name="S_CREDITS_OTHERS" xml:space="preserve">
+    <value>Otros</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS" xml:space="preserve">
+    <value>Validar transferencias completadas</value>
+  </data>
+  <data name="S_VALIDATE_UNREADABLE" xml:space="preserve">
+    <value>No se pudo leer</value>
+  </data>
+  <data name="S_VALIDATE_NO_SOURCE" xml:space="preserve">
+    <value>La fuente falta o no se pudo leer</value>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
+    <value>No validado</value>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
+    <value>No validado, se mantuvo la fuente</value>
+  </data>
+  <data name="S_HELP" xml:space="preserve">
+    <value>Ayuda</value>
+  </data>
+  <data name="S_HINT_UNAUTHORIZED" xml:space="preserve">
+    <value>En el teléfono, pulsa «Permitir» en «¿Permitir depuración USB?» y marca la casilla «Permitir siempre desde este ordenador». ¿No aparece el mensaje? Desbloquea el teléfono o desconéctalo y vuelve a conectarlo.</value>
+  </data>
+  <data name="S_HINT_OFFLINE" xml:space="preserve">
+    <value>Desconecta el teléfono y vuelve a conectarlo. Si eso no funciona, desactiva y vuelve a activar la depuración USB en las «Opciones de desarrollador».</value>
+  </data>
+  <data name="S_HINT_LOCKED" xml:space="preserve">
+    <value>Desbloquea el teléfono una vez para poder acceder a su memoria.</value>
+  </data>
+  <data name="S_SETTINGS_SHOW_TIPS" xml:space="preserve">
+    <value>Mostrar consejos</value>
+  </data>
+  <data name="S_SETTINGS_RESET_TIPS" xml:space="preserve">
+    <value>Mostrar otra vez los consejos cerrados</value>
+  </data>
+  <data name="S_SETUP_TITLE" xml:space="preserve">
+    <value>Guía de configuración del teléfono</value>
+  </data>
+  <data name="S_SETUP_STEP_OF" xml:space="preserve">
+    <value>Paso {0} de {1}</value>
+  </data>
+  <data name="S_SETUP_NEXT" xml:space="preserve">
+    <value>Siguiente</value>
+  </data>
+  <data name="S_SETUP_FINISH" xml:space="preserve">
+    <value>Terminar</value>
+  </data>
+  <data name="S_SETUP_OPEN" xml:space="preserve">
+    <value>Configurar un teléfono</value>
+  </data>
+  <data name="S_SETUP_FIX" xml:space="preserve">
+    <value>Enseñarme cómo</value>
+  </data>
+  <data name="S_SETUP_CARD_TITLE" xml:space="preserve">
+    <value>Aún no hay ningún teléfono conectado</value>
+  </data>
 </root>
