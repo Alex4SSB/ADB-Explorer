@@ -3,9 +3,20 @@ name: Tests
 # Device, emulator and UI tests skip themselves here: no phone is attached and their
 # ADB_EXPLORER_*_TESTS gates aren't set. Run those locally (see each test class).
 # Classes tagged TestCategory("Device") wait for adb before skipping, so they're filtered out.
+#
+# Only the jobs that the changed files affect run; .github/scripts/affected-tests.sh decides.
+# A push is compared with the last push that passed, so a cancelled or failed run's changes are still tested.
 on:
   push:
     branches: [master]
+    paths-ignore:
+      - '**/*.md'
+      - docs/**
+      - packaging/**
+      - snap/**
+      - .github/workflows/release-linux.yml
+      - .github/workflows/snap.yml
+      - .github/workflows/verify-release-visibility.yml
   pull_request:
   workflow_dispatch:
 
@@ -21,8 +32,50 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  changes:
+    name: Changed projects
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      families: ${{ steps.affected.outputs.families }}
+      shared: ${{ steps.affected.outputs.shared }}
+      wpf: ${{ steps.affected.outputs.wpf }}
+      avalonia: ${{ steps.affected.outputs.avalonia }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - id: affected
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=
+          case "$GITHUB_EVENT_NAME" in
+            # HEAD is the merge of the pull request into its base
+            pull_request) base=HEAD^1 ;;
+            push) base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=$GITHUB_REF_NAME&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') ;;
+          esac
+
+          if [ -n "$base" ] && git merge-base --is-ancestor "$base" HEAD; then
+            echo "Compared with $(git rev-parse "$base")"
+            git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD > changed.txt
+          else
+            echo "Nothing to compare with: every job runs"
+            echo "(everything)" > changed.txt
+          fi
+
+          cat changed.txt
+          bash .github/scripts/affected-tests.sh < changed.txt | tee -a "$GITHUB_OUTPUT"
+
   package-families:
     name: Package family versions
+    needs: changes
+    if: needs.changes.outputs.families == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -44,6 +97,8 @@ jobs:
 
   shared:
     name: Shared tests (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.shared == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +123,8 @@ jobs:
 
   wpf:
     name: WPF tests
+    needs: changes
+    if: needs.changes.outputs.wpf == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -88,6 +145,8 @@ jobs:
 
   avalonia:
     name: Avalonia tests
+    needs: changes
+    if: needs.changes.outputs.avalonia == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
