@@ -2163,4 +2163,27 @@ Otillåtna tecken ersätts med motsvarande fullbreddstecken (? blir ？), styrte
   <data name="S_SWITCHING_ADB" xml:space="preserve">
     <value>Byter ADB…</value>
   </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS" xml:space="preserve">
+    <value>Validera slutförda överföringar</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_INFO" xml:space="preserve">
+    <value>Jämför kontrollsummorna för kopierade, pushade och hämtade filer med deras källfiler. Filer som skiljer sig åt överförs på nytt – lika många gånger som misslyckade objekt försöks överföras igen.
+
+En flytt tar bara bort sin källa när alla filer matchar. Om de inte kan jämföras behålls källan.</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_SHELL" xml:space="preserve">
+    <value>Filer som klistras in i eller släpps i andra program jämförs inte, eftersom Windows kopierar dem.</value>
+  </data>
+  <data name="S_VALIDATE_UNREADABLE" xml:space="preserve">
+    <value>Kunde inte läsas</value>
+  </data>
+  <data name="S_VALIDATE_NO_SOURCE" xml:space="preserve">
+    <value>Källan saknas eller kunde inte läsas</value>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
+    <value>Inte validerad</value>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
+    <value>Inte validerad, källan behölls</value>
+  </data>
 </root>
