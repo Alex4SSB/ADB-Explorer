@@ -79,12 +79,8 @@ public class AppIconView : Control
 
     private IBrush AccentBrush()
     {
-        // High contrast sets AppIconAccentColor to the text color, as the Windows app's IconAccentBrush
-        foreach (var key in new[] { "AppIconAccentColor", "SystemAccentColor" })
-        {
-            if (this.TryFindResource(key, ActualThemeVariant, out var value) && value is Color color)
-                return new ImmutableSolidColorBrush(color);
-        }
+        if (this.TryFindResource("AppIconAccentBrush", ActualThemeVariant, out var value) && value is IBrush brush)
+            return brush;
 
         return Foreground ?? Brushes.DodgerBlue;
     }

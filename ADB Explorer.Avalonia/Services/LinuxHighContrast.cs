@@ -61,7 +61,7 @@ public static class LinuxHighContrast
         SetColor(app, "SystemColorHighlightTextColor", palette.HighlightText);
         SetColor(app, "SystemColorHotlightColor", palette.Hotlight);
 
-        SetColor(app, "AppIconAccentColor", palette.WindowText);
+        SetBrushes(app, palette.WindowText, "AppIconAccentBrush");
 
         // The Yaru and app colors would otherwise fall back to their light values
         SetColor(app, "SolidBackgroundFillColorBase", palette.Window);
@@ -80,7 +80,7 @@ public static class LinuxHighContrast
             "MenuFlyoutItemBackgroundPointerOver", "MenuFlyoutItemBackgroundPressed", "MenuFlyoutSubItemBackgroundPointerOver",
             "MenuFlyoutSubItemBackgroundPressed", "MenuFlyoutSubItemBackgroundSubMenuOpened");
         SetBrushes(app, palette.HighlightText, "AppSidebarActiveForeground", "ToggleSwitchKnobFillOn", "ToggleSwitchKnobFillOnPointerOver");
-        SetBrushes(app, palette.Highlight, "AppDangerButtonBackground", "ToggleSwitchFillOn", "ToggleSwitchFillOnPointerOver");
+        SetBrushes(app, palette.Highlight, "AppDriveSelectedBorderBrush", "ProgressBarForeground", "AppDangerButtonBackground", "ToggleSwitchFillOn", "ToggleSwitchFillOnPointerOver");
 
         // As the Windows app's HighContrast.xaml: status cards keep the window's background with a text-colored border
         foreach (var status in new[] { "Success", "Caution", "Critical", "Attention", "Neutral" })

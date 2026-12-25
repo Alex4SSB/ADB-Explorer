@@ -2,6 +2,32 @@
     <!--  Surface brushes every view uses, so each OS can give them its own look; these are the Fluent ones  -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
+            <!--  Accent parts of icons, as the Windows app's IconAccentBrush: the shade accent buttons have  -->
+            <SolidColorBrush x:Key="AppIconAccentBrush" Color="{DynamicResource SystemAccentColorLight2}" />
+            <!--  WPF UI's dark theme gives pills, progress and toggles the first light shade, not the second as accent buttons  -->
+            <SolidColorBrush x:Key="ProgressBarForeground" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForeground" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForegroundPointerOver" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForegroundPressed" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="{DynamicResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="{DynamicResource SystemAccentColorLight1}" />
+            <!--  The theme's own gradient, with that shade as the line under a focused text box  -->
+            <LinearGradientBrush x:Key="TextControlBorderBrushFocused" StartPoint="0,0" EndPoint="0,2" TransformOrigin="50%,50%">
+                <LinearGradientBrush.Transform>
+                    <ScaleTransform ScaleY="-1" />
+                </LinearGradientBrush.Transform>
+                <GradientStop Offset="1" Color="{DynamicResource SystemAccentColorLight1}" />
+                <GradientStop Offset="1" Color="{DynamicResource ControlStrokeColorDefault}" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="AppWindowBackground" Color="#202020" />
             <SolidColorBrush x:Key="AppSidebarBackground" Color="#202020" />
             <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#202020" />
@@ -48,6 +74,7 @@
                 OffsetY="0"
                 Opacity="0.6"
                 Color="Black" />
+            <SolidColorBrush x:Key="AppIconAccentBrush" Color="{DynamicResource SystemAccentColorDark1}" />
             <SolidColorBrush x:Key="AppWindowBackground" Color="#F3F3F3" />
             <SolidColorBrush x:Key="AppSidebarBackground" Color="#FFFFFF" />
             <SolidColorBrush x:Key="AppHeaderBarBackground" Color="#F3F3F3" />
@@ -85,6 +112,8 @@
             <SolidColorBrush x:Key="AppFlatButtonPressedBackground" Color="#06000000" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
+    <!--  A selected drive takes the accent itself, not the theme's shade of it, as in the Windows app  -->
+    <SolidColorBrush x:Key="AppDriveSelectedBorderBrush" Color="{DynamicResource SystemAccentColor}" />
     <SolidColorBrush x:Key="EditorTextChangedBrush" Color="#FCCB58" />
     <!--  Wpf.Ui's palette red; high contrast replaces it with the highlight, as the Windows app's PaletteRedBrush  -->
     <SolidColorBrush x:Key="AppDangerButtonBackground" Color="#F44336" />

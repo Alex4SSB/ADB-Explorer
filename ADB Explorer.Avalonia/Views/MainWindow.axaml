@@ -558,7 +558,7 @@
                             x:Name="SelectionBar"
                             Width="3"
                             Height="16"
-                            Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                            Fill="{DynamicResource NavigationViewSelectionIndicatorForeground}"
                             Opacity="0"
                             RadiusX="2"
                             RadiusY="2" />
@@ -851,7 +851,7 @@
                             Width="20"
                             Height="20"
                             VerticalAlignment="Center"
-                            Foreground="{DynamicResource AccentFillColorDefaultBrush}" />
+                            Foreground="{DynamicResource ProgressBarForeground}" />
                         <TextBlock VerticalAlignment="Center" Text="{x:Static strings:Resources.S_SWITCHING_ADB}" />
                     </StackPanel>
                 </Border>

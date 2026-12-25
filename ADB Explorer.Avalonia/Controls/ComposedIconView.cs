@@ -78,7 +78,7 @@ public class ComposedIconView : Control
             }
 
             if (icon.LetterBox is { } box)
-                DrawLetter(context, box, monochrome ? Foreground : AccentColor() ?? Foreground);
+                DrawLetter(context, box, monochrome ? Foreground : AccentBrush() ?? Foreground);
         }
     }
 
@@ -153,18 +153,15 @@ public class ComposedIconView : Control
 
         return layer.Role switch
         {
-            ComposedLayerRole.Accent => AccentColor() ?? Foreground,
+            ComposedLayerRole.Accent => AccentBrush() ?? Foreground,
             ComposedLayerRole.Critical => BrushResource("SystemFillColorCriticalBrush") ?? Brushes.IndianRed,
             ComposedLayerRole.Caution => BrushResource("SystemFillColorCautionBrush") ?? Brushes.Goldenrod,
             _ => Foreground,
         };
     }
 
-    /// <summary>High contrast's text-colored accent first, as the Windows app's IconAccentBrush.</summary>
-    private IBrush? AccentColor() => ColorResource("AppIconAccentColor") ?? ColorResource("SystemAccentColor");
-
-    private IBrush? ColorResource(string key)
-        => this.TryFindResource(key, ActualThemeVariant, out var value) && value is Color color ? new ImmutableSolidColorBrush(color) : null;
+    /// <summary>As the Windows app's IconAccentBrush: the accent shade of the theme, or high contrast's text color.</summary>
+    private IBrush? AccentBrush() => BrushResource("AppIconAccentBrush");
 
     private IBrush? BrushResource(string key)
         => this.TryFindResource(key, ActualThemeVariant, out var value) ? value as IBrush : null;

@@ -40,7 +40,7 @@
                 <c:ProgressRing
                     Width="24"
                     Height="24"
-                    Foreground="{DynamicResource AccentFillColorDefaultBrush}">
+                    Foreground="{DynamicResource ProgressBarForeground}">
                     <c:ProgressRing.IsVisible>
                         <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="Settings.PollDevices" />

@@ -53,6 +53,7 @@
                                                         <c:ProgressRing
                                                             Width="20"
                                                             Height="20"
+                                                            Foreground="{DynamicResource ProgressBarForeground}"
                                                             IsIndeterminate="{Binding IsIndeterminate}"
                                                             Maximum="100"
                                                             Value="{Binding Percentage}" />

@@ -156,7 +156,7 @@
                         <Setter Property="BorderBrush" Value="Gray" />
                     </Style>
                     <Style Selector="ListBoxItem:selected Border.driveCard">
-                        <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource AppDriveSelectedBorderBrush}" />
                         <Setter Property="BorderThickness" Value="2" />
                         <Setter Property="Padding" Value="13,9" />
                     </Style>
@@ -176,7 +176,7 @@
                     </Style>
                     <Style Selector="Border.usageFill">
                         <Setter Property="CornerRadius" Value="3" />
-                        <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                        <Setter Property="Background" Value="{DynamicResource ProgressBarForeground}" />
                     </Style>
                     <!--  High contrast: the text color, as a full bar is  -->
                     <Style Selector=":is(Window).highContrast Grid.usage Border.usageFill">
@@ -527,7 +527,7 @@
                 </Style>
                 <Style Selector="ListBoxItem:selected Border.iconFrame">
                     <Setter Property="Background" Value="{DynamicResource AppIconCellSelectedBackground}" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ListViewItemSelectionIndicatorBrush}" />
                     <Setter Property="TextElement.Foreground" Value="{DynamicResource AppIconCellSelectedForeground}" />
                 </Style>
                 <Style Selector="ListBoxItem:selected:pointerover Border.iconFrame">
