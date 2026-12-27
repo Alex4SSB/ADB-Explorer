@@ -1897,4 +1897,24 @@ ADB מסופק כחלק מ Android SDK Platform Tools.
   <data name="S_SETUP_CARD_TITLE" xml:space="preserve">
     <value>בינתיים אין טלפון מחובר</value>
   </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS" xml:space="preserve">
+    <value>וידוא העברות שהושלמו</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_INFO" xml:space="preserve">
+    <value>משווה חתימות תוכן של קבצים שהועתקו, הורדו, או הועלו מול המקור שלהם. קבצים בעלי שוני מהמקור מבוצעים שוב, לפי כמות הנסיונות שהוגדרה.
+
+גזירה מוחקת את המקור רק כאשר כל הקבצים אומתו בהצלחה. פעולות ללא יכולת אימות לא מושפעות.</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_SHELL" xml:space="preserve">
+    <value>קבצים שהודבקו או נגררו לתוכנות אחרות לא עוברים אימות, כי וינדוס מעתיק אותם.</value>
+  </data>
+  <data name="S_VALIDATE_UNREADABLE" xml:space="preserve">
+    <value>בלתי ניתן לקריאה</value>
+  </data>
+  <data name="S_VALIDATE_NO_SOURCE" xml:space="preserve">
+    <value>המקור חסר או בלתי ניתן לקריאה</value>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
+    <value>לא אומת</value>
+  </data>
 </root>
