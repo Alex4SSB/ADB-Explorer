@@ -1899,4 +1899,292 @@ ADB доступен как часть Android SDK Platform Tools.
   <data name="S_SETTINGS_RESET_TIPS" xml:space="preserve">
     <value>Снова показать закрытые советы</value>
   </data>
+  <data name="S_SETUP_TITLE" xml:space="preserve">
+    <value>Руководство по настройке телефона</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_WIFI_TEXT" xml:space="preserve">
+    <value>Кабель не требуется. Android 11 или более поздней версии, в той же сети, что и этот ПК.</value>
+  </data>
+  <data name="S_SETUP_DEV_TITLE" xml:space="preserve">
+    <value>Включить Параметры Разработчика</value>
+  </data>
+  <data name="S_SETUP_MAKER" xml:space="preserve">
+    <value>Кто сделал этот телефон?</value>
+  </data>
+  <data name="S_SETUP_MAKER_OTHER" xml:space="preserve">
+    <value>Другой / стандартный Android</value>
+  </data>
+  <data name="S_SETUP_DEV_OPEN" xml:space="preserve">
+    <value>На телефоне откройте:</value>
+  </data>
+  <data name="S_SETUP_DEV_TAP" xml:space="preserve">
+    <value>Коснитесь его 7 раз и введите PIN-код, если будет предложено. Затем телефон сообщает, что вы разработчик.</value>
+  </data>
+  <data name="S_SETUP_LABELS_NOTE" xml:space="preserve">
+    <value>Названия могут отличаться в зависимости от телефона. Если вы не можете его найти, найдите в настройках телефона "Номер сборки".</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH" xml:space="preserve">
+    <value>Настройки › О телефоне › Номер сборки</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_SAMSUNG" xml:space="preserve">
+    <value>Настройки › О телефоне › Информация о программном обеспечении › Номер сборки</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_XIAOMI" xml:space="preserve">
+    <value>Настройки › О телефоне › Версия ОС (Версия MIUI на более старых телефонах)</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_ONEPLUS" xml:space="preserve">
+    <value>Настройки › Об устройстве › Версия › Номер сборки</value>
+  </data>
+  <data name="S_SETUP_BUILD_PATH_VIVO" xml:space="preserve">
+    <value>Настройки › О телефоне › Версия программного обеспечения</value>
+  </data>
+  <data name="S_SETUP_DEBUG_TITLE" xml:space="preserve">
+    <value>Включить отладку</value>
+  </data>
+  <data name="S_SETUP_DEBUG_OPEN" xml:space="preserve">
+    <value>Параметры разработчика теперь находятся в:</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH" xml:space="preserve">
+    <value>Настройки › Система › Параметры разработчика</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_SAMSUNG" xml:space="preserve">
+    <value>Настройки › Параметры разработчика (внизу)</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_XIAOMI" xml:space="preserve">
+    <value>Настройки › Дополнительные настройки › Параметры разработчика</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_ONEPLUS" xml:space="preserve">
+    <value>Настройки › Системные настройки › Параметры разработчика</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_HUAWEI" xml:space="preserve">
+    <value>Настройки › Система и обновление › Параметры разработчика</value>
+  </data>
+  <data name="S_SETUP_DEV_PATH_VIVO" xml:space="preserve">
+    <value>Настройки › Управление системой › Параметры разработчика</value>
+  </data>
+  <data name="S_SETUP_DEBUG_USB" xml:space="preserve">
+    <value>Включить отладку по USB.</value>
+  </data>
+  <data name="S_SETUP_DEBUG_XIAOMI" xml:space="preserve">
+    <value>Телефоны Xiaomi также требуют настройки по USB (Настройки безопасности) и включена "Установка через USB", что может запрашивать SIM карту и учетную запись Mi.</value>
+  </data>
+  <data name="S_SETUP_DEBUG_WIFI" xml:space="preserve">
+    <value>Включите беспроводную настройку и разрешите ее в этой сети.</value>
+  </data>
+  <data name="S_SETUP_USB_TITLE" xml:space="preserve">
+    <value>Подключение через USB</value>
+  </data>
+  <data name="S_SETUP_USB_PLUG" xml:space="preserve">
+    <value>Подключите телефон к компьютеру с помощью кабеля USB и разблокируйте его.</value>
+  </data>
+  <data name="S_SETUP_USB_WAITING" xml:space="preserve">
+    <value>Ожидание телефона…</value>
+  </data>
+  <data name="S_SETUP_USB_CONNECTED" xml:space="preserve">
+    <value>Подключено.</value>
+  </data>
+  <data name="S_SETUP_USB_DEBUGGING_OFF" xml:space="preserve">
+    <value>Телефон подключен, но отладка через USB выключена. Включите на телефоне параметры разработчика и настройки через USB.</value>
+  </data>
+  <data name="S_SETUP_USB_DRIVER_MISSING" xml:space="preserve">
+    <value>У Windows нет драйвера для телефонов ADB интерфейса. Установите драйвер USB от производителя телефона и снова подключите телефон.</value>
+  </data>
+  <data name="S_SETUP_USB_NOT_LISTED" xml:space="preserve">
+    <value>Настройка через USB включена, но ADB не отображает телефон. Перезапустите ADB или включите опрос устройств в настройках.</value>
+  </data>
+  <data name="S_SETUP_GET_DRIVER" xml:space="preserve">
+    <value>Получить драйвер USB</value>
+  </data>
+  <data name="S_SETUP_TROUBLESHOOT" xml:space="preserve">
+    <value>Всё ещё не работает?</value>
+  </data>
+  <data name="S_SETUP_USB_TROUBLE" xml:space="preserve">
+    <value>• Попробуйте другой кабель. Многие кабели только заряжают.
+• Подключайте непосредственно к ПК, а не к концентратору или монитору.
+• В уведомлении USB телефона выберите "Передача файлов".
+• В разделе "Параметры разработчика" нажмите кнопку "Отмена авторизации настройки USB", а затем снова подключите телефон.</value>
+  </data>
+  <data name="S_SETUP_WIFI_TITLE" xml:space="preserve">
+    <value>Подключение через Wi-Fi</value>
+  </data>
+  <data name="S_SETUP_WIFI_NETWORK" xml:space="preserve">
+    <value>Телефон и этот компьютер должны быть в одной сети.</value>
+  </data>
+  <data name="S_SETUP_WIFI_PAIR" xml:space="preserve">
+    <value>Откройте телефон "Настройка беспроводной связи" › Сопряжение устройства с помощью QR-кода и отсканируйте QR-код на странице "Устройства". Или нажмите Сопрячь устройство с помощью кода сопряжения и введите код на карте Новое устройство.</value>
+  </data>
+  <data name="S_SETUP_WIFI_PAIR_BUTTON" xml:space="preserve">
+    <value>Перейти к сообщению</value>
+  </data>
+  <data name="S_SETUP_WIFI_WAITING" xml:space="preserve">
+    <value>Ожидание подключения телефона…</value>
+  </data>
+  <data name="S_SETUP_WIFI_TROUBLE" xml:space="preserve">
+    <value>• ДНекоторые маршрутизаторы и гостевые сети держат устройства отдельно. Испытайте другую сеть или точку доступа телефона.
+• Код сопряжения и порт изменяются каждый раз, когда открывается настройка беспроводной связи.
+• Беспроводная настройка отключается самостоятельно, когда телефон изменяет сеть.
+• Если карта QR не отображается, разрешите ADB Explorer пройти через брандмауэр.</value>
+  </data>
+  <data name="S_SETUP_DONE_TITLE" xml:space="preserve">
+    <value>Все готово</value>
+  </data>
+  <data name="S_SETUP_DONE_TEXT" xml:space="preserve">
+    <value>{0} подключено и готово к просмотру.</value>
+  </data>
+  <data name="S_SETUP_DONE_PENDING" xml:space="preserve">
+    <value>Как только телефон появится на странице "Устройства", он будет готов к просмотру.</value>
+  </data>
+  <data name="S_SETUP_UNNAMED_PHONE" xml:space="preserve">
+    <value>Телефон</value>
+  </data>
+  <data name="S_UNLISTED_TITLE" xml:space="preserve">
+    <value>{0} подключен, но ADB его не видит</value>
+  </data>
+  <data name="S_TIP_ADD_WIFI" xml:space="preserve">
+    <value>{0} подключен только через USB. Подключите его также через Wi-Fi: Большие переводы распределяются между обоими более быстрыми соединениями.</value>
+  </data>
+  <data name="S_TIP_ADD_USB" xml:space="preserve">
+    <value>{0} подключен только через Wi-Fi. Подключите его также с помощью USB кабеля: Большие переводы распределяются между обоими соединениями, что быстрее.</value>
+  </data>
+  <data name="S_TIP_TOUR" xml:space="preserve">
+    <value>Новый здесь? Выполните краткий обзор ADB Explorer.</value>
+  </data>
+  <data name="S_TOUR_START" xml:space="preserve">
+    <value>Посетите экскурсию</value>
+  </data>
+  <data name="S_TOUR_TABS_TITLE" xml:space="preserve">
+    <value>Вкладки</value>
+  </data>
+  <data name="S_TOUR_TABS" xml:space="preserve">
+    <value>Откройте несколько мест одновременно. Перетащите вкладку к краю окна, чтобы увидеть рядом два места.</value>
+  </data>
+  <data name="S_TOUR_NAVBAR_TITLE" xml:space="preserve">
+    <value>Адрес и действия</value>
+  </data>
+  <data name="S_TOUR_NAVBAR" xml:space="preserve">
+    <value>Введите путь или щелкните его часть, перейдите назад и вперед, выполните поиск и выполните действия с выбранными файлами.</value>
+  </data>
+  <data name="S_TOUR_PANE_TITLE" xml:space="preserve">
+    <value>Устройства и места</value>
+  </data>
+  <data name="S_TOUR_PANE" xml:space="preserve">
+    <value>Ваши телефоны, их диски и сохранившиеся места.</value>
+  </data>
+  <data name="S_TOUR_FILES_TITLE" xml:space="preserve">
+    <value>Файлы</value>
+  </data>
+  <data name="S_TOUR_FILES" xml:space="preserve">
+    <value>Перетащите файлы между этим окном и проводником, чтобы скопировать их. Щелкните правой кнопкой мыши, чтобы получить больше возможностей, например, установить APK или открыть терминал.</value>
+  </data>
+  <data name="S_TOUR_MENU_TITLE" xml:space="preserve">
+    <value>Переводы и помощь</value>
+  </data>
+  <data name="S_TOUR_MENU" xml:space="preserve">
+    <value>Просмотрите, что передает ADB, прочтите уведомления и снова откройте обзор или руководство по настройке телефона.</value>
+  </data>
+  <data name="S_TOUR_DONE_TITLE" xml:space="preserve">
+    <value>Вот и все</value>
+  </data>
+  <data name="S_TOUR_DONE" xml:space="preserve">
+    <value>Больше опций можно найти в настройках, внизу боковой панели.</value>
+  </data>
+  <data name="S_MDNS_UNSUPPORTED" xml:space="preserve">
+    <value>У этого adb нет mDNS</value>
+  </data>
+  <data name="S_MDNS_UNSUPPORTED_INFO" xml:space="preserve">
+    <value>Он был создан без mDNS, поэтому телефоны невозможно обнаружить или сопрячь через Wi-Fi. Platform-Tools SDK от Google имеет adb, который может это сделать.</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_TERMS" xml:space="preserve">
+    <value>Platform-Tools предоставляются Google по условиям лицензии Android SDK.</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_TERMS_LINK" xml:space="preserve">
+    <value>Прочтите условия</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_DOWNLOAD" xml:space="preserve">
+    <value>Загрузить</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_INSTALL" xml:space="preserve">
+    <value>Установить в {0}</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SET_DEFAULT" xml:space="preserve">
+    <value>Использовать в качестве adb приложений</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_START" xml:space="preserve">
+    <value>Начать</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_RESET" xml:space="preserve">
+    <value>Начать сначала</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SAVE_TO" xml:space="preserve">
+    <value>Сохранить Platform-Tools в</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SAVED" xml:space="preserve">
+    <value>Сохранено в {0}</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_FAILED" xml:space="preserve">
+    <value>Не удалось: {0}</value>
+  </data>
+  <data name="S_SETTINGS_ADB_SOURCE" xml:space="preserve">
+    <value>ADB используется из:</value>
+  </data>
+  <data name="S_SWITCHING_ADB" xml:space="preserve">
+    <value>Переключение ADB…</value>
+  </data>
+  <data name="S_ADB_SOURCE_PATH" xml:space="preserve">
+    <value>ПУТЬ Среды выполнения</value>
+  </data>
+  <data name="S_ADB_SOURCE_CUSTOM" xml:space="preserve">
+    <value>Собственный путь</value>
+  </data>
+  <data name="S_SNAP_USB_TITLE" xml:space="preserve">
+    <value>Нет доступа к USB</value>
+  </data>
+  <data name="S_SNAP_USB_INFO" xml:space="preserve">
+    <value>Чтобы найти телефоны, подключенные через USB, разрешите это в терминале:</value>
+  </data>
+  <data name="S_SETUP_STEP_OF" xml:space="preserve">
+    <value>Шаг {0} из {1}</value>
+  </data>
+  <data name="S_SETUP_NEXT" xml:space="preserve">
+    <value>Следующая</value>
+  </data>
+  <data name="S_SETUP_FINISH" xml:space="preserve">
+    <value>Финиш</value>
+  </data>
+  <data name="S_SETUP_OPEN" xml:space="preserve">
+    <value>Настроить телефон</value>
+  </data>
+  <data name="S_SETUP_FIX" xml:space="preserve">
+    <value>Показать мне, как</value>
+  </data>
+  <data name="S_SETUP_CARD_TITLE" xml:space="preserve">
+    <value>Телефон еще не подключен</value>
+  </data>
+  <data name="S_SETUP_CARD_TEXT" xml:space="preserve">
+    <value>Сначала необходимо включить несколько настроек ADB в телефоне. Руководство по настройке показывает, где они находятся.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_TITLE" xml:space="preserve">
+    <value>Как будет подключаться телефон?</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_TEXT" xml:space="preserve">
+    <value>Вы можете добавить другое подключение позже.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_BOTH" xml:space="preserve">
+    <value>USB и Wi-Fi (рекомендуется)</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_BOTH_TEXT" xml:space="preserve">
+    <value>Большие передачи данных выполняются одновременно через оба соединения и телефон остается доступным даже после отключения.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_USB" xml:space="preserve">
+    <value>USB кабель</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_USB_TEXT" xml:space="preserve">
+    <value>Самый простой способ начать. Используйте кабель, передающий данные, а не только заряжающий.</value>
+  </data>
+  <data name="S_SETUP_CONNECTION_WIFI" xml:space="preserve">
+    <value>Wi-Fi</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_AGREE" xml:space="preserve">
+    <value>Я соглашаюсь с условиями</value>
+  </data>
 </root>
