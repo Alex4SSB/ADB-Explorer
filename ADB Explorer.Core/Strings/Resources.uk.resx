@@ -2002,4 +2002,189 @@ ADB доступний як частина Android SDK Platform Tools.
   <data name="S_SETUP_USB_DEBUGGING_OFF" xml:space="preserve">
     <value>Телефон підключено, але налагодження через USB вимкнено. Увімкніть на телефоні параметри розробника та налагодження через USB.</value>
   </data>
+  <data name="S_PULL_ITEMS" xml:space="preserve">
+    <value>Витягнути {0}</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS" xml:space="preserve">
+    <value>Підтвердити завершені перекази</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_INFO" xml:space="preserve">
+    <value>Порівнює контрольні суми скопійованих, переданих та витягнутих файлів з контрольними сумами їхніх джерел. Файли, що відрізняються, передаються знову стільки разів, скільки разів повторюються невдалі спроби.
+
+Переміщення видаляє своє джерело лише після того, як усі файли збігаються. Якщо їх неможливо порівняти, джерело зберігається.</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_SHELL" xml:space="preserve">
+    <value>Файли, вставлені або перетягнуті в інші програми, не порівнюються, оскільки Windows копіює їх.</value>
+  </data>
+  <data name="S_VALIDATE_UNREADABLE" xml:space="preserve">
+    <value>Не вдалося прочитати</value>
+  </data>
+  <data name="S_VALIDATE_NO_SOURCE" xml:space="preserve">
+    <value>Джерело відсутнє або його неможливо прочитати</value>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
+    <value>Не підтверджено</value>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
+    <value>Не перевірено, джерело було збережено</value>
+  </data>
+  <data name="S_SETUP_USB_DRIVER_MISSING" xml:space="preserve">
+    <value>У Windows немає драйвера для телефонів ADB інтерфейсу. Встановіть драйвер USB від виробника телефонів, а потім знову підключіть телефон.</value>
+  </data>
+  <data name="S_SETUP_USB_NOT_LISTED" xml:space="preserve">
+    <value>Налагодження через USB увімкнено, але ADB не відображає телефон. Перезапустіть ADB або увімкніть опитування пристроїв у налаштуваннях.</value>
+  </data>
+  <data name="S_SETUP_GET_DRIVER" xml:space="preserve">
+    <value>Отримати драйвер USB</value>
+  </data>
+  <data name="S_SETUP_TROUBLESHOOT" xml:space="preserve">
+    <value>Все ще не працює?</value>
+  </data>
+  <data name="S_SETUP_USB_TROUBLE" xml:space="preserve">
+    <value>• Спробуйте інший кабель. Багато кабелів лише заряджають.
+• Підключайте безпосередньо до ПК, а не до концентратора чи монітора.
+• У сповіщенні USB телефону виберіть "Передача файлів".
+• У розділі "Параметри розробника" натисніть "Скасувати авторизації налагодження USB", а потім знову підключіть телефон.</value>
+  </data>
+  <data name="S_SETUP_WIFI_TITLE" xml:space="preserve">
+    <value>Підключення через Wi-Fi</value>
+  </data>
+  <data name="S_SETUP_WIFI_NETWORK" xml:space="preserve">
+    <value>Телефон і цей ПК повинні бути в одній мережі.</value>
+  </data>
+  <data name="S_SETUP_WIFI_PAIR" xml:space="preserve">
+    <value>На телефоні відкрийте "Налагодження бездротового зв’язку" › Сполучення пристрою за допомогою QR коду, та відскануйте QR код на сторінці "Пристрої". Або натисніть Сполучити пристрій за допомогою коду сполучення, та введіть код у картці Новий пристрій.</value>
+  </data>
+  <data name="S_SETUP_WIFI_PAIR_BUTTON" xml:space="preserve">
+    <value>Перейти до сполучення</value>
+  </data>
+  <data name="S_SETUP_WIFI_WAITING" xml:space="preserve">
+    <value>Очікування підключення телефону…</value>
+  </data>
+  <data name="S_SETUP_DONE_TITLE" xml:space="preserve">
+    <value>Все готово</value>
+  </data>
+  <data name="S_SETUP_DONE_TEXT" xml:space="preserve">
+    <value>{0} підключено та готове до перегляду.</value>
+  </data>
+  <data name="S_SETUP_DONE_PENDING" xml:space="preserve">
+    <value>Щойно телефон з’явиться на сторінці "Пристрої", він буде готовий до перегляду.</value>
+  </data>
+  <data name="S_SETUP_UNNAMED_PHONE" xml:space="preserve">
+    <value>Телефон</value>
+  </data>
+  <data name="S_UNLISTED_TITLE" xml:space="preserve">
+    <value>{0} підключено, але ADB його не бачить</value>
+  </data>
+  <data name="S_TIP_ADD_WIFI" xml:space="preserve">
+    <value>{0} підключено лише через USB. Підключіть його також через Wi-Fi: Великі перекази розподіляються між обома з’єднаннями, що швидше.</value>
+  </data>
+  <data name="S_TIP_ADD_USB" xml:space="preserve">
+    <value>{0} підключено лише через Wi-Fi. Підключіть його також за допомогою USB кабелю: Великі перекази розподіляються між обома з’єднаннями, що швидше.</value>
+  </data>
+  <data name="S_TIP_TOUR" xml:space="preserve">
+    <value>Новий тут? Здійсніть короткий огляд ADB Explorer.</value>
+  </data>
+  <data name="S_TOUR_START" xml:space="preserve">
+    <value>Відвідайте екскурсію</value>
+  </data>
+  <data name="S_TOUR_TABS_TITLE" xml:space="preserve">
+    <value>Вкладки</value>
+  </data>
+  <data name="S_TOUR_TABS" xml:space="preserve">
+    <value>Відкрийте кілька місць одночасно. Перетягніть вкладку до краю вікна, щоб побачити два місця поруч.</value>
+  </data>
+  <data name="S_TOUR_NAVBAR_TITLE" xml:space="preserve">
+    <value>Адреса та дії</value>
+  </data>
+  <data name="S_TOUR_NAVBAR" xml:space="preserve">
+    <value>Введіть шлях або клацніть його частину, перейдіть назад і вперед, здійсніть пошук та виконайте дії з вибраними файлами.</value>
+  </data>
+  <data name="S_TOUR_PANE_TITLE" xml:space="preserve">
+    <value>Пристрої та місця</value>
+  </data>
+  <data name="S_TOUR_PANE" xml:space="preserve">
+    <value>Ваші телефони, їхні диски та місця, які ви зберегли.</value>
+  </data>
+  <data name="S_TOUR_FILES_TITLE" xml:space="preserve">
+    <value>Файли</value>
+  </data>
+  <data name="S_TOUR_FILES" xml:space="preserve">
+    <value>Перетягуйте файли між цим вікном та Провідником, щоб скопіювати їх. Клацніть правою кнопкою миші, щоб отримати більше можливостей, наприклад, встановити APK або відкрити термінал.</value>
+  </data>
+  <data name="S_TOUR_MENU_TITLE" xml:space="preserve">
+    <value>Перекази та допомога</value>
+  </data>
+  <data name="S_TOUR_MENU" xml:space="preserve">
+    <value>Перегляньте, що передає ADB, прочитайте сповіщення та знову відкрийте цей огляд або посібник з налаштування телефону.</value>
+  </data>
+  <data name="S_TOUR_DONE_TITLE" xml:space="preserve">
+    <value>Ось і все</value>
+  </data>
+  <data name="S_TOUR_DONE" xml:space="preserve">
+    <value>Більше опцій можна знайти в налаштуваннях, внизу бічної панелі.</value>
+  </data>
+  <data name="S_MDNS_UNSUPPORTED" xml:space="preserve">
+    <value>Цей adb не має mDNS</value>
+  </data>
+  <data name="S_MDNS_UNSUPPORTED_INFO" xml:space="preserve">
+    <value>It was built without mDNS, so phones can't be found or paired over Wi-Fi. Platform Tools SDK від Google має adb, який може це зробити.</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_TERMS" xml:space="preserve">
+    <value>Platform-Tools надаються Google згідно з умовами ліцензії Android SDK.</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_TERMS_LINK" xml:space="preserve">
+    <value>Прочитайте умови</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_AGREE" xml:space="preserve">
+    <value>Я погоджуюся з умовами</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_DOWNLOAD" xml:space="preserve">
+    <value>Завантажити</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_INSTALL" xml:space="preserve">
+    <value>Встановити в {0}</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SET_DEFAULT" xml:space="preserve">
+    <value>Використовувати як adb застосунків</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_START" xml:space="preserve">
+    <value>Почати</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_RESET" xml:space="preserve">
+    <value>Почати спочатку</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SAVE_TO" xml:space="preserve">
+    <value>Зберегти Platform-Tools до</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_SAVED" xml:space="preserve">
+    <value>Збережено до {0}</value>
+  </data>
+  <data name="S_PLATFORM_TOOLS_FAILED" xml:space="preserve">
+    <value>Не вдалося: {0}</value>
+  </data>
+  <data name="S_SETTINGS_ADB_SOURCE" xml:space="preserve">
+    <value>ADB використовується з:</value>
+  </data>
+  <data name="S_SWITCHING_ADB" xml:space="preserve">
+    <value>Перемикання ADB…</value>
+  </data>
+  <data name="S_ADB_SOURCE_PATH" xml:space="preserve">
+    <value>ШЛЯХ Середи виконання</value>
+  </data>
+  <data name="S_ADB_SOURCE_CUSTOM" xml:space="preserve">
+    <value>Власний шлях</value>
+  </data>
+  <data name="S_SNAP_USB_TITLE" xml:space="preserve">
+    <value>Немає доступу до USB</value>
+  </data>
+  <data name="S_SNAP_USB_INFO" xml:space="preserve">
+    <value>Щоб знайти телефони, підключені через USB, дозвольте це в терміналі:</value>
+  </data>
+  <data name="S_SETUP_WIFI_TROUBLE" xml:space="preserve">
+    <value>• Деякі маршрутизатори та гостьові мережі тримають пристрої окремо. Спробуйте іншу мережу або точку доступу телефону.
+• Код сполучення та порт змінюються щоразу, коли відкривається налагодження бездротового зв’язку.
+• Бездротове налагодження вимикається самостійно, коли телефон змінює мережу.
+• Якщо картка з QR кодом не відображається, дозвольте ADB Explorer пройти через брандмауер.</value>
+  </data>
 </root>
