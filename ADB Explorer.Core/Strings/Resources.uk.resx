@@ -2011,7 +2011,7 @@ ADB доступний як частина Android SDK Platform Tools.
   <data name="S_SETTINGS_VALIDATE_TRANSFERS_INFO" xml:space="preserve">
     <value>Порівнює контрольні суми скопійованих, переданих та витягнутих файлів з контрольними сумами їхніх джерел. Файли, що відрізняються, передаються знову стільки разів, скільки разів повторюються невдалі спроби.
 
-Переміщення видаляє своє джерело лише після того, як усі файли збігаються. Якщо їх неможливо порівняти, джерело зберігається.</value>
+Переміщення зберігає джерело, якщо файли все ще відрізняються або відсутні. Якщо їх неможливо порівняти, воно завершується як зазвичай.</value>
   </data>
   <data name="S_SETTINGS_VALIDATE_TRANSFERS_SHELL" xml:space="preserve">
     <value>Файли, вставлені або перетягнуті в інші програми, не порівнюються, оскільки Windows копіює їх.</value>
@@ -2024,9 +2024,6 @@ ADB доступний як частина Android SDK Platform Tools.
   </data>
   <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
     <value>Не підтверджено</value>
-  </data>
-  <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
-    <value>Не перевірено, джерело було збережено</value>
   </data>
   <data name="S_SETUP_USB_DRIVER_MISSING" xml:space="preserve">
     <value>У Windows немає драйвера для телефонів ADB інтерфейсу. Встановіть драйвер USB від виробника телефонів, а потім знову підключіть телефон.</value>

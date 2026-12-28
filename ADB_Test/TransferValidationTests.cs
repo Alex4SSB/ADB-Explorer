@@ -39,7 +39,7 @@ public class TransferValidationTests
 
         Assert.IsFalse(result.IsPossible);
         Assert.IsFalse(result.IsPassed);
-        Assert.IsFalse(result.IsEmpty, "There were files, so a move keeps them");
+        Assert.IsFalse(result.IsEmpty, "There were files");
     }
 
     [TestMethod]
@@ -213,6 +213,8 @@ public class TransferValidationTests
     {
         public List<bool> Validating { get; } = [];
 
+        public ValidationResult? Result { init => Validation = value; }
+
         public override SyncFile AndroidPath => (SyncFile)FilePath;
 
         protected override IReadOnlyList<TransferredFile> ListTransferred(CancellationToken cancellationToken)
@@ -248,9 +250,49 @@ public class TransferValidationTests
     }
 
     [TestMethod]
-    public void Message_SaysWhenAMoveKeptItsSource()
+    [DataRow(ValidationState.Passed, true)]
+    [DataRow(ValidationState.NoSource, true)]
+    [DataRow(ValidationState.Unreadable, true)]
+    [DataRow(ValidationState.Mismatch, false)]
+    [DataRow(ValidationState.Missing, false)]
+    public void Move_KeepsItsSourceOnlyWhenFilesDiffer(ValidationState state, bool mayRemove)
     {
-        Assert.AreEqual(ADB_Explorer.Strings.Resources.S_FILEOP_NOT_VALIDATED, ValidationResult.NotPossible.Message());
-        Assert.AreEqual(ADB_Explorer.Strings.Resources.S_FILEOP_NOT_VALIDATED_KEPT, ValidationResult.NotPossible.Message(keepsSource: true));
+        ValidationResult result = new([new(File("a"), ValidationState.Passed), new(File("b"), state)]);
+
+        Assert.AreEqual(mayRemove, new CanceledOperation { ValidatesWhenDone = true, Result = result }.MayRemoveSource);
+    }
+
+    [TestMethod]
+    public void MoveThatCantBeValidated_RemovesItsSource()
+        => Assert.IsTrue(new CanceledOperation { ValidatesWhenDone = true, Result = ValidationResult.NotPossible }.MayRemoveSource);
+
+    [TestMethod]
+    public void MissingTarget_IsToldWithoutASourceHash()
+    {
+        var result = TransferValidation.Compare([File("a")], new Dictionary<FileSpot, FileHash> { ["/source/a"] = FileHash.Unreadable }, Hashes());
+
+        Assert.AreEqual(ValidationState.Missing, result.Files.Single().State);
+    }
+
+    [TestMethod]
+    [DataRow(ValidationState.Unreadable)]
+    [DataRow(ValidationState.NoSource)]
+    public async Task ResentFileThatCantBeCheckedAgain_KeepsTheDifference(ValidationState state)
+    {
+        ValidationResult failed = new([new(File("a"), ValidationState.Mismatch)]);
+
+        var result = await TransferValidation.Resend(failed, 1, Task.FromResult, sent => new([.. sent.Select(file => new ValidatedFile(file, state))]));
+
+        Assert.IsTrue(result.HasDifferences);
+    }
+
+    [TestMethod]
+    public async Task ErrorWhileSendingAgain_KeepsTheFailure()
+    {
+        ValidationResult failed = new([new(File("a"), ValidationState.Mismatch)]);
+
+        var result = await TransferValidation.Resend(failed, 3, _ => throw new IOException(), _ => ValidationResult.NotPossible);
+
+        Assert.IsTrue(result.HasDifferences);
     }
 }

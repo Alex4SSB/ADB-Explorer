@@ -1987,15 +1987,6 @@ namespace ADB_Explorer.Strings {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Not validated, the source was kept.
-        /// </summary>
-        public static string S_FILEOP_NOT_VALIDATED_KEPT {
-            get {
-                return ResourceManager.GetString("S_FILEOP_NOT_VALIDATED_KEPT", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Previous Operation.
         /// </summary>
         public static string S_FILEOP_PREV {
@@ -4528,7 +4519,7 @@ namespace ADB_Explorer.Strings {
         /// <summary>
         ///   Looks up a localized string similar to Compares the checksums of copied, pushed and pulled files with those of their sources. Files that differ are transferred again, as many times as failed items are retried.
         ///
-        ///A move deletes its source only once all files matched. If they can&apos;t be compared, the source is kept..
+        ///A move keeps its source if files still differ or are missing. If they can&apos;t be compared, it completes as usual..
         /// </summary>
         public static string S_SETTINGS_VALIDATE_TRANSFERS_INFO {
             get {

@@ -45,12 +45,14 @@ public sealed record ValidationResult(IReadOnlyList<ValidatedFile> Files, bool I
 
     public IEnumerable<ValidatedFile> Failed => Files.Where(file => file.State is not ValidationState.Passed);
 
+    /// <summary>Files are known to be wrong or missing at the target, rather than just not comparable.</summary>
+    public bool HasDifferences => Files.Any(file => file.State is ValidationState.Mismatch or ValidationState.Missing);
+
     /// <summary>What the operation shows as its status.</summary>
-    /// <param name="keepsSource">It's a move, which leaves its source when the files weren't validated.</param>
-    public string Message(bool keepsSource = false)
+    public string Message()
     {
         if (!IsPossible || Files.Count == 0)
-            return keepsSource ? Strings.Resources.S_FILEOP_NOT_VALIDATED_KEPT : Strings.Resources.S_FILEOP_NOT_VALIDATED;
+            return Strings.Resources.S_FILEOP_NOT_VALIDATED;
 
         if (Files is not [var single])
         {
@@ -145,11 +147,15 @@ public static class TransferValidation
 
     private static ValidationState StateOf(FileHash expected, FileHash actual)
     {
+        // That it's missing is known even when the source can't be read
+        if (actual.State is FileHashState.Missing)
+            return ValidationState.Missing;
+
         if (expected.State is not FileHashState.Hashed)
             return ValidationState.NoSource;
 
         if (actual.State is not FileHashState.Hashed)
-            return actual.State is FileHashState.Missing ? ValidationState.Missing : ValidationState.Unreadable;
+            return ValidationState.Unreadable;
 
         return expected.Value == actual.Value ? ValidationState.Passed : ValidationState.Mismatch;
     }
@@ -179,14 +185,24 @@ public static class TransferValidation
             if (failed.Count == 0)
                 break;
 
-            var sent = await resend(failed);
-            if (sent.Count == 0)
+            // What couldn't be sent or checked again keeps its failure
+            Dictionary<TransferredFile, ValidationState> checkedAgain;
+            try
+            {
+                var sent = await resend(failed);
+                if (sent.Count == 0)
+                    break;
+
+                isResent = true;
+                checkedAgain = validate(sent).Files
+                    .Where(file => file.State is ValidationState.Passed or ValidationState.Mismatch or ValidationState.Missing)
+                    .ToDictionary(file => file.File, file => file.State);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
                 break;
+            }
 
-            isResent = true;
-
-            // What couldn't be checked again keeps its failure
-            var checkedAgain = validate(sent).Files.ToDictionary(file => file.File, file => file.State);
             result = result with
             {
                 Files = [.. result.Files.Select(file => file with { State = checkedAgain.GetValueOrDefault(file.File, file.State) })],
@@ -224,7 +240,7 @@ public static class TransferValidation
         return Pairs(source, files, item.Target, item.Skipped);
     }
 
-    /// <summary>The files in a device folder. It throws when they can't all be told, as a move would delete those left out unchecked.</summary>
+    /// <summary>The files in a device folder. It throws when they can't all be told, so those left out don't pass as validated.</summary>
     private static IEnumerable<string> ListFiles(string deviceId, string folder, CancellationToken cancellationToken)
     {
         var tree = FolderTrees.Get(deviceId, [folder], out var leftOut, cancellationToken: cancellationToken);

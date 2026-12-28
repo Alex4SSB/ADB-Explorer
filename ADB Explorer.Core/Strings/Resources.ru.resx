@@ -1864,7 +1864,7 @@ ADB доступен как часть Android SDK Platform Tools.
   <data name="S_SETTINGS_VALIDATE_TRANSFERS_INFO" xml:space="preserve">
     <value>Сравнение контрольных сумм скопированных, переданных и извлеченных файлов с контрольными суммами их источников. Различающиеся файлы передаются снова столько раз, сколько раз повторяются неудачные попытки.
 
-Перемещение удаляет источник только после того, как все файлы совпадают. Если их невозможно сравнить, источник сохраняется.</value>
+Перемещение сохраняет источник, если файлы по-прежнему различаются или отсутствуют. Если их невозможно сравнить, оно завершается как обычно.</value>
   </data>
   <data name="S_SETTINGS_VALIDATE_TRANSFERS_SHELL" xml:space="preserve">
     <value>Файлы, вставленные или перетаскиваемые в другие программы, не сравниваются, поскольку Windows копирует их.</value>
@@ -1877,9 +1877,6 @@ ADB доступен как часть Android SDK Platform Tools.
   </data>
   <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
     <value>Не подтверждено</value>
-  </data>
-  <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
-    <value>Не проверено, источник был сохранен</value>
   </data>
   <data name="S_HELP" xml:space="preserve">
     <value>Помощь</value>

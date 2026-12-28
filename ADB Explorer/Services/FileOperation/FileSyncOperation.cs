@@ -90,14 +90,14 @@ public class FileSyncOperation : AbstractSyncFileOperation
         set => base.ValidatesWhenDone = value;
     }
 
-    /// <summary>Whether a pushed item can be deleted here: when transfers are validated, only once every file in it matched.</summary>
+    /// <summary>Whether a pushed item can be deleted here: when transfers are validated, unless files differ or weren't pushed.</summary>
     public bool MayRemovePushed(SyncFile item)
     {
         if (!ValidatesWhenDone)
             return true;
 
         return MayRemoveSource
-            && FolderTrees.IsAllTransferred(item.FullPath, Validation!.Files.Select(file => file.File.Source.Path));
+            && FolderTrees.IsAllTransferred(item.FullPath, (Transferred ?? []).Select(file => file.Source.Path));
     }
 
     public ShellItem? OriginalShellItem { get; set; }

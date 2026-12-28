@@ -277,8 +277,8 @@ public abstract class FileOperationBase : ObservableObject
     /// <summary>What the validation before the operation completed gave.</summary>
     public ValidationResult? Validation { get; protected set; }
 
-    /// <summary>Whether a move that's done may delete its source: when transfers are validated, only once its files passed.</summary>
-    public bool MayRemoveSource => !ValidatesWhenDone || Validation is { IsPassed: true } or { IsEmpty: true };
+    /// <summary>Whether a move that's done may delete its source: when transfers are validated, unless its files are known to differ.</summary>
+    public bool MayRemoveSource => !ValidatesWhenDone || Validation is { HasDifferences: false };
 
     /// <summary>Whether the finished operation can be compared with its source now, as the Validate button does.</summary>
     public virtual bool ValidationAllowed

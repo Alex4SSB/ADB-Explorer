@@ -1864,9 +1864,6 @@ Los caracteres no permitidos se convierten en su forma completa (? se convierte 
   <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
     <value>No validado</value>
   </data>
-  <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
-    <value>No validado, se mantuvo la fuente</value>
-  </data>
   <data name="S_HELP" xml:space="preserve">
     <value>Ayuda</value>
   </data>

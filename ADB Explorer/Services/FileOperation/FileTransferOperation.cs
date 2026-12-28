@@ -340,7 +340,7 @@ public class FileTransferOperation : AbstractSyncFileOperation
             return;
         }
 
-        // The source is only removed when every file made it across, and matched when transfers are validated.
+        // The source is only removed when every file made it across, and none is known to differ.
         var skipped = filesCount - completed;
         IsFullyTransferred = skipped == 0;
         if (OperationName is OperationType.Move && IsFullyTransferred && MayRemoveSource && TargetStagingRoot is null)

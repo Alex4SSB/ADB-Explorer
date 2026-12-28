@@ -1208,7 +1208,7 @@ Cancel All Running</value>
   <data name="S_SETTINGS_VALIDATE_TRANSFERS_INFO" xml:space="preserve">
     <value>Compares the checksums of copied, pushed and pulled files with those of their sources. Files that differ are transferred again, as many times as failed items are retried.
 
-A move deletes its source only once all files matched. If they can't be compared, the source is kept.</value>
+A move keeps its source if files still differ or are missing. If they can't be compared, it completes as usual.</value>
     <comment>More info about the setting used to compare files with their sources after they're copied, pushed or pulled</comment>
   </data>
   <data name="S_SETTINGS_VALIDATE_TRANSFERS_SHELL" xml:space="preserve">
@@ -1473,10 +1473,6 @@ A move deletes its source only once all files matched. If they can't be compared
   <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
     <value>Not validated</value>
     <comment>A file operation status - the files couldn't be compared with their sources</comment>
-  </data>
-  <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
-    <value>Not validated, the source was kept</value>
-    <comment>A file operation status - the files of a move couldn't be compared with their sources, so these weren't deleted</comment>
   </data>
   <data name="S_FILEOP_COMPLETED" xml:space="preserve">
     <value>Completed</value>

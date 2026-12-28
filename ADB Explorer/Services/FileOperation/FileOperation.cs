@@ -254,9 +254,9 @@ public abstract class FileOperation : FileOperationBase
         AndroidPath?.AddUpdates(files.Take(MaxListedFiles).Select(file => file.UpdateFor(isSource ? file.File.ShownPath ?? $"{file.File.Source}" : $"{file.File.Target}")));
     }
 
-    private static FileOpProgressViewModel StatusOf(ValidationResult result, bool keepsSource = false)
+    private static FileOpProgressViewModel StatusOf(ValidationResult result)
     {
-        var message = result.Message(keepsSource);
+        var message = result.Message();
 
         return result.Failed.Any()
             ? new FailedOpProgressViewModel(message)
@@ -276,7 +276,7 @@ public abstract class FileOperation : FileOperationBase
         if (result.IsPassed)
             Dispatcher.BeginInvoke(() => { IsValidated = true; });
 
-        return StatusOf(result, RemovesSource);
+        return StatusOf(result);
     }
 
     #endregion

@@ -2169,7 +2169,7 @@ Otillåtna tecken ersätts med motsvarande fullbreddstecken (? blir ？), styrte
   <data name="S_SETTINGS_VALIDATE_TRANSFERS_INFO" xml:space="preserve">
     <value>Jämför kontrollsummorna för kopierade, pushade och hämtade filer med deras källfiler. Filer som skiljer sig åt överförs på nytt – lika många gånger som misslyckade objekt försöks överföras igen.
 
-En flytt tar bara bort sin källa när alla filer matchar. Om de inte kan jämföras behålls källan.</value>
+En flytt behåller sin källa om filer fortfarande skiljer sig åt eller saknas. Om de inte kan jämföras slutförs den som vanligt.</value>
   </data>
   <data name="S_SETTINGS_VALIDATE_TRANSFERS_SHELL" xml:space="preserve">
     <value>Filer som klistras in i eller släpps i andra program jämförs inte, eftersom Windows kopierar dem.</value>
@@ -2182,9 +2182,6 @@ En flytt tar bara bort sin källa när alla filer matchar. Om de inte kan jämf�
   </data>
   <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
     <value>Inte validerad</value>
-  </data>
-  <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
-    <value>Inte validerad, källan behölls</value>
   </data>
   <data name="S_SNAP_USB_TITLE" xml:space="preserve">
     <value>Ingen åtkomst till USB</value>

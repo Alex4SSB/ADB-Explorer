@@ -116,7 +116,7 @@ public class ValidationDeviceTests
     });
 
     [TestMethod]
-    public void PushedMove_RemovesItsSourceOnlyWhenEveryFileInItMatched() => RunSta(() =>
+    public void PushedMove_RemovesItsSourceOnlyWhenEveryFileInItWasPushed() => RunSta(() =>
     {
         var source = LocalFolder();
         var op = FileSyncOperation.PushFile(source, new SyncFile($"{Remote}/{N("new")}", FileType.Folder), Device(), Dispatcher.CurrentDispatcher);
@@ -159,15 +159,16 @@ public class ValidationDeviceTests
     });
 
     [TestMethod]
-    public void MoveThatCantBeValidated_KeepsItsSource() => RunSta(() =>
+    public void MoveThatCantBeValidated_RemovesItsSource() => RunSta(() =>
     {
         ShellCommands.DeviceCommands[_device!.Serial] = new();
-        var op = Move(Folder(Remote, A, B), $"{Remote}/{N("moved")}");
+        var op = Move(Folder(Remote, A, B), $"{Remote}-moved");
 
         Assert.IsTrue(op.IsFullyTransferred);
         Assert.IsFalse(op.IsValidated);
-        Assert.AreEqual(ADB_Explorer.Strings.Resources.S_FILEOP_NOT_VALIDATED_KEPT, (op.StatusInfo as CompletedShellProgressViewModel)?.Message);
-        StringAssert.Contains(Shell($"ls {Remote}"), A);
+        Assert.AreEqual(ADB_Explorer.Strings.Resources.S_FILEOP_NOT_VALIDATED, (op.StatusInfo as CompletedShellProgressViewModel)?.Message);
+        Assert.AreEqual("", Shell($"ls -d {Remote} 2>/dev/null").Trim());
+        Shell($"rm -rf {Remote}-moved");
     });
 
     [TestMethod]

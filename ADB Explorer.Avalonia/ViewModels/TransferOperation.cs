@@ -253,8 +253,8 @@ public sealed partial class TransferOperation : FileOperationBase
         var staging = TransferTarget!.Length;
         Transferred = [.. transfer.Transferred.Select(file => file with { Target = archive.Below(file.Target.Path[staging..].TrimStart('/')) })];
 
-        // The staged files matched, but the archive was written from them since
-        if (Validation is not { IsPassed: true })
+        // The archive was written from the staged files since, so unless those differ it's compared too
+        if (Validation is not { HasDifferences: false })
             return;
 
         ValidateBeforeCompletion(token);
@@ -318,7 +318,7 @@ public sealed partial class TransferOperation : FileOperationBase
             CompletedFilesText = string.Format(Strings.Resources.S_COMPLETED_FILES_NUM, result.Completed, result.Completed + FilesSkipped);
             CompletedStatsText = Stats(result);
             if (Validation is { IsEmpty: false } validation)
-                Show(validation, keepsSource: _isMove || RemoveSource is not null);
+                ShowValidation(validation);
 
             Status = OperationStatus.Completed;
         }
@@ -330,7 +330,6 @@ public sealed partial class TransferOperation : FileOperationBase
 
     private IReadOnlyList<PlacedItem>? _placed;
     private ValidationHashMode _placedMode;
-    private bool _isMove;
     private bool _isSourceRemoved;
 
     /// <summary>What validating the files gave, as the operation's status.</summary>
@@ -375,7 +374,6 @@ public sealed partial class TransferOperation : FileOperationBase
     public bool ValidatePlaced(IReadOnlyList<PlacedItem> items, bool isMove, CancellationToken token)
     {
         _placed = items;
-        _isMove = isMove;
         if (items.Count > 0)
             _placedMode = TransferValidation.SharedMode(items.SelectMany(i => new[] { (Device.ID, i.Source.Family), (Device.ID, i.Target.Family) }).Distinct());
 
@@ -387,14 +385,12 @@ public sealed partial class TransferOperation : FileOperationBase
         return MayRemoveSource;
     }
 
-    protected override void ShowValidation(ValidationResult result) => Show(result, keepsSource: false);
-
-    private void Show(ValidationResult result, bool keepsSource)
+    protected override void ShowValidation(ValidationResult result)
     {
         HasValidationFailed = result.Failed.Any();
         IsNotValidated = !result.IsPossible || result.IsEmpty;
         ValidatedFiles = [.. result.Files.OrderBy(file => file.State is ValidationState.Passed).Take(MaxListedFiles).Select(ValidatedRow.From)];
-        ValidationText = result.Message(keepsSource);
+        ValidationText = result.Message();
         Error = HasValidationFailed ? ValidationText : null;
         IsValidated = result.IsPassed;
     }
