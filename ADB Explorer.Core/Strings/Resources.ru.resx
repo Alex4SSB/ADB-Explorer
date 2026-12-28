@@ -1852,4 +1852,51 @@ ADB доступен как часть Android SDK Platform Tools.
   <data name="S_DISABLE_MDNS" xml:space="preserve">
     <value>Отключить mDNS</value>
   </data>
+  <data name="S_PUSH_TO" xml:space="preserve">
+    <value>Нажмите, чтобы {0}</value>
+  </data>
+  <data name="S_PULL_ITEMS" xml:space="preserve">
+    <value>Вытащить {0}</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS" xml:space="preserve">
+    <value>Подтвердить завершенные переводы</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_INFO" xml:space="preserve">
+    <value>Сравнение контрольных сумм скопированных, переданных и извлеченных файлов с контрольными суммами их источников. Различающиеся файлы передаются снова столько раз, сколько раз повторяются неудачные попытки.
+
+Перемещение удаляет источник только после того, как все файлы совпадают. Если их невозможно сравнить, источник сохраняется.</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_SHELL" xml:space="preserve">
+    <value>Файлы, вставленные или перетаскиваемые в другие программы, не сравниваются, поскольку Windows копирует их.</value>
+  </data>
+  <data name="S_VALIDATE_UNREADABLE" xml:space="preserve">
+    <value>Не удалось прочесть</value>
+  </data>
+  <data name="S_VALIDATE_NO_SOURCE" xml:space="preserve">
+    <value>Источник отсутствует или его невозможно прочесть</value>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED" xml:space="preserve">
+    <value>Не подтверждено</value>
+  </data>
+  <data name="S_FILEOP_NOT_VALIDATED_KEPT" xml:space="preserve">
+    <value>Не проверено, источник был сохранен</value>
+  </data>
+  <data name="S_HELP" xml:space="preserve">
+    <value>Помощь</value>
+  </data>
+  <data name="S_HINT_UNAUTHORIZED" xml:space="preserve">
+    <value>На телефоне нажмите Разрешить “Разрешить настройку через USB?” и поставьте галочку напротив опции Всегда разрешать с этого компьютера. Нет подсказки? Разблокируйте телефон или отключите его и снова подключите.</value>
+  </data>
+  <data name="S_HINT_OFFLINE" xml:space="preserve">
+    <value>Отключите телефон и снова подключите его. Если это не поможет, выключите и снова включите настройки по USB в параметрах разработчика.</value>
+  </data>
+  <data name="S_HINT_LOCKED" xml:space="preserve">
+    <value>Разблокируйте телефон один раз, чтобы получить доступ к его памяти.</value>
+  </data>
+  <data name="S_SETTINGS_SHOW_TIPS" xml:space="preserve">
+    <value>Показать советы</value>
+  </data>
+  <data name="S_SETTINGS_RESET_TIPS" xml:space="preserve">
+    <value>Снова показать закрытые советы</value>
+  </data>
 </root>
