@@ -48,5 +48,8 @@ public class DeviceUiActions
 
     public virtual Task<bool> PairService(ServiceDeviceViewModel service, CancellationToken cancellationToken) => Task.FromResult(false);
 
+    /// <summary>Shows why a phone that was just paired didn't connect.</summary>
+    public virtual void ShowConnectError(string error) { }
+
     protected static DeviceAction Unavailable() => new(() => false, () => { });
 }

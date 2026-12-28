@@ -48,4 +48,11 @@ public sealed class WpfDeviceUiActions : DeviceUiActions
 
     public override Task<bool> PairService(ServiceDeviceViewModel service, CancellationToken cancellationToken)
         => DeviceHelper.PairService(service, cancellationToken);
+
+    public override void ShowConnectError(string error)
+        => DialogService.ShowMessage(error,
+                                     Strings.Resources.S_FAILED_CONN_TITLE,
+                                     DialogService.DialogIcon.Critical,
+                                     copyToClipboard: true,
+                                     error: DialogError.ConnectionFailed);
 }

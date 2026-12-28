@@ -21,6 +21,12 @@ public partial class AdbService
     /// <summary>The user opted out of adb's mDNS discovery by setting <c>ADB_MDNS=0</c> in their environment.</summary>
     public static bool IsMdnsDisabledByUser { get; } = Environment.GetEnvironmentVariable(MDNS) == "0";
 
+    /// <summary>
+    /// adb before 35.0.2 runs mDNS only with Openscreen forced. Newer versions pick their backend, and forcing it
+    /// puts 37.0.0 on the deprecated one. Not forced for an unknown version: <see cref="MdnsService"/> restarts a server without mDNS.
+    /// </summary>
+    internal static bool NeedsOpenscreen(Version? version) => version is not null && version < AdbExplorerConst.MDNS_DEFAULT_ADB_VERSION;
+
     private static int _activeCommandCount = 0;
     public static bool IsCommandActive => _activeCommandCount > 0;
 
@@ -76,9 +82,8 @@ public partial class AdbService
             cmdProcess.StartInfo.StandardOutputEncoding = encoding;
         }
 
-        // ADB before 35.0.2 runs mDNS only with Openscreen forced; newer versions ignore it.
         // Respect a value the user already set (e.g. 0 to select Bonjour).
-        if (!cmdProcess.StartInfo.EnvironmentVariables.ContainsKey(MDNS_OPENSCREEN))
+        if (NeedsOpenscreen(AdbState.Current.Version) && !cmdProcess.StartInfo.EnvironmentVariables.ContainsKey(MDNS_OPENSCREEN))
             cmdProcess.StartInfo.EnvironmentVariables[MDNS_OPENSCREEN] = "1";
 
         cmdProcess.Start();
@@ -209,13 +214,13 @@ public partial class AdbService
 
     public static int ExecuteDeviceAdbCommand(string deviceSerial, string cmd, out string stdout, out string stderr, CancellationToken cancellationToken, params string[] args)
     {
-        return ExecuteAdbCommand("-s", out stdout, out stderr, cancellationToken, [RouteToTransport(deviceSerial), cmd, .. args]);
+        return ExecuteAdbCommand("-s", out stdout, out stderr, cancellationToken, [QuoteDeviceId(RouteToTransport(deviceSerial)), cmd, .. args]);
     }
 
     public static async Task<string> ExecuteDeviceAdbCommand(string deviceId, CancellationToken cancellationToken, string cmd, params string[] args)
     {
         string stdout = "", stderr = "";
-        var transport = RouteToTransport(deviceId);
+        var transport = QuoteDeviceId(RouteToTransport(deviceId));
         var res = await Task.Run(() => ExecuteAdbCommand("-s", out stdout, out stderr, cancellationToken, [transport, cmd, .. args]), cancellationToken);
 
         if (res == 0)
@@ -348,7 +353,7 @@ public partial class AdbService
 
     public static IEnumerable<string> ExecuteDeviceAdbCommandAsync(string deviceSerial, string cmd, CancellationToken cancellationToken, params string[] args)
     {
-        return ExecuteAdbCommandAsync("-s", cancellationToken, [RouteToTransport(deviceSerial), cmd, .. args]);
+        return ExecuteAdbCommandAsync("-s", cancellationToken, [QuoteDeviceId(RouteToTransport(deviceSerial)), cmd, .. args]);
     }
 
     public static int ExecuteDeviceAdbShellCommand(string deviceId, string cmd, out string stdout, out string stderr, CancellationToken cancellationToken, params string[] args)
@@ -388,6 +393,9 @@ public partial class AdbService
     }
 
     public static string EscapeAdbString(string str) => $"\"{str}\"";
+
+    /// <summary>A device ID or address as a command argument; only mDNS names with a conflict number, e.g. <c>name (2)</c>, need quotes.</summary>
+    internal static string QuoteDeviceId(string id) => id.Contains(' ') ? EscapeAdbString(id) : id;
 
     public static bool CheckMDNS() => CheckMdnsSupport() is true;
 

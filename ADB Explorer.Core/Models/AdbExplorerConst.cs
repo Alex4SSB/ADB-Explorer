@@ -74,6 +74,7 @@ public static class AdbExplorerConst
     public static readonly TimeSpan MDNS_DOWN_RESPONSE_TIME = TimeSpan.FromMilliseconds(12000);
     public static readonly TimeSpan SERVICE_DISPLAY_DELAY = TimeSpan.FromMilliseconds(2000);
     public static readonly TimeSpan MDNS_FORCE_CONNECT_TIME = TimeSpan.FromMilliseconds(2500);
+    public static readonly TimeSpan MDNS_CONNECT_SERVICE_TIMEOUT = TimeSpan.FromSeconds(10);
 
     public const sbyte MIN_SUPPORTED_ANDROID_VER = 6;
     public const sbyte MIN_PKG_UID_ANDROID_VER = 9;
@@ -106,6 +107,10 @@ public static class AdbExplorerConst
     public static readonly string[] INVALID_WINDOWS_ROOT_PATHS = ["$AttrDef", "$BadClus", "$Bitmap", "$Boot", "$LogFile", "$MFT", "$MFTMirr", "$Secure", "$UpCase", "$Volume", "$Extend", @"$Extend\$ObjId", @"$Extend\$Quota", @"$Extend\$Reparse"];
 
     public static readonly Version MIN_ADB_VERSION = new(31, 0, 2);
+
+    /// <summary>The first adb that runs mDNS without being told to.</summary>
+    public static readonly Version MDNS_DEFAULT_ADB_VERSION = new(35, 0, 2);
+
     public static readonly Version WIN11_VERSION = new(10, 0, 22000);
     public static readonly Version WIN11_22H2 = new(10, 0, 22621);
 

@@ -16,11 +16,12 @@ USAGE = """examples:
 The control file holds a JSON list such as
   [{"type": "_adb-tls-pairing._tcp", "name": "adb-ABC-xyz", "port": 37001}]
 It is re-read when it changes: new services are announced, removed ones get a goodbye.
+An entry with "ip6": "2001:db8::1" advertises that address and no IPv4 one.
 An entry with "target": "127.0.0.1:47001" also relays its port there, for this PC only.
 """
 
 MDNS_ADDR, MDNS_PORT = "224.0.0.251", 5353
-TYPE_A, TYPE_PTR, TYPE_TXT, TYPE_SRV, TYPE_ANY = 1, 12, 16, 33, 255
+TYPE_A, TYPE_PTR, TYPE_TXT, TYPE_AAAA, TYPE_SRV, TYPE_ANY = 1, 12, 16, 28, 33, 255
 CLASS_IN, CACHE_FLUSH = 1, 0x8000
 
 
@@ -110,25 +111,27 @@ class Relay:
 
 
 class Service:
-    def __init__(self, stype, name, ip, port, target=None):
+    def __init__(self, stype, name, ip, port, target=None, ip6=None):
         self.type = stype.rstrip(".") + ".local"
         self.instance = f"{name}.{self.type}"
         self.host = f"{name}.local"
         self.ip, self.port = ip, int(port)
         self.target = target
+        self.ip6 = ip6
         self.relay = None
 
     @property
     def key(self):
-        return (self.instance.lower(), self.ip, self.port, self.target)
+        return (self.instance.lower(), self.ip, self.port, self.target, self.ip6)
 
     def records(self, ttl=120):
         txt = bytes([30]) + b"v=ADB_SECURE_SERVICE_VERSION=1"
+        address = (TYPE_AAAA, socket.inet_pton(socket.AF_INET6, self.ip6)) if self.ip6 else (TYPE_A, socket.inet_aton(self.ip))
         return {
             "ptr": rr(self.type, TYPE_PTR, enc_name(self.instance), ttl),
             "srv": rr(self.instance, TYPE_SRV, struct.pack("!HHH", 0, 0, self.port) + enc_name(self.host), ttl, True),
             "txt": rr(self.instance, TYPE_TXT, txt, ttl, True),
-            "a": rr(self.host, TYPE_A, socket.inet_aton(self.ip), ttl, True),
+            "a": rr(self.host, *address, ttl, True),
         }
 
     def packet(self, keys, ttl=120):
@@ -143,7 +146,7 @@ class Service:
             return ["ptr"]
         if qname == self.instance.lower() and qtype in (TYPE_SRV, TYPE_TXT, TYPE_ANY):
             return ["srv", "txt"]
-        if qname == self.host.lower() and qtype in (TYPE_A, TYPE_ANY):
+        if qname == self.host.lower() and qtype in (TYPE_AAAA if self.ip6 else TYPE_A, TYPE_ANY):
             return ["a"]
         return None
 
@@ -165,7 +168,7 @@ def load_control(path, ip):
             items = json.load(f)
     except (OSError, ValueError):
         return None
-    return [Service(i["type"], i["name"], i.get("ip", ip), i["port"], i.get("target")) for i in items]
+    return [Service(i["type"], i["name"], i.get("ip", ip), i["port"], i.get("target"), i.get("ip6")) for i in items]
 
 
 def main():

@@ -73,7 +73,7 @@ public partial class AdbService
         // Straight to the transport: routing would send this over the device's preferred connection.
         foreach (var snapshot in pending)
         {
-            if (ExecuteAdbCommand("-s", out string stdout, out _, cancellationToken, snapshot.ID, "shell", GET_PROP, SERIAL_NO) == 0)
+            if (ExecuteAdbCommand("-s", out string stdout, out _, cancellationToken, QuoteDeviceId(snapshot.ID), "shell", GET_PROP, SERIAL_NO) == 0)
             {
                 RemoteSerials[snapshot.ID] = stdout.Trim();
                 resolved = true;
@@ -107,7 +107,7 @@ public partial class AdbService
             return false;
 
         // Straight to the transport, like the serial read
-        if (ExecuteAdbCommand("-s", out string stdout, out _, cancellationToken, snapshot.ID, "shell", STORAGE_LOCK_CHECK) != 0)
+        if (ExecuteAdbCommand("-s", out string stdout, out _, cancellationToken, QuoteDeviceId(snapshot.ID), "shell", STORAGE_LOCK_CHECK) != 0)
             return false;
 
         var lines = stdout.Split('\n').Select(line => line.Trim()).ToArray();
@@ -196,7 +196,7 @@ public partial class AdbService
     /// <exception cref="ConnectionTimeoutException"></exception>
     private static void NetworkDeviceOperation(string cmd, string fullAddress, CancellationToken cancellationToken, string pairingCode = "")
     {
-        var exitCode = ExecuteAdbCommand(cmd, out string stdout, out string stderr, cancellationToken, fullAddress, pairingCode);
+        var exitCode = ExecuteAdbCommand(cmd, out string stdout, out string stderr, cancellationToken, QuoteDeviceId(fullAddress), pairingCode);
         cancellationToken.ThrowIfCancellationRequested();
 
         // Disconnecting a device that's already gone has nothing left to do

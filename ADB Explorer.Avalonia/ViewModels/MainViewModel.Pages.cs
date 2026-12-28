@@ -106,6 +106,46 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void RestartMdns() => Mdns?.Restart();
 
+    [RelayCommand]
+    private void ToggleMdnsTips()
+    {
+        if (Mdns is { } mdns)
+            mdns.ShowTips = !mdns.ShowTips;
+    }
+
+    [RelayCommand]
+    private async Task CopyMdnsDiagnosticsAsync()
+    {
+        if (Mdns is not { } mdns || Prompts is not { } prompts)
+            return;
+
+        var savedDevices = _devices.HistoryDeviceViewModels.Count();
+        var report = await Task.Run(() => WifiDiagnostics.GetReport(mdns, savedDevices));
+
+        await prompts.CopyTextAsync(report);
+    }
+
+    /// <summary>As the Windows app's: restarts adb with a new QR code, and forgets the saved devices if asked to.</summary>
+    [RelayCommand]
+    private async Task ResetMdnsAsync()
+    {
+        if (Mdns is not { } mdns)
+            return;
+
+        var choice = await ChooseAsync(Strings.Resources.S_RESET_WIFI,
+                                       Strings.Resources.S_RESET_WIFI_INFO,
+                                       Strings.Resources.S_RESET_WIFI_BUTTON,
+                                       _devices.HistoryDeviceViewModels.Any() ? Strings.Resources.S_RESET_WIFI_FORGET : null);
+
+        if (choice is Services.PromptChoice.Cancel)
+            return;
+
+        if (choice is Services.PromptChoice.Secondary)
+            _devices.ClearHistoryDevices();
+
+        await mdns.Restart();
+    }
+
     /// <summary>The app's settings, for the Devices page's polling ring and refresh button.</summary>
     public AppSettingsBase Settings => CoreData.Settings;
 

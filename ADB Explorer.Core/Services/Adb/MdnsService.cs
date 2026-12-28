@@ -65,6 +65,36 @@ public class MdnsService : ObservableObject
             : 100;
     }
 
+    private readonly MdnsTracker _tracker = new();
+
+    /// <summary>The services adb finds: followed on the server where it can, else listed by an adb command.</summary>
+    public IEnumerable<ServiceSnapshot> GetServices(CancellationToken cancellationToken)
+    {
+        _tracker.Start();
+
+        return _tracker.Services ?? WiFiPairingService.GetServices(cancellationToken);
+    }
+
+    public void StopFollowingServices() => _tracker.Stop();
+
+    private string _adbSummary = "";
+
+    /// <summary>adb's version and mDNS backend, as of the last check.</summary>
+    public string AdbSummary
+    {
+        get => _adbSummary;
+        private set => SetProperty(ref _adbSummary, value);
+    }
+
+    private bool _showTips;
+
+    /// <summary>The card's tips are open. Kept here, as the card is made anew whenever the device list changes.</summary>
+    public bool ShowTips
+    {
+        get => _showTips;
+        set => SetProperty(ref _showTips, value);
+    }
+
     private PairingQrClass? _qrClass;
     public PairingQrClass? QrClass
     {
@@ -103,7 +133,7 @@ public class MdnsService : ObservableObject
             MdnsState newState = ProbeMdnsState();
 
             // The server was started without mDNS (e.g. by another tool) or its backend failed.
-            // Restart ADB once so the next server inherits ADB_MDNS_OPENSCREEN, instead of showing "down".
+            // Restart ADB once so the next server gets this app's environment, instead of showing "down".
             if (newState is MdnsState.NotRunning && !AdbService.IsMdnsDisabledByUser)
             {
                 try
@@ -117,7 +147,13 @@ public class MdnsService : ObservableObject
                 }
             }
 
-            PlatformServices.Dispatcher.Invoke(() => State = newState);
+            var summary = WifiDiagnostics.Summary(AdbState.Current.Version, WifiDiagnostics.GetServerStatus());
+
+            PlatformServices.Dispatcher.Invoke(() =>
+            {
+                AdbSummary = summary;
+                State = newState;
+            });
         });
         Task.Run(async () =>
         {

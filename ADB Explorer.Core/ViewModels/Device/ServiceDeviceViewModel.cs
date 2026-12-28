@@ -83,12 +83,13 @@ public class ServiceDeviceViewModel : PairingDeviceViewModel
     }
 
     /// <summary>
-    /// Updates the pairing port with the pairing port of the given service.
+    /// Updates the address and pairing port with those of the given service.
     /// </summary>
-    /// <param name="other">The service with the new port.</param>
+    /// <param name="other">The service as it's advertised now.</param>
     public bool UpdateService(ServiceDeviceViewModel other)
     {
         bool changed = SetPairingPort(other.PairingPort);
+        changed |= SetIpAddress(other.IpAddress);
 
         if (Device.MdnsType != other.Device.MdnsType)
         {

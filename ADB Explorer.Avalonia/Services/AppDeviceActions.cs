@@ -50,7 +50,9 @@ public sealed class AppDeviceActions : DeviceUiActions
     public MdnsService? Mdns { get; set; }
 
     public override Task<bool> PairService(ServiceDeviceViewModel service, CancellationToken cancellationToken)
-        => ServicePairing.PairAsync(service, Mdns?.QrClass?.Password, cancellationToken);
+        => ServicePairing.PairAsync(service, Mdns, cancellationToken);
+
+    public override void ShowConnectError(string error) => _ = Prompts()?.ShowMessageAsync(Strings.Resources.S_FAILED_CONN_TITLE, error);
 
     public override DeviceAction LaunchEmulatorCommand(EmulatorPackageDeviceViewModel device) => new(
         () => device.Status is DeviceStatus.Ok,

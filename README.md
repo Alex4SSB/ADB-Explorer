@@ -61,7 +61,7 @@ sudo snap connect adb-explorer:removable-media
 
 <h2 align="left"/>ADB Platform-Tools</h2>
 
-For a comprehensive list of all official ADB platform-tools versions from Google with download URLs and checksums, see [OFFICIAL_ADB_VERSIONS.md](OFFICIAL_ADB_VERSIONS.md).
+ADB comes with Google's SDK Platform-Tools. For downloads and release notes, see [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools).
 
 <h2 align="left"/>Security</h2>
 

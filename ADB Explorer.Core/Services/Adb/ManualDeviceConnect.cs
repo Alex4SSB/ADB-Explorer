@@ -162,7 +162,8 @@ public static class ManualDeviceConnect
         => error.Contains("failed to connect to " + address)
            || error.Contains($"failed to connect to '{address}'");
 
-    private static string? Try(Action action)
+    /// <summary>Runs <paramref name="action"/>; the error's message, or null when there's none.</summary>
+    internal static string? Try(Action action)
     {
         try
         {

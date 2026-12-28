@@ -43,6 +43,16 @@ public static class DeviceParsing
         return name.Replace('_', ' ');
     }
 
+    /// <summary>Splits an mDNS name like <c>adb-SERIAL-xYz123 (2)</c> into the name and its conflict number, 1 when it has none.</summary>
+    public static (string Name, int Number) SplitMdnsConflict(string id)
+    {
+        var match = AdbRegEx.RE_MDNS_CONFLICT().Match(id);
+        if (!match.Success || !int.TryParse(match.Groups["Number"].Value, out var number))
+            return (id, 1);
+
+        return (id[..match.Index], number);
+    }
+
     /// <summary>Extracts the serial from an mDNS name like <c>adb-SERIAL-xYz123._adb-tls-connect._tcp</c>.</summary>
     public static string ParseMdnsSerial(string id)
     {

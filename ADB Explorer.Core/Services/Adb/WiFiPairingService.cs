@@ -34,16 +34,21 @@ public readonly record struct ServiceSnapshot(
 {
     public static ServiceSnapshot Parse(Match match)
     {
-        var ipAddress = match.Groups["IpAddress"].Value;
-        
+        var kind = match.Groups["PortType"].Value == "pairing" ? ServiceConnectionKind.Pairing : ServiceConnectionKind.Connect;
+
+        return Create(match.Groups["ID"].Value, match.Groups["IpAddress"].Value, match.Groups["Port"].Value, kind);
+    }
+
+    public static ServiceSnapshot Create(string id, string ipAddress, string port, ServiceConnectionKind kind)
+    {
         // Only WSA will have local IP, an that is treated separately
         if (LOOPBACK_ADDRESSES.Contains(ipAddress))
             return default;
 
-        var id = match.Groups["ID"].Value;
-        var portType = match.Groups["PortType"].Value;
-        var port = match.Groups["Port"].Value;
-        var kind = portType == "pairing" ? ServiceConnectionKind.Pairing : ServiceConnectionKind.Connect;
+        // Any device on the network picks its name, and this one would end the quotes it's passed to adb in
+        if (id.Contains('"'))
+            return default;
+
         var mdnsType = id.Contains(PAIRING_SERVICE_PREFIX) ? ServiceDevice.PairingMode.QrCode : ServiceDevice.PairingMode.PairingCode;
 
         return new(id, ipAddress, port, mdnsType, kind);

@@ -13,12 +13,16 @@ using System.Threading;
 
 namespace ADB_Test;
 
-/// <summary>A service for scripts/mock-mdns.py; with <see cref="Target"/> the mock also relays its port there.</summary>
+/// <summary>
+/// A service for scripts/mock-mdns.py; with <see cref="Target"/> the mock also relays its port there, and with
+/// <see cref="Ip6"/> it advertises that address and no IPv4 one.
+/// </summary>
 public record MockService(
     string Type,
     string Name,
     int Port,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Target = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Target = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Ip6 = null);
 
 /// <summary>Runs scripts/mock-mdns.py in control-file mode; <see cref="Set"/> changes what it advertises.</summary>
 public sealed class MockMdns : IDisposable

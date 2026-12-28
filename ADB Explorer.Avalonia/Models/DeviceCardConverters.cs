@@ -108,6 +108,8 @@ public static class DeviceCardConverters
 
     public static readonly FuncValueConverter<MdnsService.MdnsState, bool> IsMdnsRunning = new(s => s is MdnsService.MdnsState.Running);
 
+    public static readonly FuncValueConverter<MdnsService.MdnsState, bool> HasMdnsTips = new(s => s is MdnsService.MdnsState.Running or MdnsService.MdnsState.NotRunning);
+
     public static readonly FuncValueConverter<MdnsService.MdnsState, bool> IsMdnsUnsupported = new(s => s is MdnsService.MdnsState.Unsupported);
 
     /// <summary>The mDNS card's badge glyph, as the Windows app's: checking, down or running.</summary>

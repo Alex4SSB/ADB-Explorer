@@ -9,6 +9,7 @@
     xmlns:local="clr-namespace:ADB_Explorer.Views"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="clr-namespace:ADB_Explorer.Models"
+    xmlns:services="clr-namespace:ADB_Explorer.Services;assembly=ADB_Explorer.Core"
     xmlns:strings="clr-namespace:ADB_Explorer.Strings;assembly=ADB_Explorer.Core"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     mc:Ignorable="d">
@@ -119,65 +120,104 @@
             </Grid>
         </ui:CardControl.Header>
         <!--  Content  -->
-        <Grid>
-            <Border>
-                <Border.Style>
-                    <Style TargetType="Border">
+        <StackPanel>
+            <!--  For phones that aren't found or don't pair: adb's backend, tips, diagnostics to copy, and a reset  -->
+            <controls:SimpleStackPanel Margin="14,10" Spacing="8">
+                <controls:SimpleStackPanel.Style>
+                    <Style TargetType="controls:SimpleStackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=State}" Value="Running">
                                 <Setter Property="Visibility" Value="Visible" />
                             </DataTrigger>
-                        </Style.Triggers>
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Setter Property="CornerRadius" Value="0,0,4,4" />
-                        <Setter Property="Background" Value="#FFFBFBFB" />
-                    </Style>
-                </Border.Style>
-                <Image
-                    Margin="6"
-                    RenderOptions.EdgeMode="Aliased"
-                    Source="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=QrClass.PairingString, Converter={x:Static converters:QrImageConverter.Instance}}" />
-            </Border>
-            <controls:SimpleStackPanel
-                Margin="14,16"
-                Orientation="Horizontal"
-                Spacing="6">
-                <controls:SimpleStackPanel.Style>
-                    <Style TargetType="controls:SimpleStackPanel">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=State}" Value="InProgress">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </controls:SimpleStackPanel.Style>
-                <controls:FluentIcon Icon="Clock" />
-                <TextBlock>
-                    <TextBlock.Text>
-                        <MultiBinding Converter="{StaticResource StringFormatConverter}" ConverterParameter="{x:Static strings:Resources.S_AWAITING_RESPONSE}">
-                            <Binding Path="TimePassedString" Source="{x:Static Member=models:Data.MdnsService}" />
-                        </MultiBinding>
-                    </TextBlock.Text>
-                </TextBlock>
-            </controls:SimpleStackPanel>
-            <controls:SimpleStackPanel Margin="14,16" Spacing="6">
-                <controls:SimpleStackPanel.Style>
-                    <Style TargetType="controls:SimpleStackPanel">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
                             <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=State}" Value="NotRunning">
                                 <Setter Property="Visibility" Value="Visible" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </controls:SimpleStackPanel.Style>
-                <Button
+                <ui:HyperlinkButton
                     HorizontalAlignment="Center"
-                    Click="RestartAdbButton_Click"
-                    Content="{Binding Source={x:Static Member=strings:Resources.S_RESTART_ADB}}"
-                    Style="{StaticResource RtlButtonStyle}" />
+                    Click="TroubleButton_Click"
+                    Content="{x:Static strings:Resources.S_MDNS_TROUBLE}" />
+                <controls:SimpleStackPanel Spacing="8" Visibility="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=ShowTips, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Text="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=AdbSummary}"
+                        TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Static services:WifiDiagnostics.Tips}" TextWrapping="Wrap" />
+                    <Button
+                        HorizontalAlignment="Stretch"
+                        Click="CopyDiagnosticsButton_Click"
+                        Content="{x:Static strings:Resources.S_COPY_DIAGNOSTICS}"
+                        Style="{StaticResource RtlButtonStyle}" />
+                    <Button
+                        HorizontalAlignment="Stretch"
+                        Click="ResetButton_Click"
+                        Content="{x:Static strings:Resources.S_RESET_WIFI}"
+                        Style="{StaticResource RtlButtonStyle}" />
+                </controls:SimpleStackPanel>
             </controls:SimpleStackPanel>
-        </Grid>
+            <Grid>
+                <Border>
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=State}" Value="Running">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Setter Property="CornerRadius" Value="0,0,4,4" />
+                            <Setter Property="Background" Value="#FFFBFBFB" />
+                        </Style>
+                    </Border.Style>
+                    <Image
+                        Margin="6"
+                        RenderOptions.EdgeMode="Aliased"
+                        Source="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=QrClass.PairingString, Converter={x:Static converters:QrImageConverter.Instance}}" />
+                </Border>
+                <controls:SimpleStackPanel
+                    Margin="14,16"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <controls:SimpleStackPanel.Style>
+                        <Style TargetType="controls:SimpleStackPanel">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=State}" Value="InProgress">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </controls:SimpleStackPanel.Style>
+                    <controls:FluentIcon Icon="Clock" />
+                    <TextBlock>
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{StaticResource StringFormatConverter}" ConverterParameter="{x:Static strings:Resources.S_AWAITING_RESPONSE}">
+                                <Binding Path="TimePassedString" Source="{x:Static Member=models:Data.MdnsService}" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                </controls:SimpleStackPanel>
+                <controls:SimpleStackPanel Margin="14,16" Spacing="6">
+                    <controls:SimpleStackPanel.Style>
+                        <Style TargetType="controls:SimpleStackPanel">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.MdnsService}, Path=State}" Value="NotRunning">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </controls:SimpleStackPanel.Style>
+                    <Button
+                        HorizontalAlignment="Center"
+                        Click="RestartAdbButton_Click"
+                        Content="{Binding Source={x:Static Member=strings:Resources.S_RESTART_ADB}}"
+                        Style="{StaticResource RtlButtonStyle}" />
+                </controls:SimpleStackPanel>
+            </Grid>
+        </StackPanel>
     </ui:CardControl>
 </UserControl>

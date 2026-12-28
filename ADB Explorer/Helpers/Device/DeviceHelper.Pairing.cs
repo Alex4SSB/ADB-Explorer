@@ -3,5 +3,5 @@
 public static partial class DeviceHelper
 {
     public static Task<bool> PairService(ServiceDeviceViewModel service, CancellationToken cancellationToken)
-        => ServicePairing.PairAsync(service, Data.MdnsService?.QrClass?.Password, cancellationToken);
+        => ServicePairing.PairAsync(service, Data.MdnsService, cancellationToken);
 }

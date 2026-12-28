@@ -80,13 +80,16 @@ public abstract class DevicePoller(Devices devices)
         RecoverWifiTransports();
 
         if (!IsDevicesPage)
+        {
+            Mdns?.StopFollowingServices();
             return;
+        }
 
         Devices.UpdateLogicalIp();
         UpdateLinks();
 
         if (Mdns is { State: MdnsService.MdnsState.Running } mdns)
-            _ = ServicePairing.ListServicesAsync(Devices, mdns, WiFiPairingService.GetServices(cancellationToken), cancellationToken);
+            _ = ServicePairing.ListServicesAsync(Devices, mdns, mdns.GetServices(cancellationToken), cancellationToken);
 
         if (CoreData.Settings.EnableEmulatorDiscovery)
         {

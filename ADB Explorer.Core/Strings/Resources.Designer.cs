@@ -6149,5 +6149,77 @@ namespace ADB_Explorer.Strings {
                 return ResourceManager.GetString("S_SNAP_USB_INFO", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The phone was paired, but didn&apos;t connect. Turn Wireless debugging off and on again on the phone, or enter its IP address and port in the New device card..
+        /// </summary>
+        public static string S_PAIRED_NOT_CONNECTED {
+            get {
+                return ResourceManager.GetString("S_PAIRED_NOT_CONNECTED", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Phone not showing up?.
+        /// </summary>
+        public static string S_MDNS_TROUBLE {
+            get {
+                return ResourceManager.GetString("S_MDNS_TROUBLE", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to • Allow adb through this PC&apos;s firewall as well, also on networks marked as public. mDNS uses UDP port 5353..
+        /// </summary>
+        public static string S_MDNS_TROUBLE_FIREWALL {
+            get {
+                return ResourceManager.GetString("S_MDNS_TROUBLE_FIREWALL", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Copy diagnostics.
+        /// </summary>
+        public static string S_COPY_DIAGNOSTICS {
+            get {
+                return ResourceManager.GetString("S_COPY_DIAGNOSTICS", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reset Wi-Fi debugging.
+        /// </summary>
+        public static string S_RESET_WIFI {
+            get {
+                return ResourceManager.GetString("S_RESET_WIFI", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This restarts adb and makes a new QR code. All devices disconnect for a moment, and running transfers stop. Paired phones stay paired..
+        /// </summary>
+        public static string S_RESET_WIFI_INFO {
+            get {
+                return ResourceManager.GetString("S_RESET_WIFI_INFO", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reset.
+        /// </summary>
+        public static string S_RESET_WIFI_BUTTON {
+            get {
+                return ResourceManager.GetString("S_RESET_WIFI_BUTTON", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Also remove saved devices.
+        /// </summary>
+        public static string S_RESET_WIFI_FORGET {
+            get {
+                return ResourceManager.GetString("S_RESET_WIFI_FORGET", resourceCulture);
+            }
+        }
     }
 }

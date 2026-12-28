@@ -2782,4 +2782,36 @@ The checks attempt to prevent an unsuspecting user from launching a possibly mal
     <value>To find phones connected by USB, allow it in a terminal:</value>
     <comment>Under S_SNAP_USB_TITLE, followed by terminal commands to run</comment>
   </data>
+  <data name="S_PAIRED_NOT_CONNECTED" xml:space="preserve">
+    <value>The phone was paired, but didn't connect. Turn Wireless debugging off and on again on the phone, or enter its IP address and port in the New device card.</value>
+    <comment>Shown in a dialog when adb paired a phone over Wi-Fi but couldn't find or connect it</comment>
+  </data>
+  <data name="S_MDNS_TROUBLE" xml:space="preserve">
+    <value>Phone not showing up?</value>
+    <comment>mDNS card, a button that opens tips, diagnostics and a reset for phones that aren't found or don't pair over Wi-Fi</comment>
+  </data>
+  <data name="S_MDNS_TROUBLE_FIREWALL" xml:space="preserve">
+    <value>• Allow adb through this PC's firewall as well, also on networks marked as public. mDNS uses UDP port 5353.</value>
+    <comment>Added below S_SETUP_WIFI_TROUBLE on the mDNS card. Keep the bullet</comment>
+  </data>
+  <data name="S_COPY_DIAGNOSTICS" xml:space="preserve">
+    <value>Copy diagnostics</value>
+    <comment>mDNS card, a button that copies a report about adb and Wi-Fi discovery, to paste in an issue</comment>
+  </data>
+  <data name="S_RESET_WIFI" xml:space="preserve">
+    <value>Reset Wi-Fi debugging</value>
+    <comment>mDNS card, a button, and the title of its confirmation dialog</comment>
+  </data>
+  <data name="S_RESET_WIFI_INFO" xml:space="preserve">
+    <value>This restarts adb and makes a new QR code. All devices disconnect for a moment, and running transfers stop. Paired phones stay paired.</value>
+    <comment>Confirmation dialog of S_RESET_WIFI</comment>
+  </data>
+  <data name="S_RESET_WIFI_BUTTON" xml:space="preserve">
+    <value>Reset</value>
+    <comment>Confirmation button of S_RESET_WIFI</comment>
+  </data>
+  <data name="S_RESET_WIFI_FORGET" xml:space="preserve">
+    <value>Also remove saved devices</value>
+    <comment>A choice in the confirmation dialog of S_RESET_WIFI: forgets the Wi-Fi devices the app saved</comment>
+  </data>
 </root>

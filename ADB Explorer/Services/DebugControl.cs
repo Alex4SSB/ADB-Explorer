@@ -135,6 +135,8 @@ public static class DebugControl
                 "toolbar" => ActivePage() is { MainToolBar.ItemsSource: IEnumerable<IMenuItem> tools } ? DebugMenus.Toolbar(arg, tools) : "error: no toolbar",
                 // The new-user help: "help guide [step] [connection]", "help step <step>", "help close", "help tour", "help tip", "help usb"
                 "help" => Help(arg),
+                // The mDNS card: its state, adb summary and whether the tips show; "mdns tips" opens or closes them, "mdns report" gives the diagnostics
+                "mdns" => DescribeMdns(arg),
                 // The adb in use as checked, and the version the settings' ADB group shows
                 "adb" => $"{AdbState.Current.Status} {AdbState.Current.Version} {AdbState.Current.Path}",
                 _ => $"error: unknown command {command}",
@@ -158,6 +160,17 @@ public static class DebugControl
         DeviceHelper.OpenDevice(device);
 
         return "ok";
+    }
+
+    private static string DescribeMdns(string arg)
+    {
+        if (arg == "report")
+            return WifiDiagnostics.GetReport(Data.MdnsService, Data.DevicesObject.HistoryDeviceViewModels.Count());
+
+        if (arg == "tips")
+            Data.MdnsService.ShowTips = !Data.MdnsService.ShowTips;
+
+        return $"{Data.MdnsService.State} {Data.MdnsService.AdbSummary} tips={Data.MdnsService.ShowTips}";
     }
 
     private static string State()

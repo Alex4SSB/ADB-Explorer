@@ -140,6 +140,13 @@ public partial class Devices : ObservableObject
         StoreHistoryDevices();
     }
 
+    /// <summary>Forgets every saved Wi-Fi device.</summary>
+    public void ClearHistoryDevices()
+    {
+        UIList.RemoveAll(d => d is HistoryDeviceViewModel);
+        StoreHistoryDevices();
+    }
+
     #endregion
 
     #region Service device handling
@@ -214,6 +221,7 @@ public partial class Devices : ObservableObject
                 p.First.ID != p.Second.ID
                 || p.First.ConnectionKind != p.Second.ConnectionKind
                 || p.First.PairingPort != p.Second.Port
+                || p.First.IpAddress != p.Second.IpAddress
                 || p.First.MdnsType != p.Second.MdnsType);
     }
 
@@ -567,7 +575,7 @@ public static bool IsShown(DeviceViewModel device, Devices? devicesObject)
 
         // if a logical service is offline, and we have one of its services - hide the logical service
         if (device is LogicalDeviceViewModel && device.Type is DeviceType.Service && device.Status is DeviceStatus.Offline)
-            return devicesObject.ServiceDeviceViewModels.All(s => s.IpAddress != device.IpAddress);
+            return devicesObject.ServiceDeviceViewModels.All(s => !IsSameAddress(s.IpAddress, device.IpAddress));
 
         if (device is HistoryDeviceViewModel hist)
         {
@@ -583,13 +591,13 @@ public static bool IsShown(DeviceViewModel device, Devices? devicesObject)
                 return false;
 
             // if there's any online logical device with the IP of a pairing service - hide the pairing service
-            if (devicesObject.LogicalDeviceViewModels.Any(logical => logical.Status is not DeviceStatus.Offline && logical.IpAddress == service.IpAddress))
+            if (devicesObject.LogicalDeviceViewModels.Any(logical => logical.Status is not DeviceStatus.Offline && IsSameAddress(logical.IpAddress, service.IpAddress)))
                 return false;
 
             // if there's any QR service with the IP of a code pairing service - hide the code pairing service
             if (service.MdnsType is ServiceDevice.PairingMode.PairingCode
                 && devicesObject.ServiceDeviceViewModels.Any(qr => qr.MdnsType is ServiceDevice.PairingMode.QrCode
-                                                          && qr.IpAddress == service.IpAddress))
+                                                          && IsSameAddress(qr.IpAddress, service.IpAddress)))
                 return false;
         }
 
@@ -632,6 +640,9 @@ public static bool IsShown(DeviceViewModel device, Devices? devicesObject)
         return true;
     }
 
+
+    /// <summary>Two unknown addresses aren't the same: adb gives none for a service that has only IPv6.</summary>
+    private static bool IsSameAddress(string? first, string? second) => !string.IsNullOrEmpty(first) && first == second;
 
     /// <summary>A device whose IP isn't read yet (empty) doesn't match a saved device with no host name.</summary>
     internal static bool IsHistoryAddress(HistoryDeviceViewModel hist, string? address)

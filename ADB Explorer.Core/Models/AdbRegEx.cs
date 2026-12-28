@@ -5,8 +5,13 @@ public static partial class AdbRegEx
     [GeneratedRegex(@"^(?<Mode>[0-9a-f]+) (?<Size>[0-9a-f]+) (?<Time>[0-9a-f]+) (?<Name>[^/]+?)\r?$", RegexOptions.IgnoreCase)]
     public static partial Regex RE_LS_FILE_ENTRY();
 
-    [GeneratedRegex(@"^(?<id>[\w.:-]+?) +(?<status>unauthorized|device|offline|authorizing|recovery|sideload)(?: +.*(?:model:(?<model>\w+)))?(?: +.*(?:device:(?<device>\w+)))?[^\r\n]*", RegexOptions.Multiline)]
+    /// <remarks>An mDNS name can have a conflict number, e.g. <c>adb-SERIAL-xYz123 (2)._adb-tls-connect._tcp</c>.</remarks>
+    [GeneratedRegex(@"^(?<id>[\w.:-]+?(?: \(\d+\)[\w.:-]*)?) +(?<status>unauthorized|device|offline|authorizing|recovery|sideload)(?: +.*(?:model:(?<model>\w+)))?(?: +.*(?:device:(?<device>\w+)))?[^\r\n]*", RegexOptions.Multiline)]
     public static partial Regex RE_DEVICE_NAME();
+
+    /// <summary>The number mDNS adds to a name that's already taken, e.g. <c> (2)</c>.</summary>
+    [GeneratedRegex(@" \((?<Number>\d+)\)$")]
+    public static partial Regex RE_MDNS_CONFLICT();
 
     [GeneratedRegex(@"^\w+: (?<Message>(?<AndroidPath>[^':]+):.*)$", RegexOptions.Multiline)]
     public static partial Regex RE_SHELL_ERROR();
@@ -21,7 +26,8 @@ public static partial class AdbRegEx
     [GeneratedRegex(@"(?<FileSystem>[\w\/]+)\s+(?<size_kB>\d+)\s+(?<used_kB>\d+)\s+(?<available_kB>\d+)\s+(?<usage_P>\d+)%\s+(?<path>\/(?:storage|mnt\/media_rw)\/[\w-]+?)[\r\n]", RegexOptions.Multiline)]
     public static partial Regex RE_EMULATED_ONLY();
 
-    [GeneratedRegex(@"(?<ID>[^\s]+)\t*_adb-tls-(?<PortType>pairing|connect)\._tcp\.*\t*(?<IpAddress>[^:]+):(?<Port>\d+)")]
+    /// <remarks>Tab-separated, as the name can have spaces. adb leaves the address empty for a service that has only IPv6.</remarks>
+    [GeneratedRegex(@"^(?<ID>[^\t\r\n]+)\t+_adb-tls-(?<PortType>pairing|connect)\._tcp\.*\t+(?<IpAddress>[^\t\r\n]*):(?<Port>\d+)", RegexOptions.Multiline)]
     public static partial Regex RE_MDNS_SERVICE();
 
     [GeneratedRegex(@"^Version[\t ]*(?<version>[\d.]+)[\s\S]*^Installed as (?<Path>.+)$", RegexOptions.Multiline)]

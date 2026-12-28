@@ -338,6 +338,119 @@ public class MdnsIntegrationTests
         WaitForService(name, ServiceConnectionKind.Pairing);
     }
 
+    // ── Names with a conflict number ────────────────────────────────────
+
+    [TestMethod]
+    [DataRow("platform-tools_35.0.2")]
+    [DataRow("platform-tools_36.0.2")]
+    [DataRow("platform-tools_37.0.1")]
+    public void NumberedName_PairAndConnectReachPort(string version)
+    {
+        StartAdbWithMdns(version);
+        var name = $"{UniqueName()} (2)";
+        var pairing = Listen(out var pairingPort);
+        var connect = Listen(out var connectPort);
+        StartMock(new MockService(PairingType, name, pairingPort), new MockService(ConnectType, name, connectPort));
+        WaitForService(name, ServiceConnectionKind.Pairing);
+        WaitForService(name, ServiceConnectionKind.Connect);
+        ApplyServices();
+
+        var service = Data.DevicesObject.AllServices.Single(s => s.ID == name && s.ConnectionKind is ServiceConnectionKind.Pairing);
+        service.PairingCode = "123456";
+        var accepted = AcceptAsync(pairing);
+        _ = DeviceHelper.PairService(service, TestContext.CancellationToken).Result;
+        Assert.IsTrue(accepted.Wait(DiscoveryTimeout), "adb never connected to the pairing port");
+
+        var handshake = ReadHandshakeAsync(connect);
+        TryConnect($"{name}.{ConnectType}");
+        Assert.IsTrue(handshake.Wait(DiscoveryTimeout), "adb never connected to the advertised port");
+        Assert.AreEqual("CNXN", handshake.Result);
+    }
+
+    // ── Connecting after pairing ────────────────────────────────────────
+
+    [TestMethod]
+    [DataRow("platform-tools_35.0.2")]
+    [DataRow("platform-tools_36.0.2")]
+    [DataRow("platform-tools_37.0.1")]
+    public void AfterPairing_ConnectsWhenAdbDoesnt(string version)
+    {
+        StartAdbWithMdns(version);
+        var name = UniqueName();
+        var listener = Listen(out var port);
+        StartMock(new MockService(ConnectType, name, port));
+        WaitForService(name, ServiceConnectionKind.Connect);
+
+        var handshake = ReadHandshakeAsync(listener);
+        var paired = new ServiceDeviceViewModel(ServiceDevice.From(ServiceSnapshot.Create(name, LanIp(), "37108", ServiceConnectionKind.Pairing)));
+        var error = ServicePairing.ConnectAsync(paired, new MdnsService(), TestContext.CancellationToken).Result;
+
+        Assert.IsTrue(handshake.Wait(DiscoveryTimeout), "The app never connected the phone");
+        Assert.AreEqual("CNXN", handshake.Result);
+
+        // The mock hangs up, so adb's own error is what's shown
+        Assert.IsFalse(string.IsNullOrEmpty(error));
+        Assert.AreNotEqual(ADB_Explorer.Strings.Resources.S_PAIRED_NOT_CONNECTED, error);
+    }
+
+    // ── Following the server ────────────────────────────────────────────
+
+    [TestMethod]
+    [DataRow("platform-tools_36.0.2")]
+    [DataRow("platform-tools_37.0.1")]
+    public void Tracker_FollowsChangesAndIpv6(string version)
+    {
+        StartAdbWithMdns(version);
+        string ipv4Name = UniqueName(), ipv6Name = $"{UniqueName()}6";
+        var tracker = new MdnsTracker();
+        try
+        {
+            tracker.Start();
+            StartMock(new MockService(PairingType, ipv4Name, 37109), new MockService(PairingType, ipv6Name, 37110, Ip6: "fe80::1234:5678"));
+
+            ServiceSnapshot Find(string name) => tracker.Services?.FirstOrDefault(s => s.ID == name) ?? default;
+            Assert.IsTrue(WaitUntil(() => Find(ipv4Name) && Find(ipv6Name), DiscoveryTimeout), "The server never sent the services");
+            Assert.AreEqual(LanIp(), Find(ipv4Name).IpAddress);
+            Assert.AreEqual("37110", Find(ipv6Name).Port);
+            Assert.AreEqual(IPAddress.Parse("fe80::1234:5678"), IPAddress.Parse(Find(ipv6Name).IpAddress));
+
+            WriteControl([]);
+            Assert.IsTrue(WaitUntil(() => tracker.Services is { } services && !services.Any(s => s.ID == ipv4Name), RemovalTimeout),
+                "The service stayed after its goodbye");
+
+            // The server goes away, as when mDNS restarts; the next start follows the new one
+            AdbService.KillAdbServer(restart: true);
+            Assert.IsTrue(WaitUntil(() => tracker.Services is null, RemovalTimeout), "Still following a stopped server");
+            tracker.Start();
+            Assert.IsTrue(WaitUntil(() => tracker.Services is not null, DiscoveryTimeout), "The new server isn't followed");
+        }
+        finally
+        {
+            tracker.Stop();
+        }
+
+        Assert.IsNull(tracker.Services);
+    }
+
+    [TestMethod]
+    [DataRow("platform-tools_35.0.2")]
+    public void Tracker_ServerWithoutIt_ServicesAreListed(string version)
+    {
+        StartAdbWithMdns(version);
+        var name = UniqueName();
+        StartMock(new MockService(PairingType, name, 37111));
+
+        var mdns = new MdnsService();
+        try
+        {
+            Assert.IsTrue(WaitUntil(() => mdns.GetServices(TestContext.CancellationToken).Any(s => s.ID == name), DiscoveryTimeout));
+        }
+        finally
+        {
+            mdns.StopFollowingServices();
+        }
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────
 
     private static string UniqueName() => MockMdns.UniqueName();

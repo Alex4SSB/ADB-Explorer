@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:ADB_Explorer.AvaloniaUI.Controls"
     xmlns:m="using:ADB_Explorer.AvaloniaUI.Models"
+    xmlns:services="using:ADB_Explorer.Services"
     xmlns:strings="using:ADB_Explorer.Strings"
     xmlns:vm="using:ADB_Explorer.AvaloniaUI.ViewModels"
     Width="250"
@@ -136,6 +137,34 @@
                         Command="{Binding ResetCommand}"
                         Content="{x:Static strings:Resources.S_PLATFORM_TOOLS_RESET}"
                         IsVisible="{Binding HasRun}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!--  For phones that aren't found or don't pair: adb's backend, tips, diagnostics to copy, and a reset  -->
+            <StackPanel
+                Margin="0,8,0,0"
+                IsVisible="{Binding Mdns.State, Converter={x:Static m:DeviceCardConverters.HasMdnsTips}}"
+                Spacing="8">
+                <HyperlinkButton
+                    HorizontalAlignment="Center"
+                    Command="{Binding ToggleMdnsTipsCommand}"
+                    Content="{x:Static strings:Resources.S_MDNS_TROUBLE}" />
+                <StackPanel IsVisible="{Binding Mdns.ShowTips}" Spacing="8">
+                    <TextBlock
+                        Opacity="0.7"
+                        Text="{Binding Mdns.AdbSummary}"
+                        TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Static services:WifiDiagnostics.Tips}" TextWrapping="Wrap" />
+                    <Button
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Command="{Binding CopyMdnsDiagnosticsCommand}"
+                        Content="{x:Static strings:Resources.S_COPY_DIAGNOSTICS}" />
+                    <Button
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Command="{Binding ResetMdnsCommand}"
+                        Content="{x:Static strings:Resources.S_RESET_WIFI}" />
                 </StackPanel>
             </StackPanel>
 
