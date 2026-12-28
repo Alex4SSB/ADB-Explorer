@@ -1880,7 +1880,7 @@ ADB доступний як частина Android SDK Platform Tools.
     <value>Крок {0} з {1}</value>
   </data>
   <data name="S_SETUP_NEXT" xml:space="preserve">
-    <value>Далі</value>
+    <value>Наступна</value>
   </data>
   <data name="S_SETUP_FINISH" xml:space="preserve">
     <value>Фініш</value>
@@ -2128,7 +2128,7 @@ ADB доступний як частина Android SDK Platform Tools.
     <value>Цей adb не має mDNS</value>
   </data>
   <data name="S_MDNS_UNSUPPORTED_INFO" xml:space="preserve">
-    <value>It was built without mDNS, so phones can't be found or paired over Wi-Fi. Platform Tools SDK від Google має adb, який може це зробити.</value>
+    <value>Він був створений без mDNS, тому телефони неможливо знайти або сполучити через Wi-Fi. Platform-Tools SDK від Google має adb, який може це зробити.</value>
   </data>
   <data name="S_PLATFORM_TOOLS_TERMS" xml:space="preserve">
     <value>Platform-Tools надаються Google згідно з умовами ліцензії Android SDK.</value>
@@ -2143,7 +2143,7 @@ ADB доступний як частина Android SDK Platform Tools.
     <value>Завантажити</value>
   </data>
   <data name="S_PLATFORM_TOOLS_INSTALL" xml:space="preserve">
-    <value>Встановити в {0}</value>
+    <value>Встановити до {0}</value>
   </data>
   <data name="S_PLATFORM_TOOLS_SET_DEFAULT" xml:space="preserve">
     <value>Використовувати як adb застосунків</value>
