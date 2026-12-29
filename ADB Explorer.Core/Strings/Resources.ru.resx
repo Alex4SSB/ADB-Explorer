@@ -2184,4 +2184,28 @@ ADB доступен как часть Android SDK Platform Tools.
   <data name="S_PLATFORM_TOOLS_AGREE" xml:space="preserve">
     <value>Я соглашаюсь с условиями</value>
   </data>
+  <data name="S_PAIRED_NOT_CONNECTED" xml:space="preserve">
+    <value>Телефон был сопряжен, но не подключился. Выключите и снова включите беспроводную отладку на телефоне или введите его IP адрес и порт в карточке нового устройства.</value>
+  </data>
+  <data name="S_MDNS_TROUBLE" xml:space="preserve">
+    <value>Телефон не отображается?</value>
+  </data>
+  <data name="S_MDNS_TROUBLE_FIREWALL" xml:space="preserve">
+    <value>• Разрешите adb также через брандмауэр этого ПК, в том числе и в сетях, помеченных как общедоступные. mDNS использует UDP порт 5353.</value>
+  </data>
+  <data name="S_COPY_DIAGNOSTICS" xml:space="preserve">
+    <value>Копировать диагностику</value>
+  </data>
+  <data name="S_RESET_WIFI" xml:space="preserve">
+    <value>Сбросить Wi-Fi отладку</value>
+  </data>
+  <data name="S_RESET_WIFI_INFO" xml:space="preserve">
+    <value>Это перезапустит adb и создаст новый QR код. Все устройства на мгновение отключаются, и выполняющиеся передачи данных прекращаются. Сопряженные телефоны остаются сопряженными.</value>
+  </data>
+  <data name="S_RESET_WIFI_BUTTON" xml:space="preserve">
+    <value>Сбросить</value>
+  </data>
+  <data name="S_RESET_WIFI_FORGET" xml:space="preserve">
+    <value>Также удалить сохраненные устройства</value>
+  </data>
 </root>
