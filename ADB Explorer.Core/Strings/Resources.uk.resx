@@ -2184,4 +2184,28 @@ ADB доступний як частина Android SDK Platform Tools.
 • Бездротове налагодження вимикається самостійно, коли телефон змінює мережу.
 • Якщо картка з QR кодом не відображається, дозвольте ADB Explorer пройти через брандмауер.</value>
   </data>
+  <data name="S_PAIRED_NOT_CONNECTED" xml:space="preserve">
+    <value>Телефон був сполучений, але не підключився. Вимкніть і знову увімкніть бездротове налагодження телефону або введіть його IP адресу та порт у картці нового пристрою.</value>
+  </data>
+  <data name="S_MDNS_TROUBLE" xml:space="preserve">
+    <value>Телефон не відображається?</value>
+  </data>
+  <data name="S_MDNS_TROUBLE_FIREWALL" xml:space="preserve">
+    <value>• Дозвольте adb також через брандмауер цього ПК, у тому числі й у мережах, що позначені як загальнодоступні. mDNS використовує UDP порт 5353.</value>
+  </data>
+  <data name="S_COPY_DIAGNOSTICS" xml:space="preserve">
+    <value>Копіювати діагностику</value>
+  </data>
+  <data name="S_RESET_WIFI" xml:space="preserve">
+    <value>Скинути Wi-Fi налагодження</value>
+  </data>
+  <data name="S_RESET_WIFI_INFO" xml:space="preserve">
+    <value>Це перезапустить adb та створить новий QR код. Усі пристрої на мить відключаються, і передачі даних припиняються. Сполучені телефони залишаються сполученими.</value>
+  </data>
+  <data name="S_RESET_WIFI_BUTTON" xml:space="preserve">
+    <value>Скинути</value>
+  </data>
+  <data name="S_RESET_WIFI_FORGET" xml:space="preserve">
+    <value>Також видалити збережені пристрої</value>
+  </data>
 </root>
