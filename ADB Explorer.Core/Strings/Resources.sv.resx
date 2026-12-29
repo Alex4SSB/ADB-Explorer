@@ -2189,4 +2189,28 @@ En flytt behåller sin källa om filer fortfarande skiljer sig åt eller saknas.
   <data name="S_SNAP_USB_INFO" xml:space="preserve">
     <value>För att hitta telefoner anslutna via USB, tillåt det i en terminal:</value>
   </data>
+  <data name="S_PAIRED_NOT_CONNECTED" xml:space="preserve">
+    <value>Telefonen parkopplades, men anslöt inte. Stäng av och slå på trådlös felsökning igen på telefonen, eller ange dess IP-adress och port på kortet Ny enhet.</value>
+  </data>
+  <data name="S_MDNS_TROUBLE" xml:space="preserve">
+    <value>Telefonen dyker inte upp?</value>
+  </data>
+  <data name="S_MDNS_TROUBLE_FIREWALL" xml:space="preserve">
+    <value>• Tillåt adb genom den här datorns brandvägg, även på nätverk som är markerade som offentliga. mDNS använder UDP-port 5353.</value>
+  </data>
+  <data name="S_COPY_DIAGNOSTICS" xml:space="preserve">
+    <value>Kopiera diagnostik</value>
+  </data>
+  <data name="S_RESET_WIFI" xml:space="preserve">
+    <value>Återställ Wi-Fi-felsökning</value>
+  </data>
+  <data name="S_RESET_WIFI_INFO" xml:space="preserve">
+    <value>Detta startar om adb och skapar en ny QR-kod. Alla enheter kopplas från en kort stund, och pågående överföringar avbryts. Parningen med telefoner består.</value>
+  </data>
+  <data name="S_RESET_WIFI_BUTTON" xml:space="preserve">
+    <value>Återställ</value>
+  </data>
+  <data name="S_RESET_WIFI_FORGET" xml:space="preserve">
+    <value>Ta även bort sparade enheter</value>
+  </data>
 </root>
