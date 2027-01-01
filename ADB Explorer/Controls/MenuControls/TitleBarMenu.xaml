@@ -288,16 +288,13 @@
                             </Style>
                         </Border.Style>
                         <!--  Foreground matches the disk-usage body/arrows' own title-bar-derived FG, per the same convention.  -->
-                        <TextBlock
-                            Margin="0,0,0,1"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
+                        <local:InkCenteredText
                             FontFamily="Segoe UI"
                             FontSize="11"
                             FontWeight="SemiBold"
                             Text="{Binding Notifications.Count}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
+                            <local:InkCenteredText.Style>
+                                <Style TargetType="local:InkCenteredText">
                                     <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Source={x:Static Member=models:Data.RuntimeSettings}, Path=IsHighContrast}" Value="True">
@@ -305,8 +302,8 @@
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                            </local:InkCenteredText.Style>
+                        </local:InkCenteredText>
                     </Border>
                 </Grid>
             </local:AdbMenuItem.Header>

@@ -85,13 +85,7 @@ public class ComposedIconView : Control
     /// <summary>The translated letter's outline, its ink fitted and centered in the box, as the Windows rename icon draws it.</summary>
     private void DrawLetter(DrawingContext context, IconRect box, IBrush? brush)
     {
-        var letter = Strings.Resources.S_RENAME_ICON_LETTER;
-        if (string.IsNullOrEmpty(letter))
-            return;
-
-        var text = new FormattedText(letter, Strings.Resources.Culture ?? System.Globalization.CultureInfo.InvariantCulture,
-            FlowDirection.LeftToRight, Typeface.Default, 8, brush);
-        if (text.BuildGeometry(new Point(0, 0)) is not { } glyph || glyph.Bounds is not { Width: > 0, Height: > 0 } ink)
+        if (InkCenteredText.InkOf(Strings.Resources.S_RENAME_ICON_LETTER, Typeface.Default, 8) is not var (glyph, ink))
             return;
 
         var scale = Math.Min(box.Width / ink.Width, box.Height / ink.Height);
