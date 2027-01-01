@@ -30,7 +30,7 @@ plugs:
       through adb, which uses only devices that offer an ADB interface.
 ```
 
-Store page: https://snapcraft.io/adb-explorer (strict confinement, currently in edge, amd64 and arm64).
+Store page: https://snapcraft.io/adb-explorer (strict confinement, currently in beta, amd64 and arm64).
 
 Without these interfaces, a phone plugged in by USB doesn't show up until the user runs
 `sudo snap connect` for each. The app checks `snapctl is-connected` and shows those commands on its

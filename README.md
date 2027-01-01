@@ -36,10 +36,10 @@ Portable Windows builds, `.deb` packages and Linux archives are on the [releases
 
 <h2 align="left"/>Linux (beta)</h2>
 
-**Snap** - currently in the `edge` channel, with `adb` included:
+**Snap** - currently in the `beta` channel, with `adb` included:
 
 ```bash
-sudo snap install adb-explorer --edge
+sudo snap install adb-explorer --beta
 ```
 
 To let it find phones connected by USB:

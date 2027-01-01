@@ -1,8 +1,8 @@
 name: Snap
 
 # Builds the snap for amd64 and arm64, each on its own architecture, and keeps it as a run artifact.
-# Published releases, and manual runs that ask for it, also go to the Snap Store's edge channel, once SNAPCRAFT_STORE_CREDENTIALS is set
-# (from: snapcraft export-login --snaps=adb-explorer --channels=edge -).
+# Published releases also go to the Snap Store channels listed in packaging/linux/snap-channels, and manual runs that ask for it to edge.
+# Needs SNAPCRAFT_STORE_CREDENTIALS (from: snapcraft export-login --snaps=adb-explorer --channels=edge,beta,candidate,stable -).
 on:
   release:
     types: [published]
@@ -51,7 +51,7 @@ jobs:
           name: snap-${{ matrix.arch }}
           path: ${{ steps.build.outputs.snap }}
 
-      - name: Publish to edge
+      - name: Publish to the Snap Store
         if: github.event_name == 'release' || inputs.publish
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
@@ -61,4 +61,8 @@ jobs:
             echo "::warning::SNAPCRAFT_STORE_CREDENTIALS is not set; the snap wasn't published."
             exit 0
           fi
-          snapcraft upload --release=edge "$SNAP"
+          channels=edge
+          [ "$GITHUB_EVENT_NAME" != release ] || channels="$(tr -d '[:space:]' < packaging/linux/snap-channels)"
+          [ -n "$channels" ] || { echo "::error::packaging/linux/snap-channels is empty."; exit 1; }
+          echo "Releasing to: $channels"
+          snapcraft upload --release="$channels" "$SNAP"
