@@ -79,7 +79,7 @@ public partial class SettingsView : UserControl
             pillText = FormattableString.Invariant($"{pillTop.X:0.#},{pillTop.Y:0.#},{GroupPill.Bounds.Width:0.#},{GroupPill.Bounds.Height:0.#}");
 
         var fill = (GroupPill.Fill as Avalonia.Media.ISolidColorBrush)?.Color.ToString() ?? "none";
-        var accent = this.TryFindResource("AccentFillColorDefaultBrush", ActualThemeVariant, out var brush) && brush is Avalonia.Media.ISolidColorBrush solid
+        var accent = this.TryFindResource("NavigationViewSelectionIndicatorForeground", ActualThemeVariant, out var brush) && brush is Avalonia.Media.ISolidColorBrush solid
             ? solid.Color.ToString()
             : "none";
         var rowPills = GroupList.GetVisualDescendants().OfType<Rectangle>().Count(r => r.Name == "SelectionIndicator" && r.IsEffectivelyVisible);

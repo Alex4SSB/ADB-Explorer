@@ -9,6 +9,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
@@ -267,7 +268,7 @@ public static class DebugControl
                 // The GTK theme, default file manager, and the side pane's resolved colors (pane, selected row, selected text, pill)
                 "sidebarlook" => Task.FromResult(SidebarLook()),
                 // Each shown tree row as "x y selected name", |-separated, in window pixels; "top" scrolls the tree to its top
-                "treerows" => Task.FromResult(arg == "top" ? TreeToTop() : TreeRows()),
+                "treerows" => arg == "top" ? TreeToTopAsync() : Task.FromResult(TreeRows()),
                 // The page drawer's list: drawn height, set height, whether the footer is hovered; "point" for the middle of the footer's last row
                 "footer" => Task.FromResult(arg == "point" ? FooterPoint() : FormattableString.Invariant($"height={_window.FooterList.Bounds.Height:0.##} set={_window.FooterList.Height} hovered={_viewModel.IsFooterHovered}")),
                 // Selects settings group <n> when given; answers the group pill as drawn next to its row, in window pixels
@@ -1041,10 +1042,15 @@ public static class DebugControl
         return FormattableString.Invariant($"{scroller.Offset.Y:0} {scroller.Extent.Height:0} {scroller.Viewport.Height:0}");
     }
 
-    private static string TreeToTop()
+    /// <summary>Replies once the scrolled tree is drawn: until then, a click hits the row that was there before.</summary>
+    private static async Task<string> TreeToTopAsync()
     {
         if (_window.NavigationTree.FindDescendantOfType<ScrollViewer>() is { } scroller)
             scroller.Offset = default;
+
+        _window.UpdateLayout();
+        if (ElementComposition.GetElementVisual(_window)?.Compositor is { } compositor)
+            await compositor.RequestCompositionBatchCommitAsync().Rendered;
 
         return "ok";
     }
