@@ -209,19 +209,16 @@
                         </MultiBinding>
                     </StackPanel.IsVisible>
                     <Panel>
-                        <c:VectorIconView Size="24">
+                        <c:VectorIconView
+                            Classes.batteryFull="{Binding Battery.FullyCharged}"
+                            Classes.batteryLow="{Binding Battery.BatteryLow}"
+                            Size="24">
                             <c:VectorIconView.Icon>
                                 <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryIcon}">
                                     <Binding Path="Battery.Level" />
                                     <Binding Path="Battery.ChargeState" />
                                 </MultiBinding>
                             </c:VectorIconView.Icon>
-                            <c:VectorIconView.Foreground>
-                                <MultiBinding Converter="{x:Static m:DeviceCardConverters.BatteryBrush}">
-                                    <Binding Path="Battery.FullyCharged" />
-                                    <Binding Path="Battery.BatteryLow" />
-                                </MultiBinding>
-                            </c:VectorIconView.Foreground>
                         </c:VectorIconView>
                     </Panel>
                     <TextBlock Classes="caption" Text="{Binding Battery.LevelString}" />

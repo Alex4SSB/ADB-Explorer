@@ -77,7 +77,7 @@
                             <Setter Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding FullyCharged}" Value="True">
-                            <Setter Property="Foreground" Value="#FF107C0F" />
+                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding BatteryLow}" Value="True">
                             <Setter Property="Foreground" Value="#FFF44336" />

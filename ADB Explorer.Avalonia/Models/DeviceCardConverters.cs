@@ -71,16 +71,6 @@ public static class DeviceCardConverters
         return BatteryIcons.Get(level, state is Battery.ChargingState.Charging);
     });
 
-    /// <summary>Green when full, red when low, as the Windows app.</summary>
-    public static readonly FuncMultiValueConverter<object?, Avalonia.Media.IBrush?> BatteryBrush = new(values =>
-    {
-        var list = values.ToList();
-        if (list.ElementAtOrDefault(0) is true)
-            return FullBrush;
-
-        return list.ElementAtOrDefault(1) is true ? LowBrush : null;
-    });
-
     public static readonly FuncMultiValueConverter<object?, bool> BatteryShown = new(values =>
         values.ToList() is [DeviceStatus.Ok, Battery.ChargingState state] && state is not Battery.ChargingState.Unknown
         && CoreData.Settings.PollBattery);
@@ -183,8 +173,4 @@ public static class DeviceCardConverters
     private static readonly Avalonia.Media.IBrush CautionBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(0x9D, 0x5D, 0x00));
 
     private static readonly Avalonia.Media.IBrush CriticalBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(0xC4, 0x2B, 0x1C));
-
-    private static readonly Avalonia.Media.IBrush FullBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(0x10, 0x7C, 0x0F));
-
-    private static readonly Avalonia.Media.IBrush LowBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(0xF4, 0x43, 0x36));
 }

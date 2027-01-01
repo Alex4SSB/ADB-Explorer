@@ -62,6 +62,13 @@
         <Style Selector=":disabled c|AppIconView.accentGlyph">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
         </Style>
+        <!--  Battery icons: green when full, red when low, as the Windows app's  -->
+        <Style Selector="c|VectorIconView.batteryFull">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+        </Style>
+        <Style Selector="c|VectorIconView.batteryLow">
+            <Setter Property="Foreground" Value="#F44336" />
+        </Style>
         <!--
             Flat top-level buttons (toolbar, navigation row, crumbs): a hover the theme can see.
             Fluent's own is near-white in light theme, which vanishes on a white content area.
