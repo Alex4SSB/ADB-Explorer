@@ -2159,4 +2159,12 @@ Les caractères non autorisés deviennent leur forme pleine chasse (? devient �
 • Le débogage sans fil s'éteint lorsque le téléphone change de réseaux.
 • Si la carte de code QR ne s'affiche pas, autorisez ADB Explorer à accéder au pare-feu.</value>
   </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS" xml:space="preserve">
+    <value>Valider les transferts effectués</value>
+  </data>
+  <data name="S_SETTINGS_VALIDATE_TRANSFERS_INFO" xml:space="preserve">
+    <value>Comparez le checksum des fichiers copiés, envoyés et déployés avec ceux de leurs sources. Les fichiers qui diffèrent sont transférés à nouveau, autant de fois que les objets échoués sont détectés.
+
+Un déplacement conserve sa source si les fichiers diffèrent ou sont manquants. S'ils ne peuvent pas être comparés, cela se termine comme usuellement.</value>
+  </data>
 </root>
