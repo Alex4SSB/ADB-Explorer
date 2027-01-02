@@ -2290,6 +2290,24 @@ namespace ADB_Explorer.Strings {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Write log to a file.
+        /// </summary>
+        public static string S_LOG_TO_FILE {
+            get {
+                return ResourceManager.GetString("S_LOG_TO_FILE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Writing the log to {0}.
+        /// </summary>
+        public static string S_LOG_TO_FILE_ON {
+            get {
+                return ResourceManager.GetString("S_LOG_TO_FILE_ON", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Pause Log Updates.
         /// </summary>
         public static string S_LOG_UPDATES_ALT {

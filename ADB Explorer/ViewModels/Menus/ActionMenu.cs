@@ -441,6 +441,9 @@ public class DualActionButton : IconMenu
 
     public bool IsCheckable { get; } = true;
 
+    /// <summary>Shows the checked state with an accent background, for a button whose icon stays the same.</summary>
+    public bool IsSwitch { get; init; }
+
     private readonly ObservableProperty<bool>? _observableIsChecked;
 
     public Brush? CheckBackground { get; }

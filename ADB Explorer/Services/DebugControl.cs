@@ -107,6 +107,8 @@ public static class DebugControl
                 "backup" => Backup(arg),
                 // The file operations, as type:status:name separated by |
                 "operations" => string.Join('|', Data.FileOpQ.Operations.Select(o => $"{o.OperationName}:{o.Status}:{o.FilePath?.FullName}")),
+                // The log page: fill <count> adds entries, file <path> or file off switches writing to a file; else what it shows
+                "log" => LogPage(arg),
                 // What validating each operation showed, as validated:message separated by |
                 "validations" => string.Join('|', Data.FileOpQ.Operations.Select(DescribeValidation)),
                 // Compares the newest operation's files with their sources, as the Validate button
@@ -793,6 +795,37 @@ public static class DebugControl
         var dialog = OpenDialog();
 
         return dialog is null ? "none" : $"{dialog.Title}";
+    }
+
+    private static string LogPage(string arg)
+    {
+        var (command, value) = arg.Split(' ', 2) is [var first, var second] ? (first, second) : (arg, "");
+        switch (command)
+        {
+            case "":
+                return Descendants(App.Current.MainWindow).OfType<Views.Pages.LogPageContent>().FirstOrDefault(p => p.IsVisible)?.Describe()
+                    ?? "error: no log page";
+
+            case "fill":
+                var started = Data.CommandLog.Count;
+                _ = Task.Run(() =>
+                {
+                    for (var i = 1; i <= int.Parse(value); i++)
+                        Data.CommandLog.Add(new($"entry {started + i} {new string('x', i % 200)}"));
+                });
+                return "ok";
+
+            case "file" when value is "off":
+                CoreData.LogFile.Stop();
+                return "ok";
+
+            case "file":
+                FileActionLogic.StartLogFile(value);
+                return "ok";
+
+            default:
+                return $"error: no {command}";
+        }
     }
 
     private static string PressDialogButton(bool isPrimary)

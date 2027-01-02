@@ -661,6 +661,7 @@ internal static class LogControls
     public static ObservableList<IMenuItem> List { get; } =
     [
         AppActions.ToggleActions.Find(a => a.FileAction.Name is FileAction.FileActionType.PauseLogs).Button,
+        AppActions.ToggleActions.Find(a => a.FileAction.Name is FileAction.FileActionType.LogToFile).Button,
         new IconMenu(AppActions.List.Find(a => a.Name is FileAction.FileActionType.ClearLogs),
             AppActions.Icon(FileAction.FileActionType.FileOpRemove, 20))
     ];

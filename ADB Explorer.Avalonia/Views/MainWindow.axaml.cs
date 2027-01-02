@@ -211,6 +211,19 @@ public partial class MainWindow : Window, IUserPrompts
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 
+    public async Task<string?> PickSavePathAsync(string title, string suggestedName)
+    {
+        // The file is added to, not replaced. Some desktops' own dialogs ask about replacing anyway.
+        var file = await StorageProvider.SaveFilePickerAsync(new()
+        {
+            Title = title,
+            SuggestedFileName = suggestedName,
+            ShowOverwritePrompt = false,
+        });
+
+        return file?.TryGetLocalPath();
+    }
+
     public async Task<IReadOnlyList<string>> PickPathsAsync(string title, bool files)
     {
         IEnumerable<Avalonia.Platform.Storage.IStorageItem> picked;

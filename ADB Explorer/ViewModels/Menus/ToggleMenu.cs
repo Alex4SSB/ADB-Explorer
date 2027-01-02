@@ -24,7 +24,9 @@ public class ToggleMenu : ObservableObject
                       IEnumerable<SubMenu>? children = null,
                       ObservableProperty<bool>? isVisible = null,
                       bool toggleOnClick = true,
-                      bool clearClipboard = false)
+                      bool clearClipboard = false,
+                      Func<bool>? opensDialog = null,
+                      bool isSwitch = false)
     {
         uncheckedDescription = string.IsNullOrEmpty(uncheckedDescription) ? checkedDescription : uncheckedDescription;
         uncheckedIcon ??= checkedIcon;
@@ -33,8 +35,8 @@ public class ToggleMenu : ObservableObject
         Description.Value = uncheckedDescription;
         Icon.Value = uncheckedIcon;
 
-        FileAction = new(type, canExecute, action, Description, gesture, gesture is not null, clearClipboard);
-        Button = new(FileAction, Icon, IsChecked, checkBackground: checkBackground, children: children, isVisible: isVisible, isCheckable: toggleOnClick);
+        FileAction = new(type, canExecute, action, Description, gesture, gesture is not null, clearClipboard) { OpensDialog = opensDialog };
+        Button = new(FileAction, Icon, IsChecked, checkBackground: checkBackground, children: children, isVisible: isVisible, isCheckable: toggleOnClick) { IsSwitch = isSwitch };
 
         IsChecked.PropertyChanged += (object? sender, PropertyChangedEventArgs<bool> e) =>
         {

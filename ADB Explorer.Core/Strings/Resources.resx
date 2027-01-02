@@ -678,6 +678,14 @@ Cancel All Running</value>
     <value>Pause Log Updates</value>
     <comment>The tooltip of a button used to pause updates to the command log, in its on state</comment>
   </data>
+  <data name="S_LOG_TO_FILE" xml:space="preserve">
+    <value>Write log to a file</value>
+    <comment>The tooltip of a switch button in the command log page, in its off state; it opens a file dialog. An ellipsis is added to it</comment>
+  </data>
+  <data name="S_LOG_TO_FILE_ON" xml:space="preserve">
+    <value>Writing the log to {0}</value>
+    <comment>The tooltip of the switch button that writes the command log to a file, in its on state. {0} is the file's path</comment>
+  </data>
   <data name="S_BUTTON_LOG" xml:space="preserve">
     <value>Command Log</value>
     <comment>The tooltip of a button used to show / hide the command log</comment>

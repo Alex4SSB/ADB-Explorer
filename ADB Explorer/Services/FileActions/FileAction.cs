@@ -64,6 +64,7 @@ public static class AppActions
         { FileActionType.EditCurrentPath, AppIcon.Edit },
         { FileActionType.FileOpRemove, AppIcon.Dismiss },
         { FileActionType.PauseLogs, AppIcon.Pause },
+        { FileActionType.LogToFile, AppIcon.Save },
         { FileActionType.FollowLink, AppIcon.FolderOpen },
         { FileActionType.Refresh, AppIcon.Refresh },
         { FileActionType.FileOpStop, AppIcon.Play },
@@ -99,6 +100,16 @@ public static class AppActions
             () => Data.IsLogPaused.Value ^= true,
             Strings.Resources.S_LOG_UPDATES_ALT,
             Icon(FileActionType.PauseLogs, 20)),
+        // Switched by the view-model once a file is chosen, not by the click: the dialog can be cancelled
+        new(FileActionType.LogToFile,
+            () => true,
+            Strings.Resources.S_LOG_TO_FILE_ON,
+            Icon(FileActionType.LogToFile, 20),
+            FileActionLogic.ToggleLogFile,
+            Strings.Resources.S_LOG_TO_FILE,
+            toggleOnClick: false,
+            opensDialog: () => !CoreData.LogFile.IsActive,
+            isSwitch: true),
     ];
 
     public static List<FileAction> List { get; } =
@@ -534,6 +545,7 @@ public static class AppActions
             new(Key.F10),
             true),
         ToggleActions.Find(a => a.FileAction.Name is FileActionType.PauseLogs).FileAction,
+        ToggleActions.Find(a => a.FileAction.Name is FileActionType.LogToFile).FileAction,
         new(FileActionType.ClearLogs,
             () => Data.CommandLog.Count > 0,
             Data.RaiseClearLogs,
@@ -718,6 +730,7 @@ public class FileAction : ObservableObject
         FileOpStop,
         FileOpRemove,
         PauseLogs,
+        LogToFile,
         ClearLogs,
         FollowLink,
         ContextFollowLink,

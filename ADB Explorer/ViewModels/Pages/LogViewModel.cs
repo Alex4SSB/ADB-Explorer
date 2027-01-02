@@ -4,30 +4,32 @@ namespace ADB_Explorer.ViewModels.Pages;
 
 public partial class LogViewModel : ObservableObject, INavigationAware
 {
-    private bool _isInitialized = false;
+    /// <summary>
+    /// The log changed: entries were added, or with <see langword="true"/> the shown text has to be built again.
+    /// Raised on any thread, inside the log's lock; handlers must not wait for the UI.
+    /// </summary>
+    public event Action<bool>? LogChanged;
 
-    public event Action<Log>? LogEntryAdded;
-    public event Action? LogCleared;
     public event Action? RefreshControls;
 
     public LogViewModel()
     {
         Data.Settings.PropertyChanged += Settings_PropertyChanged;
+        Data.CommandLog.CollectionChanged += CommandLog_CollectionChanged;
 
         Data.IsLogPaused.PropertyChanged += (s, e) => RefreshControls?.Invoke();
         Data.ClearLogs += (s, e) =>
         {
             Data.CommandLog.Clear();
-            LogCleared?.Invoke();
             RefreshControls?.Invoke();
         };
+
+        CoreData.LogFile.Changed += () => App.SafeBeginInvoke(UpdateLogFile);
+        CoreData.LogFile.Failed += e => App.SafeBeginInvoke(() => FileActionLogic.ShowLogFileError(e));
     }
 
     public Task OnNavigatedToAsync()
     {
-        if (!_isInitialized)
-            InitializeViewModel();
-
         Data.CurrentPage.Value = typeof(Views.Pages.LogPage);
 
         return Task.CompletedTask;
@@ -35,52 +37,27 @@ public partial class LogViewModel : ObservableObject, INavigationAware
 
     public Task OnNavigatedFromAsync() => Task.CompletedTask;
 
-    /// <summary>
-    /// Rebuild the log UI from <see cref="Data.CommandLog"/>.
-    /// Call when the log page content is loaded — OnNavigatedTo runs before it is in the visual tree,
-    /// and LogPageContent ignores appends while unloaded.
-    /// </summary>
-    public void RefreshDisplayedLog()
+    private void UpdateLogFile()
     {
-        LogCleared?.Invoke();
+        var toggle = AppActions.ToggleActions.Find(a => a.FileAction.Name is FileAction.FileActionType.LogToFile)!;
+        toggle.IsChecked.Value = CoreData.LogFile.IsActive;
 
-        var count = Data.CommandLog.Count;
-        for (var i = 0; i < count; i++)
-            LogEntryAdded?.Invoke(Data.CommandLog[i]);
-    }
+        if (CoreData.LogFile.FilePath is { } path)
+            toggle.Description.Value = string.Format(Strings.Resources.S_LOG_TO_FILE_ON, path);
 
-    private void InitializeViewModel()
-    {
-        Data.CommandLog.CollectionChanged += CommandLog_CollectionChanged;
-        _isInitialized = true;
-    }
-
-    private void Cleanup()
-    {
-        Data.CommandLog.CollectionChanged -= CommandLog_CollectionChanged;
-        Data.CommandLog.Clear();
-
-        LogCleared?.Invoke();
-
-        _isInitialized = false;
+        RefreshControls?.Invoke();
+        LogChanged?.Invoke(true);
     }
 
     private void Settings_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(AppSettings.EnableLog) && !Data.Settings.EnableLog)
         {
-            Cleanup();
+            CoreData.LogFile.Stop();
+            Data.CommandLog.Clear();
         }
     }
 
     private void CommandLog_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        if (e.Action is NotifyCollectionChangedAction.Add && e.NewItems is not null && !Data.IsLogPaused)
-        {
-            foreach (Log entry in e.NewItems)
-            {
-                LogEntryAdded?.Invoke(entry);
-            }
-        }
-    }
+        => LogChanged?.Invoke(e.Action is not NotifyCollectionChangedAction.Add);
 }

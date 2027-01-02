@@ -14,7 +14,10 @@
     FlowDirection="LeftToRight"
     mc:Ignorable="d">
     <Grid>
-        <ui:RichTextBox x:Name="LogTextBox" FontFamily="Consolas" />
+        <ui:RichTextBox
+            x:Name="LogTextBox"
+            FontFamily="Consolas"
+            IsUndoEnabled="False" />
         <Border
             Margin="20,6"
             HorizontalAlignment="Right"

@@ -206,7 +206,7 @@ public static partial class Data
 
     public static CopyPasteService CopyPaste { get; } = new();
 
-    public static ObservableCollection<Log> CommandLog => CoreData.CommandLog;
+    public static LogCollection CommandLog => CoreData.CommandLog;
 
     public static ObservableList<TrashIndexer> RecycleIndex { get; set; } = [];
 

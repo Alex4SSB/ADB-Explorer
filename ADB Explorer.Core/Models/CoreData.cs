@@ -42,7 +42,10 @@ public static class CoreData
     public static Func<bool> IsRightToLeft { get; set; } = () => false;
 
     /// <summary>adb commands run, when <see cref="AppSettingsBase.EnableLog"/> is on.</summary>
-    public static ObservableCollection<Log> CommandLog { get; } = [];
+    public static LogCollection CommandLog { get; } = [];
+
+    /// <summary>Writes <see cref="CommandLog"/> to a file while the user has that on.</summary>
+    public static CommandLogFile LogFile { get; } = new(CommandLog);
 
     public static ObservableProperty<bool> IsLogPaused { get; } = new();
 

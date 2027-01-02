@@ -48,6 +48,9 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // Also runs when a signal ends the app, and after the exit work below, so its commands are in the file too
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => CoreData.LogFile.Stop();
+
             desktop.Exit += (_, _) =>
             {
                 LinuxLook.Stop();

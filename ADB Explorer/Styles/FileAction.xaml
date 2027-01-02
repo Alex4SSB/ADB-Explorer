@@ -361,6 +361,11 @@
         <Setter Property="IsCheckable" Value="{Binding IsCheckable}" />
         <Setter Property="IsChecked" Value="{Binding IsChecked}" />
         <!--<Setter Property="helpers:MenuHelper.CheckBackground" Value="{Binding CheckBackground}" />-->
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSwitch}" Value="True">
+                <Setter Property="Template" Value="{StaticResource AdbMenuItemTopLevelItemTemplateKey}" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
     <helpers:MenuStyleSelector
         x:Key="MenuStyleSelector"

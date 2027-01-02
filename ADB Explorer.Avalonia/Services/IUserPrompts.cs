@@ -25,6 +25,9 @@ public interface IUserPrompts
     /// <returns>The local files (or folders, without <paramref name="files"/>) picked; empty when cancelled.</returns>
     Task<IReadOnlyList<string>> PickPathsAsync(string title, bool files);
 
+    /// <returns>A new or existing local file to add to, or null when cancelled.</returns>
+    Task<string?> PickSavePathAsync(string title, string suggestedName);
+
     Task CopyTextAsync(string text);
 
     /// <summary>Puts the picture in <paramref name="image"/> on the clipboard; false when it can't be decoded.</summary>

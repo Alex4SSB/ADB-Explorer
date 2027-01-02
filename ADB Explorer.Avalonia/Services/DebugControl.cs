@@ -171,6 +171,8 @@ public static class DebugControl
                 "push" => PushAsync(arg),
                 // The Operations queue, newest last, as type:status:title separated by |
                 "operations" => Task.FromResult(string.Join('|', _viewModel.Queue.Operations.OfType<TransferOperation>().Select(o => $"{o.OperationName}:{o.Status}:{o.Title}:{o.DeviceName}:{o.FilesSkipped}"))),
+                // The log page: fill <count> adds entries, press presses its write to file button ("picked" answers the dialog); else what it shows
+                "log" => Task.FromResult(LogPage(arg)),
                 // What validating each operation showed, as validated:message separated by |
                 "validations" => Task.FromResult(string.Join('|', _viewModel.Queue.Operations.OfType<TransferOperation>().Select(o => $"{o.IsValidated}:{o.ValidationText}"))),
                 // Selects the newest operation on the Operations page and presses Validate
@@ -826,6 +828,36 @@ public static class DebugControl
 
     private static IUserPrompts? _windowPrompts;
 
+    private static string LogPage(string arg)
+    {
+        if (_window.GetVisualDescendants().OfType<Views.LogView>().FirstOrDefault(v => v.IsVisible) is not { } page)
+            return "error: no log page";
+
+        var (command, value) = arg.Split(' ', 2) is [var first, var second] ? (first, second) : (arg, "");
+        switch (command)
+        {
+            case "":
+                return page.Describe();
+
+            case "fill":
+                var started = CoreData.CommandLog.Count;
+                var count = int.Parse(value);
+                _ = Task.Run(() =>
+                {
+                    for (var i = 1; i <= count; i++)
+                        CoreData.CommandLog.Add(new($"entry {started + i} {new string('x', i % 200)}"));
+                });
+                return "ok";
+
+            case "press":
+                page.PressFileButton();
+                return "ok";
+
+            default:
+                return $"error: no {command}";
+        }
+    }
+
     private static string AnswerPickers(string path)
     {
         _windowPrompts ??= _viewModel.Prompts;
@@ -1139,6 +1171,8 @@ public static class DebugControl
         public Task<string?> PickPathAsync(string title, bool file, (string Name, string Pattern)? type = null) => Task.FromResult<string?>(folder);
 
         public Task<IReadOnlyList<string>> PickPathsAsync(string title, bool files) => Task.FromResult<IReadOnlyList<string>>([folder]);
+
+        public Task<string?> PickSavePathAsync(string title, string suggestedName) => Task.FromResult<string?>(folder);
 
         public Task CopyTextAsync(string text) => inner.CopyTextAsync(text);
 

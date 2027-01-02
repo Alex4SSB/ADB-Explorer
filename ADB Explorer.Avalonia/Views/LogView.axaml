@@ -6,7 +6,7 @@
     xmlns:strings="using:ADB_Explorer.Strings"
     FlowDirection="LeftToRight">
     <UserControl.Styles>
-        <Style Selector="Button.logControl">
+        <Style Selector="Button.logControl, ToggleButton.logControl">
             <Setter Property="Margin" Value="3" />
             <Setter Property="Padding" Value="9,7" />
             <Setter Property="Background" Value="Transparent" />
@@ -15,7 +15,7 @@
         </Style>
     </UserControl.Styles>
 
-    <!--  As the Windows app's Log page: the commands run, with Pause and Clear floating at the top right  -->
+    <!--  As the Windows app's Log page: the commands run, with Pause, Write to file and Clear floating at the top right  -->
     <Panel>
         <TextBox
             x:Name="LogText"
@@ -25,6 +25,7 @@
             BorderThickness="0"
             FontFamily="monospace"
             IsReadOnly="True"
+            IsUndoEnabled="False"
             ScrollViewer.HorizontalScrollBarVisibility="Auto"
             ScrollViewer.VerticalScrollBarVisibility="Auto"
             TextWrapping="NoWrap" />
@@ -43,6 +44,12 @@
                     Click="OnPauseClick">
                     <c:AppIconView x:Name="PauseIcon" Size="20" />
                 </Button>
+                <ToggleButton
+                    x:Name="FileButton"
+                    Classes="logControl"
+                    Click="OnFileClick">
+                    <c:AppIconView Icon="Save" Size="20" />
+                </ToggleButton>
                 <Button
                     x:Name="ClearButton"
                     Classes="logControl"

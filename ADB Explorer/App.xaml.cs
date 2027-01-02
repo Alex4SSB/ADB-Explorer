@@ -34,6 +34,9 @@ public partial class App
     static App()
     {
         AppDomain.CurrentDomain.ProcessExit += (_, _) => EnsureAdbKilledOnExit();
+
+        // Last, so the command above is in the file too
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => CoreData.LogFile.Stop();
     }
 
     // The.NET Generic Host provides dependency injection, configuration, logging, and other services.
